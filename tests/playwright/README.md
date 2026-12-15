@@ -9,8 +9,8 @@ End-to-end browser verification for buyer storefront flows on a published NexusM
 
 ## Prerequisites
 
-- The NexusMart stack is running and seeded (`make seed` publishes `bach-dang.nexusmart.localhost`).
-- Next.js web server is reachable at `SITE_BASE_URL` (default `http://bach-dang.nexusmart.localhost:3300`).
+- The NexusMart stack is running and seeded (`make seed` publishes `bachdang-cotton.nexusmart.localhost`).
+- Next.js web server is reachable at `SITE_BASE_URL` (default `http://bachdang-cotton.nexusmart.localhost:3300`).
 - Gateway is reachable at `GATEWAY_URL` (default `http://127.0.0.1:28080`).
 - Mailpit API is reachable at `MAILPIT_URL` (default `http://127.0.0.1:8025`).
 - An existing Chromium / Google Chrome binary is installed locally (auto-detected or overridden via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`).
@@ -36,7 +36,7 @@ npx playwright test --list
 
 ```bash
 cd tests/playwright
-SITE_BASE_URL=http://bach-dang.nexusmart.localhost:3403 \
+SITE_BASE_URL=http://bachdang-cotton.nexusmart.localhost:3403 \
 GATEWAY_URL=http://127.0.0.1:28080 \
 MAILPIT_URL=http://127.0.0.1:8025 \
 SITE_ROOT_DOMAIN=nexusmart.localhost \
@@ -47,7 +47,7 @@ npx playwright test
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SITE_BASE_URL` | `http://bach-dang.nexusmart.localhost:3300` | Base URL of the published storefront host under test |
+| `SITE_BASE_URL` | `http://bachdang-cotton.nexusmart.localhost:3300` | Base URL of the published storefront host under test |
 | `GATEWAY_URL` | `http://127.0.0.1:28080` | Gateway base URL for test setup & payment/shipping webhooks |
 | `MAILPIT_URL` | `http://127.0.0.1:8025` | Mailpit HTTP API base URL used to fetch 6-digit OTPs |
 | `SITE_ROOT_DOMAIN` | `nexusmart.localhost` | Root domain mapped to `127.0.0.1` via Chromium `--host-resolver-rules` |

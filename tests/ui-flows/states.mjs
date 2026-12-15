@@ -982,7 +982,7 @@ async function runPlatformAndFocusStates(browser, rootUrl, portNum) {
   const needsPublic = [
     "platform-mobile-sheet-390",
     "platform-login-focus-1440",
-    "focus-tab3-site-bach-dang-1440",
+    "focus-tab3-site-bachdang-cotton-1440",
     "focus-tab3-login-1440",
   ].some(shouldRun);
   if (!needsPublic) return;
@@ -1038,12 +1038,12 @@ async function runPlatformAndFocusStates(browser, rootUrl, portNum) {
       }
     });
 
-    await runSafe("focus-tab3-site-bach-dang-1440", "static", async () => {
-      const origin = siteOrigin("bach-dang", portNum);
+    await runSafe("focus-tab3-site-bachdang-cotton-1440", "static", async () => {
+      const origin = siteOrigin("bachdang-cotton", portNum);
       return captureTabFocus3(
         page,
         `${origin}/`,
-        "focus-tab3-site-bach-dang-1440.png",
+        "focus-tab3-site-bachdang-cotton-1440.png",
       );
     });
 
@@ -1063,14 +1063,14 @@ async function runMotionStates(browser, rootUrl, portNum) {
   const targets = [
     { key: "home", url: `${rootUrl}/`, label: "trang chủ /" },
     {
-      key: "bach-dang",
-      url: `${siteOrigin("bach-dang", portNum)}/`,
-      label: "site bach-dang /",
+      key: "bachdang-cotton",
+      url: `${siteOrigin("bachdang-cotton", portNum)}/`,
+      label: "site bachdang-cotton /",
     },
     {
-      key: "da-nang",
-      url: `${siteOrigin("da-nang", portNum)}/`,
-      label: "site da-nang /",
+      key: "danang-naturals",
+      url: `${siteOrigin("danang-naturals", portNum)}/`,
+      label: "site danang-naturals /",
     },
   ];
 
@@ -1211,8 +1211,8 @@ const rootUrl = rootOrigin(port);
 try {
   await runSellerStates(browser, rootUrl);
   await runAdminStates(browser, rootUrl);
-  await runSingleSiteStates(browser, port, "bach-dang");
-  await runSingleSiteStates(browser, port, "sai-gon");
+  await runSingleSiteStates(browser, port, "bachdang-cotton");
+  await runSingleSiteStates(browser, port, "saigon-basics");
   await runPlatformAndFocusStates(browser, rootUrl, port);
   await runMotionStates(browser, rootUrl, port);
 } finally {

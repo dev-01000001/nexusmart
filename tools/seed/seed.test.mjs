@@ -197,9 +197,9 @@ test("CAT-D3 + F2: buildCategorySeedPlanFromTree inherits commission_rate_bps an
     "gom-su-my-nghe",
   ]);
 
-  // Every one of the 18 legacy showcase products must resolve to its expected leaf subcategory slug.
+  // Every showcase product must resolve to a valid leaf subcategory slug.
   const { CATEGORIES, PRODUCTS } = await import("../../web/src/data/products.ts");
-  assert.equal(PRODUCTS.length, 18);
+  assert.ok(PRODUCTS.length >= 18, `expected at least 18 apparel products, got ${PRODUCTS.length}`);
   const expectedLeaves = new Set([
     "cotton-compact",
     "the-thao-dryfit",
@@ -1081,7 +1081,8 @@ test("Merge: seedShowcaseSites and seedChatSampleData publish idempotently and s
       publishCount += 1;
       const cur = sitesByToken.get(token);
       cur.status = "PUBLISHED";
-      cur.primary_host = `${cur.subdomain}.nexusmart.localhost`;
+      const activeCustom = (domainsByToken.get(token) || []).find((d) => d.status === "ACTIVE");
+      cur.primary_host = activeCustom ? activeCustom.host : `${cur.subdomain}.nexusmart.localhost`;
       return { status: 200, ok: true, data: { site: cur } };
     }
     if (method === "GET" && path === "/api/v1/seller/site/domains") {
@@ -1107,8 +1108,10 @@ test("Merge: seedShowcaseSites and seedChatSampleData publish idempotently and s
   assert.equal(s1.created, 4);
   assert.equal(s1.existing, 0);
   assert.equal(s1.templates.applied, 1);
-  assert.equal(s1.sites["ha-noi"].custom_domain_status, "ACTIVE");
-  assert.equal(s1.sites["da-nang"].custom_domain_status, "PENDING");
+  assert.equal(s1.sites["bachdang-cotton"].status, "PUBLISHED");
+  assert.equal(s1.sites["saigon-basics"].status, "PUBLISHED");
+  assert.equal(s1.sites["hanoi-knit"].custom_domain_status, "ACTIVE");
+  assert.equal(s1.sites["danang-naturals"].custom_domain_status, "PENDING");
   assert.equal(publishCount, 4);
 
   // Second run reuses all 4 sites without republishing.
@@ -1116,6 +1119,26 @@ test("Merge: seedShowcaseSites and seedChatSampleData publish idempotently and s
   assert.equal(s2.created, 0);
   assert.equal(s2.existing, 4);
   assert.equal(publishCount, 4);
+
+  // Subdomain migration: a PUBLISHED site with an old subdomain transitions to the new subdomain
+  // in a single run (1 draft PUT + 1 publish POST), and a subsequent run does 0 publishes.
+  const bdSite = sitesByToken.get("tok-bd");
+  bdSite.subdomain = "bach-dang";
+  bdSite.primary_host = "bach-dang.nexusmart.localhost";
+  const hnSite = sitesByToken.get("tok-hn");
+  hnSite.subdomain = "ha-noi";
+  hnSite.primary_host = "hanoi-knit.verified.test";
+  const pubBeforeMig = publishCount;
+  const sMig = await seedShowcaseSites({ sellerByStaticShopId, productByStaticId, apiFn: siteApi });
+  assert.equal(sMig.created, 2, "only the 2 sites whose subdomain changed should republish");
+  assert.equal(sMig.existing, 2);
+  assert.equal(publishCount, pubBeforeMig + 2);
+  assert.equal(sitesByToken.get("tok-bd").subdomain, "bachdang-cotton");
+  assert.equal(sitesByToken.get("tok-hn").subdomain, "hanoi-knit");
+  const sMigRerun = await seedShowcaseSites({ sellerByStaticShopId, productByStaticId, apiFn: siteApi });
+  assert.equal(sMigRerun.created, 0, "rerun after subdomain migration must not republish");
+  assert.equal(sMigRerun.existing, 4);
+  assert.equal(publishCount, pubBeforeMig + 2);
 
   // Chat skips gracefully when service returns 503.
   const chatSkipped = await seedChatSampleData({
@@ -3450,12 +3473,27 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
   mkdirSync(emptyImageDir, { recursive: true });
   mkdirSync(join(cachedImageDir, "gom-men-lam"), { recursive: true });
 
-  const fixtureKeys = ["gom-men-lam/logo", "gom-men-lam/banner", "gom-men-lam/binh-men-lam"];
+  const { collectApparelProductImageKeys } = await import(`./seed.mjs?t33-keys=${Date.now()}`);
+  const { PRODUCTS: REAL_PRODUCTS } = await import("../../web/src/data/products.ts");
+  const apparelImgKeys = collectApparelProductImageKeys(REAL_PRODUCTS);
+
+  const fixtureKeys = [
+    "gom-men-lam/logo",
+    "gom-men-lam/banner",
+    "gom-men-lam/binh-men-lam",
+    ...apparelImgKeys,
+  ];
+  const uniqueFixtureKeys = [...new Set(fixtureKeys)];
   const manifest = {};
-  for (let i = 0; i < fixtureKeys.length; i += 1) {
-    manifest[fixtureKeys[i]] = { source: "pixabay", id: 900 + i };
-    writeFileSync(join(cachedImageDir, `${fixtureKeys[i]}.webp`), Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`));
+  for (let i = 0; i < uniqueFixtureKeys.length; i += 1) {
+    const key = uniqueFixtureKeys[i];
+    manifest[key] = { source: "pixabay", id: 900 + i };
+    const dest = join(cachedImageDir, `${key}.webp`);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`));
   }
+  const expectedUploadCount = uniqueFixtureKeys.length;
+  const expectedFallbackUniqueCount = uniqueFixtureKeys.length;
   writeFileSync(join(dataDir, "images.json"), JSON.stringify(manifest, null, 2));
   writeFileSync(
     join(shopsDir, "01-gom-men-lam.json"),
@@ -3748,12 +3786,12 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
         ADMIN_BOOTSTRAP_PASSWORD: "AdminDevPassword123!",
       });
       assert.equal(resDev.code, 0, `expected dev exit 0, got ${resDev.code}\nstderr:\n${resDev.stderr}`);
-      assert.match(resDev.stderr, /3 ảnh thay thế PNG/);
+      assert.match(resDev.stderr, new RegExp(`${expectedFallbackUniqueCount} ảnh thay thế PNG`));
       assert.match(resDev.stderr, /fetch-images\.mjs/);
       assert.equal(resDev.stderr.includes("Vertical shops skipped"), false);
-      assert.equal(gwDev.mediaUploads.length, 3);
+      assert.ok(gwDev.mediaUploads.length >= expectedUploadCount);
       assert.ok(gwDev.mediaUploads.every((u) => u.contentType === "image/png"));
-      assert.equal(new Set(gwDev.mediaUploads.map((u) => u.url)).size, 3);
+      assert.equal(new Set(gwDev.mediaUploads.map((u) => u.url)).size, gwDev.mediaUploads.length);
     } finally {
       gwDev.server.close();
     }
@@ -3795,7 +3833,7 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
       });
       assert.equal(resCached.code, 0, `expected cached dev exit 0, got ${resCached.code}\nstderr:\n${resCached.stderr}`);
       assert.equal(resCached.stderr.includes("ảnh thay thế"), false);
-      assert.equal(gwCached.mediaUploads.length, 3);
+      assert.ok(gwCached.mediaUploads.length >= expectedUploadCount);
       assert.ok(gwCached.mediaUploads.every((u) => u.contentType === "image/webp"));
     } finally {
       gwCached.server.close();
@@ -3890,5 +3928,297 @@ test("T33b: seedLargeCatalog ignores PRODUCT_GRPC_ADDR and only uses direct-go-r
     else process.env.PRODUCT_GRPC_ADDR = origProductGrpc;
     if (origSeedHostGrpc === undefined) delete process.env.SEED_CATALOG_HOST_GRPC_ADDR;
     else process.env.SEED_CATALOG_HOST_GRPC_ADDR = origSeedHostGrpc;
+  }
+});
+
+test("apparel img: resolution uploads cached keys, falls back in dev, aborts missing keys in dev/prod, and preserves static paths", async () => {
+  const { seedLegacyApparelProducts } = await import(`./seed.mjs?apparel-img=${Date.now()}`);
+  const workDir = mkdtempSync(join(tmpdir(), "nm-apparel-img-"));
+  const cachedDir = join(workDir, "cached");
+  const emptyDir = join(workDir, "empty");
+  mkdirSync(join(cachedDir, "apparel"), { recursive: true });
+  mkdirSync(emptyDir, { recursive: true });
+
+  const webp1 = Buffer.from("RIFF\x12\x00\x00\x00WEBPVP8-apparel-1");
+  const webp2 = Buffer.from("RIFF\x12\x00\x00\x00WEBPVP8-apparel-2");
+  writeFileSync(join(cachedDir, "apparel", "ao-moi-1.webp"), webp1);
+  writeFileSync(join(cachedDir, "apparel", "ao-moi-2.webp"), webp2);
+
+  const manifest = {
+    "apparel/ao-moi-1": { source: "pixabay", id: 7001 },
+    "apparel/ao-moi-2": { source: "pixabay", id: 7002 },
+  };
+
+  const categories = [
+    {
+      slug: "ao-thun",
+      name: "Áo thun",
+      subCategories: [{ slug: "cotton-compact", name: "Cotton Compact 220gsm" }],
+    },
+  ];
+  const categoryBySlug = new Map([["cotton-compact", { id: "cat-cc", slug: "cotton-compact" }]]);
+
+  const fixtureProducts = [
+    {
+      id: "prod-legacy-1",
+      slug: "ao-thun-cu",
+      name: "Áo thun cũ static",
+      shopId: "shop-bach-dang",
+      categorySlug: "ao-thun",
+      material: "cotton-compact",
+      description: "Áo thun dùng ảnh tĩnh cũ.",
+      image: "/products/ao-thun-cotton-trang.png",
+      gallery: ["/products/ao-thun-cotton-trang.png", "/models/model-ao-thun-trang.jpg"],
+      colors: [{ code: "trang", name: "Trắng", hex: "#FFFFFF", image: "/products/ao-thun-cotton-trang.png" }],
+      skus: [{ skuCode: "BD-OLD-1", colorCode: "trang", size: "M", stock: 10, price: 179000 }],
+    },
+    {
+      id: "prod-new-img",
+      slug: "ao-thun-moi-img",
+      name: "Áo thun mới dùng img",
+      shopId: "shop-bach-dang",
+      categorySlug: "ao-thun",
+      material: "cotton-compact",
+      description: "Áo thun mới dùng ảnh img:apparel.",
+      image: "img:apparel/ao-moi-1",
+      gallery: ["img:apparel/ao-moi-1", "img:apparel/ao-moi-2"],
+      colors: [{ code: "den", name: "Đen", hex: "#111111", image: "img:apparel/ao-moi-2" }],
+      skus: [{ skuCode: "BD-NEW-1", colorCode: "den", size: "L", stock: 15, price: 199000 }],
+    },
+    {
+      id: "prod-other-shop",
+      slug: "ao-shop-khac",
+      name: "Áo shop Sài Gòn",
+      shopId: "shop-sai-gon",
+      categorySlug: "ao-thun",
+      material: "cotton-compact",
+      description: "Sản phẩm shop khác dùng ảnh tĩnh.",
+      image: "/products/ao-thun-cotton-xam-da.png",
+      gallery: ["/products/ao-thun-cotton-xam-da.png"],
+      colors: [{ code: "xam", name: "Xám", hex: "#888888", image: "/products/ao-thun-cotton-xam-da.png" }],
+      skus: [{ skuCode: "SG-OLD-1", colorCode: "xam", size: "M", stock: 12, price: 189000 }],
+    },
+  ];
+
+  const makeMock = () => {
+    const uploads = [];
+    const createdProducts = [];
+    let seq = 1;
+    const apiFn = async (method, path, { token, body, rawBody, headers } = {}) => {
+      if (method === "POST" && path === "/api/v1/seller/media") {
+        const ct = headers?.["Content-Type"];
+        const ext = ct === "image/png" ? "png" : "webp";
+        const hash = crypto.createHash("sha256").update(rawBody).digest("hex");
+        const url = `/media/shops/${token}/${hash}.${ext}`;
+        uploads.push({ token, contentType: ct, url });
+        return { status: 201, ok: true, data: { media: { url } } };
+      }
+      if (method === "GET" && path.startsWith("/api/v1/seller/products")) {
+        return { status: 200, ok: true, data: { items: [], total: 0 } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/products") {
+        const prod = { id: `p-${seq++}`, status: "PENDING", ...body };
+        createdProducts.push({ token, prod });
+        return { status: 201, ok: true, data: { product: prod } };
+      }
+      if (method === "POST" && path.endsWith("/review")) {
+        const id = path.split("/")[5];
+        const entry = createdProducts.find((c) => c.prod.id === id);
+        entry.prod.status = "APPROVED";
+        return { status: 200, ok: true, data: { product: entry.prod } };
+      }
+      throw new Error(`unexpected mock call: ${method} ${path}`);
+    };
+    const sellers = new Map([
+      [
+        "shop-bach-dang",
+        {
+          staticShop: { id: "shop-bach-dang", slug: "xuong-det-bach-dang" },
+          backendShop: { id: "s-bd", slug: "xuong-det-bach-dang" },
+          token: "tok-bd",
+          skuByCode: new Map(),
+        },
+      ],
+      [
+        "shop-sai-gon",
+        {
+          staticShop: { id: "shop-sai-gon", slug: "kho-basic-sai-gon" },
+          backendShop: { id: "s-sg", slug: "kho-basic-sai-gon" },
+          token: "tok-sg",
+          skuByCode: new Map(),
+        },
+      ],
+    ]);
+    return { uploads, createdProducts, apiFn, sellers };
+  };
+
+  try {
+    // 1. Key exists in manifest + cache -> uploads real WebP with seller token, resolves img: URLs, keeps static paths.
+    const mCached = makeMock();
+    const rCached = await seedLegacyApparelProducts({
+      products: fixtureProducts,
+      categories,
+      categoryBySlug,
+      sellerByStaticShopId: mCached.sellers,
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: cachedDir,
+      profile: "prod",
+      apiFn: mCached.apiFn,
+    });
+    assert.equal(rCached.failedShops.length, 0);
+    assert.equal(rCached.fallbackImageCount, 0);
+    assert.equal(rCached.products.created, 3);
+    assert.equal(mCached.uploads.length, 2);
+    assert.ok(mCached.uploads.every((u) => u.token === "tok-bd" && u.contentType === "image/webp"));
+    const legacyCreated = mCached.createdProducts.find((c) => c.prod.slug === "ao-thun-cu").prod;
+    assert.deepEqual(legacyCreated.images, [
+      "/products/ao-thun-cotton-trang.png",
+      "/models/model-ao-thun-trang.jpg",
+    ]);
+    const newCreated = mCached.createdProducts.find((c) => c.prod.slug === "ao-thun-moi-img").prod;
+    assert.ok(newCreated.images.every((u) => u.startsWith("/media/shops/tok-bd/") && u.endsWith(".webp")));
+    assert.equal(newCreated.skus[0].image_url, newCreated.images[1]);
+
+    // 2. Missing cache file in dev (key in manifest) -> generates fallback PNGs in memory, succeeds.
+    const mDevFb = makeMock();
+    const rDevFb = await seedLegacyApparelProducts({
+      products: fixtureProducts,
+      categories,
+      categoryBySlug,
+      sellerByStaticShopId: mDevFb.sellers,
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      apiFn: mDevFb.apiFn,
+    });
+    assert.equal(rDevFb.failedShops.length, 0);
+    assert.deepEqual(rDevFb.fallbackImages, ["apparel/ao-moi-1", "apparel/ao-moi-2"]);
+    assert.equal(mDevFb.uploads.length, 2);
+    assert.ok(mDevFb.uploads.every((u) => u.contentType === "image/png"));
+    assert.equal(rDevFb.products.created, 3);
+
+    // 3. Missing key in manifest (even in dev) -> aborts only the affected shop with 0 uploads/writes, continues other shop.
+    const mDevMissingKey = makeMock();
+    const rDevMissingKey = await seedLegacyApparelProducts({
+      products: fixtureProducts,
+      categories,
+      categoryBySlug,
+      sellerByStaticShopId: mDevMissingKey.sellers,
+      adminToken: "admin-tok",
+      imagesManifest: { "apparel/ao-moi-1": { source: "pixabay", id: 7001 } }, // missing ao-moi-2
+      imageDir: cachedDir,
+      profile: "dev",
+      apiFn: mDevMissingKey.apiFn,
+    });
+    assert.equal(rDevMissingKey.failedShops.length, 1);
+    assert.equal(rDevMissingKey.failedShops[0].slug, "xuong-det-bach-dang");
+    assert.deepEqual(rDevMissingKey.failedShops[0].missingInManifest, ["apparel/ao-moi-2"]);
+    assert.equal(mDevMissingKey.uploads.length, 0, "aborted shop must perform 0 uploads");
+    assert.equal(mDevMissingKey.createdProducts.length, 1, "unaffected shop-sai-gon must still succeed");
+    assert.equal(mDevMissingKey.createdProducts[0].prod.slug, "ao-shop-khac");
+
+    // 4. Missing cache file in prod -> aborts affected shop with 0 uploads/writes, continues other shop.
+    const mProdMissingFile = makeMock();
+    const rProdMissingFile = await seedLegacyApparelProducts({
+      products: fixtureProducts,
+      categories,
+      categoryBySlug,
+      sellerByStaticShopId: mProdMissingFile.sellers,
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "prod",
+      apiFn: mProdMissingFile.apiFn,
+    });
+    assert.equal(rProdMissingFile.failedShops.length, 1);
+    assert.equal(rProdMissingFile.failedShops[0].slug, "xuong-det-bach-dang");
+    assert.deepEqual(rProdMissingFile.failedShops[0].missingFiles, [
+      "apparel/ao-moi-1",
+      "apparel/ao-moi-2",
+    ]);
+    assert.equal(mProdMissingFile.uploads.length, 0, "prod missing cache must perform 0 uploads");
+    assert.equal(mProdMissingFile.createdProducts.length, 1);
+    assert.equal(mProdMissingFile.createdProducts[0].prod.slug, "ao-shop-khac");
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test("buildCatalogImagePool resolves img: keys on legacy apparel products (cache in prod, fallback in dev)", async () => {
+  const { buildCatalogImagePool } = await import(`./seed.mjs?pool-apparel-img=${Date.now()}`);
+  const workDir = mkdtempSync(join(tmpdir(), "nm-pool-apparel-"));
+  const cachedDir = join(workDir, "cached");
+  const emptyDir = join(workDir, "empty");
+  mkdirSync(join(cachedDir, "apparel"), { recursive: true });
+  mkdirSync(emptyDir, { recursive: true });
+  writeFileSync(join(cachedDir, "apparel", "polo-moi-1.webp"), Buffer.from("RIFF\x12\x00\x00\x00WEBPVP8-polo-1"));
+  writeFileSync(join(cachedDir, "apparel", "polo-moi-2.webp"), Buffer.from("RIFF\x12\x00\x00\x00WEBPVP8-polo-2"));
+
+  const manifest = {
+    "apparel/polo-moi-1": { source: "pixabay", id: 8001 },
+    "apparel/polo-moi-2": { source: "pixabay", id: 8002 },
+  };
+  const categories = [
+    {
+      slug: "ao-polo",
+      name: "Áo polo",
+      subCategories: [{ slug: "polo-pique", name: "Polo Pique" }],
+    },
+  ];
+  const apparelProducts = [
+    {
+      id: "prod-polo-img",
+      categorySlug: "ao-polo",
+      material: "pique-cotton",
+      image: "img:apparel/polo-moi-1",
+      gallery: ["img:apparel/polo-moi-1", "/products/ao-polo-pique-kem.png"],
+      colors: [{ code: "kem", name: "Kem", image: "img:apparel/polo-moi-2" }],
+    },
+  ];
+
+  try {
+    const uploadedKeys = [];
+    const resCached = await buildCatalogImagePool({
+      legacyProducts: apparelProducts,
+      legacyCategories: categories,
+      verticalSpecs: [],
+      imagesManifest: manifest,
+      imageDir: cachedDir,
+      profile: "prod",
+      catalogSellerToken: "tok-cat",
+      poolFilePath: join(workDir, "pool-cached.json"),
+      uploadImageFn: async (_api, _tok, key) => {
+        uploadedKeys.push(key);
+        return `/media/shops/catalog/${key.replace("/", "_")}.webp`;
+      },
+    });
+    assert.deepEqual(uploadedKeys, ["apparel/polo-moi-1", "apparel/polo-moi-2"]);
+    assert.deepEqual(resCached.pool["polo-pique"].sort(), [
+      "/media/shops/catalog/apparel_polo-moi-1.webp",
+      "/media/shops/catalog/apparel_polo-moi-2.webp",
+      "/products/ao-polo-pique-kem.png",
+    ]);
+    assert.equal(resCached.fallbackImageCount, 0);
+
+    const resDevFallback = await buildCatalogImagePool({
+      legacyProducts: apparelProducts,
+      legacyCategories: categories,
+      verticalSpecs: [],
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      catalogSellerToken: "tok-cat",
+      poolFilePath: join(workDir, "pool-dev.json"),
+      uploadImageFn: async (_api, _tok, key, _dir, opts) => {
+        opts?.onFallback?.(key);
+        return `/media/shops/catalog/${key.replace("/", "_")}.png`;
+      },
+    });
+    assert.deepEqual(resDevFallback.fallbackImages, ["apparel/polo-moi-1", "apparel/polo-moi-2"]);
+    assert.equal(resDevFallback.pool["polo-pique"].length, 3);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
   }
 });

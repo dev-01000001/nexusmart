@@ -35,10 +35,11 @@ import {
   sleep,
   stripImgPrefix,
 } from "./lib/common.mjs";
-import { resolveImageFilePath, uploadImage } from "./lib/media.mjs";
+import { findMissingImageKeys, resolveImageFilePath, uploadImage } from "./lib/media.mjs";
 import {
   DEMO_SHOP_EMAIL_DOMAIN,
   SAMPLE_SHOP_LABEL,
+  collectImageTokens,
   ensureOwnedShopAndApprove,
   ensurePublishedSite,
   ensureSampleShopLabel,
@@ -46,6 +47,7 @@ import {
   loadImagesManifest,
   loadVerticalShopSpecs,
   parseMaybeJson,
+  replaceImageTokens,
   seedVerticalShops,
 } from "./lib/verticals.mjs";
 import {
@@ -601,7 +603,7 @@ const stats = {
   categories: { created: 0, existing: 0, updated: 0 },
   childCategories: { created: 0, existing: 0, updated: 0 },
   bannedKeywords: { created: 0, existing: 0 },
-  products: { created: 0, existing: 0 },
+  products: { created: 0, existing: 0, updated: 0 },
   vouchers: { created: 0, existing: 0 },
   flashSales: { created: 0, existing: 0 },
   flashSaleItems: { created: 0, existing: 0 },
@@ -679,14 +681,21 @@ function estimateWeightGrams(product) {
 }
 
 /**
- * Resolve one of the 18 legacy apparel showcase products in web/src/data/products.ts
- * to its leaf subcategory slug using CATEGORIES + SUBCATEGORY_PRODUCT_MATCHERS.
+ * Resolve an apparel showcase product in web/src/data/products.ts to its leaf subcategory slug
+ * using CATEGORIES + SUBCATEGORY_PRODUCT_MATCHERS (also accepts direct leaf slugs).
  */
-export function resolveLegacyProductCategorySlug(product, categories) {
+export function resolveLegacyProductCategorySlug(product, categories, categoryBySlug = null) {
+  const rawSlug = String(product?.categorySlug ?? "").trim();
+  for (const c of categories || []) {
+    const subs = Array.isArray(c?.subCategories) ? c.subCategories : [];
+    if (subs.some((sub) => sub.slug === rawSlug)) {
+      return rawSlug;
+    }
+  }
   if (product?.material === "nylon-ripstop") {
     return "ao-khoac-gio";
   }
-  const cat = (categories || []).find((c) => c.slug === product?.categorySlug);
+  const cat = (categories || []).find((c) => c.slug === rawSlug);
   const subs = Array.isArray(cat?.subCategories) ? cat.subCategories : [];
   for (const sub of subs) {
     const matcher = SUBCATEGORY_PRODUCT_MATCHERS[sub.slug];
@@ -694,9 +703,229 @@ export function resolveLegacyProductCategorySlug(product, categories) {
       return sub.slug;
     }
   }
+  if (subs.length > 0) {
+    return subs[0].slug;
+  }
+  if (categoryBySlug && rawSlug && categoryBySlug.has(rawSlug)) {
+    return rawSlug;
+  }
   throw new Error(
-    `Cannot resolve leaf category for legacy product "${product?.id ?? ""}" (categorySlug=${product?.categorySlug ?? ""})`
+    `Cannot resolve leaf category for legacy product "${product?.id ?? ""}" (categorySlug=${rawSlug})`
   );
+}
+
+/**
+ * Collect every unique `img:<key>` referenced in image, onModelImage, gallery[], or colors[].image
+ * across a list of apparel products.
+ */
+export function collectApparelProductImageKeys(products) {
+  const fields = [];
+  for (const prod of products || []) {
+    fields.push(
+      prod?.image,
+      prod?.onModelImage,
+      ...(Array.isArray(prod?.gallery) ? prod.gallery : []),
+      ...(Array.isArray(prod?.colors) ? prod.colors.map((c) => c?.image) : [])
+    );
+  }
+  return collectImageTokens(fields);
+}
+
+/**
+ * Pre-flight check every `img:<key>` used by an apparel shop's products against manifest and cache.
+ * Reuses `findMissingImageKeys` from lib/media.mjs (dev allows PNG fallback; prod is strict).
+ */
+export function preflightApparelShopImages(
+  shopProducts,
+  imagesManifest,
+  imageDir,
+  { profile } = {}
+) {
+  const imageKeys = collectApparelProductImageKeys(shopProducts);
+  const allowFallback = profile === "dev";
+  const check = findMissingImageKeys(imageKeys, imagesManifest, imageDir, { allowFallback });
+  return { imageKeys, ...check };
+}
+
+/**
+ * Seed apparel showcase products for the 4 fashion shops, resolving `img:<key>` tokens via
+ * lib/media.mjs + lib/verticals.mjs while keeping legacy `/products/...` and `/models/...` intact.
+ */
+export async function seedLegacyApparelProducts({
+  products = [],
+  categories = [],
+  categoryBySlug,
+  sellerByStaticShopId,
+  adminToken,
+  imagesManifest = {},
+  imageDir = SEED_IMAGE_DIR,
+  profile,
+  uploadImageFn = uploadImage,
+  listAllSellerProductsFn = listAllSellerProducts,
+  apiFn = apiRequest,
+}) {
+  const allowFallback = profile === "dev";
+  const productsByShopId = new Map();
+  for (const prod of products || []) {
+    const list = productsByShopId.get(prod.shopId) || [];
+    list.push(prod);
+    productsByShopId.set(prod.shopId, list);
+  }
+
+  const productByStaticId = new Map();
+  const productStats = { created: 0, existing: 0, updated: 0 };
+  const fallbackImageKeys = new Set();
+  const failedShops = [];
+  let imagesUploaded = 0;
+
+  for (const [staticShopId, sellerEntry] of sellerByStaticShopId.entries()) {
+    const shopProds = productsByShopId.get(staticShopId) || [];
+    const shopSlug = sellerEntry?.staticShop?.slug || sellerEntry?.backendShop?.slug || staticShopId;
+
+    // 1. Pre-flight check ALL `img:<key>` tokens BEFORE any write or upload for this shop.
+    const { imageKeys, missing, missingInManifest, missingFiles, fallbackKeys } =
+      preflightApparelShopImages(shopProds, imagesManifest, imageDir, { profile });
+    if (missing.length > 0) {
+      console.error(
+        `  [abort] Skipping apparel shop "${shopSlug}": ${missing.length} image key(s) missing:` +
+          (missingInManifest.length > 0 ? ` manifest=[${missingInManifest.join(", ")}]` : "") +
+          (missingFiles.length > 0 ? ` cache=[${missingFiles.join(", ")}]` : "")
+      );
+      failedShops.push({
+        slug: shopSlug,
+        shopId: staticShopId,
+        missingKeys: missing,
+        missingInManifest,
+        missingFiles,
+      });
+      continue;
+    }
+
+    // 2. Upload any `img:<key>` assets sequentially using this shop's seller token.
+    for (const k of fallbackKeys) fallbackImageKeys.add(k);
+    const urlByKey = new Map();
+    for (const key of imageKeys) {
+      const url = await uploadImageFn(apiFn, sellerEntry.token, key, imageDir, {
+        allowFallback,
+        manifest: imagesManifest,
+        onFallback: (k) => fallbackImageKeys.add(k),
+      });
+      urlByKey.set(key, url);
+      imagesUploaded += 1;
+    }
+
+    // 3. Seed/reuse products for this shop.
+    const shopExisting = await listAllSellerProductsFn(sellerEntry.token, apiFn);
+    const existingBySlug = new Map();
+    const existingByName = new Map();
+    for (const p of shopExisting) {
+      if (p?.slug) existingBySlug.set(String(p.slug).trim().toLowerCase(), p);
+      existingByName.set(normalizeText(p.name), p);
+    }
+
+    for (const prod of shopProds) {
+      const leafSlug = resolveLegacyProductCategorySlug(prod, categories, categoryBySlug);
+      const category = categoryBySlug.get(leafSlug);
+      if (!category) {
+        throw new Error(
+          `Missing leaf category "${leafSlug}" mapping for product ${prod.id}`
+        );
+      }
+
+      const desiredSlug = String(prod.slug || "").trim().toLowerCase();
+      let backendProd =
+        (desiredSlug ? existingBySlug.get(desiredSlug) : null) ||
+        existingByName.get(normalizeText(prod.name)) ||
+        null;
+
+      if (backendProd) {
+        const updates = {};
+        if (typeof backendProd.slug === "string" && backendProd.slug !== prod.slug) {
+          updates.slug = prod.slug;
+        }
+        if (backendProd.category_id && backendProd.category_id !== category.id) {
+          updates.category_id = category.id;
+        }
+        if (Object.keys(updates).length > 0) {
+          const updRes = await apiFn("PUT", `/api/v1/seller/products/${backendProd.id}`, {
+            token: sellerEntry.token,
+            body: updates,
+          });
+          backendProd = updRes.data.product;
+          productStats.updated += 1;
+        }
+        productStats.existing += 1;
+      } else {
+        const colorByCode = new Map((prod.colors || []).map((c) => [c.code, c]));
+        const weightGrams = estimateWeightGrams(prod);
+        const resolvedGallery = replaceImageTokens(prod.gallery || [], urlByKey);
+        const resolvedPrimaryImage = replaceImageTokens(prod.image || "", urlByKey);
+        const skuInputs = (prod.skus || []).map((sku) => {
+          const color = colorByCode.get(sku.colorCode);
+          const colorName = color?.name || sku.colorCode;
+          const rawSkuImg = color?.image || prod.image || "";
+          const resolvedSkuImg = replaceImageTokens(rawSkuImg, urlByKey) || resolvedPrimaryImage;
+          return {
+            sku_code: sku.skuCode,
+            name: `${colorName} / ${sku.size}`,
+            attributes: {
+              color: colorName,
+              color_code: sku.colorCode,
+              size: sku.size,
+            },
+            price_vnd: sku.price,
+            stock: sku.stock,
+            weight_grams: weightGrams,
+            image_url: resolvedSkuImg,
+          };
+        });
+
+        const createRes = await apiFn("POST", "/api/v1/seller/products", {
+          token: sellerEntry.token,
+          body: {
+            category_id: category.id,
+            name: prod.name,
+            slug: prod.slug,
+            description: prod.description,
+            images: resolvedGallery,
+            skus: skuInputs,
+          },
+        });
+        backendProd = createRes.data.product;
+        productStats.created += 1;
+      }
+
+      if (backendProd.status !== "APPROVED" && backendProd.status !== "OUT_OF_STOCK") {
+        const reviewRes = await apiFn("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
+          token: adminToken,
+          body: {
+            decision: "APPROVE",
+            reason: "Seed demo catalog approval",
+          },
+        });
+        backendProd = reviewRes.data.product;
+      }
+
+      productByStaticId.set(prod.id, backendProd);
+      if (sellerEntry.skuByCode instanceof Map) {
+        for (const sku of backendProd?.skus || []) {
+          if (sku?.sku_code) {
+            sellerEntry.skuByCode.set(String(sku.sku_code).trim().toUpperCase(), sku);
+          }
+        }
+      }
+    }
+  }
+
+  const fallbackImages = [...fallbackImageKeys].sort();
+  return {
+    productByStaticId,
+    products: productStats,
+    imagesUploaded,
+    fallbackImages,
+    fallbackImageCount: fallbackImages.length,
+    failedShops,
+  };
 }
 
 function getSkuAvailableStock(sku) {
@@ -2349,7 +2578,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
   return [
     {
       mockShopId: "shop-bach-dang",
-      subdomain: "bach-dang",
+      subdomain: "bachdang-cotton",
       publishNote: "Xuất bản giao diện mẫu Xưởng Dệt Bạch Đằng",
       config: {
         theme: {
@@ -2475,7 +2704,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
     },
     {
       mockShopId: "shop-sai-gon",
-      subdomain: "sai-gon",
+      subdomain: "saigon-basics",
       publishNote: "Xuất bản giao diện mẫu Kho Basic Sài Gòn",
       config: {
         theme: {
@@ -2589,7 +2818,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
     },
     {
       mockShopId: "shop-da-nang",
-      subdomain: "da-nang",
+      subdomain: "danang-naturals",
       publishNote: "Xuất bản giao diện mẫu Sợi Tự Nhiên Đà Nẵng",
       customDomain: {
         hostname: "danang.pending.test",
@@ -2697,7 +2926,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
     },
     {
       mockShopId: "shop-ha-noi",
-      subdomain: "ha-noi",
+      subdomain: "hanoi-knit",
       publishNote: "Xuất bản giao diện mẫu Dệt Kim Hà Nội",
       customDomain: {
         hostname: "hanoi-knit.verified.test",
@@ -2986,6 +3215,7 @@ export function buildShowcaseCollectionSpecs(productByStaticId) {
 export async function seedShowcaseCollections({
   sellerByStaticShopId,
   productByStaticId,
+  skipMissingShops = false,
   apiFn = apiRequest,
 }) {
   const specs = buildShowcaseCollectionSpecs(productByStaticId);
@@ -2994,6 +3224,7 @@ export async function seedShowcaseCollections({
   for (const spec of specs) {
     const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
     if (!sellerEntry) {
+      if (skipMissingShops) continue;
       throw new Error(
         `Missing seeded shop for collection ${spec.slug} (${spec.mockShopId})`
       );
@@ -3012,13 +3243,14 @@ export async function seedShowcaseCollections({
 
 /**
  * Seeds the 4 published storefront subdomain sites, upgrades them to schema_version=2 templates
- * when available, and optionally configures custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
+ * when available, and optionally configures custom domains on hanoi-knit (ACTIVE) and danang-naturals (PENDING).
  */
 export async function seedShowcaseSites({
   sellerByStaticShopId,
   productByStaticId,
   siteRootDomain = SITE_ROOT_DOMAIN,
   includeCustomDomains = true,
+  skipMissingShops = false,
   apiFn = apiRequest,
 }) {
   const showcaseSiteSpecs = buildShowcaseSiteSpecs(productByStaticId);
@@ -3042,6 +3274,7 @@ export async function seedShowcaseSites({
   for (const spec of showcaseSiteSpecs) {
     const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
     if (!sellerEntry) {
+      if (skipMissingShops) continue;
       throw new Error(`Missing seeded shop for site ${spec.subdomain} (${spec.mockShopId})`);
     }
     const { created, site } = await ensurePublishedSite(
@@ -3078,7 +3311,7 @@ export async function seedShowcaseSites({
 }
 
 /**
- * Configures dev-only custom domains on ha-noi (ACTIVE) and da-nang (PENDING) for the hoat-dong layer.
+ * Configures dev-only custom domains on hanoi-knit (ACTIVE) and danang-naturals (PENDING) for the hoat-dong layer.
  */
 export async function seedShowcaseCustomDomains({
   sellerByStaticShopId,
@@ -3134,7 +3367,7 @@ export async function seedChatSampleData({
   const chatSeeds = [
     {
       mockShopId: "shop-bach-dang",
-      subSlug: "bach-dang",
+      subSlug: "bachdang-cotton",
       mockProductId: "prod-at-trang",
       autoReply: {
         enabled: true,
@@ -3172,7 +3405,7 @@ export async function seedChatSampleData({
     },
     {
       mockShopId: "shop-sai-gon",
-      subSlug: "sai-gon",
+      subSlug: "saigon-basics",
       mockProductId: "prod-at-dryfit",
       autoReply: {
         enabled: true,
@@ -3431,26 +3664,79 @@ export async function buildCatalogImagePool({
     urlsByLeaf.get(cleanLeaf).add(cleanUrl);
   };
 
-  // 1. Legacy apparel products -> static /products/... and /models/... URLs per leaf.
+  const keysByLeaf = new Map();
+  const uniqueKeys = [];
+  const seenKeys = new Set();
+  const warnedSkippedKeys = new Set();
+
+  const enqueueImageKey = (leafSlug, raw) => {
+    if (!leafSlug || typeof raw !== "string") return;
+    const key = stripImgPrefix(raw);
+    if (!key || key.startsWith("/") || key.startsWith("http")) return;
+    let filePath;
+    try {
+      ({ filePath } = resolveImageFilePath(key, imageDir));
+    } catch (err) {
+      if (!warnedSkippedKeys.has(key)) {
+        warnedSkippedKeys.add(key);
+        console.warn(
+          `  [warn] buildCatalogImagePool: skipping invalid image key "${key}" (leaf=${leafSlug}): ${err?.message || err}`
+        );
+      }
+      return;
+    }
+    if (!existsSync(filePath)) {
+      const inManifest =
+        imagesManifest != null &&
+        typeof imagesManifest === "object" &&
+        Object.prototype.hasOwnProperty.call(imagesManifest, key);
+      if (allowFallback && inManifest) {
+        fallbackImageKeys.add(key);
+      } else {
+        if (!warnedSkippedKeys.has(key)) {
+          warnedSkippedKeys.add(key);
+          console.warn(
+            `  [warn] buildCatalogImagePool: skipping missing cached image "${key}" (leaf=${leafSlug}): ${filePath}`
+          );
+        }
+        return;
+      }
+    }
+    if (!keysByLeaf.has(leafSlug)) keysByLeaf.set(leafSlug, new Set());
+    keysByLeaf.get(leafSlug).add(key);
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      uniqueKeys.push(key);
+    }
+  };
+
+  // 1. Apparel showcase products -> static /products/... & /models/... URLs or cached `img:` keys per leaf.
   for (const prod of legacyProducts || []) {
-    const leafSlug = resolveLegacyProductCategorySlug(prod, legacyCategories);
+    let leafSlug = "";
+    try {
+      leafSlug = resolveLegacyProductCategorySlug(prod, legacyCategories);
+    } catch {
+      leafSlug = String(prod?.categorySlug || "").trim();
+    }
+    if (!leafSlug) continue;
     const candidates = [
       prod.image,
+      prod.onModelImage,
       ...(Array.isArray(prod.gallery) ? prod.gallery : []),
       ...(Array.isArray(prod.colors) ? prod.colors.map((c) => c?.image) : []),
     ];
     for (const u of candidates) {
-      if (typeof u === "string" && (u.startsWith("/products/") || u.startsWith("/models/"))) {
-        addUrl(leafSlug, u);
+      if (typeof u !== "string") continue;
+      const trimmed = u.trim();
+      if (trimmed.startsWith("/products/") || trimmed.startsWith("/models/")) {
+        addUrl(leafSlug, trimmed);
+      } else if (trimmed.startsWith("img:")) {
+        enqueueImageKey(leafSlug, trimmed);
       }
     }
   }
 
   // 2. Vertical showcase products -> cached image keys per leaf, uploaded sequentially to catalog shop.
-  const keysByLeaf = new Map();
-  const uniqueKeys = [];
-  const seenKeys = new Set();
-  const warnedSkippedKeys = new Set();
   for (const shopSpec of verticalSpecs || []) {
     for (const prod of shopSpec?.products || []) {
       const leafSlug = String(prod?.category_slug || "").trim();
@@ -3460,44 +3746,7 @@ export async function buildCatalogImagePool({
         ...(Array.isArray(prod.skus) ? prod.skus.map((s) => s?.image) : []),
       ];
       for (const raw of rawKeys) {
-        if (typeof raw !== "string") continue;
-        const key = stripImgPrefix(raw);
-        if (!key || key.startsWith("/") || key.startsWith("http")) continue;
-        let filePath;
-        try {
-          ({ filePath } = resolveImageFilePath(key, imageDir));
-        } catch (err) {
-          if (!warnedSkippedKeys.has(key)) {
-            warnedSkippedKeys.add(key);
-            console.warn(
-              `  [warn] buildCatalogImagePool: skipping invalid image key "${key}" (leaf=${leafSlug}): ${err?.message || err}`
-            );
-          }
-          continue;
-        }
-        if (!existsSync(filePath)) {
-          const inManifest =
-            imagesManifest != null &&
-            typeof imagesManifest === "object" &&
-            Object.prototype.hasOwnProperty.call(imagesManifest, key);
-          if (allowFallback && inManifest) {
-            fallbackImageKeys.add(key);
-          } else {
-            if (!warnedSkippedKeys.has(key)) {
-              warnedSkippedKeys.add(key);
-              console.warn(
-                `  [warn] buildCatalogImagePool: skipping missing cached image "${key}" (leaf=${leafSlug}): ${filePath}`
-              );
-            }
-            continue;
-          }
-        }
-        if (!keysByLeaf.has(leafSlug)) keysByLeaf.set(leafSlug, new Set());
-        keysByLeaf.get(leafSlug).add(key);
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          uniqueKeys.push(key);
-        }
+        enqueueImageKey(leafSlug, raw);
       }
     }
   }
@@ -3844,15 +4093,17 @@ async function main() {
   const productByStaticId = new Map();
   const showcaseShopIds = new Set();
   const legacySubdomainByShopId = new Map([
-    ["shop-bach-dang", "bach-dang"],
-    ["shop-sai-gon", "sai-gon"],
-    ["shop-da-nang", "da-nang"],
-    ["shop-ha-noi", "ha-noi"],
+    ["shop-bach-dang", "bachdang-cotton"],
+    ["shop-sai-gon", "saigon-basics"],
+    ["shop-da-nang", "danang-naturals"],
+    ["shop-ha-noi", "hanoi-knit"],
   ]);
   let legacySiteResult = null;
   let verticalResult = null;
+  let apparelFallbackImages = [];
+  const failedApparelShops = [];
 
-  // 3. Layer Trưng bày: 4 legacy showcase shops + 18 products + 4 collections + legacy shop vouchers + 4 sites (no custom domains) + 10 vertical shops.
+  // 3. Layer Trưng bày: 4 apparel showcase shops + products + 4 collections + legacy shop vouchers + 4 sites (no custom domains) + vertical shops.
   if (layers.has("trung-bay")) {
     ({ SHOPS } = await import(pathToFileURL(resolve(WEB_SRC_DIR, "data/shops.ts")).href));
     ({ CATEGORIES, PRODUCTS } = await import(
@@ -3861,11 +4112,35 @@ async function main() {
     const { VOUCHERS: SHOWCASE_VOUCHERS } = await import(
       pathToFileURL(resolve(WEB_SRC_DIR, "data/vouchers.ts")).href
     );
+    imagesManifest = loadImagesManifest(resolve(SEED_DATA_DIR, "images.json"));
 
     existingShops = await listAllAdminShops(adminToken);
 
-    // 3a. 4 legacy apparel showcase sellers & shops.
+    // 3a. 4 apparel showcase sellers & shops (pre-flight `img:` keys per shop before any write).
     for (const staticShop of SHOPS) {
+      const shopProds = PRODUCTS.filter((p) => p.shopId === staticShop.id);
+      const { missing, missingInManifest, missingFiles } = preflightApparelShopImages(
+        shopProds,
+        imagesManifest,
+        SEED_IMAGE_DIR,
+        { profile }
+      );
+      if (missing.length > 0) {
+        console.error(
+          `  [abort] Skipping apparel shop "${staticShop.slug}": ${missing.length} image key(s) missing:` +
+            (missingInManifest.length > 0 ? ` manifest=[${missingInManifest.join(", ")}]` : "") +
+            (missingFiles.length > 0 ? ` cache=[${missingFiles.join(", ")}]` : "")
+        );
+        failedApparelShops.push({
+          slug: staticShop.slug,
+          shopId: staticShop.id,
+          missingKeys: missing,
+          missingInManifest,
+          missingFiles,
+        });
+        continue;
+      }
+
       const baseAccount = SELLER_ACCOUNT_BY_SHOP_ID[staticShop.id];
       if (!baseAccount) {
         throw new Error(`No seller demo account mapping for static shop ${staticShop.id}`);
@@ -3945,103 +4220,33 @@ async function main() {
       showcaseShopIds.add(backendShop.id);
     }
 
-    // 3b. 18 legacy showcase products mapped onto leaf categories.
-    const existingProductByShopName = new Map();
-    for (const sellerEntry of sellerByStaticShopId.values()) {
-      const shopProds = await listAllSellerProducts(sellerEntry.token);
-      for (const p of shopProds) {
-        existingProductByShopName.set(`${sellerEntry.backendShop.id}::${normalizeText(p.name)}`, p);
-      }
+    // 3b. Apparel showcase products mapped onto leaf categories (supports both static /products/... and img:<key>).
+    const apparelProdResult = await seedLegacyApparelProducts({
+      products: PRODUCTS,
+      categories: CATEGORIES,
+      categoryBySlug,
+      sellerByStaticShopId,
+      adminToken,
+      imagesManifest,
+      imageDir: SEED_IMAGE_DIR,
+      profile,
+    });
+    stats.products.created += apparelProdResult.products.created;
+    stats.products.existing += apparelProdResult.products.existing;
+    stats.products.updated += apparelProdResult.products.updated;
+    apparelFallbackImages = apparelProdResult.fallbackImages;
+    for (const f of apparelProdResult.failedShops) failedApparelShops.push(f);
+    for (const [staticId, prod] of apparelProdResult.productByStaticId) {
+      productByStaticId.set(staticId, prod);
     }
 
-    for (const prod of PRODUCTS) {
-      const sellerEntry = sellerByStaticShopId.get(prod.shopId);
-      const leafSlug = resolveLegacyProductCategorySlug(prod, CATEGORIES);
-      const category = categoryBySlug.get(leafSlug);
-      if (!sellerEntry || !category) {
-        throw new Error(
-          `Missing shop or leaf category "${leafSlug}" mapping for product ${prod.id}`
-        );
-      }
-
-      const key = `${sellerEntry.backendShop.id}::${normalizeText(prod.name)}`;
-      let backendProd = existingProductByShopName.get(key) || null;
-
-      if (backendProd) {
-        const updates = {};
-        if (typeof backendProd.slug === "string" && backendProd.slug !== prod.slug) {
-          updates.slug = prod.slug;
-        }
-        if (backendProd.category_id && backendProd.category_id !== category.id) {
-          updates.category_id = category.id;
-        }
-        if (Object.keys(updates).length > 0) {
-          const updRes = await apiRequest("PUT", `/api/v1/seller/products/${backendProd.id}`, {
-            token: sellerEntry.token,
-            body: updates,
-          });
-          backendProd = updRes.data.product;
-        }
-        stats.products.existing += 1;
-      } else {
-        const colorByCode = new Map(prod.colors.map((c) => [c.code, c]));
-        const weightGrams = estimateWeightGrams(prod);
-        const skuInputs = prod.skus.map((sku) => {
-          const color = colorByCode.get(sku.colorCode);
-          const colorName = color?.name || sku.colorCode;
-          return {
-            sku_code: sku.skuCode,
-            name: `${colorName} / ${sku.size}`,
-            attributes: {
-              color: colorName,
-              color_code: sku.colorCode,
-              size: sku.size,
-            },
-            price_vnd: sku.price,
-            stock: sku.stock,
-            weight_grams: weightGrams,
-            image_url: color?.image || prod.image,
-          };
-        });
-
-        const createRes = await apiRequest("POST", "/api/v1/seller/products", {
-          token: sellerEntry.token,
-          body: {
-            category_id: category.id,
-            name: prod.name,
-            slug: prod.slug,
-            description: prod.description,
-            images: prod.gallery,
-            skus: skuInputs,
-          },
-        });
-        backendProd = createRes.data.product;
-        stats.products.created += 1;
-      }
-
-      if (backendProd.status !== "APPROVED") {
-        const reviewRes = await apiRequest("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
-          token: adminToken,
-          body: {
-            decision: "APPROVE",
-            reason: "Seed demo catalog approval",
-          },
-        });
-        backendProd = reviewRes.data.product;
-      }
-
-      productByStaticId.set(prod.id, backendProd);
-      for (const sku of backendProd?.skus || []) {
-        if (sku?.sku_code) {
-          sellerEntry.skuByCode.set(String(sku.sku_code).trim().toUpperCase(), sku);
-        }
-      }
-    }
+    const skipAbortedApparel = failedApparelShops.length > 0;
 
     // 3c. 4 legacy showcase shop collections.
     const collectionResult = await seedShowcaseCollections({
       sellerByStaticShopId,
       productByStaticId,
+      skipMissingShops: skipAbortedApparel,
     });
     stats.collections.created += collectionResult.created;
     stats.collections.existing += collectionResult.existing;
@@ -4061,14 +4266,14 @@ async function main() {
       productByStaticId,
       siteRootDomain: SITE_ROOT_DOMAIN,
       includeCustomDomains: false,
+      skipMissingShops: skipAbortedApparel,
     });
     stats.sites.created += legacySiteResult.created;
     stats.sites.existing += legacySiteResult.existing;
 
-    // 3e. 10 new vertical showcase shops from tools/seed/data/shops/*.json.
+    // 3e. Vertical showcase shops from tools/seed/data/shops/*.json.
     verticalSpecs = loadVerticalShopSpecs(resolve(SEED_DATA_DIR, "shops"));
     if (verticalSpecs.length > 0) {
-      imagesManifest = loadImagesManifest(resolve(SEED_DATA_DIR, "images.json"));
       verticalResult = await seedVerticalShops({
         shopSpecs: verticalSpecs,
         adminToken,
@@ -4093,6 +4298,7 @@ async function main() {
       stats.shops.existing += verticalResult.shops.existing;
       stats.products.created += verticalResult.products.created;
       stats.products.existing += verticalResult.products.existing;
+      stats.products.updated += verticalResult.products.updated;
       stats.collections.created += verticalResult.collections.created;
       stats.collections.existing += verticalResult.collections.existing;
       stats.collections.updated += verticalResult.collections.updated;
@@ -4149,8 +4355,12 @@ async function main() {
   let DEMO_USER = null;
   let initialCoins = 0;
 
+  const combinedFailedShowcaseResult = {
+    failedShops: [...failedApparelShops, ...(verticalResult?.failedShops || [])],
+  };
+
   if (layers.has("hoat-dong")) {
-    guardActivityAgainstFailedVerticalShops(verticalResult, layers);
+    guardActivityAgainstFailedVerticalShops(combinedFailedShowcaseResult, layers);
     const { VOUCHERS, INITIAL_USER_COINS } = await import(
       pathToFileURL(resolve(WEB_SRC_DIR, "data/vouchers.ts")).href
     );
@@ -4162,7 +4372,7 @@ async function main() {
       pathToFileURL(resolve(WEB_SRC_DIR, "data/orders.ts")).href
     ));
 
-    // 5a. Custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
+    // 5a. Custom domains on hanoi-knit (ACTIVE) and danang-naturals (PENDING).
     const customDomainResult = await seedShowcaseCustomDomains({
       sellerByStaticShopId,
       siteRootDomain: SITE_ROOT_DOMAIN,
@@ -4482,7 +4692,7 @@ async function main() {
     ["Chat sample threads", stats.chatThreads],
   ];
   for (const [label, counts] of summaryRows) {
-    const upd = counts.updated ? `  updated=${counts.updated}` : "";
+    const upd = typeof counts.updated === "number" ? `  updated=${counts.updated}` : "";
     const mis = counts.mismatched ? `  mismatched=${counts.mismatched}` : "";
     console.log(
       `  ${label.padEnd(22)} created=${counts.created}  existing=${counts.existing}${upd}${mis}`
@@ -4559,13 +4769,14 @@ async function main() {
   }
 
   const allFallbackImageKeys = [
+    ...apparelFallbackImages,
     ...(verticalResult?.fallbackImages || []),
     ...(activityResult?.fallbackImages || []),
     ...(catalogResult?.fallbackImages || []),
   ];
   reportFallbackImagesUsed(allFallbackImageKeys);
 
-  if (reportFailedVerticalShops(verticalResult)) {
+  if (reportFailedVerticalShops(combinedFailedShowcaseResult)) {
     process.exit(1);
   }
 }

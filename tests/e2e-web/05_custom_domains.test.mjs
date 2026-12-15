@@ -150,7 +150,7 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
       `308 href mismatch: ${queryRedir.location}`
     );
 
-    // Also verify default siteHost("ha-noi") redirects 308 to hanoi-knit.verified.test.
+    // Also verify default siteHost("hanoi-knit") redirects 308 to hanoi-knit.verified.test.
     const subDefault = new Browser("hanoi-sub-default").at(HANOI_SUB_HOST);
     const defaultRedir = await subDefault.page("/");
     assert.equal(defaultRedir.status, 308, `GET ${HANOI_SUB_HOST}/ must 308, got ${defaultRedir.status}`);
@@ -197,7 +197,7 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
     }
   });
 
-  it("d) PENDING custom domain (danang.pending.test) returns 404 on pages & APIs while da-nang subdomain stays 200", async () => {
+  it("d) PENDING custom domain (danang.pending.test) returns 404 on pages & APIs while danang-naturals subdomain stays 200", async () => {
     for (const host of [DANANG_PENDING_BARE, DANANG_PENDING_3300]) {
       const client = new Browser(`pending-${host}`).at(host);
       for (const path of ["/", "/products", "/api/auth/me", "/api/cart"]) {

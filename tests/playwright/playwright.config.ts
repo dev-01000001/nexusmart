@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { defineConfig } from "@playwright/test";
 
 const siteBaseUrl = (
-  process.env.SITE_BASE_URL?.trim() || "http://bach-dang.nexusmart.localhost:3300"
+  process.env.SITE_BASE_URL?.trim() || "http://bachdang-cotton.nexusmart.localhost:3300"
 ).replace(/\/+$/, "");
 
 const siteRootDomain = (

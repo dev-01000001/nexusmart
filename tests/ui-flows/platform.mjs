@@ -132,12 +132,12 @@ export async function buildPlatformFlows({ browser, port }) {
         const cases = [
           {
             from: "/gian-hang/xuong-det-bach-dang",
-            expectHost: "bach-dang.nexusmart.localhost",
+            expectHost: "bachdang-cotton.nexusmart.localhost",
             expectPath: "/",
           },
           {
             from: "/san-pham/combo-3-quan-lot-boxer-modal",
-            expectHost: "bach-dang.nexusmart.localhost",
+            expectHost: "bachdang-cotton.nexusmart.localhost",
             expectPath: "/products/combo-3-quan-lot-boxer-modal",
           },
         ];

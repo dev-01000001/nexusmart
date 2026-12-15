@@ -25,7 +25,7 @@ const SITE_B_HOST = siteHost(SEEDED.saiGon.sub);
 const FAKE_ID = "00000000-0000-4000-8000-000000000000";
 const bare = (host) => host.replace(/:\d+$/, "");
 
-/** Places a COD order on bach-dang, ships via seller BFF (PREPARING), and delivers via webhook. */
+/** Places a COD order on bachdang-cotton, ships via seller BFF (PREPARING), and delivers via webhook. */
 async function createAndDeliverCodOrder({ buyerClient, sellerClient, address, sku, tag }) {
   const cart = await fillCart(buyerClient, sku.skuId, 1);
   const { shippingChoices } = await quoteShipping(buyerClient, address, cart.shop_groups, true);
@@ -115,7 +115,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     await resetRateLimitKeys();
   });
 
-  it("a) Buyer return lifecycle on bach-dang: COD -> ship/deliver -> POST/GET /api/orders/[id]/return, isolation, seller respond & buyer escalate", async () => {
+  it("a) Buyer return lifecycle on bachdang-cotton: COD -> ship/deliver -> POST/GET /api/orders/[id]/return, isolation, seller respond & buyer escalate", async () => {
     const buyerSecrets = [buyer1.authCookies.access.value, buyer1.authCookies.refresh.value];
 
     // 1. Place & deliver Order #1 (seller will ACCEPT_RETURN).
@@ -147,7 +147,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     expectStatus(csrfRetRes, 403, "CSRF POST /api/orders/[id]/return from site B Origin");
     assert.equal(csrfRetRes.data?.error?.code, "BAD_ORIGIN");
 
-    // 2. Buyer submits valid return request on bach-dang -> 200.
+    // 2. Buyer submits valid return request on bachdang-cotton -> 200.
     const createRet1Res = await buyer1A.post(`/api/orders/${encodeURIComponent(order1.id)}/return`, {
       reason: `Sản phẩm giao sai kích cỡ, yêu cầu đổi trả E2E ${uid()}`,
       evidence_urls: ["https://example.com/e2e-return-1.jpg"],
@@ -162,7 +162,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     approvedReturnId = createRet1.return_request_id || createRet1.returnRequestId;
     assert.ok(approvedReturnId, "POST /api/orders/[id]/return must return return_request_id");
 
-    // 3. Buyer reads GET /api/orders/[id]/return on bach-dang -> 200.
+    // 3. Buyer reads GET /api/orders/[id]/return on bachdang-cotton -> 200.
     const getRet1Res = await buyer1A.get(`/api/orders/${encodeURIComponent(order1.id)}/return`);
     const getRet1 = expectStatus(
       getRet1Res,
@@ -173,7 +173,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     assert.equal(getRet1.return_request?.id, approvedReturnId);
     assert.equal(normalizeStatus(getRet1.return_request?.status), "PENDING");
 
-    // 4. Cross-site (sai-gon) and root host isolation for same buyer1 -> 404.
+    // 4. Cross-site (saigon-basics) and root host isolation for same buyer1 -> 404.
     expectStatus(
       await buyer1B.get(`/api/orders/${encodeURIComponent(order1.id)}/return`),
       404,
@@ -193,7 +193,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       `GET ${ROOT_HOST}/api/orders/${order1.id}/return`
     );
 
-    // 5. Cross-buyer isolation: buyer2 on bach-dang gets 403/404.
+    // 5. Cross-buyer isolation: buyer2 on bachdang-cotton gets 403/404.
     const buyer2A = new Browser("ret-buyer2").at(SITE_A_HOST);
     await registerBuyer(buyer2A, "ret-b2");
     try {
@@ -222,7 +222,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     expectStatus(
       await sellerHanoiRoot.get(`/api/seller/returns/${encodeURIComponent(approvedReturnId)}`),
       [403, 404],
-      "unrelated sellerHanoi GET bach-dang return"
+      "unrelated sellerHanoi GET bachdang-cotton return"
     );
     expectStatus(
       await sellerHanoiRoot.post(`/api/seller/returns/${encodeURIComponent(approvedReturnId)}/respond`, {
@@ -230,7 +230,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
         note: "cross-seller respond",
       }),
       [403, 404],
-      "unrelated sellerHanoi respond bach-dang return"
+      "unrelated sellerHanoi respond bachdang-cotton return"
     );
 
     const acceptRes = await sellerRoot.post(
@@ -291,7 +291,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     assertNoInternalErrorLeak(rejectRes.text, "POST /api/seller/returns/[id]/respond (REJECT)");
     assert.equal(normalizeStatus(rejectData.return_request?.status), "REJECTED");
 
-    // Cross-site escalation on sai-gon must be 404.
+    // Cross-site escalation on saigon-basics must be 404.
     expectStatus(
       await buyer1B.post(`/api/returns/${encodeURIComponent(rejectedReturnId)}/escalate`, {
         reason: "Cross-site escalate attempt should fail",
@@ -300,7 +300,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       `POST ${SITE_B_HOST}/api/returns/${rejectedReturnId}/escalate`
     );
 
-    // Buyer escalates on bach-dang -> ESCALATED for Admin resolution.
+    // Buyer escalates on bachdang-cotton -> ESCALATED for Admin resolution.
     const escRes = await buyer1A.post(`/api/returns/${encodeURIComponent(rejectedReturnId)}/escalate`, {
       reason: "Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử",
       evidence_urls: ["https://example.com/e2e-escalate.jpg"],

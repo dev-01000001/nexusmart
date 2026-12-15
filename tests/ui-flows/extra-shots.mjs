@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Companion screenshot helper for cases .agents/tools/ui-shots.mjs does not support directly:
-//   1. --mode site-custom: storefront site with custom verified primary_host (ha-noi -> hanoi-knit.verified.test),
+//   1. --mode site-custom: storefront site with custom verified primary_host (hanoi-knit -> hanoi-knit.verified.test),
 //      which needs Chromium --host-resolver-rules and browser-side login.
 //   2. --mode root-footer: root homepage viewport screenshot after scrolling down to footer (390/768/1440).
 // Output naming and report.txt format match .agents/tools/ui-shots.mjs.
@@ -29,7 +29,7 @@ const widths = opt("widths", "390,768,1440").split(",").map(Number);
 
 if (!port || !out || !mode) {
   console.error(
-    "Usage: node tests/ui-flows/extra-shots.mjs --port <n> --out <dir> --mode root-footer|site-custom [--site ha-noi] [--routes-file f] [--viewport]",
+    "Usage: node tests/ui-flows/extra-shots.mjs --port <n> --out <dir> --mode root-footer|site-custom [--site hanoi-knit] [--routes-file f] [--viewport]",
   );
   process.exit(2);
 }
@@ -94,7 +94,7 @@ if (mode === "root-footer") {
     );
   }
 } else if (mode === "site-custom") {
-  const site = opt("site", "ha-noi");
+  const site = opt("site", "hanoi-knit");
   const routesFile = opt("routes-file");
   const routes = routesFile
     ? fs
@@ -163,7 +163,7 @@ await browser.close();
 const reportName =
   mode === "root-footer"
     ? "report-footer.txt"
-    : `report-${opt("site", "ha-noi")}.txt`;
+    : `report-${opt("site", "hanoi-knit")}.txt`;
 const report =
   [...lines, "", `${problems.length} problem(s)`, ...problems].join("\n") +
   "\n";

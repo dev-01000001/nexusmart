@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  MAX_TOTAL_BYTES,
   PermanentFetchError,
   convertToWebp,
   fetchImageBytesWithRetry,
   fetchJsonWithRetry,
+  formatTotalSizeLimitError,
   resolveDownloadUrl,
   runFetchQueue,
 } from "./fetch-images.mjs";
@@ -168,4 +170,14 @@ test("runFetchQueue never retries permanent errors in outer pass but retries tra
   } finally {
     console.error = origError;
   }
+});
+
+test("MAX_TOTAL_BYTES cap is 400 MB and formatTotalSizeLimitError reports 400 MB when exceeded", () => {
+  assert.equal(MAX_TOTAL_BYTES, 400 * 1024 * 1024);
+  assert.equal(formatTotalSizeLimitError(80 * 1024 * 1024), null);
+  assert.equal(formatTotalSizeLimitError(400 * 1024 * 1024), null);
+  const errMsg = formatTotalSizeLimitError(400 * 1024 * 1024 + 1024 * 1024);
+  assert.ok(errMsg, "exceeding 400 MB must return an error message");
+  assert.match(errMsg, /401\.00 MB/);
+  assert.match(errMsg, /400 MB/);
 });

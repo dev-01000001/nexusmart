@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   DEMO_SHOP_LABEL_PREFIX,
+  loadApparelAllowedImageKeys,
   normalizeForModeration,
+  validateApparelProductImages,
   validateSeedDataDir,
 } from "./check-data.mjs";
 
@@ -585,5 +587,76 @@ describe("check:data — tools/seed/data validation", () => {
     assert.match(joined, /2000/);
     assert.match(joined, /seller\.email_local/);
     assert.match(joined, /activity\.buyers\[0\].*email_local/);
+  });
+
+  it("accepts img:<key> on apparel products when key is in images.json or unmerged apparel.json fragment and rejects unknown keys", () => {
+    const root = mkdtempSync(join(tmpdir(), "nm-apparel-check-"));
+    try {
+      const publicDir = join(root, "public");
+      const seedDataDir = join(root, "seed-data");
+      const fragPath = join(root, "apparel.json");
+      mkdirSync(join(publicDir, "products"), { recursive: true });
+      mkdirSync(seedDataDir, { recursive: true });
+      writeFileSync(join(publicDir, "products", "legacy.png"), Buffer.from("png"));
+      writeFileSync(
+        join(seedDataDir, "images.json"),
+        JSON.stringify({ "apparel/from-main": { source: "pixabay", id: 1 } })
+      );
+      writeFileSync(
+        fragPath,
+        JSON.stringify({ "apparel/from-fragment": { source: "pixabay", id: 2 } })
+      );
+
+      const loaded = loadApparelAllowedImageKeys(seedDataDir, fragPath);
+      assert.deepEqual(loaded.errors, []);
+      assert.equal(loaded.imageKeys.has("apparel/from-main"), true);
+      assert.equal(loaded.imageKeys.has("apparel/from-fragment"), true);
+
+      const validRes = validateApparelProductImages(
+        [
+          {
+            id: "prod-legacy",
+            image: "/products/legacy.png",
+            gallery: ["/products/legacy.png"],
+            colors: [{ code: "c1", image: "/products/legacy.png" }],
+          },
+          {
+            id: "prod-new-img",
+            image: "img:apparel/from-main",
+            onModelImage: "img:apparel/from-fragment",
+            gallery: ["img:apparel/from-main", "img:apparel/from-fragment"],
+            colors: [{ code: "c2", image: "img:apparel/from-fragment" }],
+          },
+        ],
+        { publicDir, imageKeys: loaded.imageKeys }
+      );
+      assert.equal(validRes.ok, true, `unexpected errors: ${validRes.errors.join("; ")}`);
+
+      const badRes = validateApparelProductImages(
+        [
+          {
+            id: "prod-bad-img",
+            image: "img:apparel/unknown-primary",
+            onModelImage: "img:apparel/unknown-model",
+            gallery: ["img:apparel/unknown-gallery", "img:Bad_Format"],
+            colors: [
+              { code: "c1", image: "img:apparel/unknown-color" },
+              { code: "c2", image: "/products/missing-file.png" },
+            ],
+          },
+        ],
+        { publicDir, imageKeys: loaded.imageKeys }
+      );
+      assert.equal(badRes.ok, false);
+      const msg = badRes.errors.join("\n");
+      assert.match(msg, /apparel\/unknown-primary/);
+      assert.match(msg, /apparel\/unknown-model/);
+      assert.match(msg, /apparel\/unknown-gallery/);
+      assert.match(msg, /Bad_Format/);
+      assert.match(msg, /apparel\/unknown-color/);
+      assert.match(msg, /missing-file\.png/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

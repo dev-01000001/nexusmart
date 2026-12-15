@@ -27,7 +27,12 @@ export const CREDS = {
   },
 };
 
-export const SEED_SITES = ["bach-dang", "sai-gon", "da-nang", "ha-noi"];
+export const SEED_SITES = [
+  "bachdang-cotton",
+  "saigon-basics",
+  "danang-naturals",
+  "hanoi-knit",
+];
 
 export function rootOrigin(port) {
   return `http://nexusmart.localhost:${port}`;
@@ -67,7 +72,7 @@ export async function launchBrowser() {
   const { chromium } = await loadPlaywright();
   return chromium.launch({
     channel: "chrome",
-    // ha-noi redirects 308 to its verified custom primary_host (hanoi-knit.verified.test).
+    // hanoi-knit redirects 308 to its verified custom primary_host (hanoi-knit.verified.test).
     args: ["--host-resolver-rules=MAP hanoi-knit.verified.test [::1]"],
   });
 }

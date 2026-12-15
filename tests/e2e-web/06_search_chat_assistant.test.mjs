@@ -78,7 +78,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     await resetRateLimitKeys();
   });
 
-  it("a) Site host search (bach-dang) scopes strictly to shopId, matches accented & unaccented queries, SSR /search 200, root host 404", async () => {
+  it("a) Site host search (bachdang-cotton) scopes strictly to shopId, matches accented & unaccented queries, SSR /search 200, root host 404", async () => {
     const anonA = new Browser("search-anon-a").at(SITE_A_HOST);
     const anonRoot = new Browser("search-anon-root").at(ROOT_HOST);
 
@@ -118,11 +118,11 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
         siteA.shopId,
         `site ${SITE_A_HOST} search leaked foreign shop item ${item.id} (shopId=${item.shopId})`
       );
-      assert.equal(productIdsB.has(item.id), false, `site ${SITE_A_HOST} search leaked sai-gon product ${item.id}`);
-      assert.notEqual(item.slug, SEEDED.saiGon.productSlug, "site search leaked sai-gon product slug");
+      assert.equal(productIdsB.has(item.id), false, `site ${SITE_A_HOST} search leaked saigon-basics product ${item.id}`);
+      assert.notEqual(item.slug, SEEDED.saiGon.productSlug, "site search leaked saigon-basics product slug");
     }
 
-    // 3. Unaccented query must also return 200 with overlapping bach-dang products and zero sai-gon leaks.
+    // 3. Unaccented query must also return 200 with overlapping bachdang-cotton products and zero saigon-basics leaks.
     const unaccentedRes = await anonA.get(
       `/api/search?q=${encodeURIComponent(unaccentedQuery)}&shop_id=${encodeURIComponent(siteB.shopId)}&page=1&page_size=20`
     );
@@ -134,15 +134,15 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     const unaccentedIds = new Set(unaccentedData.items.map((it) => it.id));
     for (const item of unaccentedData.items) {
       assert.equal(item.shopId, siteA.shopId, `unaccented search leaked foreign shop item ${item.id}`);
-      assert.equal(productIdsB.has(item.id), false, `unaccented search leaked sai-gon product ${item.id}`);
+      assert.equal(productIdsB.has(item.id), false, `unaccented search leaked saigon-basics product ${item.id}`);
     }
     const overlap = [...accentedIds].filter((id) => unaccentedIds.has(id));
     assert.ok(
       overlap.length > 0,
-      `accented ("${accentedQuery}") and unaccented ("${unaccentedQuery}") queries must match overlapping bach-dang products`
+      `accented ("${accentedQuery}") and unaccented ("${unaccentedQuery}") queries must match overlapping bachdang-cotton products`
     );
 
-    // 4. GET /api/search/suggest scoped strictly to bach-dang (tampered shop_id ignored).
+    // 4. GET /api/search/suggest scoped strictly to bachdang-cotton (tampered shop_id ignored).
     const suggestRes = await anonA.get(
       `/api/search/suggest?q=${encodeURIComponent(suggestPrefix)}&shop_id=${encodeURIComponent(siteB.shopId)}`
     );
@@ -152,25 +152,25 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     assert.ok(Array.isArray(suggestData.suggestions), "suggest must return suggestions array");
     for (const s of suggestData.suggestions) {
       if (s.productId) {
-        assert.equal(productIdsB.has(s.productId), false, `suggest leaked sai-gon productId ${s.productId}`);
+        assert.equal(productIdsB.has(s.productId), false, `suggest leaked saigon-basics productId ${s.productId}`);
       }
       if (s.slug) {
-        assert.notEqual(s.slug, SEEDED.saiGon.productSlug, "suggest leaked sai-gon slug");
+        assert.notEqual(s.slug, SEEDED.saiGon.productSlug, "suggest leaked saigon-basics slug");
       }
     }
 
-    // 5. SSR GET /search?q=... renders 200 on bach-dang host.
+    // 5. SSR GET /search?q=... renders 200 on bachdang-cotton host.
     const ssrRes = await anonA.page(`/search?q=${encodeURIComponent(accentedQuery)}`);
     expectStatus(ssrRes, 200, `GET ${SITE_A_HOST}/search?q=...`);
     assert.ok(ssrRes.text.includes(SEEDED.bachDang.shopName), `/search must render ${SEEDED.bachDang.shopName}`);
     assertNoInternalErrorLeak(ssrRes.text, `GET ${SITE_A_HOST}/search`);
   });
 
-  it("b) Site host chat (bach-dang) & seller chat BFF on root: 401/404 guards, conversation/messages/ws-ticket, CSRF, cross-buyer & cross-seller isolation, auto-reply", async () => {
+  it("b) Site host chat (bachdang-cotton) & seller chat BFF on root: 401/404 guards, conversation/messages/ws-ticket, CSRF, cross-buyer & cross-seller isolation, auto-reply", async () => {
     const anonA = new Browser("chat-anon-a").at(SITE_A_HOST);
     const anonRoot = new Browser("chat-anon-root").at(ROOT_HOST);
 
-    // 1. Anon on bach-dang -> 401 on chat endpoints.
+    // 1. Anon on bachdang-cotton -> 401 on chat endpoints.
     const anonSiteChecks = [
       ["GET /api/chat/conversations", () => anonA.get("/api/chat/conversations")],
       ["POST /api/chat/conversations", () => anonA.post("/api/chat/conversations", {})],
@@ -204,7 +204,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       assert.equal(res.status, 404, `GET ${SITE_A_HOST}${path} must return 404, got ${res.status}`);
     }
 
-    // 3. Register buyer1 & buyer2 on bach-dang, plus login sellerA (bach-dang), sellerHanoi, buyer1 on sai-gon & root.
+    // 3. Register buyer1 & buyer2 on bachdang-cotton, plus login sellerA (bachdang-cotton), sellerHanoi, buyer1 on saigon-basics & root.
     const buyer1Browser = new Browser("chat-buyer1");
     const buyer1A = buyer1Browser.at(SITE_A_HOST);
     const buyer1B = buyer1Browser.at(SITE_B_HOST);
@@ -231,7 +231,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       expectStatus(await buyer1Root.get("/api/seller/chat/conversations"), 403, "buyer GET /api/seller/chat/conversations");
       expectStatus(await buyer1Root.get("/api/seller/chat/auto-reply"), 403, "buyer GET /api/seller/chat/auto-reply");
 
-      // 4. Buyer1 creates conversation on bach-dang (passing foreign shop_id must be ignored -> locked to siteA.shopId).
+      // 4. Buyer1 creates conversation on bachdang-cotton (passing foreign shop_id must be ignored -> locked to siteA.shopId).
       const createRes = await buyer1A.post("/api/chat/conversations", { shop_id: siteB.shopId });
       const createData = expectStatus(createRes, [200, 201], `POST ${SITE_A_HOST}/api/chat/conversations`);
       assertNoTokenLeak(createRes.text, "POST /api/chat/conversations", buyer1Secrets);
@@ -241,7 +241,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       assert.equal(
         createData.conversation.shop_id,
         siteA.shopId,
-        "conversation must be locked strictly to bach-dang shopId"
+        "conversation must be locked strictly to bachdang-cotton shopId"
       );
 
       // 5. Buyer1 sends message via BFF (and invalid image URL is rejected 400).
@@ -263,7 +263,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       });
       expectStatus(badImgMsg, 400, "chat message with javascript: image URL must return 400");
 
-      // 6. Buyer1 lists conversations and fetches messages on bach-dang.
+      // 6. Buyer1 lists conversations and fetches messages on bachdang-cotton.
       const listConvRes = await buyer1A.get("/api/chat/conversations");
       const listConvData = expectStatus(listConvRes, 200, `GET ${SITE_A_HOST}/api/chat/conversations`);
       assertNoTokenLeak(listConvRes.text, "GET /api/chat/conversations", buyer1Secrets);
@@ -289,7 +289,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
         "GET chat messages must include buyer1's sent message"
       );
 
-      // 7. Buyer1 obtains WS ticket on bach-dang.
+      // 7. Buyer1 obtains WS ticket on bachdang-cotton.
       const ticketRes = await buyer1A.post("/api/chat/ws-ticket", {});
       const ticketData = expectStatus(ticketRes, 200, `POST ${SITE_A_HOST}/api/chat/ws-ticket`);
       assertNoTokenLeak(ticketRes.text, "POST /api/chat/ws-ticket", buyer1Secrets);
@@ -321,7 +321,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
         }
       }
 
-      // 9. Cross-buyer isolation: buyer2 on bach-dang cannot read or send into buyer1's conversation.
+      // 9. Cross-buyer isolation: buyer2 on bachdang-cotton cannot read or send into buyer1's conversation.
       const b2Read = await buyer2A.get(`/api/chat/conversations/${encodeURIComponent(convId)}/messages`);
       expectStatus(b2Read, [403, 404], "buyer2 GET buyer1 conversation messages");
       assert.equal(b2Read.text.includes(buyerMsgBody), false, "cross-buyer error leaked buyer1 message");
@@ -334,13 +334,13 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       expectStatus(b2Send, [403, 404], "buyer2 POST buyer1 conversation messages");
       assertNoInternalErrorLeak(b2Send.text, "buyer2 POST buyer1 chat");
 
-      // 10. Cross-site isolation for same buyer1 logged into sai-gon: bach-dang conversation is 404 on sai-gon.
+      // 10. Cross-site isolation for same buyer1 logged into saigon-basics: bachdang-cotton conversation is 404 on saigon-basics.
       await loginOn(buyer1B, buyer1.creds.email, buyer1.creds.password, "chat-b1-site-b");
       const crossSiteRead = await buyer1B.get(`/api/chat/conversations/${encodeURIComponent(convId)}/messages`);
       expectStatus(crossSiteRead, 404, `same buyer GET ${SITE_B_HOST}/api/chat/conversations/${convId}/messages`);
       assert.equal(crossSiteRead.text.includes(buyerMsgBody), false, "cross-site 404 leaked message");
 
-      // 11. Seller of bach-dang on ROOT_HOST lists conversation, reads/replies, obtains WS ticket, and gets/updates auto-reply.
+      // 11. Seller of bachdang-cotton on ROOT_HOST lists conversation, reads/replies, obtains WS ticket, and gets/updates auto-reply.
       const seller = await loginOn(sellerRoot, demoCredentials.seller.email, demoCredentials.seller.password, "chat-seller-a");
       sellerLoggedIn = true;
       const sellerSecrets = [seller.authCookies.access.value, seller.authCookies.refresh.value];
@@ -374,7 +374,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       assertNoTokenLeak(sellerSendRes.text, "POST seller chat reply", sellerSecrets);
       assert.equal(sellerSendData.message?.body, sellerReplyBody);
 
-      // Buyer1 sees seller's reply on bach-dang.
+      // Buyer1 sees seller's reply on bachdang-cotton.
       const afterReplyRes = await buyer1A.get(`/api/chat/conversations/${encodeURIComponent(convId)}/messages`);
       const afterReply = expectStatus(afterReplyRes, 200, "buyer1 GET messages after seller reply");
       assert.ok(
@@ -419,7 +419,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       expectStatus(sellerCsrf, 403, "CSRF PUT /api/seller/chat/auto-reply with site A Origin");
       assert.equal(sellerCsrf.data?.error?.code, "BAD_ORIGIN");
 
-      // Cross-seller isolation: sellerHanoi cannot read or reply to bach-dang's conversation.
+      // Cross-seller isolation: sellerHanoi cannot read or reply to bachdang-cotton's conversation.
       await loginOn(
         sellerHanoiRoot,
         demoCredentials.sellerHanoi.email,
@@ -429,7 +429,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       expectStatus(
         await sellerHanoiRoot.get(`/api/seller/chat/conversations/${encodeURIComponent(convId)}/messages`),
         [403, 404],
-        "unrelated sellerHanoi GET bach-dang conversation messages"
+        "unrelated sellerHanoi GET bachdang-cotton conversation messages"
       );
       expectStatus(
         await sellerHanoiRoot.post(`/api/seller/chat/conversations/${encodeURIComponent(convId)}/messages`, {
@@ -437,7 +437,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
           body: "cross-seller hijack",
         }),
         [403, 404],
-        "unrelated sellerHanoi POST bach-dang conversation messages"
+        "unrelated sellerHanoi POST bachdang-cotton conversation messages"
       );
     } finally {
       if (sellerLoggedIn && origAutoReply) {
@@ -459,7 +459,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     }
   });
 
-  it("c) Site host assistant (bach-dang): SSE streaming, review-summary, authenticated handoff, root host 404 & CSRF 403", async () => {
+  it("c) Site host assistant (bachdang-cotton): SSE streaming, review-summary, authenticated handoff, root host 404 & CSRF 403", async () => {
     const anonA = new Browser("assistant-anon-a").at(SITE_A_HOST);
     const anonRoot = new Browser("assistant-anon-root").at(ROOT_HOST);
     const buyerBrowser = new Browser("assistant-buyer");
@@ -571,7 +571,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
         );
       }
 
-      // 2. Anon SSE chat on bach-dang: 200 text/event-stream, contains event: token and event: done.
+      // 2. Anon SSE chat on bachdang-cotton: 200 text/event-stream, contains event: token and event: done.
       const anonSseRes = await anonA.post(
         "/api/assistant/chat",
         {
@@ -626,7 +626,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       assertNoTokenLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
       assertNoInternalErrorLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
 
-      // 3. GET /api/products/[id]/review-summary on bach-dang -> 200.
+      // 3. GET /api/products/[id]/review-summary on bachdang-cotton -> 200.
       const revRes = await anonA.get(`/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`);
       const revData = expectStatus(
         revRes,
