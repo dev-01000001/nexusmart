@@ -1954,7 +1954,7 @@
             "title": "Thiết bị pha chế, làm bánh và nấu nướng nổi bật",
             "subtitle": "Tuyển chọn 8 sản phẩm tiêu biểu trải đều từ máy pha Espresso, máy trộn bột, bếp từ đơn đến chảo gang đúc.",
             "limit": 8,
-            "product_keys": [
+            "product_ids": [
               "am-sieu-toc-thuy-tinh-den-led-18l",
               "may-pha-ca-phe-espresso-ap-suat-15-bar",
               "may-xay-sinh-to-cong-suat-lon-xay-da",
@@ -2062,7 +2062,7 @@
       },
       "seo": {
         "meta_title": "Bếp Nhỏ Tiện Ích — Gia dụng điện nhỏ & đồ bếp chuẩn 220 V tại Đà Nẵng",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đầy đủ 40 sản phẩm gia dụng bếp: ấm siêu tốc, máy xay ép, máy pha Espresso, bếp từ đơn, máy trộn bột và nồi chảo đáy từ.",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 sản phẩm gia dụng bếp: ấm siêu tốc, máy xay ép, máy pha Espresso, bếp từ đơn, máy trộn bột và nồi chảo đáy từ.",
         "og_image_url": "img:bep-nho/banner"
       }
     }

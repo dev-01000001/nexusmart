@@ -1798,15 +1798,15 @@
           "props": {
             "title": "Tuyển chọn trang điểm & dưỡng da",
             "subtitle": "Bảng màu son tôn da, lớp nền mỏng nhẹ kiềm dầu, kem chống nắng SPF50+ và tinh chất cấp ẩm dịu nhẹ.",
-            "product_keys": [
+            "limit": 6,
+            "product_ids": [
               "son-thoi-li-nhung-sen-hong",
               "phan-nuoc-cushion-kiem-dau-spf50",
               "bang-phan-mat-9-o-tong-dat-hong",
               "tinh-chat-vitamin-c-10-sang-deu-mau-da",
               "kem-duong-am-canh-sen-hong-mem-da",
               "kem-chong-nang-vat-ly-spf50-nang-tong"
-            ],
-            "limit": 6
+            ]
           }
         },
         {

@@ -2058,15 +2058,15 @@
           "props": {
             "title": "Tuyển chọn chăn ga và lụa phòng ngủ tiêu biểu",
             "subtitle": "Tơ tằm tự nhiên mật độ 19–22 momme, Linen giặt mềm, Cotton Satin T400 và phụ kiện lụa dệt thủ công.",
-            "product_keys": [
+            "limit": 6,
+            "product_ids": [
               "bo-chan-ga-goi-lua-to-tam-van-phuc-champagne",
               "bo-chan-ga-goi-linen-tu-nhien-toi-gian-4-mon",
               "men-det-len-van-thung-tua-rua-kem-sua",
               "vo-goi-lua-to-tam-van-phuc-22-momme-cao-cap",
               "tam-bao-ve-nem-chan-bong-cotton-thoang-khi",
               "khan-choang-lua-to-tam-van-phuc-nhuom-thu-cong"
-            ],
-            "limit": 6
+            ]
           }
         },
         {

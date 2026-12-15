@@ -1787,10 +1787,10 @@
     }
   ],
   "site": {
-    "template_key": "craft-atelier",
+    "template_key": "dense-grid",
     "config": {
       "schema_version": 2,
-      "template_id": "craft-atelier",
+      "template_id": "dense-grid",
       "theme": {
         "bg_color": "#F7F3EC",
         "surface_color": "#FFFFFF",
@@ -1806,11 +1806,11 @@
         "density": "balanced"
       },
       "layout": {
-        "archetype": "craft-atelier",
-        "header_style": "atelier-framed",
-        "footer_style": "atelier-footer",
-        "container_width": "standard",
-        "card_style": "atelier",
+        "archetype": "dense-grid",
+        "header_style": "utility-compact",
+        "footer_style": "compact-bar",
+        "container_width": "full",
+        "card_style": "dense",
         "show_announcement": true,
         "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Cân chỉnh dây và kiểm âm từng nhạc cụ trước khi đóng thùng tại TP.HCM",
         "slots": {
@@ -1824,7 +1824,7 @@
           "id": "bt-hero",
           "type": "hero",
           "visible": true,
-          "variant": "atelier",
+          "variant": "compact-bar",
           "settings": {
             "surface": "bg",
             "padding": "generous"
@@ -1921,11 +1921,11 @@
           "id": "bt-featured",
           "type": "featured_products",
           "visible": true,
-          "variant": "grid-3",
+          "variant": "dense-5",
           "settings": {
             "surface": "bg",
             "padding": "normal",
-            "columns": 3
+            "columns": 5
           },
           "props": {
             "title": "Nhạc cụ nổi bật từ xưởng",
@@ -1996,10 +1996,11 @@
           "id": "bt-policies",
           "type": "policies",
           "visible": true,
-          "variant": "timeline",
+          "variant": "compact-list",
           "settings": {
             "surface": "surface",
-            "padding": "normal"
+            "padding": "normal",
+            "columns": 4
           },
           "props": {
             "title": "Quy trình giao nhận & bảo hành nhạc cụ",
@@ -2026,8 +2027,8 @@
       ],
       "pages": {
         "catalog": {
-          "layout": "sidebar-left",
-          "columns": 3,
+          "layout": "top-bar",
+          "columns": 5,
           "show_filters": true,
           "show_search": true,
           "show_sku_matrix": false,
@@ -2036,23 +2037,23 @@
           "sections": []
         },
         "pdp": {
-          "layout": "atelier-story",
-          "gallery_style": "thumbnails",
+          "layout": "dense-spec",
+          "gallery_style": "compact",
           "show_vouchers": true,
-          "show_sku_table": false,
+          "show_sku_table": true,
           "show_story_band": true,
           "show_related": true,
           "sections": []
         },
         "cart": {
-          "layout": "atelier-bag",
+          "layout": "compact-table",
           "show_vouchers": true,
           "show_addons": true,
           "trust_note": "Kiểm âm và đóng thùng chống sốc từng nhạc cụ trước khi xuất kho tại TP.HCM.",
           "sections": []
         },
         "info": {
-          "layout": "craft-timeline",
+          "layout": "compact-faq",
           "show_factory_profile": true,
           "show_toc": false,
           "show_showcase": true,

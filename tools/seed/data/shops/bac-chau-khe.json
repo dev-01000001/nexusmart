@@ -2102,15 +2102,15 @@
           "props": {
             "title": "Tuyển tập bạc 925 tiêu biểu",
             "subtitle": "Phôi bạc 925 tiêu chuẩn kết hợp kỹ thuật đậu sợi, chạm nổi và bọc đá thiên nhiên thủ công.",
-            "product_keys": [
+            "limit": 6,
+            "product_ids": [
               "nhan-bac-dinh-da-cz-solitaire-bon-chau",
               "day-chuyen-bac-mat-tron-cham-co-dien-chau-khe",
               "lac-tay-bac-da-tu-nhien-xanh-ngoc-va-hoa-tuyet",
               "khuyen-tai-bac-ngoc-trai-nuoc-ngot-co-dien",
               "hat-charm-bac-vuong-mien-cham-trai-tim",
               "tram-cai-ao-bac-cham-hoa-van-nghe-nhan-chau-khe"
-            ],
-            "limit": 6
+            ]
           }
         },
         {

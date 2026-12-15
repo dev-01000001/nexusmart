@@ -1266,7 +1266,7 @@
       "product": {
         "key": "binh-gom-men-ran-phien-ban-mua-dong",
         "name": "Bình gốm men rạn cổ phiên bản thử nghiệm mùa đông",
-        "category_slug": "gom-su-my-nghe",
+        "category_slug": "binh-hoa-lo-gom",
         "description": "Mẫu bình gốm men rạn dáng trụ cao đang trong quá trình chờ duyệt niêm yết của xưởng Gốm Men Lam Bát Tràng. Phối men rạn xanh tro cổ điển, cao 26 cm, phù hợp cắm cành khô hoặc trưng bày phòng khách. Đóng gói hộp carton lót mút định hình chống va đập khi giao toàn quốc.",
         "images": ["gom-men-lam/lo-men-ran-ngoc", "gom-men-lam/lo-men-tro-moc"],
         "skus": [
@@ -1288,7 +1288,7 @@
       "product": {
         "key": "bo-chia-cong-usb-c-5-trong-1-nhom",
         "name": "Bộ chuyển đổi đa cổng USB-C vỏ hợp kim nhôm tản nhiệt",
-        "category_slug": "phu-kien-dien-thoai-may-tinh",
+        "category_slug": "bo-chuyen-doi-luu-tru",
         "description": "Thiết bị mở rộng cổng kết nối từ một cổng USB-C ra cổng xuất hình ảnh, 3 cổng USB-A tốc độ cao và cổng sạc truyền qua PD 65W cho máy tính xách tay văn phòng. Thân nhôm nguyên khối tản nhiệt nhanh và dây ngắn bọc dù hạn chế gãy cổ cáp. Đang chờ kiểm duyệt trước khi mở bán.",
         "images": ["linh-kien/ban-may-tinh-nhom", "linh-kien/cap-sac-den"],
         "skus": [
@@ -1311,7 +1311,7 @@
       "product": {
         "key": "dau-duong-thao-moc-tong-hop-nhap-thu",
         "name": "Dầu dưỡng cơ thể thảo mộc ép lạnh bản thử nghiệm",
-        "category_slug": "cham-soc-co-the-toc",
+        "category_slug": "duong-the-muoi-tam",
         "description": "Sản phẩm dầu dưỡng da cơ thể chiết xuất thảo mộc bản thử nghiệm chưa hoàn thiện phần công bố thành phần đầy đủ và hướng dẫn bảo quản chi tiết theo quy chuẩn hiển thị trên nền tảng.",
         "images": ["thao-moc/tinh-dau-hong", "thao-moc/oai-huong-lo"],
         "skus": [
@@ -1334,7 +1334,7 @@
       "product": {
         "key": "may-danh-bot-cam-tay-ban-nhap",
         "name": "Máy đánh bột cầm tay đa tốc độ bản nháp",
-        "category_slug": "gia-dung-dien-nho",
+        "category_slug": "may-tron-bot-danh-trung",
         "description": "Mẫu máy đánh trứng và trộn bột nhỏ gọn dành cho bếp gia đình, đang thiếu thông số công suất, điện áp 220V và chính sách bảo hành trong hồ sơ đăng bán.",
         "images": ["bep-nho/may-danh-trung-1", "bep-nho/may-danh-trung-2"],
         "skus": [
@@ -1356,7 +1356,7 @@
       "product": {
         "key": "ca-phe-hat-thu-hoach-vu-cu-tam-ngung",
         "name": "Cà phê hạt Arabica vụ thu hoạch mùa trước (tạm ẩn)",
-        "category_slug": "tra-ca-phe",
+        "category_slug": "ca-phe-hat",
         "description": "Lô cà phê hạt Arabica thu hoạch từ vụ mùa trước được cửa hàng chủ động tạm ẩn khỏi gian trưng bày để chuyển sang mẻ thu hoạch mới trong mùa hiện tại. Đóng túi van một chiều 250 g, rang vừa phù hợp pha giấy lọc.",
         "images": ["tra-ca-phe/arabica-bao", "tra-ca-phe/arabica-hat"],
         "skus": [
@@ -1378,7 +1378,7 @@
       "product": {
         "key": "bo-thiep-tet-thu-cong-het-mua",
         "name": "Bộ thiệp chúc mừng giấy thủ công phiên bản theo mùa (tạm ẩn)",
-        "category_slug": "qua-tang-thu-cong",
+        "category_slug": "thiep-giay-thu-cong",
         "description": "Bộ thiệp giấy dó in họa tiết theo mùa được xưởng Giấy Dó & Sổ Tay Huế tạm ẩn ngoài mùa lễ hội, dự kiến mở bán trở lại khi chuẩn bị bộ sưu tập cuối năm. Gồm 5 thiệp và 5 phong bì giấy thủ công.",
         "images": ["giay-do/thiep-hoa-kho-1", "giay-do/phong-bi-do"],
         "skus": [

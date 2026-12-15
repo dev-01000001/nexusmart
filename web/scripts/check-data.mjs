@@ -16,10 +16,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const PUBLIC_DIR = resolve(__dirname, "../public");
 const SEED_DATA_DIR = resolve(__dirname, "../../tools/seed/data");
-const APPAREL_IMAGES_FRAGMENT_PATH = resolve(
-  __dirname,
-  "../../.agents/briefs/seed-data-v2/images/apparel.json"
-);
 const ADMIN_2025_PATH = resolve(
   __dirname,
   "../../services/shipping/internal/address/data/vn_admin_2025.json.gz"
@@ -366,10 +362,7 @@ function validateProductRecord(prod, ctx) {
   }
 }
 
-export function loadApparelAllowedImageKeys(
-  seedDataDir = SEED_DATA_DIR,
-  apparelFragmentPath = APPAREL_IMAGES_FRAGMENT_PATH
-) {
+export function loadApparelAllowedImageKeys(seedDataDir = SEED_DATA_DIR) {
   const imageKeys = new Set();
   const errors = [];
 
@@ -381,19 +374,6 @@ export function loadApparelAllowedImageKeys(
         errors.push(`images.json phải là JSON object: ${mainManifestPath}`);
       } else {
         for (const key of Object.keys(raw)) {
-          imageKeys.add(key);
-        }
-      }
-    }
-  }
-
-  if (apparelFragmentPath && existsSync(apparelFragmentPath)) {
-    const rawFrag = readJsonFile(apparelFragmentPath, errors);
-    if (rawFrag !== null) {
-      if (!isPlainObject(rawFrag)) {
-        errors.push(`Mảnh ảnh thời trang phải là JSON object: ${apparelFragmentPath}`);
-      } else {
-        for (const key of Object.keys(rawFrag)) {
           imageKeys.add(key);
         }
       }
@@ -424,7 +404,7 @@ export function validateApparelProductImages(
       }
       if (!imageKeys.has(key)) {
         errors.push(
-          `apparel product "${prodId}" (${fieldLabel}): khóa ảnh lạ "${key}" không có trong tools/seed/data/images.json hoặc .agents/briefs/seed-data-v2/images/apparel.json`
+          `apparel product "${prodId}" (${fieldLabel}): khóa ảnh lạ "${key}" không có trong tools/seed/data/images.json`
         );
       }
       return;
@@ -1499,7 +1479,7 @@ async function runCliChecks() {
     let productsWithSalesRank = 0;
 
     const { imageKeys: allowedApparelImageKeys, errors: manifestErrors } =
-      loadApparelAllowedImageKeys(SEED_DATA_DIR, APPAREL_IMAGES_FRAGMENT_PATH);
+      loadApparelAllowedImageKeys(SEED_DATA_DIR);
     assert.equal(
       manifestErrors.length,
       0,

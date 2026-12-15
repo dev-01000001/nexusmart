@@ -1941,7 +1941,7 @@
             "title": "Thiết bị âm thanh & phụ kiện nổi bật",
             "subtitle": "Thông số công suất, chuẩn cổng kết nối và khối lượng công bố rõ ràng trên từng biến thể.",
             "limit": 8,
-            "product_keys": [
+            "product_ids": [
               "tai-nghe-chup-tai-bluetooth-chong-on",
               "ban-phim-co-khong-day-den-nen-rgb-num-xoay",
               "o-cung-di-dong-ssd-gan-ngoai-usb-c",
@@ -2038,7 +2038,7 @@
       },
       "seo": {
         "meta_title": "Linh Kiện Số Phố Huế — Phụ kiện USB-C, lưu trữ & thiết bị âm thanh",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Phụ kiện sạc nhanh GaN USB-C, bàn phím cơ, ổ cứng SSD, tai nghe chống ồn, loa Bluetooth 5.3 và micro thu âm tại Hà Nội.",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Phụ kiện sạc nhanh GaN USB-C, bàn phím cơ, ổ cứng SSD, tai nghe chống ồn, loa Bluetooth 5.3 và micro thu âm Hà Nội.",
         "og_image_url": "img:linh-kien/banner"
       }
     }

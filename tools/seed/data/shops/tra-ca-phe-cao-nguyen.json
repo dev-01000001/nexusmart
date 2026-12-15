@@ -1800,15 +1800,15 @@
           "props": {
             "title": "Cà phê rang mộc, trà lá và dụng cụ tiêu biểu",
             "subtitle": "Từ Robusta Buôn Ma Thuột, Arabica Cầu Đất, Cold Brew đến Shan Tuyết, bột cacao và ấm rót cổ ngỗng.",
-            "product_keys": [
+            "limit": 6,
+            "product_ids": [
               "ca-phe-hat-robusta-buon-ma-thuot",
               "ca-phe-hat-arabica-cau-dat-rang-sang",
               "ca-phe-bot-cold-brew-tui-ngam-lanh",
               "tra-shan-tuyet-co-thu-bup-non",
               "bot-cacao-nguyen-chat-dak-lak",
               "am-rot-co-ngong-pha-pour-over"
-            ],
-            "limit": 6
+            ]
           }
         },
         {

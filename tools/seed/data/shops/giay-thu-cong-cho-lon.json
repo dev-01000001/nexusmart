@@ -2302,10 +2302,10 @@
     }
   ],
   "site": {
-    "template_key": "craft-atelier",
+    "template_key": "multi-sku-catalog",
     "config": {
       "schema_version": 2,
-      "template_id": "craft-atelier",
+      "template_id": "multi-sku-catalog",
       "theme": {
         "bg_color": "#F7F4EF",
         "surface_color": "#FFFFFF",
@@ -2321,11 +2321,11 @@
         "density": "balanced"
       },
       "layout": {
-        "archetype": "craft-atelier",
-        "header_style": "atelier-framed",
-        "footer_style": "atelier-footer",
-        "container_width": "standard",
-        "card_style": "atelier",
+        "archetype": "multi-sku-catalog",
+        "header_style": "catalog-rail",
+        "footer_style": "compact-bar",
+        "container_width": "full",
+        "card_style": "compact-row",
         "show_announcement": true,
         "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành keo chỉ 12 tháng cho giày da thủ công.",
         "slots": {
@@ -2339,7 +2339,7 @@
           "id": "cl-hero",
           "type": "hero",
           "visible": true,
-          "variant": "atelier",
+          "variant": "compact-bar",
           "settings": {
             "surface": "bg",
             "padding": "generous"
@@ -2421,24 +2421,24 @@
           "id": "cl-featured",
           "type": "featured_products",
           "visible": true,
-          "variant": "grid-3",
+          "variant": "list-sku",
           "settings": {
             "surface": "bg",
             "padding": "normal",
-            "columns": 3
+            "columns": 4
           },
           "props": {
             "title": "Tuyển chọn xuất xưởng tiêu biểu",
             "subtitle": "Những thiết kế giày da khâu tay, Chelsea Boot Patina, sneaker vải đế cói, sandal da và bộ chăm sóc giày được lựa chọn nhiều nhất.",
-            "product_keys": [
+            "limit": 6,
+            "product_ids": [
               "giay-oxford-da-bo-phoi-vien-xanh-than",
               "giay-wingtip-brogue-da-bo-duc-lo-co-dien",
               "giay-chelsea-boot-da-bo-patina-co-thun",
               "giay-sneaker-da-lon-de-coi-buoc-day-nhe",
               "dep-da-bo-quai-ngang-khau-vien-thu-cong",
               "bo-xi-sap-duong-da-va-ban-chai-danh-bong-giay"
-            ],
-            "limit": 6
+            ]
           }
         },
         {
@@ -2493,10 +2493,11 @@
           "id": "cl-policies",
           "type": "policies",
           "visible": true,
-          "variant": "timeline",
+          "variant": "compact-list",
           "settings": {
             "surface": "surface",
-            "padding": "normal"
+            "padding": "normal",
+            "columns": 4
           },
           "props": {
             "title": "Quy trình hoàn thiện và chính sách tại xưởng",
@@ -2523,35 +2524,35 @@
       ],
       "pages": {
         "catalog": {
-          "layout": "sidebar-left",
-          "columns": 3,
+          "layout": "sku-table",
+          "columns": 4,
           "show_filters": true,
           "show_search": true,
-          "show_sku_matrix": false,
+          "show_sku_matrix": true,
           "intro_title": "Danh mục Giày Thủ Công Chợ Lớn",
           "intro_subtitle": "40 mẫu giày da công sở, giày lười, boot da, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày.",
           "sections": []
         },
         "pdp": {
-          "layout": "atelier-story",
-          "gallery_style": "thumbnails",
+          "layout": "sku-order-matrix",
+          "gallery_style": "compact",
           "show_vouchers": true,
-          "show_sku_table": false,
+          "show_sku_table": true,
           "show_story_band": true,
           "show_related": true,
           "sections": []
         },
         "cart": {
-          "layout": "atelier-bag",
+          "layout": "compact-table",
           "show_vouchers": true,
           "show_addons": true,
           "trust_note": "Đóng hộp cứng chống móp phom giày, cho phép kiểm hàng trước khi nhận và hỗ trợ đổi kích cỡ trong 7 ngày.",
           "sections": []
         },
         "info": {
-          "layout": "craft-timeline",
+          "layout": "b2b-catalog-sheet",
           "show_factory_profile": true,
-          "show_toc": false,
+          "show_toc": true,
           "show_showcase": true,
           "sections": []
         }
