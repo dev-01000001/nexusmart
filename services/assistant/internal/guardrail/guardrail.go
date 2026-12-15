@@ -635,9 +635,10 @@ func IsSecretLeadInKey(ident string) bool {
 }
 
 // FilterOutput scrubs secrets, JWTs, API keys, DSNs, and internal prompt markers from output.
-// Patterns run on the raw text first; only when invisible-stripped text reveals an additional
-// obfuscated secret or marker does it return the stripped and redacted form, preserving benign
-// compound emojis verbatim when no obfuscated secret is present.
+// Patterns run on the raw text first, and also on StripInvisible(text) so invisible runes placed
+// either before or after a pattern's match threshold cannot leak secret tails. Only when the
+// stripped pass catches more than raw redaction does it return the stripped and redacted form,
+// preserving benign compound emojis verbatim when no obfuscated secret is present.
 func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	if text == "" {
 		return "", false
@@ -645,10 +646,10 @@ func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	rawClean := applyOutputSecretPatterns(text)
 	rawRedacted := rawClean != text
 
-	stripped := StripInvisible(rawClean)
-	if stripped != rawClean {
+	stripped := StripInvisible(text)
+	if stripped != text {
 		strippedClean := applyOutputSecretPatterns(stripped)
-		if strippedClean != stripped {
+		if strippedClean != StripInvisible(rawClean) {
 			return strippedClean, true
 		}
 	}
@@ -1180,7 +1181,7 @@ func decodePlausibleBase64(candidate string) (string, bool) {
 	printable := 0
 	for _, r := range cleaned {
 		total++
-		if unicode.IsPrint(r) || r == '\n' || r == '\r' || r == '\t' {
+		if unicode.IsPrint(r) || unicode.IsSpace(r) {
 			printable++
 		}
 	}

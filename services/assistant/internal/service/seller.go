@@ -845,8 +845,10 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 			san := s.guardrail.SanitizeUntrustedData("product_description", cleanV)
 			cleanV = san.SanitizedText
 			if strings.TrimSpace(cleanK) != "" && strings.TrimSpace(cleanV) != "" {
+				if _, exists := sanitizedAttrs[cleanK]; !exists {
+					sanitizedKeys = append(sanitizedKeys, cleanK)
+				}
 				sanitizedAttrs[cleanK] = cleanV
-				sanitizedKeys = append(sanitizedKeys, cleanK)
 			}
 		}
 		cleanAttrs = sanitizedAttrs
@@ -854,9 +856,20 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	} else {
 		name = guardrail.StripInvisible(name)
 		category = guardrail.StripInvisible(category)
+		sanitizedAttrs := make(map[string]string, len(cleanAttrs))
+		sanitizedKeys := make([]string, 0, len(attrKeys))
 		for _, k := range attrKeys {
-			cleanAttrs[k] = guardrail.StripInvisible(cleanAttrs[k])
+			cleanK := strings.TrimSpace(guardrail.StripInvisible(k))
+			cleanV := strings.TrimSpace(guardrail.StripInvisible(cleanAttrs[k]))
+			if cleanK != "" && cleanV != "" {
+				if _, exists := sanitizedAttrs[cleanK]; !exists {
+					sanitizedKeys = append(sanitizedKeys, cleanK)
+				}
+				sanitizedAttrs[cleanK] = cleanV
+			}
 		}
+		cleanAttrs = sanitizedAttrs
+		attrKeys = sanitizedKeys
 	}
 
 	// F7: reject seller input containing admin BLOCK banned keywords (fail-open when unavailable/before D11).

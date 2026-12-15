@@ -426,17 +426,15 @@ func sanitizeToolShopChunks(chunks []policy.Chunk, g guardrail.Engine, source, d
 			if sec != "" {
 				sec = strings.TrimSpace(g.SanitizeUntrustedData(source, sec).SanitizedText)
 				if sec != "" {
-					if _, redacted := g.FilterOutput(sec); redacted {
-						continue
-					}
+					sec, _ = g.FilterOutput(sec)
+					sec = strings.TrimSpace(sec)
 				}
 			}
 			if body != "" {
 				body = strings.TrimSpace(g.SanitizeUntrustedData(source, body).SanitizedText)
 				if body != "" {
-					if _, redacted := g.FilterOutput(body); redacted {
-						continue
-					}
+					body, _ = g.FilterOutput(body)
+					body = strings.TrimSpace(body)
 				}
 			}
 		} else {

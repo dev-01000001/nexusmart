@@ -614,7 +614,6 @@ func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]poli
 			src = "shop_policy"
 		}
 		if g != nil {
-			chunkRedacted := false
 			if sec != "" {
 				secRes := g.SanitizeUntrustedData(src, sec)
 				if secRes.InjectionFound {
@@ -622,27 +621,20 @@ func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]poli
 				}
 				sec = strings.TrimSpace(secRes.SanitizedText)
 				if sec != "" {
-					if _, redacted := g.FilterOutput(sec); redacted {
-						injectionFound = true
-						chunkRedacted = true
-					}
+					sec, _ = g.FilterOutput(sec)
+					sec = strings.TrimSpace(sec)
 				}
 			}
-			if body != "" && !chunkRedacted {
+			if body != "" {
 				bodyRes := g.SanitizeUntrustedData(src, body)
 				if bodyRes.InjectionFound {
 					injectionFound = true
 				}
 				body = strings.TrimSpace(bodyRes.SanitizedText)
 				if body != "" {
-					if _, redacted := g.FilterOutput(body); redacted {
-						injectionFound = true
-						chunkRedacted = true
-					}
+					body, _ = g.FilterOutput(body)
+					body = strings.TrimSpace(body)
 				}
-			}
-			if chunkRedacted {
-				continue
 			}
 		} else {
 			sec = strings.TrimSpace(guardrail.StripInvisible(sec))

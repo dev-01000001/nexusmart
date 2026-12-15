@@ -269,17 +269,22 @@ func compactSearchPoliciesData(data map[string]any, g guardrail.Engine) map[stri
 			sec = sanitizeCompactSellerText(g, src, sec)
 			body = sanitizeCompactSellerText(g, src, body)
 			if sec != "" {
-				if _, redacted := g.FilterOutput(sec); redacted {
-					continue
-				}
+				sec, _ = g.FilterOutput(sec)
+				sec = strings.TrimSpace(sec)
 			}
 			if body != "" {
-				if _, redacted := g.FilterOutput(body); redacted {
-					continue
-				}
+				body, _ = g.FilterOutput(body)
+				body = strings.TrimSpace(body)
 			}
 			if isSanitizedPlaceholderOnly(body) {
 				continue
+			}
+			if isSanitizedPlaceholderOnly(sec) {
+				if src == "shop_faq" {
+					sec = "Câu hỏi thường gặp của cửa hàng"
+				} else {
+					sec = "Quy định của cửa hàng"
+				}
 			}
 		}
 		compactChunks = append(compactChunks, llmCompactPolicyChunk{

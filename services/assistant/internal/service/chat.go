@@ -476,7 +476,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 
 	// Amounts explicitly stated by the buyer in the current turn (e.g. "dưới 10k", "từ 300 đến 400 nghìn")
 	// count as grounded for this turn only (never persisted to grounding_snapshot, never relaxing SKU/voucher codes).
-	userTurnGroundingAmounts := guardrail.ExtractUserAmountsVND(latestUserText)
+	userTurnGroundingAmounts := guardrail.ExtractUserAmountsVND(guardrail.StripInvisible(latestUserText))
 
 	// 6. Execute streaming LLM + tool calling loop (up to maxToolRounds).
 	// Sentences within each round are buffered (after redaction & per-sentence grounding) and
