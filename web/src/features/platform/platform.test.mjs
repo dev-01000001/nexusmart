@@ -20,6 +20,18 @@ import { PLATFORM_SUPPORT_EMAIL, PLATFORM_SUPPORT_MAILTO } from "./platformConfi
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+const HOME_SOURCE_FILES = [
+  "PlatformHome.tsx",
+  "HomeHero.tsx",
+  "HomeFeatures.tsx",
+  "HomeStudioSection.tsx",
+  "HomeShopsSection.tsx",
+];
+
+function readHomeSources() {
+  return HOME_SOURCE_FILES.map((file) => readFileSync(resolve(__dirname, file), "utf8")).join("\n");
+}
+
 const ctx = {
   rootDomain: "nexusmart.localhost",
   rawHost: "nexusmart.localhost:3401",
@@ -293,9 +305,10 @@ test("platform navigation keeps /shops directory links while auth pages route bu
     "/login must redirect signed-in users by role and pass buyerHref='/' to LoginForm"
   );
 
-  const homeSrc = readFileSync(resolve(__dirname, "PlatformHome.tsx"), "utf8");
+  const homeHeroSrc = readFileSync(resolve(__dirname, "HomeHero.tsx"), "utf8");
+  const homeShopsSrc = readFileSync(resolve(__dirname, "HomeShopsSection.tsx"), "utf8");
   assert.ok(
-    homeSrc.includes('href="#shop-directory"'),
+    homeHeroSrc.includes('href="#shop-directory"') && homeShopsSrc.includes('id="shop-directory"'),
     "PlatformHome hero CTA must keep in-page scroll to #shop-directory"
   );
 });
@@ -325,7 +338,7 @@ test("platform support email uses shared constant pointing to nexusmartai.store"
 });
 
 test("platform copy follows glossary and voice guidelines (C5)", () => {
-  const homeSrc = readFileSync(resolve(__dirname, "PlatformHome.tsx"), "utf8");
+  const homeSrc = readHomeSources();
   for (const forbidden of [
     "Không cần tích hợp rời rạc",
     "Không cần lập trình",
@@ -343,7 +356,7 @@ test("platform copy follows glossary and voice guidelines (C5)", () => {
     assert.equal(
       homeSrc.includes(forbidden),
       false,
-      `PlatformHome.tsx must not contain "${forbidden}"`
+      `Platform home sources must not contain "${forbidden}"`
     );
   }
   for (const required of [
@@ -357,30 +370,7 @@ test("platform copy follows glossary and voice guidelines (C5)", () => {
     "Cỡ 31",
     "vải cá sấu",
   ]) {
-    assert.ok(homeSrc.includes(required), `PlatformHome.tsx must contain "${required}"`);
-  }
-
-  const globeSrc = readFileSync(resolve(__dirname, "PlatformGlobe.tsx"), "utf8");
-  for (const forbidden of [
-    "34 TỈNH THÀNH",
-    "TÍNH PHÍ VẬN CHUYỂN THEO KHU VỰC",
-    "COD VÀ VIETQR",
-    "TÍCH HỢP SẴN TRÊN MỌI CỬA HÀNG",
-  ]) {
-    assert.equal(
-      globeSrc.includes(forbidden),
-      false,
-      `PlatformGlobe.tsx must not hardcode uppercase "${forbidden}"`
-    );
-  }
-  for (const required of [
-    "34 tỉnh thành",
-    "Tính phí vận chuyển theo khu vực",
-    "COD và VietQR",
-    "Tích hợp sẵn trên mọi cửa hàng",
-    "uppercase",
-  ]) {
-    assert.ok(globeSrc.includes(required), `PlatformGlobe.tsx must contain "${required}"`);
+    assert.ok(homeSrc.includes(required), `Platform home sources must contain "${required}"`);
   }
 
   const showcaseSrc = readFileSync(resolve(__dirname, "showcaseTemplates.ts"), "utf8");

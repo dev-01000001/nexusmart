@@ -136,8 +136,8 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.equal(res.text.includes("Thêm vào giỏ"), false, `${host}/ must not offer add-to-cart`);
     }
 
-    // Directory is real backend data: newest published sites appear on page 1, all 4 seeded sites
-    // appear across directory pages, and no unpublished host is linked.
+    // Directory is real backend data: newest published sites appear on '/', all 4 seeded sites
+    // appear across /shops directory pages, and no unpublished host is linked.
     const page1 = await root.page("/");
     expectStatus(page1, 200, `GET ${ROOT_HOST}/`);
     const linkedPage1 = linkedSiteHosts(page1.text);
@@ -156,24 +156,29 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.ok(published.has(host), `root / links ${host}, which is not a PUBLISHED site`);
     }
 
-    const allLinked = new Set(linkedPage1);
-    let combinedHtml = page1.text;
+    const allLinked = new Set();
+    let combinedHtml = "";
     const totalPages = Math.min(5, Math.max(1, Math.ceil(directory.total / 24)));
-    for (let p = 2; p <= totalPages; p += 1) {
-      const next = await root.page(`/?page=${p}`);
-      expectStatus(next, 200, `GET ${ROOT_HOST}/?page=${p}`);
-      for (const h of linkedSiteHosts(next.text)) allLinked.add(h);
-      combinedHtml += "\n" + next.text;
+    for (let p = 1; p <= totalPages; p += 1) {
+      const path = p === 1 ? "/shops" : `/shops?page=${p}`;
+      const shopsPage = await root.page(path);
+      expectStatus(shopsPage, 200, `GET ${ROOT_HOST}${path}`);
+      const pageLinked = linkedSiteHosts(shopsPage.text);
+      for (const host of pageLinked) {
+        assert.ok(published.has(host), `${path} links ${host}, which is not a PUBLISHED site`);
+        allLinked.add(host);
+      }
+      combinedHtml += "\n" + shopsPage.text;
     }
     for (const shop of Object.values(SEEDED)) {
       const expectedHost = primaryHostOf(shop, ROOT);
       assert.ok(
         allLinked.has(expectedHost),
-        `root directory must list seeded PUBLISHED site ${expectedHost}`
+        `/shops directory must list seeded PUBLISHED site ${expectedHost}`
       );
       assert.ok(
         htmlIncludesText(combinedHtml, shop.shopName),
-        `root directory must show shop name ${shop.shopName}`
+        `/shops directory must show shop name ${shop.shopName}`
       );
     }
   });

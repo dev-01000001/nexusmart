@@ -18,7 +18,13 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { UiScope } from "@/components/ui/ui-scope";
 import { cn } from "@/lib/utils";
-import { PLATFORM_CONTAINER } from "./platformStyles";
+import {
+  HOME_DARK_FOCUS,
+  HOME_DARK_GHOST,
+  HOME_DARK_OUTLINE,
+  HOME_DARK_PILL,
+  PLATFORM_CONTAINER,
+} from "./platformStyles";
 
 interface NavItem {
   label: string;
@@ -76,28 +82,47 @@ export function PlatformHeader() {
   };
 
   const isLoginRoute = pathname === "/login";
+  const isHomeRoute = pathname === "/";
 
   return (
     <UiScope>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-overlay"
+        className={cn(
+          "sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-overlay",
+          isHomeRoute
+            ? "focus:bg-background focus:text-foreground"
+            : "focus:bg-primary focus:text-primary-foreground"
+        )}
         onClick={handleSkipToMain}
       >
         Chuyển đến nội dung chính
       </a>
 
-      <header className="sticky top-0 z-40 h-16 w-full border-b border-border bg-card text-foreground">
+      <header
+        className={cn(
+          "sticky top-0 z-40 h-16 w-full border-b",
+          isHomeRoute
+            ? "border-background/15 bg-foreground text-background"
+            : "border-border bg-card text-foreground"
+        )}
+      >
         <div
           className={`${PLATFORM_CONTAINER} flex h-full items-center justify-between gap-4 lg:gap-8`}
         >
           <div className="flex min-w-0 items-center gap-8">
             <Link
               href="/"
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 text-foreground transition-opacity hover:opacity-80"
+              className={cn(
+                "inline-flex min-h-10 shrink-0 items-center gap-2 transition-opacity hover:opacity-80",
+                isHomeRoute ? `rounded-md text-background ${HOME_DARK_FOCUS}` : "text-foreground"
+              )}
               aria-label="NexusMart trang chủ"
             >
-              <NexusMark size={20} accentColor="var(--ui-brand)" />
+              <NexusMark
+                size={20}
+                accentColor={isHomeRoute ? "var(--ui-topbar-foreground)" : "var(--ui-brand)"}
+              />
               <span className="text-base font-semibold tracking-tight">NexusMart</span>
             </Link>
 
@@ -111,9 +136,11 @@ export function PlatformHeader() {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "relative inline-flex min-h-10 items-center text-sm font-medium whitespace-nowrap transition-colors",
-                      active
-                        ? "text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
-                        : "text-muted-foreground hover:text-foreground"
+                      isHomeRoute
+                        ? `rounded-md text-background/75 hover:text-background ${HOME_DARK_FOCUS}`
+                        : active
+                          ? "text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
+                          : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {item.label}
@@ -127,24 +154,38 @@ export function PlatformHeader() {
             {isAuthenticated && user ? (
               <>
                 {isSeller && (
-                  <Button variant="ghost" asChild>
+                  <Button
+                    variant="ghost"
+                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                    asChild
+                  >
                     <Link href="/seller">Kênh Người Bán</Link>
                   </Button>
                 )}
                 {isAdmin && (
-                  <Button variant="ghost" asChild>
+                  <Button
+                    variant="ghost"
+                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                    asChild
+                  >
                     <Link href="/admin">Trang quản trị</Link>
                   </Button>
                 )}
 
                 <DropdownMenu open={userMenuOpen} onOpenChange={setUserMenuOpen}>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" aria-label="Tài khoản của bạn">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label="Tài khoản của bạn"
+                      className={isHomeRoute ? HOME_DARK_OUTLINE : undefined}
+                    >
                       <User className="size-4 shrink-0" aria-hidden="true" />
                       <span className="max-w-32 truncate">{displayName}</span>
                       <ChevronDown
                         className={cn(
-                          "size-4 shrink-0 text-muted-foreground transition-transform",
+                          "size-4 shrink-0 transition-transform",
+                          isHomeRoute ? "text-background/70" : "text-muted-foreground",
                           userMenuOpen && "rotate-180"
                         )}
                         aria-hidden="true"
@@ -197,19 +238,23 @@ export function PlatformHeader() {
                 </DropdownMenu>
 
                 {!isSeller && !isAdmin && (
-                  <Button asChild>
+                  <Button className={isHomeRoute ? HOME_DARK_PILL : undefined} asChild>
                     <Link href="/register?role=seller">Mở cửa hàng</Link>
                   </Button>
                 )}
               </>
             ) : (
               <>
-                <Button variant="ghost" asChild>
+                <Button
+                  variant="ghost"
+                  className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                  asChild
+                >
                   <Link href="/login" aria-current={isLoginRoute ? "page" : undefined}>
                     Đăng nhập
                   </Link>
                 </Button>
-                <Button asChild>
+                <Button className={isHomeRoute ? HOME_DARK_PILL : undefined} asChild>
                   <Link href="/register?role=seller">Mở cửa hàng</Link>
                 </Button>
               </>
@@ -217,7 +262,7 @@ export function PlatformHeader() {
           </div>
 
           <div className="flex items-center justify-end gap-2 md:hidden">
-            <Button size="lg" asChild>
+            <Button size="lg" className={isHomeRoute ? HOME_DARK_PILL : undefined} asChild>
               <Link href="/register?role=seller">Mở cửa hàng</Link>
             </Button>
 
@@ -227,6 +272,7 @@ export function PlatformHeader() {
                   type="button"
                   variant="ghost"
                   size="icon-lg"
+                  className={isHomeRoute ? HOME_DARK_GHOST : undefined}
                   aria-label="Mở trình đơn điều hướng"
                 >
                   <Menu className="size-5" aria-hidden="true" />

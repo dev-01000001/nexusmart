@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { HOME_PILL_PRIMARY_DARK } from "./platformStyles";
 import { checkSubdomain, suggestSubdomain } from "./subdomain";
 
 export interface SubdomainPreviewProps {
@@ -38,13 +39,13 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
         : CHECK_COPY[status];
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      <div className="flex w-full flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
+    <div className="flex w-full flex-col gap-2.5">
+      <div className="flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center">
         <label htmlFor="platform-shop-name-input" className="sr-only">
           Tên thương hiệu của bạn
         </label>
 
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-md border border-input bg-card px-3 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+        <div className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-md border border-background/25 bg-background/10 px-4 transition-colors focus-within:border-background focus-within:ring-2 focus-within:ring-background/50">
           <input
             id="platform-shop-name-input"
             type="text"
@@ -53,18 +54,18 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
             placeholder="ten-thuong-hieu"
             maxLength={64}
             autoComplete="organization"
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-normal text-background outline-none placeholder:text-background/70"
             aria-describedby="platform-subdomain-status"
           />
           <span
-            className="flex-none text-xs font-medium whitespace-nowrap text-muted-foreground select-none"
+            className="flex-none text-xs font-medium whitespace-nowrap text-background/75 select-none"
             aria-hidden="true"
           >
             .{rootDomain}
           </span>
         </div>
 
-        <Button size="lg" className="w-full sm:w-auto" asChild>
+        <Button size="lg" className={`w-full sm:w-auto ${HOME_PILL_PRIMARY_DARK}`} asChild>
           <Link href={ctaHref}>Mở cửa hàng</Link>
         </Button>
       </div>
@@ -74,9 +75,9 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
         aria-live="polite"
         className={`min-h-5 text-xs break-words transition-opacity ${
           status === "ok"
-            ? "font-medium text-brand"
+            ? "font-medium text-background"
             : status === "reserved" || status === "short"
-              ? "font-medium text-badge-warning-ink"
+              ? "font-medium text-background/90"
               : "opacity-0"
         }`}
       >
