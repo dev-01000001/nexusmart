@@ -68,6 +68,42 @@
             { "slug": "tat-co-trung", "name": "Tất cổ trung công sở" },
             { "slug": "tat-the-thao", "name": "Tất thể thao cổ thấp" }
           ]
+        },
+        {
+          "slug": "giay-dep",
+          "name": "Giày dép",
+          "commission_rate_bps": 650,
+          "children": [
+            { "slug": "giay-da-cong-so", "name": "Giày da công sở" },
+            { "slug": "giay-luoi-boot-da", "name": "Giày lười & Boot da" },
+            { "slug": "giay-the-thao-sneaker", "name": "Giày thể thao & Sneaker vải" },
+            { "slug": "sandal-dep-thu-cong", "name": "Sandal & Dép thủ công" },
+            { "slug": "phu-kien-cham-soc-giay", "name": "Phụ kiện & Chăm sóc giày" }
+          ]
+        },
+        {
+          "slug": "tui-vi-da",
+          "name": "Túi xách & Ví da",
+          "commission_rate_bps": 700,
+          "children": [
+            { "slug": "tui-xach-tui-tote-da", "name": "Túi xách & Túi tote da" },
+            { "slug": "tui-deo-cheo-ba-lo-da", "name": "Túi đeo chéo & Ba lô da" },
+            { "slug": "vi-da-vi-dung-the", "name": "Ví da & Ví đựng thẻ" },
+            { "slug": "that-lung-da", "name": "Thắt lưng da" },
+            { "slug": "phu-kien-da-thu-cong", "name": "Phụ kiện da thủ công" }
+          ]
+        },
+        {
+          "slug": "trang-suc",
+          "name": "Trang sức",
+          "commission_rate_bps": 900,
+          "children": [
+            { "slug": "nhan-bac", "name": "Nhẫn bạc" },
+            { "slug": "day-chuyen-mat-bac", "name": "Dây chuyền & Mặt dây bạc" },
+            { "slug": "lac-tay-lac-chan-bac", "name": "Lắc tay, vòng tay & Lắc chân bạc" },
+            { "slug": "khuyen-tai-bac", "name": "Khuyên tai bạc" },
+            { "slug": "charm-phu-kien-trang-suc", "name": "Hạt charm & Chăm sóc trang sức" }
+          ]
         }
       ]
     },
@@ -76,9 +112,64 @@
       "name": "Nhà cửa & Đời sống",
       "commission_rate_bps": 500,
       "children": [
-        { "slug": "gom-su-do-bep", "name": "Gốm sứ & Đồ bếp" },
-        { "slug": "trang-tri-nha-cua", "name": "Trang trí nhà cửa" },
-        { "slug": "do-go-noi-that-nho", "name": "Đồ gỗ & Nội thất nhỏ" }
+        {
+          "slug": "gom-su-do-bep",
+          "name": "Gốm sứ & Đồ bếp",
+          "children": [
+            { "slug": "bat-dia-gom-su", "name": "Bát đĩa gốm sứ" },
+            { "slug": "coc-ly-binh-nuoc-gom-su", "name": "Cốc, ly & Bình rót gốm sứ" },
+            { "slug": "bo-am-chen-pha-tra", "name": "Bộ ấm chén pha trà" },
+            { "slug": "hu-dung-gia-vi-bao-quan", "name": "Hũ đựng trà, gia vị & Thực phẩm" },
+            { "slug": "noi-chao-dung-cu-nau-an", "name": "Nồi chảo & Dụng cụ nấu ăn" },
+            { "slug": "dung-cu-so-che-lam-banh", "name": "Dụng cụ sơ chế & Làm bánh" }
+          ]
+        },
+        {
+          "slug": "trang-tri-nha-cua",
+          "name": "Trang trí nhà cửa",
+          "children": [
+            { "slug": "den-ban-den-trang-tri", "name": "Đèn bàn & Đèn trang trí" },
+            { "slug": "dong-ho-tranh-treo-tuong", "name": "Đồng hồ & Tranh treo tường" },
+            { "slug": "hop-khay-dung-do-trang-tri", "name": "Hộp & Khay đựng đồ trang trí" },
+            { "slug": "tam-lot-phu-kien-ban-an", "name": "Tấm lót & Phụ kiện bàn ăn" },
+            { "slug": "nen-thom-khuech-tan-huong", "name": "Nến thơm & Khuếch tán hương" }
+          ]
+        },
+        {
+          "slug": "do-go-noi-that-nho",
+          "name": "Đồ gỗ & Nội thất nhỏ",
+          "children": [
+            { "slug": "ban-tra-ban-phu-go", "name": "Bàn trà & Bàn phụ gỗ" },
+            { "slug": "ghe-don-ghe-tua-thu-cong", "name": "Ghế đôn & Ghế tựa thủ công" },
+            { "slug": "ke-tu-go-nho", "name": "Kệ & Tủ gỗ nhỏ" },
+            { "slug": "thot-khay-do-bep-go", "name": "Thớt, khay & Đồ bếp gỗ" }
+          ]
+        },
+        {
+          "slug": "chan-ga-goi-nem",
+          "name": "Chăn ga gối nệm",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "bo-chan-ga-goi", "name": "Bộ chăn ga gối" },
+            { "slug": "chan-men-phu-giuong", "name": "Chăn & Mền phủ giường" },
+            { "slug": "goi-ngu-vo-goi", "name": "Gối ngủ & Vỏ gối" },
+            { "slug": "ga-trai-giuong-tam-bao-ve-nem", "name": "Ga trải giường & Tấm bảo vệ nệm" },
+            { "slug": "phu-kien-lua-phong-ngu", "name": "Phụ kiện lụa phòng ngủ" }
+          ]
+        },
+        {
+          "slug": "cay-canh-lam-vuon",
+          "name": "Cây cảnh & Làm vườn",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "cay-canh-noi-that", "name": "Cây cảnh nội thất" },
+            { "slug": "sen-da-xuong-rong", "name": "Sen đá & Xương rồng" },
+            { "slug": "chau-cay-khay-trong", "name": "Chậu cây & Khay trồng" },
+            { "slug": "hat-giong-cay-giong", "name": "Hạt giống & Cây giống" },
+            { "slug": "dat-trong-phan-bon", "name": "Đất trồng & Phân bón" },
+            { "slug": "dung-cu-lam-vuon", "name": "Dụng cụ làm vườn" }
+          ]
+        }
       ]
     },
     {
@@ -86,9 +177,37 @@
       "name": "Thủ công mỹ nghệ",
       "commission_rate_bps": 500,
       "children": [
-        { "slug": "gom-su-my-nghe", "name": "Gốm sứ mỹ nghệ" },
-        { "slug": "may-tre-dan", "name": "Mây tre đan" },
-        { "slug": "qua-tang-thu-cong", "name": "Quà tặng thủ công" }
+        {
+          "slug": "gom-su-my-nghe",
+          "name": "Gốm sứ mỹ nghệ",
+          "children": [
+            { "slug": "binh-hoa-lo-gom", "name": "Bình hoa & Lọ gốm" },
+            { "slug": "lu-xong-tram-do-tho-gom", "name": "Lư xông trầm & Đồ thờ gốm" },
+            { "slug": "tuong-gom-chan-nen-trang-tri", "name": "Tượng gốm & Chân nến trang trí" },
+            { "slug": "chau-cay-gom-thu-cong", "name": "Chậu cây gốm thủ công" }
+          ]
+        },
+        {
+          "slug": "may-tre-dan",
+          "name": "Mây tre đan",
+          "children": [
+            { "slug": "gio-may-khay-may", "name": "Giỏ mây & Khay mây" },
+            { "slug": "hop-coi-sot-dung-do", "name": "Hộp cói & Sọt đựng đồ" },
+            { "slug": "tui-coi-tui-may-dan", "name": "Túi cói & Túi mây đan" },
+            { "slug": "met-tre-do-bep-may-tre", "name": "Mẹt tre & Đồ bếp mây tre" },
+            { "slug": "chau-coi-den-may-trang-tri", "name": "Chậu cói & Đèn mây trang trí" }
+          ]
+        },
+        {
+          "slug": "qua-tang-thu-cong",
+          "name": "Quà tặng thủ công",
+          "children": [
+            { "slug": "thiep-giay-thu-cong", "name": "Thiệp & Giấy viết thư thủ công" },
+            { "slug": "con-dau-sap-phu-kien-thu-tin", "name": "Con dấu sáp & Phụ kiện thư tín" },
+            { "slug": "hop-qua-bo-qua-thu-cong", "name": "Hộp quà & Bộ quà thủ công" },
+            { "slug": "do-luu-niem-thu-cong", "name": "Đồ lưu niệm thủ công" }
+          ]
+        }
       ]
     },
     {
@@ -96,9 +215,38 @@
       "name": "Thực phẩm & Đồ uống",
       "commission_rate_bps": 400,
       "children": [
-        { "slug": "dac-san-kho", "name": "Đặc sản khô" },
-        { "slug": "tra-ca-phe", "name": "Trà & Cà phê" },
-        { "slug": "banh-keo-do-an-vat", "name": "Bánh kẹo & Đồ ăn vặt" }
+        {
+          "slug": "dac-san-kho",
+          "name": "Đặc sản khô",
+          "children": [
+            { "slug": "hai-san-kho", "name": "Hải sản khô" },
+            { "slug": "thit-kho-cha-bong", "name": "Thịt khô & Chà bông" },
+            { "slug": "mat-ong-do-ngam", "name": "Mật ong & Đồ ngâm" },
+            { "slug": "gia-vi-nong-san-kho", "name": "Gia vị, mắm & Nông sản khô" }
+          ]
+        },
+        {
+          "slug": "tra-ca-phe",
+          "name": "Trà & Cà phê",
+          "children": [
+            { "slug": "ca-phe-hat", "name": "Cà phê hạt" },
+            { "slug": "ca-phe-bot", "name": "Cà phê bột & Túi lọc" },
+            { "slug": "tra-xanh-tra-den", "name": "Trà xanh, Ô Long & Hồng trà" },
+            { "slug": "tra-hoa-thao-moc", "name": "Trà hoa & Thảo mộc" },
+            { "slug": "bot-tra-matcha-cacao", "name": "Bột trà Matcha & Cacao" },
+            { "slug": "dung-cu-pha-che", "name": "Dụng cụ pha chế" }
+          ]
+        },
+        {
+          "slug": "banh-keo-do-an-vat",
+          "name": "Bánh kẹo & Đồ ăn vặt",
+          "children": [
+            { "slug": "hat-dinh-duong", "name": "Hạt dinh dưỡng" },
+            { "slug": "trai-cay-say", "name": "Trái cây sấy" },
+            { "slug": "banh-quy-ngu-coc", "name": "Bánh quy & Thanh ngũ cốc" },
+            { "slug": "keo-mut-dac-san", "name": "Kẹo & Mứt đặc sản" }
+          ]
+        }
       ]
     },
     {
@@ -106,9 +254,50 @@
       "name": "Sức khỏe & Làm đẹp",
       "commission_rate_bps": 600,
       "children": [
-        { "slug": "cham-soc-da", "name": "Chăm sóc da" },
-        { "slug": "cham-soc-co-the-toc", "name": "Chăm sóc cơ thể & Tóc" },
-        { "slug": "thuc-pham-bo-sung", "name": "Thực phẩm bổ sung" }
+        {
+          "slug": "cham-soc-da",
+          "name": "Chăm sóc da",
+          "children": [
+            { "slug": "sua-rua-mat-tay-trang", "name": "Sữa rửa mặt & Tẩy trang" },
+            { "slug": "nuoc-can-bang-tinh-chat", "name": "Nước cân bằng & Tinh chất" },
+            { "slug": "kem-duong-am", "name": "Kem dưỡng ẩm" },
+            { "slug": "kem-chong-nang", "name": "Kem chống nắng" },
+            { "slug": "mat-na-tay-da-chet-mat", "name": "Mặt nạ & Tẩy tế bào chết mặt" },
+            { "slug": "duong-moi-duong-mat", "name": "Dưỡng môi & Dưỡng mắt" }
+          ]
+        },
+        {
+          "slug": "cham-soc-co-the-toc",
+          "name": "Chăm sóc cơ thể & Tóc",
+          "children": [
+            { "slug": "xa-phong-sua-tam", "name": "Xà phòng & Sữa tắm" },
+            { "slug": "dau-goi-cham-soc-toc", "name": "Dầu gội & Chăm sóc tóc" },
+            { "slug": "duong-the-muoi-tam", "name": "Tẩy tế bào chết, muối tắm & Dưỡng thể" },
+            { "slug": "tinh-dau-thien-nhien", "name": "Tinh dầu thiên nhiên" },
+            { "slug": "xit-thom-sap-thom-thao-moc", "name": "Xịt thơm & Sáp thơm thảo mộc" }
+          ]
+        },
+        {
+          "slug": "thuc-pham-bo-sung",
+          "name": "Thực phẩm bổ sung",
+          "children": [
+            { "slug": "vitamin-khoang-chat", "name": "Vitamin & Khoáng chất" },
+            { "slug": "collagen-ho-tro-lam-dep", "name": "Collagen & Hỗ trợ làm đẹp" },
+            { "slug": "thao-duoc-bo-sung-dinh-duong", "name": "Thảo dược & Bổ sung dinh dưỡng" }
+          ]
+        },
+        {
+          "slug": "trang-diem",
+          "name": "Trang điểm",
+          "commission_rate_bps": 800,
+          "children": [
+            { "slug": "son-moi", "name": "Son môi" },
+            { "slug": "trang-diem-nen", "name": "Trang điểm nền" },
+            { "slug": "trang-diem-mat", "name": "Trang điểm mắt" },
+            { "slug": "ma-hong-tao-khoi", "name": "Má hồng & Tạo khối" },
+            { "slug": "dung-cu-trang-diem", "name": "Dụng cụ trang điểm" }
+          ]
+        }
       ]
     },
     {
@@ -116,9 +305,39 @@
       "name": "Điện tử & Phụ kiện",
       "commission_rate_bps": 300,
       "children": [
-        { "slug": "phu-kien-dien-thoai-may-tinh", "name": "Phụ kiện điện thoại & Máy tính" },
-        { "slug": "thiet-bi-am-thanh", "name": "Thiết bị âm thanh" },
-        { "slug": "gia-dung-dien-nho", "name": "Gia dụng điện nhỏ" }
+        {
+          "slug": "phu-kien-dien-thoai-may-tinh",
+          "name": "Phụ kiện điện thoại & Máy tính",
+          "children": [
+            { "slug": "cap-sac-cu-sac", "name": "Cáp sạc & Củ sạc" },
+            { "slug": "pin-sac-du-phong-de-sac", "name": "Pin sạc dự phòng & Đế sạc" },
+            { "slug": "ban-phim-chuot", "name": "Bàn phím & Chuột máy tính" },
+            { "slug": "bo-chuyen-doi-luu-tru", "name": "Bộ chuyển đổi & Lưu trữ" },
+            { "slug": "gia-do-den-ban-phu-kien", "name": "Giá đỡ, đèn bàn & Phụ kiện máy tính" }
+          ]
+        },
+        {
+          "slug": "thiet-bi-am-thanh",
+          "name": "Thiết bị âm thanh",
+          "children": [
+            { "slug": "tai-nghe-chup-tai", "name": "Tai nghe chụp tai" },
+            { "slug": "tai-nghe-nhet-tai-khong-day", "name": "Tai nghe nhét tai không dây" },
+            { "slug": "loa-di-dong-loa-de-ban", "name": "Loa di động & Loa để bàn" },
+            { "slug": "micro-phu-kien-thu-am", "name": "Micro & Phụ kiện thu âm" }
+          ]
+        },
+        {
+          "slug": "gia-dung-dien-nho",
+          "name": "Gia dụng điện nhỏ",
+          "children": [
+            { "slug": "am-sieu-toc-binh-thuy-dien", "name": "Ấm siêu tốc & Bình thủy điện" },
+            { "slug": "may-xay-may-ep-trai-cay", "name": "Máy xay & Máy ép trái cây" },
+            { "slug": "may-pha-ca-phe-do-uong", "name": "Máy pha cà phê & Đồ uống" },
+            { "slug": "may-nuong-lo-nuong-noi-chien", "name": "Máy nướng, lò nướng & Nồi chiên" },
+            { "slug": "may-tron-bot-danh-trung", "name": "Máy trộn bột & Đánh trứng" },
+            { "slug": "noi-dien-bep-dien-mini", "name": "Nồi điện & Bếp điện mini" }
+          ]
+        }
       ]
     },
     {
@@ -126,9 +345,34 @@
       "name": "Mẹ & Bé",
       "commission_rate_bps": 450,
       "children": [
-        { "slug": "do-dung-cho-be", "name": "Đồ dùng cho bé" },
-        { "slug": "do-choi-giao-duc", "name": "Đồ chơi giáo dục" },
-        { "slug": "cham-soc-me-bau-sau-sinh", "name": "Chăm sóc mẹ bầu & Sau sinh" }
+        {
+          "slug": "do-dung-cho-be",
+          "name": "Đồ dùng cho bé",
+          "children": [
+            { "slug": "do-an-dam-binh-uong", "name": "Đồ ăn dặm & Bình uống cho bé" },
+            { "slug": "khan-tam-chan-xo-be", "name": "Khăn tắm & Chăn xô cho bé" },
+            { "slug": "cui-noi-giac-ngu-be", "name": "Cũi, nôi & Giấc ngủ cho bé" },
+            { "slug": "giay-tap-di-cham-soc-be", "name": "Giày tập đi & Chăm sóc bé" }
+          ]
+        },
+        {
+          "slug": "do-choi-giao-duc",
+          "name": "Đồ chơi giáo dục",
+          "children": [
+            { "slug": "do-choi-go-montessori", "name": "Đồ chơi gỗ & Montessori" },
+            { "slug": "do-choi-nghe-thuat-thu-cong-be", "name": "Đồ chơi vẽ & Thủ công cho bé" },
+            { "slug": "thu-bong-do-choi-van-dong-be", "name": "Thú bông & Đồ chơi vận động" }
+          ]
+        },
+        {
+          "slug": "cham-soc-me-bau-sau-sinh",
+          "name": "Chăm sóc mẹ bầu & Sau sinh",
+          "children": [
+            { "slug": "goi-bau-ho-tro-giac-ngu-me", "name": "Gối bầu & Hỗ trợ giấc ngủ" },
+            { "slug": "do-dung-cho-con-bu-sau-sinh", "name": "Đồ dùng cho con bú & Sau sinh" },
+            { "slug": "tui-bim-sua-diu-em-be", "name": "Túi bỉm sữa & Địu em bé" }
+          ]
+        }
       ]
     },
     {
@@ -136,9 +380,151 @@
       "name": "Văn phòng phẩm & Sách",
       "commission_rate_bps": 450,
       "children": [
-        { "slug": "so-tay-but-viet", "name": "Sổ tay & Bút viết" },
-        { "slug": "dung-cu-hoc-tap-van-phong", "name": "Dụng cụ học tập & Văn phòng" },
-        { "slug": "sach-an-pham", "name": "Sách & Ấn phẩm" }
+        {
+          "slug": "so-tay-but-viet",
+          "name": "Sổ tay & Bút viết",
+          "children": [
+            { "slug": "so-tay-giay-thu-cong", "name": "Sổ tay giấy thủ công" },
+            { "slug": "so-ke-hoach-so-ghi-chep", "name": "Sổ kế hoạch & Sổ ghi chép" },
+            { "slug": "but-may-but-ky", "name": "Bút máy, bút ký & Mực viết" },
+            { "slug": "but-chi-but-mau-but-gel", "name": "Bút chì, bút gel & Bút màu" }
+          ]
+        },
+        {
+          "slug": "dung-cu-hoc-tap-van-phong",
+          "name": "Dụng cụ học tập & Văn phòng",
+          "children": [
+            { "slug": "hoa-cu-giay-ve-my-thuat", "name": "Họa cụ & Giấy vẽ mỹ thuật" },
+            { "slug": "ong-cam-but-do-de-ban", "name": "Ống cắm bút & Đồ để bàn" },
+            { "slug": "kep-tai-lieu-phu-kien-van-phong", "name": "Kẹp tài liệu & Phụ kiện văn phòng" }
+          ]
+        },
+        {
+          "slug": "sach-an-pham",
+          "name": "Sách & Ấn phẩm",
+          "children": [
+            { "slug": "sach-van-hoc", "name": "Sách văn học" },
+            { "slug": "sach-thieu-nhi", "name": "Sách thiếu nhi" },
+            { "slug": "sach-ky-nang-kinh-doanh", "name": "Sách kỹ năng & Kinh doanh" },
+            { "slug": "sach-lich-su-van-hoa", "name": "Sách lịch sử & Văn hóa" },
+            { "slug": "sach-khoa-hoc-doi-song", "name": "Sách khoa học & Đời sống" },
+            { "slug": "phu-kien-doc-sach", "name": "Phụ kiện đọc sách" }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "the-thao-da-ngoai",
+      "name": "Thể thao & Dã ngoại",
+      "commission_rate_bps": 550,
+      "children": [
+        {
+          "slug": "cam-trai-da-ngoai",
+          "name": "Cắm trại & Dã ngoại",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "leu-bat-cam-trai", "name": "Lều & Bạt cắm trại" },
+            { "slug": "tui-ngu-tham-cach-nhiet", "name": "Túi ngủ & Thảm cách nhiệt" },
+            { "slug": "ban-ghe-bep-da-ngoai", "name": "Bàn ghế & Bếp dã ngoại" },
+            { "slug": "den-pin-den-cam-trai", "name": "Đèn pin & Đèn cắm trại" }
+          ]
+        },
+        {
+          "slug": "leo-nui-trekking",
+          "name": "Leo núi & Trekking",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "ba-lo-leo-nui", "name": "Ba lô leo núi & Dã ngoại" },
+            { "slug": "gay-trekking-phu-kien-leo-nui", "name": "Gậy trekking & Phụ kiện leo núi" },
+            { "slug": "binh-nuoc-tui-chong-nuoc", "name": "Bình nước & Túi chống nước" }
+          ]
+        },
+        {
+          "slug": "yoga-the-hinh",
+          "name": "Yoga & Thể hình",
+          "commission_rate_bps": 600,
+          "children": [
+            { "slug": "tham-yoga-gach-tap", "name": "Thảm tập Yoga & Gạch tập" },
+            { "slug": "day-khang-luc-day-nhay", "name": "Dây kháng lực & Dây nhảy" },
+            { "slug": "ta-tay-dung-cu-the-hinh", "name": "Tạ tay & Dụng cụ thể hình" }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "thu-cung",
+      "name": "Thú cưng",
+      "commission_rate_bps": 550,
+      "children": [
+        {
+          "slug": "thuc-an-thu-cung",
+          "name": "Thức ăn thú cưng",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "hat-kho-cho-meo", "name": "Hạt khô cho chó mèo" },
+            { "slug": "pate-thuc-an-uot-thu-cung", "name": "Pate & Thức ăn ướt" },
+            { "slug": "banh-thuong-dinh-duong-thu-cung", "name": "Bánh thưởng & Dinh dưỡng" }
+          ]
+        },
+        {
+          "slug": "ve-sinh-cham-soc-thu-cung",
+          "name": "Vệ sinh & Chăm sóc thú cưng",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "cat-ve-sinh-khay-cat", "name": "Cát vệ sinh & Khay cát" },
+            { "slug": "sua-tam-khu-mui-thu-cung", "name": "Sữa tắm & Khử mùi thú cưng" },
+            { "slug": "luoc-chai-cat-mong-thu-cung", "name": "Lược chải lông & Cắt móng" }
+          ]
+        },
+        {
+          "slug": "phu-kien-do-choi-thu-cung",
+          "name": "Phụ kiện & Đồ chơi thú cưng",
+          "commission_rate_bps": 600,
+          "children": [
+            { "slug": "o-nem-nha-thu-cung", "name": "Ổ nệm & Nhà thú cưng" },
+            { "slug": "day-dat-vong-co-thu-cung", "name": "Dây dắt & Vòng cổ thú cưng" },
+            { "slug": "bat-an-binh-nuoc-thu-cung", "name": "Bát ăn & Bình nước thú cưng" },
+            { "slug": "do-choi-van-chuyen-thu-cung", "name": "Đồ chơi, trụ cào & Vận chuyển" }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "nhac-cu",
+      "name": "Nhạc cụ",
+      "commission_rate_bps": 500,
+      "children": [
+        {
+          "slug": "nhac-cu-day-phim",
+          "name": "Nhạc cụ dây & Phím",
+          "commission_rate_bps": 450,
+          "children": [
+            { "slug": "dan-guitar", "name": "Đàn Guitar" },
+            { "slug": "dan-ukulele", "name": "Đàn Ukulele" },
+            { "slug": "dan-kalimba", "name": "Đàn Kalimba" },
+            { "slug": "dan-phim-melodica", "name": "Đàn phím & Melodica" }
+          ]
+        },
+        {
+          "slug": "nhac-cu-hoi-go-dan-toc",
+          "name": "Nhạc cụ hơi, gõ & Dân tộc",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "sao-truc-tieu", "name": "Sáo trúc & Tiêu" },
+            { "slug": "ken-harmonica", "name": "Kèn Harmonica" },
+            { "slug": "trong-cajon-bo-go", "name": "Trống Cajon & Bộ gõ" }
+          ]
+        },
+        {
+          "slug": "phu-kien-nhac-cu",
+          "name": "Phụ kiện nhạc cụ",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "day-dan-phim-gay", "name": "Dây đàn & Phím gảy" },
+            { "slug": "capo-may-len-day", "name": "Capo & Máy lên dây" },
+            { "slug": "bao-dan-gia-do-nhac-cu", "name": "Bao đàn & Giá đỡ nhạc cụ" }
+          ]
+        }
       ]
     }
   ]
