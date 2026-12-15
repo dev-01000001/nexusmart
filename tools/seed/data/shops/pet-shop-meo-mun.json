@@ -855,55 +855,6 @@
       ]
     },
     {
-      "key": "o-nem-tron-vien-cao-lot-bong-em-cho-meo",
-      "name": "Ổ nệm tròn viền gối tựa cao lót lông nhung êm ái cho chó mèo",
-      "category_slug": "o-nem-nha-thu-cung",
-      "description": "Ổ nệm tròn ôm dáng dành cho mèo và chó cỡ nhỏ yêu thích cảm giác cuộn tròn khi ngủ, với phần thành viền nâng cao 16 cm nhồi bông gòn bi nguyên sinh đàn hồi tốt giúp nâng đỡ cổ và đầu thú cưng thoải mái. Lòng nệm lót lớp vải nhung ngắn mềm mịn không rụng sợi, ít bám lông và dễ hút bụi vệ sinh hằng ngày, kết hợp đáy vải Oxford phủ hạt cao su chống trượt ổn định trên nền gạch men hoặc sàn gỗ. Đường may trần chỉ đều hạn chế xô lệch bông khi thú cưng cào ổ tạo chỗ nằm trước khi ngủ. Có ba kích cỡ đường kính 45 cm, 55 cm và 65 cm phù hợp thú cưng từ 2 kg đến 12 kg. Toàn bộ vỏ nệm có thể giặt máy chế độ nhẹ bằng nước lạnh dưới 30 độ C trong túi giặt lớn, sau đó vỗ đều bông và phơi khô nơi thoáng nắng nhẹ.",
-      "images": [
-        "thu-cung/o-nem-tron-vien-cao-1",
-        "thu-cung/o-nem-tron-vien-cao-2",
-        "thu-cung/o-nem-tron-vien-cao-3"
-      ],
-      "skus": [
-        {
-          "sku_code": "PMM-ON20-S-KEM",
-          "name": "Cỡ S (Ø 45 cm) — Màu kem sáng (dưới 5 kg)",
-          "attributes": {
-            "Kích thước": "Ø 45 × 16 cm",
-            "Màu sắc": "Kem sáng"
-          },
-          "price_vnd": 215000,
-          "stock": 38,
-          "weight_grams": 680,
-          "image": "thu-cung/o-nem-tron-vien-cao-1"
-        },
-        {
-          "sku_code": "PMM-ON20-M-XANH",
-          "name": "Cỡ M (Ø 55 cm) — Màu xanh xám (5–9 kg)",
-          "attributes": {
-            "Kích thước": "Ø 55 × 18 cm",
-            "Màu sắc": "Xanh xám"
-          },
-          "price_vnd": 285000,
-          "stock": 26,
-          "weight_grams": 950,
-          "image": "thu-cung/o-nem-tron-vien-cao-2"
-        },
-        {
-          "sku_code": "PMM-ON20-L-KE",
-          "name": "Cỡ L (Ø 65 cm) — Họa tiết kẻ be (9–14 kg)",
-          "attributes": {
-            "Kích thước": "Ø 65 × 20 cm",
-            "Màu sắc": "Kẻ be nâu"
-          },
-          "price_vnd": 355000,
-          "stock": 12,
-          "weight_grams": 1320,
-          "image": "thu-cung/o-nem-tron-vien-cao-3"
-        }
-      ]
-    },
-    {
       "key": "nem-chu-nhat-thanh-cao-vo-thao-giat-cho-cho",
       "name": "Nệm chữ nhật thành cao có khóa kéo tháo vỏ giặt máy cho chó cỡ vừa và lớn",
       "category_slug": "o-nem-nha-thu-cung",
@@ -1879,6 +1830,55 @@
           "stock": 0,
           "weight_grams": 4150,
           "image": "thu-cung/dam-go-thong-lot-khay-3"
+        }
+      ]
+    },
+    {
+      "key": "o-nem-tron-vien-cao-lot-bong-em-cho-meo",
+      "name": "Ổ nệm tròn viền gối tựa cao lót lông nhung êm ái cho chó mèo",
+      "category_slug": "o-nem-nha-thu-cung",
+      "description": "Ổ nệm tròn ôm dáng dành cho mèo và chó cỡ nhỏ yêu thích cảm giác cuộn tròn khi ngủ, với phần thành viền nâng cao 16 cm nhồi bông gòn bi nguyên sinh đàn hồi tốt giúp nâng đỡ cổ và đầu thú cưng thoải mái. Lòng nệm lót lớp vải nhung ngắn mềm mịn không rụng sợi, ít bám lông và dễ hút bụi vệ sinh hằng ngày, kết hợp đáy vải Oxford phủ hạt cao su chống trượt ổn định trên nền gạch men hoặc sàn gỗ. Đường may trần chỉ đều hạn chế xô lệch bông khi thú cưng cào ổ tạo chỗ nằm trước khi ngủ. Có ba kích cỡ đường kính 45 cm, 55 cm và 65 cm phù hợp thú cưng từ 2 kg đến 12 kg. Toàn bộ vỏ nệm có thể giặt máy chế độ nhẹ bằng nước lạnh dưới 30 độ C trong túi giặt lớn, sau đó vỗ đều bông và phơi khô nơi thoáng nắng nhẹ.",
+      "images": [
+        "thu-cung/o-nem-tron-vien-cao-1",
+        "thu-cung/o-nem-tron-vien-cao-2",
+        "thu-cung/o-nem-tron-vien-cao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ON20-S-KEM",
+          "name": "Cỡ S (Ø 45 cm) — Màu kem sáng (dưới 5 kg)",
+          "attributes": {
+            "Kích thước": "Ø 45 × 16 cm",
+            "Màu sắc": "Kem sáng"
+          },
+          "price_vnd": 215000,
+          "stock": 38,
+          "weight_grams": 680,
+          "image": "thu-cung/o-nem-tron-vien-cao-1"
+        },
+        {
+          "sku_code": "PMM-ON20-M-XANH",
+          "name": "Cỡ M (Ø 55 cm) — Màu xanh xám (5–9 kg)",
+          "attributes": {
+            "Kích thước": "Ø 55 × 18 cm",
+            "Màu sắc": "Xanh xám"
+          },
+          "price_vnd": 285000,
+          "stock": 26,
+          "weight_grams": 950,
+          "image": "thu-cung/o-nem-tron-vien-cao-2"
+        },
+        {
+          "sku_code": "PMM-ON20-L-KE",
+          "name": "Cỡ L (Ø 65 cm) — Họa tiết kẻ be (9–14 kg)",
+          "attributes": {
+            "Kích thước": "Ø 65 × 20 cm",
+            "Màu sắc": "Kẻ be nâu"
+          },
+          "price_vnd": 355000,
+          "stock": 12,
+          "weight_grams": 1320,
+          "image": "thu-cung/o-nem-tron-vien-cao-3"
         }
       ]
     }

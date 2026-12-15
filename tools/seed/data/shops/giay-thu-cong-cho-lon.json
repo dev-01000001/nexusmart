@@ -2302,10 +2302,10 @@
     }
   ],
   "site": {
-    "template_key": "multi-sku-catalog",
+    "template_key": "editorial",
     "config": {
       "schema_version": 2,
-      "template_id": "multi-sku-catalog",
+      "template_id": "editorial",
       "theme": {
         "bg_color": "#F7F4EF",
         "surface_color": "#FFFFFF",
@@ -2317,15 +2317,15 @@
         "banner_url": "img:giay-dep/banner",
         "brand_name": "Giày Thủ Công Chợ Lớn",
         "tagline": "Giày da khâu tay, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày từ xưởng Chợ Lớn, TP.HCM",
-        "radius": "sm",
-        "density": "balanced"
+        "radius": "none",
+        "density": "airy"
       },
       "layout": {
-        "archetype": "multi-sku-catalog",
-        "header_style": "catalog-rail",
-        "footer_style": "compact-bar",
-        "container_width": "full",
-        "card_style": "compact-row",
+        "archetype": "editorial",
+        "header_style": "centered-masthead",
+        "footer_style": "editorial-cols",
+        "container_width": "wide",
+        "card_style": "editorial",
         "show_announcement": true,
         "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành keo chỉ 12 tháng cho giày da thủ công.",
         "slots": {
@@ -2339,7 +2339,7 @@
           "id": "cl-hero",
           "type": "hero",
           "visible": true,
-          "variant": "compact-bar",
+          "variant": "editorial",
           "settings": {
             "surface": "bg",
             "padding": "generous"
@@ -2421,11 +2421,11 @@
           "id": "cl-featured",
           "type": "featured_products",
           "visible": true,
-          "variant": "list-sku",
+          "variant": "editorial-asym",
           "settings": {
             "surface": "bg",
-            "padding": "normal",
-            "columns": 4
+            "padding": "generous",
+            "columns": 3
           },
           "props": {
             "title": "Tuyển chọn xuất xưởng tiêu biểu",
@@ -2477,27 +2477,26 @@
           "id": "cl-story",
           "type": "text",
           "visible": true,
-          "variant": "monograph",
+          "variant": "pullquote",
           "settings": {
             "surface": "bg",
-            "padding": "generous",
-            "align": "center"
+            "padding": "generous"
           },
           "props": {
             "title": "Nghề đóng giày thủ công giữa lòng Chợ Lớn",
             "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giày Thủ Công Chợ Lớn đặt xưởng tại đường Trần Hưng Đạo, Phường Chợ Lớn, Thành phố Hồ Chí Minh, phát triển 40 dòng sản phẩm gồm giày da công sở, Chelsea Boot, giày lười da thật, sneaker vải canvas, sandal dép thủ công và phụ kiện chăm sóc giày.\n\nTừng đôi giày được căn chỉnh phom theo độ bè bàn chân người Việt, kiểm tra đường may, độ cân bằng đế và đóng gói kèm giấy giữ dáng trong hộp cứng trước khi gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
-            "align": "center"
+            "align": "left"
           }
         },
         {
           "id": "cl-policies",
           "type": "policies",
           "visible": true,
-          "variant": "compact-list",
+          "variant": "grid",
           "settings": {
             "surface": "surface",
             "padding": "normal",
-            "columns": 4
+            "columns": 2
           },
           "props": {
             "title": "Quy trình hoàn thiện và chính sách tại xưởng",
@@ -2524,33 +2523,33 @@
       ],
       "pages": {
         "catalog": {
-          "layout": "sku-table",
-          "columns": 4,
+          "layout": "editorial-magazine",
+          "columns": 2,
           "show_filters": true,
           "show_search": true,
-          "show_sku_matrix": true,
+          "show_sku_matrix": false,
           "intro_title": "Danh mục Giày Thủ Công Chợ Lớn",
           "intro_subtitle": "40 mẫu giày da công sở, giày lười, boot da, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày.",
           "sections": []
         },
         "pdp": {
-          "layout": "sku-order-matrix",
-          "gallery_style": "compact",
+          "layout": "editorial-tall",
+          "gallery_style": "stacked",
           "show_vouchers": true,
-          "show_sku_table": true,
+          "show_sku_table": false,
           "show_story_band": true,
           "show_related": true,
           "sections": []
         },
         "cart": {
-          "layout": "compact-table",
+          "layout": "editorial-ledger",
           "show_vouchers": true,
           "show_addons": true,
           "trust_note": "Đóng hộp cứng chống móp phom giày, cho phép kiểm hàng trước khi nhận và hỗ trợ đổi kích cỡ trong 7 ngày.",
           "sections": []
         },
         "info": {
-          "layout": "b2b-catalog-sheet",
+          "layout": "editorial-essay",
           "show_factory_profile": true,
           "show_toc": true,
           "show_showcase": true,
