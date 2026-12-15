@@ -21,7 +21,7 @@ export const PLATFORM_LEAD = "text-base leading-relaxed text-muted-foreground";
 
 /** Homepage-only display scale and dark-band controls (see home-redesign brief). */
 export const HOME_HERO_H1 =
-  "text-4xl font-light tracking-tight leading-tight text-background sm:text-5xl lg:text-7xl";
+  "text-5xl font-light tracking-tight leading-tight text-background sm:text-6xl lg:text-8xl";
 
 export const HOME_SECTION_H2 =
   "text-3xl font-normal tracking-tight leading-tight sm:text-4xl lg:text-5xl";

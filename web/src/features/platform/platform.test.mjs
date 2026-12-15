@@ -6,6 +6,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildPageList,
+  filterHomeDirectorySites,
+  findSiteBySubdomain,
+  HOME_PINNED_SUBDOMAIN,
   normalizeDirectoryResponse,
   normalizeDirectorySite,
   parseDirectoryPage,
@@ -23,6 +26,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const HOME_SOURCE_FILES = [
   "PlatformHome.tsx",
   "HomeHero.tsx",
+  "HomeHeroVideo.tsx",
+  "HomePinnedShop.tsx",
   "HomeFeatures.tsx",
   "HomeStudioSection.tsx",
   "HomeShopsSection.tsx",
@@ -54,8 +59,15 @@ test("directory site keeps the request port and only safe image URLs", () => {
   const site = normalizeDirectorySite(row({ logo_url: "javascript:alert(1)" }), ctx);
   assert.equal(site.origin, "http://bach-dang.nexusmart.localhost:3401");
   assert.equal(site.host, "bach-dang.nexusmart.localhost");
+  assert.equal(site.subdomain, "bach-dang");
   assert.equal(site.logoUrl, "");
   assert.equal(site.coverUrl, "https://cdn.example.vn/cover.jpg");
+
+  const noSub = normalizeDirectorySite(
+    row({ primary_host: "hanoi-knit.verified.test", subdomain: undefined }),
+    ctx
+  );
+  assert.equal(noSub.subdomain, "");
 });
 
 test("directory site accepts custom primary_host, falls back to subdomain, and rejects bad/IP/localhost/forbidden hosts", () => {
@@ -131,6 +143,65 @@ test("directory response dedupes rows, caps page size and derives page count", (
 
   const empty = normalizeDirectoryResponse(null, ctx, { page: 1, pageSize: 24 });
   assert.deepEqual(empty, { sites: [], total: 0, page: 1, pageSize: 24, totalPages: 1 });
+});
+
+test("home pinned shop lookup and deduplication match by subdomain even with custom primary_host", () => {
+  const page = normalizeDirectoryResponse(
+    {
+      sites: [
+        row({
+          site_id: "s-hn",
+          shop_id: "sh-hn",
+          shop_name: "Dệt Kim Hà Nội",
+          subdomain: "ha-noi",
+          primary_host: "hanoi-knit.verified.test",
+        }),
+        row({
+          site_id: "s-sg",
+          shop_id: "sh-sg",
+          shop_name: "Kho Basic Sài Gòn",
+          subdomain: "SAI-GON",
+          primary_host: "saigon-basic.verified.test",
+        }),
+        row({
+          site_id: "s-bd",
+          shop_id: "sh-bd",
+          shop_name: "Xưởng Dệt Bạch Đằng",
+          subdomain: "bach-dang",
+          primary_host: "bach-dang.nexusmart.localhost",
+        }),
+        row({
+          site_id: "s-dn",
+          shop_id: "sh-dn",
+          shop_name: "Sợi Tự Nhiên Đà Nẵng",
+          subdomain: "da-nang",
+          primary_host: "da-nang.nexusmart.localhost",
+        }),
+      ],
+      total: 4,
+      page: 1,
+      page_size: 24,
+    },
+    ctx,
+    { page: 1, pageSize: 24 }
+  );
+
+  assert.equal(HOME_PINNED_SUBDOMAIN, "sai-gon");
+  const pinned = findSiteBySubdomain(page.sites, HOME_PINNED_SUBDOMAIN);
+  assert.ok(pinned);
+  assert.equal(pinned.name, "Kho Basic Sài Gòn");
+  assert.equal(pinned.host, "saigon-basic.verified.test");
+  assert.equal(findSiteBySubdomain(page.sites, "khong-ton-tai"), null);
+
+  const filtered = filterHomeDirectorySites(page.sites, 8);
+  assert.deepEqual(
+    filtered.map((s) => s.subdomain),
+    ["bach-dang", "da-nang"]
+  );
+  assert.deepEqual(
+    filterHomeDirectorySites(page.sites, 1).map((s) => s.subdomain),
+    ["bach-dang"]
+  );
 });
 
 test("page param parsing and compact pager", () => {

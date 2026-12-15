@@ -3,6 +3,7 @@ import { ChevronDown, MessageSquare, Package, Sparkles } from "lucide-react";
 import type { DirectoryResult } from "./directory.server";
 import { HomeFeatures } from "./HomeFeatures";
 import { HomeHero } from "./HomeHero";
+import { HomePinnedShop } from "./HomePinnedShop";
 import { HomeShopsSection } from "./HomeShopsSection";
 import { HomeStudioSection } from "./HomeStudioSection";
 import { HOME_SECTION_H2, PLATFORM_CONTAINER } from "./platformStyles";
@@ -78,10 +79,13 @@ const LAUNCH_STEPS = [
 export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
   return (
     <div className="w-full overflow-x-clip bg-background text-foreground">
-      {/* 1. Hero tối tràn màn hình + dải thương hiệu đang bán */}
-      <HomeHero directory={directory} rootDomain={rootDomain} />
+      {/* 1. Hero video tràn màn hình + dải thương hiệu đang bán */}
+      <HomeHero directory={directory} />
 
-      {/* 2. Tính năng (2×2 tấm bg-muted không viền) */}
+      {/* 2. Dải cửa hàng ghim */}
+      <HomePinnedShop directory={directory} />
+
+      {/* 3. Tính năng (2×2 tấm bg-muted không viền) */}
       <HomeFeatures rootDomain={rootDomain} />
 
       {/* 3. Thiết kế website */}

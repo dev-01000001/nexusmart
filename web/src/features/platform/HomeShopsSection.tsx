@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DirectoryResult } from "./directory.server";
+import { filterHomeDirectorySites } from "./directoryModel";
 import {
   HOME_DARK_FOCUS,
   HOME_PILL_PRIMARY_DARK,
@@ -18,7 +19,7 @@ export interface HomeShopsSectionProps {
 }
 
 export function HomeShopsSection({ directory }: HomeShopsSectionProps) {
-  const featuredSites = directory.ok ? directory.sites.slice(0, 6) : [];
+  const featuredSites = directory.ok ? filterHomeDirectorySites(directory.sites, 6) : [];
 
   return (
     <section

@@ -33,6 +33,8 @@ export interface DirectorySite {
   siteId: string;
   shopId: string;
   name: string;
+  /** Subdomain label from backend (`raw.subdomain`, empty when absent). */
+  subdomain: string;
   /** Bare host shown to people, e.g. `bach-dang.nexusmart.vn`. */
   host: string;
   /** Absolute origin used for links, e.g. `https://bach-dang.nexusmart.vn`. */
@@ -41,6 +43,13 @@ export interface DirectorySite {
   coverUrl: string;
   tagline: string;
 }
+
+export const HOME_PINNED_SUBDOMAIN = "sai-gon";
+
+export const HOME_EXCLUDED_SUBDOMAINS: ReadonlySet<string> = new Set([
+  HOME_PINNED_SUBDOMAIN,
+  "ha-noi",
+]);
 
 export interface DirectoryPage {
   sites: DirectorySite[];
@@ -109,12 +118,29 @@ export function normalizeDirectorySite(
     siteId,
     shopId,
     name,
+    subdomain: str(raw.subdomain).toLowerCase(),
     host,
     origin,
     logoUrl: sanitizeSafeUrl(str(raw.logo_url)),
     coverUrl: sanitizeSafeUrl(str(raw.cover_url)),
     tagline: str(raw.tagline).slice(0, 240),
   };
+}
+
+export function findSiteBySubdomain(
+  sites: readonly DirectorySite[],
+  subdomain: string
+): DirectorySite | null {
+  const target = subdomain.trim().toLowerCase();
+  if (!target) return null;
+  return sites.find((site) => site.subdomain === target) ?? null;
+}
+
+export function filterHomeDirectorySites(
+  sites: readonly DirectorySite[],
+  limit: number
+): DirectorySite[] {
+  return sites.filter((site) => !HOME_EXCLUDED_SUBDOMAINS.has(site.subdomain)).slice(0, limit);
 }
 
 export function normalizeDirectoryResponse(
