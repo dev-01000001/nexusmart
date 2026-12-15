@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 use tokio::sync::OnceCell;
+use tonic::metadata::MetadataValue;
 use uuid::Uuid;
 
 use nexusmart_payment::config::{AppEnv, Config, VietQrMode, ZaloPayConfig};
@@ -21,6 +22,9 @@ use nexusmart_payment::domain::{
     ReturnFeeBearer, ShopAllocationInput,
 };
 use nexusmart_payment::error::PaymentError;
+use nexusmart_payment::grpc::pb;
+use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceGrpc;
+use nexusmart_payment::grpc::PaymentGrpcServer;
 use nexusmart_payment::ledger::{
     account_seller_available, account_seller_fee_receivable, account_seller_payout_hold,
     ACCOUNT_GATEWAY_CLEARING, ACCOUNT_REFUND_PAYABLE,
@@ -908,6 +912,442 @@ async fn pg_rv1412_r1_pay_05_decide_refund_approval_fully_refunded_returns_refun
         .unwrap();
     assert_eq!(r2_status, "pending_approval");
     assert_eq!(acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await, 1_200_000);
+
+    db.cleanup().await;
+}
+
+fn pre01_service_jwt() -> String {
+    common::sign_service_jwt(
+        "order-service",
+        json!({
+            "sub": "order-service",
+            "role": "admin",
+            "service": "order-service",
+            "exp": Utc::now().timestamp() + 300,
+        }),
+    )
+}
+
+fn pre01_user_jwt(role: &str, user_id: &str) -> String {
+    common::sign_user_jwt(json!({
+        "sub": user_id,
+        "role": role,
+        "exp": Utc::now().timestamp() + 300,
+    }))
+}
+
+fn pre01_grpc_req<T>(payload: T, token: &str) -> tonic::Request<T> {
+    let mut req = tonic::Request::new(payload);
+    req.metadata_mut().insert(
+        "authorization",
+        MetadataValue::try_from(format!("Bearer {token}")).unwrap(),
+    );
+    req
+}
+
+/// PRE-01 (a): Service-token `CreateRefund` with `require_approval_if_large = false` and non-empty
+/// `requested_by` above the F11 threshold MUST persist the trimmed `requested_by` on `refunds` for
+/// attribution and 24h F11 rolling sums, while NEVER entering `pending_approval`.
+/// Existing invariants stay intact: `require_approval_if_large = true` still requires non-empty
+/// `requested_by`, and end-user JWT calls still derive maker from `claims.sub`.
+#[tokio::test]
+async fn pg_pre01_a_service_flag_off_persists_requested_by_without_approval() {
+    let Some(db) = TestDb::setup("pg_pre01_a").await else {
+        return;
+    };
+    let svc = db.service(1_000_000);
+    let grpc = PaymentGrpcServer::new(svc.clone(), common::test_auth());
+    let shop_id = format!("shop-pre01a-{}", Uuid::new_v4());
+    let ord_id = format!("ord-pre01a-{}", Uuid::new_v4());
+
+    let p1 = create_paid_vietqr_order(
+        &svc,
+        "buyer-pre01a",
+        &shop_id,
+        &ord_id,
+        "NM-20261215-PRE01A",
+        1_500_000,
+        0,
+    )
+    .await;
+
+    // 1. Service token, require_approval_if_large=false, requested_by="  maker-1  ", amount 1.5M > 1M.
+    let resp = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p1.to_string(),
+                order_id: ord_id.clone(),
+                amount_vnd: 1_500_000,
+                reason: "Order return refund".into(),
+                idempotency_key: format!("order-return-refund:{ord_id}:{p1}"),
+                require_approval_if_large: false,
+                requested_by: "  maker-1  ".into(),
+                operation_total_vnd: 0,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect("service CreateRefund with flag off and requested_by must succeed")
+        .into_inner();
+    let refund = resp.refund.expect("refund present");
+    assert_eq!(
+        refund.status,
+        pb::RefundStatus::Pending as i32,
+        "flag off must bypass approval even when amount_vnd >= threshold"
+    );
+    assert_eq!(
+        refund.requested_by, "maker-1",
+        "PRE-01(a): service CreateRefund with flag off must persist trimmed requested_by"
+    );
+
+    let (db_status, db_requested_by, db_created_by_service): (String, Option<String>, bool) =
+        sqlx::query_as(
+            "SELECT status, requested_by, created_by_service FROM refunds WHERE id = $1",
+        )
+        .bind(Uuid::parse_str(&refund.refund_id).unwrap())
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(db_status, "pending");
+    assert_eq!(db_requested_by.as_deref(), Some("maker-1"));
+    assert!(db_created_by_service);
+    assert_eq!(acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await, 1_500_000);
+
+    // 2. Existing invariant: service token with require_approval_if_large=true and blank requested_by -> InvalidArgument.
+    let missing_err = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p1.to_string(),
+                order_id: ord_id.clone(),
+                amount_vnd: 100_000,
+                reason: "Order return refund".into(),
+                idempotency_key: format!("order-return-refund:{ord_id}:missing-maker"),
+                require_approval_if_large: true,
+                requested_by: "   ".into(),
+                operation_total_vnd: 100_000,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect_err("require_approval_if_large=true with blank requested_by must fail");
+    assert_eq!(missing_err.code(), tonic::Code::InvalidArgument);
+
+    // 3. Existing invariant: end-user JWT always uses claims.sub as maker and always enforces F11.
+    let ord_user = format!("ord-pre01a-user-{}", Uuid::new_v4());
+    let p_user = create_paid_vietqr_order(
+        &svc,
+        "buyer-pre01a",
+        &shop_id,
+        &ord_user,
+        "NM-20261215-PRE01AU",
+        1_200_000,
+        0,
+    )
+    .await;
+    let user_resp = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_user.to_string(),
+                order_id: ord_user.clone(),
+                amount_vnd: 1_200_000,
+                reason: "Manual admin refund".into(),
+                idempotency_key: format!("manual-pre01a-{}", Uuid::new_v4()),
+                require_approval_if_large: false,
+                requested_by: "spoofed-maker".into(),
+                operation_total_vnd: 0,
+            },
+            &pre01_user_jwt("admin", "jwt-admin-sub"),
+        ))
+        .await
+        .expect("end-user CreateRefund")
+        .into_inner();
+    let user_ref = user_resp.refund.expect("user refund present");
+    assert_eq!(user_ref.status, pb::RefundStatus::PendingApproval as i32);
+    assert_eq!(user_ref.requested_by, "jwt-admin-sub");
+
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
+    db.cleanup().await;
+}
+
+/// PRE-01 (b): Full multi-leg return + follow-up manual refund F11 rolling-sum scenario.
+/// Leg 0 (P_main = 1.9M, require_approval_if_large=true, operation_total=1.95M < 2M) and leg 1
+/// (P_sur = 50k, require_approval_if_large=false, requested_by="maker-1") both execute below the
+/// 2M threshold. A follow-up manual admin refund of 99k on P_sur within 24h brings the cumulative
+/// 24h order sum to 1.9M + 50k + 99k = 2.049M >= 2M (whereas without leg 1 it would be 1.999M < 2M)
+/// and MUST enter `pending_approval`.
+#[tokio::test]
+async fn pg_pre01_b_return_leg1_surcharge_counts_in_f11_24h_sum() {
+    let Some(db) = TestDb::setup("pg_pre01_b").await else {
+        return;
+    };
+    let svc = db.service(2_000_000);
+    let grpc = PaymentGrpcServer::new(svc.clone(), common::test_auth());
+    let shop_id = format!("shop-pre01b-{}", Uuid::new_v4());
+    let buyer_id = "buyer-pre01b";
+    let ord_id = format!("ord-pre01b-{}", Uuid::new_v4());
+    let sur_ref = format!("address-surcharge:ch-pre01b-{}", Uuid::new_v4());
+    let order_code = "NM-20261215-PRE01B";
+
+    let p_main = create_paid_vietqr_order(
+        &svc, buyer_id, &shop_id, &ord_id, order_code, 1_880_000, 20_000,
+    )
+    .await;
+    let p_sur =
+        create_paid_vietqr_surcharge(&svc, buyer_id, &shop_id, &sur_ref, order_code, 200_000).await;
+
+    // Leg 0: primary 1,900,000 VND with require_approval_if_large=true, operation_total=1,950,000 < 2M.
+    let leg0 = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_main.to_string(),
+                order_id: ord_id.clone(),
+                amount_vnd: 1_900_000,
+                reason: "Order return refund".into(),
+                idempotency_key: format!("order-return-refund:{ord_id}"),
+                require_approval_if_large: true,
+                requested_by: "maker-1".into(),
+                operation_total_vnd: 1_950_000,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect("leg 0 below 2M threshold")
+        .into_inner()
+        .refund
+        .expect("leg 0 refund");
+    assert_eq!(leg0.status, pb::RefundStatus::Pending as i32);
+    assert_eq!(leg0.requested_by, "maker-1");
+
+    // Leg 1: surcharge 50,000 VND with require_approval_if_large=false, requested_by="maker-1".
+    let leg1 = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_sur.to_string(),
+                order_id: sur_ref.clone(),
+                amount_vnd: 50_000,
+                reason: "Order return refund".into(),
+                idempotency_key: format!("order-return-refund:{ord_id}:{p_sur}"),
+                require_approval_if_large: false,
+                requested_by: "maker-1".into(),
+                operation_total_vnd: 0,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect("leg 1 surcharge return refund")
+        .into_inner()
+        .refund
+        .expect("leg 1 refund");
+    assert_eq!(leg1.status, pb::RefundStatus::Pending as i32);
+
+    // Follow-up manual refund of 99,000 VND on P_sur within 24h:
+    // 1,900,000 (leg 0) + 50,000 (leg 1) + 99,000 (manual) = 2,049,000 >= 2,000,000 -> pending_approval!
+    // Without PRE-01 fix, leg 1 has requested_by = NULL so sum is 1,900,000 + 99,000 = 1,999,000 < 2M
+    // and this manual refund bypasses two-person approval (returns Pending instead of PendingApproval).
+    let manual = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_sur.to_string(),
+                order_id: sur_ref.clone(),
+                amount_vnd: 99_000,
+                reason: "Follow-up manual refund".into(),
+                idempotency_key: format!("manual-pre01b-{}", Uuid::new_v4()),
+                require_approval_if_large: false,
+                requested_by: String::new(),
+                operation_total_vnd: 0,
+            },
+            &pre01_user_jwt("admin", "maker-1"),
+        ))
+        .await
+        .expect("follow-up manual refund")
+        .into_inner()
+        .refund
+        .expect("manual refund");
+    assert_eq!(
+        manual.status,
+        pb::RefundStatus::PendingApproval as i32,
+        "PRE-01(b): 1.9M (leg 0) + 50k (leg 1) + 99k (manual) = 2.049M >= 2M MUST enter pending_approval (got status={}, leg1.requested_by={:?})",
+        manual.status,
+        leg1.requested_by
+    );
+    assert_eq!(
+        leg1.requested_by, "maker-1",
+        "PRE-01(b): leg 1 must store requested_by='maker-1'"
+    );
+    assert_eq!(manual.requested_by, "maker-1");
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await,
+        1_950_000,
+        "pending_approval manual refund must not post ledger entries yet"
+    );
+
+    let pa_outbox_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM outbox_events WHERE event_type = 'payment.refunded' AND payload->>'refund_id' = $1",
+    )
+    .bind(&manual.refund_id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(pa_outbox_cnt, 0);
+
+    // Maker cannot self-approve; a different checker can approve cleanly.
+    let self_err = grpc
+        .decide_refund_approval(pre01_grpc_req(
+            pb::DecideRefundApprovalRequest {
+                refund_id: manual.refund_id.clone(),
+                approve: true,
+                note: "self".into(),
+            },
+            &pre01_user_jwt("admin", "maker-1"),
+        ))
+        .await
+        .expect_err("maker self-approval must be denied");
+    assert_eq!(self_err.code(), tonic::Code::PermissionDenied);
+
+    let approved = grpc
+        .decide_refund_approval(pre01_grpc_req(
+            pb::DecideRefundApprovalRequest {
+                refund_id: manual.refund_id.clone(),
+                approve: true,
+                note: "checker ok".into(),
+            },
+            &pre01_user_jwt("accountant", "checker-2"),
+        ))
+        .await
+        .expect("checker approval must succeed")
+        .into_inner()
+        .refund
+        .expect("approved refund");
+    assert_eq!(approved.status, pb::RefundStatus::Pending as i32);
+    assert_eq!(acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await, 2_049_000);
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
+
+    db.cleanup().await;
+}
+
+/// PRE-01 (c): Automatic saga cancel refund (service token, `require_approval_if_large = false`,
+/// empty/whitespace `requested_by`) MUST store `requested_by = NULL`, bypass approval even above
+/// the F11 threshold, and NOT be counted in the 24-hour F11 rolling sum of subsequent manual refunds.
+#[tokio::test]
+async fn pg_pre01_c_auto_cancel_without_requested_by_is_null_and_excluded_from_f11() {
+    let Some(db) = TestDb::setup("pg_pre01_c").await else {
+        return;
+    };
+    let svc = db.service(2_000_000);
+    let grpc = PaymentGrpcServer::new(svc.clone(), common::test_auth());
+    let shop_id = format!("shop-pre01c-{}", Uuid::new_v4());
+    let buyer_id = "buyer-pre01c";
+
+    // Part 1: Auto-cancel 1.9M on P_main (empty requested_by) + follow-up 150k manual refund on linked P_sur.
+    // If auto-cancel were erroneously counted, 1.9M + 150k = 2.05M >= 2M would enter pending_approval.
+    let ord_1 = format!("ord-pre01c-1-{}", Uuid::new_v4());
+    let sur_1 = format!("address-surcharge:ch-pre01c-1-{}", Uuid::new_v4());
+    let code_1 = "NM-20261215-PRE01C1";
+    let p_main =
+        create_paid_vietqr_order(&svc, buyer_id, &shop_id, &ord_1, code_1, 1_880_000, 20_000).await;
+    let p_sur =
+        create_paid_vietqr_surcharge(&svc, buyer_id, &shop_id, &sur_1, code_1, 200_000).await;
+
+    let cancel_ref = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_main.to_string(),
+                order_id: ord_1.clone(),
+                amount_vnd: 1_900_000,
+                reason: "Order cancelled automatic refund".into(),
+                idempotency_key: format!("order-cancel-refund:{ord_1}"),
+                require_approval_if_large: false,
+                requested_by: String::new(),
+                operation_total_vnd: 0,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect("automatic cancel refund")
+        .into_inner()
+        .refund
+        .expect("cancel refund");
+    assert_eq!(cancel_ref.status, pb::RefundStatus::Pending as i32);
+    assert!(cancel_ref.requested_by.is_empty());
+
+    let db_cancel_req_by: Option<String> =
+        sqlx::query_scalar("SELECT requested_by FROM refunds WHERE id = $1")
+            .bind(Uuid::parse_str(&cancel_ref.refund_id).unwrap())
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        db_cancel_req_by, None,
+        "auto cancel must store NULL requested_by"
+    );
+
+    let manual_sur = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_sur.to_string(),
+                order_id: sur_1.clone(),
+                amount_vnd: 150_000,
+                reason: "Manual surcharge refund".into(),
+                idempotency_key: format!("manual-pre01c-{}", Uuid::new_v4()),
+                require_approval_if_large: false,
+                requested_by: String::new(),
+                operation_total_vnd: 0,
+            },
+            &pre01_user_jwt("admin", "admin-1"),
+        ))
+        .await
+        .expect("manual surcharge refund after auto cancel")
+        .into_inner()
+        .refund
+        .expect("manual surcharge refund");
+    assert_eq!(
+        manual_sur.status,
+        pb::RefundStatus::Pending as i32,
+        "PRE-01(c): automatic cancel refund with NULL requested_by must NOT count toward 24h F11 sum"
+    );
+
+    // Part 2: Large automatic cancel above threshold (2.5M >= 2M) with whitespace-only requested_by
+    // still stores NULL and bypasses approval.
+    let ord_2 = format!("ord-pre01c-2-{}", Uuid::new_v4());
+    let p_big = create_paid_vietqr_order(
+        &svc,
+        buyer_id,
+        &shop_id,
+        &ord_2,
+        "NM-20261215-PRE01C2",
+        2_500_000,
+        0,
+    )
+    .await;
+    let big_cancel = grpc
+        .create_refund(pre01_grpc_req(
+            pb::CreateRefundRequest {
+                payment_id: p_big.to_string(),
+                order_id: ord_2.clone(),
+                amount_vnd: 2_500_000,
+                reason: "Large order cancelled automatic refund".into(),
+                idempotency_key: format!("order-cancel-refund:{ord_2}"),
+                require_approval_if_large: false,
+                requested_by: "   ".into(),
+                operation_total_vnd: 0,
+            },
+            &pre01_service_jwt(),
+        ))
+        .await
+        .expect("large automatic cancel refund")
+        .into_inner()
+        .refund
+        .expect("big cancel refund");
+    assert_eq!(big_cancel.status, pb::RefundStatus::Pending as i32);
+    assert!(big_cancel.requested_by.is_empty());
+    let db_big_req_by: Option<String> =
+        sqlx::query_scalar("SELECT requested_by FROM refunds WHERE id = $1")
+            .bind(Uuid::parse_str(&big_cancel.refund_id).unwrap())
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(db_big_req_by, None);
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
 
     db.cleanup().await;
 }

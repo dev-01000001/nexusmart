@@ -1027,3 +1027,237 @@ func assertJSONLogEntry(t *testing.T, rawLogs, wantLevel string, wantSubstrings 
 		t.Fatalf("expected %s log line containing %v, got logs:\n%s", wantLevel, wantSubstrings, rawLogs)
 	}
 }
+
+// TestPRE01_AdminReturnPassesRequestedByOnAllLegs verifies PRE-01 in order service:
+// every leg (0..N) of an admin-decided return sends trimmed RequestedBy=maker, while
+// RequireApprovalIfLarge and OperationTotalVnd remain set strictly on leg 0; non-admin
+// (seller/auto) returns keep RequestedBy empty on all legs.
+func TestPRE01_AdminReturnPassesRequestedByOnAllLegs(t *testing.T) {
+	t.Run("BelowF11Threshold_Leg0AndLegs1ToNCarryRequestedBy", func(t *testing.T) {
+		h := newTestHarness()
+		adminCtx := ctxWithUser("admin-1", "admin", "")
+		now := time.Now().UTC()
+		const (
+			ordID = "ord-pre-01a"
+			grpID = "grp-pre-01a"
+			p1ID  = "pay-p1-pre01a"
+			p2ID  = "pay-p2-pre01a"
+			p3ID  = "pay-p3-pre01a"
+			ch1ID = "ch1-pre01a"
+			ch2ID = "ch2-pre01a"
+		)
+		sur1Ref := store.AddressSurchargeRefPrefix + ch1ID
+		sur2Ref := store.AddressSurchargeRefPrefix + ch2ID
+		retID := "rr-" + ordID
+
+		h.store.SeedLegacyOrder(
+			db.CheckoutGroup{
+				ID: grpID, BuyerID: "buyer-1", Status: "COMPLETED", PaymentMethod: "VIETQR",
+				PaymentID: p1ID, PaymentStatus: "SUCCEEDED", TotalPayableVND: 1900000,
+				SalesChannel: SalesChannelMarketplace, CreatedAt: now, UpdatedAt: now,
+			},
+			db.Order{
+				ID: ordID, OrderCode: "NM-PRE-01A", CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
+				Status: "CONFIRMED", PaymentMethod: "VIETQR", PaymentID: p1ID, PaymentStatus: "SUCCEEDED",
+				SubtotalVND: 1880000, ShippingFeeVND: 20000, TotalPayableVND: 1900000, RefundedVND: 0,
+				SalesChannel: SalesChannelMarketplace, CreatedAt: now, UpdatedAt: now,
+			},
+			[]db.OrderItem{
+				{ID: "it-pre01a-1", OrderID: ordID, SKUID: "SKU-A", ProductID: "p-a", ProductName: "Item A", UnitPriceVND: 1880000, EffectiveUnitPriceVND: 1880000, Quantity: 1, LineTotalVND: 1880000},
+			},
+		)
+		seedExtraAddressSurchargeOnOrder(t, h, ordID, ch1ID, p2ID, 20000, 1900000, 50000, false)
+		seedExtraAddressSurchargeOnOrder(t, h, ordID, ch2ID, p3ID, 70000, 1950000, 30000, false)
+		for _, st := range []orderv1.OrderStatus{
+			orderv1.OrderStatus_ORDER_STATUS_PREPARING,
+			orderv1.OrderStatus_ORDER_STATUS_SHIPPING,
+			orderv1.OrderStatus_ORDER_STATUS_DELIVERED,
+			orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED,
+		} {
+			if _, err := h.store.TransitionOrderStatus(context.Background(), store.SingleOrderTransitionParams{
+				OrderID: ordID, TargetStatus: st, ActorID: "test", ActorRole: "system", Note: "advance", Now: now,
+			}); err != nil {
+				t.Fatalf("advance %v: %v", st, err)
+			}
+		}
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01A", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Dispute resolved by admin", ItemsJSON: []byte(`[]`), Status: "ESCALATED", GoodsReceived: true,
+			RefundAmountVND: 1980000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
+		})
+
+		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pm.f11Threshold = 2000000
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 1900000})
+		pm.addPayment(p2ID, sur1Ref, map[string]int64{sur1Ref: 50000})
+		pm.addPayment(p3ID, sur2Ref, map[string]int64{sur2Ref: 30000})
+		var captured []*paymentv1.CreateRefundRequest
+		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onListRefunds = pm.handleListRefunds
+		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			captured = append(captured, req)
+			return pm.handleCreateRefund(ctx, req)
+		}
+
+		if _, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retID,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			Note:            "Approve refund",
+		}); err != nil {
+			t.Fatalf("AdminResolveReturn: %v", err)
+		}
+		if len(captured) != 3 {
+			t.Fatalf("PRE-01: expected 3 CreateRefund calls (P1 + 2 surcharges), got %d", len(captured))
+		}
+		if !captured[0].GetRequireApprovalIfLarge() || captured[0].GetRequestedBy() != "admin-1" || captured[0].GetOperationTotalVnd() != 1980000 {
+			t.Fatalf("PRE-01 leg 0: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (true, admin-1, 1980000)",
+				captured[0].GetRequireApprovalIfLarge(), captured[0].GetRequestedBy(), captured[0].GetOperationTotalVnd())
+		}
+		for i := 1; i < len(captured); i++ {
+			if captured[i].GetRequireApprovalIfLarge() || captured[i].GetRequestedBy() != "admin-1" || captured[i].GetOperationTotalVnd() != 0 {
+				t.Fatalf("PRE-01 leg %d: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-1, 0)",
+					i, captured[i].GetRequireApprovalIfLarge(), captured[i].GetRequestedBy(), captured[i].GetOperationTotalVnd())
+			}
+		}
+	})
+
+	t.Run("AboveF11Threshold_AfterCheckerApprovesLeg0_Leg1StillCarriesRequestedBy", func(t *testing.T) {
+		h := newTestHarness()
+		adminCtx := ctxWithUser("admin-maker", "admin", "")
+		now := time.Now().UTC()
+		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01b", "grp-pre-01b", "pay-p1-pre01b", "pay-p2-pre01b", "ch-pre01b"
+		surRef := store.AddressSurchargeRefPrefix + chID
+		retID := "rr-" + ordID
+
+		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 1980000, 50000, 2030000)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01B", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Large dispute", ItemsJSON: []byte(`[]`), Status: "ESCALATED", GoodsReceived: true,
+			RefundAmountVND: 2030000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
+		})
+
+		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pm.f11Threshold = 2000000
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 1980000})
+		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 50000})
+		var captured []*paymentv1.CreateRefundRequest
+		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onListRefunds = pm.handleListRefunds
+		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			captured = append(captured, req)
+			return pm.handleCreateRefund(ctx, req)
+		}
+
+		if _, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retID,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			Note:            "Approve large refund",
+		}); err != nil {
+			t.Fatalf("AdminResolveReturn: %v", err)
+		}
+		if len(captured) != 1 || !captured[0].GetRequireApprovalIfLarge() || captured[0].GetRequestedBy() != "admin-maker" || captured[0].GetOperationTotalVnd() != 2030000 {
+			t.Fatalf("PRE-01 F11 leg 0: captured=%+v", captured)
+		}
+
+		r1Key := "order-return-refund:" + ordID
+		r1 := pm.byIdemKey[r1Key]
+		r1.Status = paymentv1.RefundStatus_REFUND_STATUS_PENDING
+		if err := h.svc.HandlePaymentRefunded(context.Background(), "ev-pre01b-appr", events.PaymentRefundedPayload{
+			RefundID: r1.GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 1980000,
+			IdempotencyKey: r1Key, Status: "pending",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefunded approve: %v", err)
+		}
+		if len(captured) != 2 {
+			t.Fatalf("PRE-01 F11: expected 2 CreateRefund calls, got %d", len(captured))
+		}
+		if captured[1].GetRequireApprovalIfLarge() || captured[1].GetRequestedBy() != "admin-maker" || captured[1].GetOperationTotalVnd() != 0 {
+			t.Fatalf("PRE-01 F11 leg 1: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-maker, 0)",
+				captured[1].GetRequireApprovalIfLarge(), captured[1].GetRequestedBy(), captured[1].GetOperationTotalVnd())
+		}
+	})
+
+	t.Run("TrimsWhitespaceOnPersistedRefundRequestedBy", func(t *testing.T) {
+		h := newTestHarness()
+		now := time.Now().UTC()
+		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01t", "grp-pre-01t", "pay-p1-pre01t", "pay-p2-pre01t", "ch-pre01t"
+		surRef := store.AddressSurchargeRefPrefix + chID
+		retID := "rr-" + ordID
+
+		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 200000, 15000, 215000)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01T", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Persisted whitespace maker", ItemsJSON: []byte(`[]`), Status: "REFUNDING",
+			GoodsReceived: true, RestockDone: true, RequireApprovalIfLarge: true,
+			RefundRequestedBy: "  admin-trim  ", RefundAmountVND: 215000, ReturnFeeBearer: "SELLER",
+			CreatedAt: now, UpdatedAt: now,
+		})
+
+		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pm.f11Threshold = 2000000
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 200000})
+		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 15000})
+		var captured []*paymentv1.CreateRefundRequest
+		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onListRefunds = pm.handleListRefunds
+		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			captured = append(captured, req)
+			return pm.handleCreateRefund(ctx, req)
+		}
+
+		if _, err := h.svc.ScanRefundingReturns(context.Background()); err != nil {
+			t.Fatalf("ScanRefundingReturns: %v", err)
+		}
+		if len(captured) != 2 {
+			t.Fatalf("expected 2 CreateRefund calls, got %d", len(captured))
+		}
+		if !captured[0].GetRequireApprovalIfLarge() || captured[0].GetRequestedBy() != "admin-trim" || captured[0].GetOperationTotalVnd() != 215000 {
+			t.Fatalf("leg 0: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (true, admin-trim, 215000)",
+				captured[0].GetRequireApprovalIfLarge(), captured[0].GetRequestedBy(), captured[0].GetOperationTotalVnd())
+		}
+		if captured[1].GetRequireApprovalIfLarge() || captured[1].GetRequestedBy() != "admin-trim" || captured[1].GetOperationTotalVnd() != 0 {
+			t.Fatalf("leg 1: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-trim, 0)",
+				captured[1].GetRequireApprovalIfLarge(), captured[1].GetRequestedBy(), captured[1].GetOperationTotalVnd())
+		}
+	})
+
+	t.Run("SellerReturn_KeepsRequestedByEmptyOnAllLegs", func(t *testing.T) {
+		h := newTestHarness()
+		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+		now := time.Now().UTC()
+		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01c", "grp-pre-01c", "pay-p1-pre01c", "pay-p2-pre01c", "ch-pre01c"
+		surRef := store.AddressSurchargeRefPrefix + chID
+		retID := "rr-" + ordID
+
+		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 200000, 15000, 215000)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01C", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Seller confirmed", ItemsJSON: []byte(`[]`), Status: "RECEIVED", GoodsReceived: true,
+			RefundAmountVND: 215000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
+		})
+
+		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 200000})
+		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 15000})
+		var captured []*paymentv1.CreateRefundRequest
+		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onListRefunds = pm.handleListRefunds
+		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			captured = append(captured, req)
+			return pm.handleCreateRefund(ctx, req)
+		}
+
+		if _, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID}); err != nil {
+			t.Fatalf("ConfirmReturnReceived: %v", err)
+		}
+		if len(captured) != 2 {
+			t.Fatalf("expected 2 CreateRefund calls, got %d", len(captured))
+		}
+		for i, req := range captured {
+			if req.GetRequestedBy() != "" || req.GetRequireApprovalIfLarge() || req.GetOperationTotalVnd() != 0 {
+				t.Fatalf("seller return leg %d must have empty RequestedBy, RequireApprovalIfLarge=false, OperationTotalVnd=0, got (%q, %v, %d)",
+					i, req.GetRequestedBy(), req.GetRequireApprovalIfLarge(), req.GetOperationTotalVnd())
+			}
+		}
+	})
+}

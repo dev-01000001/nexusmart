@@ -416,19 +416,23 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     .map_err(|e| e.to_tonic_status())?;
             }
 
-            // F11: End-user JWT always applies large-refund approval policy with maker = JWT sub.
-            // Service token ONLY honors `requested_by` when `require_approval_if_large == true`;
-            // otherwise ignores `requested_by` and bypasses approval (automatic saga cancel).
+            // F11 + PRE-01: End-user JWT always applies large-refund approval policy with maker = JWT sub.
+            // Service token with `require_approval_if_large == true` requires a non-empty `requested_by`.
+            // Service token with `require_approval_if_large == false` bypasses approval (never enters
+            // `pending_approval`) while still preserving a trimmed non-empty `requested_by` if supplied
+            // (e.g. legs 1..N of an admin-decided multi-payment return) for attribution and inclusion
+            // in the 24-hour F11 rolling sum; empty/whitespace `requested_by` stays `None` (NULL).
             let (require_approval_if_large, requested_by) = if caller.caller.is_service {
+                let maker = non_empty(&req.requested_by).map(str::to_string);
                 if req.require_approval_if_large {
-                    let maker = non_empty(&req.requested_by).ok_or_else(|| {
+                    let maker = maker.ok_or_else(|| {
                         Status::invalid_argument(
                             "requested_by is required when require_approval_if_large is true",
                         )
                     })?;
-                    (true, Some(maker.to_string()))
+                    (true, Some(maker))
                 } else {
-                    (false, None)
+                    (false, maker)
                 }
             } else {
                 (true, Some(caller.caller.user_id.clone()))

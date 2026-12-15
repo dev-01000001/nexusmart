@@ -716,13 +716,15 @@ pub struct CreateRefundInput {
     pub idempotency_key: String,
     pub trace_id: String,
     /// When true, applies the F11 two-person large-refund approval policy (single refund or 24h
-    /// per-payment manual refund sum >= threshold enters `pending_approval`) and requires a
-    /// non-empty `requested_by`. When false (automatic saga cancel / late payment), `requested_by`
-    /// is ignored and approval is bypassed.
+    /// linked-order manual refund sum >= threshold enters `pending_approval`) and requires a
+    /// non-empty `requested_by`. When false, approval is bypassed (never enters
+    /// `pending_approval`), while trusted service calls (`created_by_service == true`) still
+    /// persist a non-empty trimmed `requested_by` for attribution and the 24h F11 sum (PRE-01).
     #[serde(default)]
     pub require_approval_if_large: bool,
-    /// Maker user ID for manual/return-admin refunds (verified JWT `sub`, or forwarded from
-    /// trusted service caller strictly when `require_approval_if_large == true`).
+    /// Maker user ID for manual/return-admin refunds (verified JWT `sub`, or forwarded from a
+    /// trusted service caller; required when `require_approval_if_large == true`, optional
+    /// attribution/F11-accounting metadata when `require_approval_if_large == false`).
     #[serde(default)]
     pub requested_by: Option<String>,
     /// True strictly when invoked via a verified internal service token (`order-service`).

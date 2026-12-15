@@ -1613,7 +1613,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
 /// F11 two-person approval attacks & races on real Postgres:
 /// - Anti-splitting (concurrent 2 × 3,000,000 VND on same payment within 24h) -> 1 pending, 1 pending_approval
 /// - 24h sum counts `pending_approval` + executed manual refunds, EXCLUDES `rejected`
-/// - Service token `require_approval_if_large=false` (saga cancel 8M even with spoofed requested_by) bypasses approval
+/// - Service token `require_approval_if_large=false` (saga cancel 8M with empty requested_by, or attributed leg 1..N with non-empty requested_by) bypasses approval; only non-empty requested_by is persisted for F11 rolling sum & audit (PRE-01)
 /// - Service token `require_approval_if_large=true` (AdminResolveReturn 6M) enters `pending_approval`
 /// - Maker self-approve -> `PermissionDenied` `MAKER_CHECKER_CONFLICT`
 /// - Unauthorized / demoted checker (`cskh`, `ops`, `moderator`) -> `PermissionDenied`
@@ -1803,7 +1803,7 @@ async fn test_pg_w3b2_f11_two_person_refund_approval_attacks_and_races() {
     assert_eq!(r_after_rej.refund.status, "pending");
 
     // 3. Service token rules via gRPC:
-    // 3a. Saga cancel (require_approval_if_large=false) for 8M bypasses approval & ignores requested_by
+    // 3a. Saga cancel (require_approval_if_large=false, empty requested_by) for 8M bypasses approval and stores NULL requested_by.
     let p_saga = confirm_qr("ord-f11-saga".into(), "QR-F11-3".into(), 8_000_000).await;
     let saga_resp = grpc
         .create_refund(grpc_req_with_token(
@@ -1814,7 +1814,7 @@ async fn test_pg_w3b2_f11_two_person_refund_approval_attacks_and_races() {
                 reason: "saga_cancel".into(),
                 idempotency_key: "idem-f11-saga".into(),
                 require_approval_if_large: false,
-                requested_by: "should-be-ignored".into(),
+                requested_by: String::new(),
                 operation_total_vnd: 0,
             },
             &service_jwt(),
@@ -1826,7 +1826,35 @@ async fn test_pg_w3b2_f11_two_person_refund_approval_attacks_and_races() {
     assert_eq!(saga_ref.status, pb::RefundStatus::Pending as i32);
     assert!(
         saga_ref.requested_by.is_empty(),
-        "service token with require_approval_if_large=false must ignore requested_by"
+        "service token with require_approval_if_large=false and empty requested_by must store NULL"
+    );
+
+    // 3a-bis (PRE-01): Service token with require_approval_if_large=false and non-empty requested_by
+    // (e.g. leg 1..N of an admin-decided return) STILL bypasses approval above threshold, while
+    // persisting trimmed requested_by for attribution and the 24h F11 rolling sum.
+    let p_leg_n = confirm_qr("ord-f11-legn".into(), "QR-F11-3B".into(), 8_000_000).await;
+    let leg_n_resp = grpc
+        .create_refund(grpc_req_with_token(
+            pb::CreateRefundRequest {
+                payment_id: p_leg_n.id.to_string(),
+                order_id: "ord-f11-legn".into(),
+                amount_vnd: 8_000_000,
+                reason: "return_leg_n".into(),
+                idempotency_key: "idem-f11-legn".into(),
+                require_approval_if_large: false,
+                requested_by: "  admin-leg-maker  ".into(),
+                operation_total_vnd: 0,
+            },
+            &service_jwt(),
+        ))
+        .await
+        .unwrap()
+        .into_inner();
+    let leg_n_ref = leg_n_resp.refund.unwrap();
+    assert_eq!(leg_n_ref.status, pb::RefundStatus::Pending as i32);
+    assert_eq!(
+        leg_n_ref.requested_by, "admin-leg-maker",
+        "PRE-01: service token with require_approval_if_large=false must persist trimmed requested_by"
     );
 
     // 3b. AdminResolveReturn via service token (require_approval_if_large=true, requested_by="accountant-maker")

@@ -3295,8 +3295,12 @@ impl PaymentService {
     ///   `manual_review`; excluding `rejected`) on the same `payment_id` plus `amount_vnd` reaches
     ///   the threshold, saves `status = 'pending_approval'` with **0 ledger postings and 0 outbox
     ///   events** until a different checker approves via [`Self::decide_refund_approval`].
-    /// - When `require_approval_if_large == false` (automatic saga cancel / late payment):
-    ///   ignores `requested_by` and bypasses two-person approval.
+    /// - When `require_approval_if_large == false` (automatic saga cancel / late payment, or legs
+    ///   1..N of an admin-decided multi-payment return): bypasses two-person approval (never enters
+    ///   `pending_approval`). For trusted service callers (`created_by_service == true`), a
+    ///   non-empty trimmed `requested_by` is still persisted solely for maker attribution and
+    ///   inclusion in the 24-hour F11 rolling manual refund sum; empty/absent `requested_by` stays
+    ///   `NULL` (PRE-01).
     /// - For `ZALOPAY` payments entering `pending`: persists `provider_m_refund_id` and
     ///   `provider_status = 'pending'` in the DB transaction BEFORE dispatching `/v2/refund` (F4).
     pub async fn create_refund(&self, input: CreateRefundInput) -> Result<CreateRefundOutput> {
@@ -3342,21 +3346,26 @@ impl PaymentService {
             input.created_by_service,
         )?;
 
-        // F11: `requested_by` is ONLY accepted when `require_approval_if_large == true`;
-        // automatic saga calls ignore any caller-supplied `requested_by`.
+        // F11 + PRE-01: When `require_approval_if_large == true`, non-empty `requested_by` is
+        // mandatory. When `require_approval_if_large == false`, two-person approval is bypassed
+        // (never enters `pending_approval`), while trusted service callers (`created_by_service`)
+        // may still persist a trimmed non-empty `requested_by` (e.g. return legs 1..N) solely for
+        // maker attribution and inclusion in the 24-hour F11 rolling manual refund sum.
+        let trimmed_requested_by = input
+            .requested_by
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
         let effective_requested_by: Option<String> = if input.require_approval_if_large {
-            let trimmed = input
-                .requested_by
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    PaymentError::Validation(
-                        "requested_by is required when require_approval_if_large is true"
-                            .to_string(),
-                    )
-                })?;
-            Some(trimmed.to_string())
+            let maker = trimmed_requested_by.ok_or_else(|| {
+                PaymentError::Validation(
+                    "requested_by is required when require_approval_if_large is true".to_string(),
+                )
+            })?;
+            Some(maker)
+        } else if input.created_by_service {
+            trimmed_requested_by
         } else {
             None
         };

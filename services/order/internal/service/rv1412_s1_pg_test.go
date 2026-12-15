@@ -482,4 +482,158 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 			t.Fatalf("PG OwnUnsettled must not emit ERROR log, got:\n%s", logBufU.String())
 		}
 	})
+
+	t.Run("PRE_01_AdminReturnPassesRequestedByOnAllLegs", func(t *testing.T) {
+		// Part A: Below F11 threshold (P1=1.9M + P2=50k = 1.95M < 2M):
+		// leg 0 sends (RequireApprovalIfLarge=true, RequestedBy="admin-pg-1", OperationTotalVnd=1950000);
+		// leg 1 sends (RequireApprovalIfLarge=false, RequestedBy="admin-pg-1", OperationTotalVnd=0).
+		hA := newTestHarness()
+		svcA := NewOrderService(hA.svc.cfg, pgStore, hA.svc.clients, logger.New("order-pg-pre01-a", logger.WithWriter(io.Discard)))
+		adminCtxA := ctxWithUser("admin-pg-1", "admin", "")
+		ordA := "ord-pg-pre01a-" + uuid.NewString()[:8]
+		grpA := "grp-" + ordA
+		p1A := "pay-p1-" + ordA
+		p2A := "pay-p2-" + ordA
+		chA := "ch-" + ordA
+		surRefA := store.AddressSurchargeRefPrefix + chA
+		retA := "rr-" + ordA
+
+		_, _ = pool.Exec(ctx, `INSERT INTO checkout_groups (id, buyer_id, idempotency_key, request_hash, status, payment_method, payment_id, payment_status, total_payable_vnd) VALUES ($1, 'buyer-1', $1, 'h', 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 1900000)`, grpA, p1A)
+		_, _ = pool.Exec(ctx, `INSERT INTO orders (id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd, refunded_vnd, shipping_address_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'RETURN_REQUESTED', 'VIETQR', $4, 'SUCCEEDED', 1900000, 50000, 1950000, 0, '{}'::jsonb, $5, $5)`, ordA, "NM-"+ordA, grpA, p1A, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_items (id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd) VALUES ($1, $2, 'SKU-1', 'P-1', 'Item', 'SKU 1', 1900000, 1900000, 1, 1900000)`, "it-"+ordA, ordA)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_address_changes (id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_paid, created_at, updated_at) VALUES ($1, $2, 'buyer-1', $1, $1, '{}'::jsonb, 'COMPLETED', TRUE, 50000, $3, 'VIETQR', TRUE, $4, $4)`, chA, ordA, p2A, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, refund_amount_vnd, return_fee_bearer, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Dispute', '[]'::jsonb, 'ESCALATED', TRUE, 1950000, 'SELLER', $4, $4)`, retA, ordA, "NM-"+ordA, now)
+
+		pmA := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pmA.f11Threshold = 2000000
+		pmA.addPayment(p1A, grpA, map[string]int64{ordA: 1900000})
+		pmA.addPayment(p2A, surRefA, map[string]int64{surRefA: 50000})
+		var capturedA []*paymentv1.CreateRefundRequest
+		hA.payment.onGetPayment = pmA.handleGetPayment
+		hA.payment.onListRefunds = pmA.handleListRefunds
+		hA.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			capturedA = append(capturedA, req)
+			return pmA.handleCreateRefund(c, req)
+		}
+
+		if _, err := svcA.AdminResolveReturn(adminCtxA, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retA,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			Note:            "Approve refund",
+		}); err != nil {
+			t.Fatalf("PG PRE-01A AdminResolveReturn: %v", err)
+		}
+		if len(capturedA) != 2 {
+			t.Fatalf("PG PRE-01A: expected 2 CreateRefund calls, got %d", len(capturedA))
+		}
+		if !capturedA[0].GetRequireApprovalIfLarge() || capturedA[0].GetRequestedBy() != "admin-pg-1" || capturedA[0].GetOperationTotalVnd() != 1950000 {
+			t.Fatalf("PG PRE-01A leg 0: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (true, admin-pg-1, 1950000)",
+				capturedA[0].GetRequireApprovalIfLarge(), capturedA[0].GetRequestedBy(), capturedA[0].GetOperationTotalVnd())
+		}
+		if capturedA[1].GetRequireApprovalIfLarge() || capturedA[1].GetRequestedBy() != "admin-pg-1" || capturedA[1].GetOperationTotalVnd() != 0 {
+			t.Fatalf("PG PRE-01A leg 1: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-pg-1, 0)",
+				capturedA[1].GetRequireApprovalIfLarge(), capturedA[1].GetRequestedBy(), capturedA[1].GetOperationTotalVnd())
+		}
+
+		// Part B: Above F11 threshold (P1=1.98M + P2=50k = 2.03M >= 2M):
+		// leg 0 enters PENDING_APPROVAL; after checker approves leg 0, leg 1 reads persisted
+		// refund_requested_by from Postgres and sends (false, "admin-pg-maker", 0).
+		hB := newTestHarness()
+		svcB := NewOrderService(hB.svc.cfg, pgStore, hB.svc.clients, logger.New("order-pg-pre01-b", logger.WithWriter(io.Discard)))
+		adminCtxB := ctxWithUser("admin-pg-maker", "admin", "")
+		ordB := "ord-pg-pre01b-" + uuid.NewString()[:8]
+		grpB := "grp-" + ordB
+		p1B := "pay-p1-" + ordB
+		p2B := "pay-p2-" + ordB
+		chB := "ch-" + ordB
+		surRefB := store.AddressSurchargeRefPrefix + chB
+		retB := "rr-" + ordB
+
+		_, _ = pool.Exec(ctx, `INSERT INTO checkout_groups (id, buyer_id, idempotency_key, request_hash, status, payment_method, payment_id, payment_status, total_payable_vnd) VALUES ($1, 'buyer-1', $1, 'h', 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 1980000)`, grpB, p1B)
+		_, _ = pool.Exec(ctx, `INSERT INTO orders (id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd, refunded_vnd, shipping_address_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'RETURN_REQUESTED', 'VIETQR', $4, 'SUCCEEDED', 1980000, 50000, 2030000, 0, '{}'::jsonb, $5, $5)`, ordB, "NM-"+ordB, grpB, p1B, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_items (id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd) VALUES ($1, $2, 'SKU-1', 'P-1', 'Item', 'SKU 1', 1980000, 1980000, 1, 1980000)`, "it-"+ordB, ordB)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_address_changes (id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_paid, created_at, updated_at) VALUES ($1, $2, 'buyer-1', $1, $1, '{}'::jsonb, 'COMPLETED', TRUE, 50000, $3, 'VIETQR', TRUE, $4, $4)`, chB, ordB, p2B, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, refund_amount_vnd, return_fee_bearer, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Large dispute', '[]'::jsonb, 'ESCALATED', TRUE, 2030000, 'SELLER', $4, $4)`, retB, ordB, "NM-"+ordB, now)
+
+		pmB := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pmB.f11Threshold = 2000000
+		pmB.addPayment(p1B, grpB, map[string]int64{ordB: 1980000})
+		pmB.addPayment(p2B, surRefB, map[string]int64{surRefB: 50000})
+		var capturedB []*paymentv1.CreateRefundRequest
+		hB.payment.onGetPayment = pmB.handleGetPayment
+		hB.payment.onListRefunds = pmB.handleListRefunds
+		hB.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			capturedB = append(capturedB, req)
+			return pmB.handleCreateRefund(c, req)
+		}
+
+		if _, err := svcB.AdminResolveReturn(adminCtxB, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retB,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			Note:            "Approve large refund",
+		}); err != nil {
+			t.Fatalf("PG PRE-01B AdminResolveReturn: %v", err)
+		}
+		if len(capturedB) != 1 || !capturedB[0].GetRequireApprovalIfLarge() || capturedB[0].GetRequestedBy() != "admin-pg-maker" || capturedB[0].GetOperationTotalVnd() != 2030000 {
+			t.Fatalf("PG PRE-01B leg 0: captured=%+v", capturedB)
+		}
+		r1BKey := "order-return-refund:" + ordB
+		r1B := pmB.byIdemKey[r1BKey]
+		r1B.Status = paymentv1.RefundStatus_REFUND_STATUS_PENDING
+		if err := svcB.HandlePaymentRefunded(ctx, "ev-pg-pre01b-appr-"+ordB, events.PaymentRefundedPayload{
+			RefundID: r1B.GetRefundId(), PaymentID: p1B, OrderID: ordB, AmountVND: 1980000,
+			IdempotencyKey: r1BKey, Status: "pending",
+		}); err != nil {
+			t.Fatalf("PG PRE-01B HandlePaymentRefunded approve: %v", err)
+		}
+		if len(capturedB) != 2 {
+			t.Fatalf("PG PRE-01B: expected 2 CreateRefund calls after leg 0 approved, got %d", len(capturedB))
+		}
+		if capturedB[1].GetRequireApprovalIfLarge() || capturedB[1].GetRequestedBy() != "admin-pg-maker" || capturedB[1].GetOperationTotalVnd() != 0 {
+			t.Fatalf("PG PRE-01B leg 1: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-pg-maker, 0)",
+				capturedB[1].GetRequireApprovalIfLarge(), capturedB[1].GetRequestedBy(), capturedB[1].GetOperationTotalVnd())
+		}
+
+		// Part C: Seller-confirmed return keeps RequestedBy="" on all legs.
+		hC := newTestHarness()
+		svcC := NewOrderService(hC.svc.cfg, pgStore, hC.svc.clients, logger.New("order-pg-pre01-c", logger.WithWriter(io.Discard)))
+		sellerCtxC := ctxWithUser("seller-1", "seller", "shop-1")
+		ordC := "ord-pg-pre01c-" + uuid.NewString()[:8]
+		grpC := "grp-" + ordC
+		p1C := "pay-p1-" + ordC
+		p2C := "pay-p2-" + ordC
+		chC := "ch-" + ordC
+		surRefC := store.AddressSurchargeRefPrefix + chC
+		retC := "rr-" + ordC
+
+		_, _ = pool.Exec(ctx, `INSERT INTO checkout_groups (id, buyer_id, idempotency_key, request_hash, status, payment_method, payment_id, payment_status, total_payable_vnd) VALUES ($1, 'buyer-1', $1, 'h', 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 200000)`, grpC, p1C)
+		_, _ = pool.Exec(ctx, `INSERT INTO orders (id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd, refunded_vnd, shipping_address_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'RETURN_REQUESTED', 'VIETQR', $4, 'SUCCEEDED', 200000, 15000, 215000, 0, '{}'::jsonb, $5, $5)`, ordC, "NM-"+ordC, grpC, p1C, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_items (id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd) VALUES ($1, $2, 'SKU-1', 'P-1', 'Item', 'SKU 1', 200000, 200000, 1, 200000)`, "it-"+ordC, ordC)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_address_changes (id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_paid, created_at, updated_at) VALUES ($1, $2, 'buyer-1', $1, $1, '{}'::jsonb, 'COMPLETED', TRUE, 15000, $3, 'VIETQR', TRUE, $4, $4)`, chC, ordC, p2C, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, refund_amount_vnd, return_fee_bearer, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Seller confirmed', '[]'::jsonb, 'RECEIVED', TRUE, 215000, 'SELLER', $4, $4)`, retC, ordC, "NM-"+ordC, now)
+
+		pmC := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pmC.addPayment(p1C, grpC, map[string]int64{ordC: 200000})
+		pmC.addPayment(p2C, surRefC, map[string]int64{surRefC: 15000})
+		var capturedC []*paymentv1.CreateRefundRequest
+		hC.payment.onGetPayment = pmC.handleGetPayment
+		hC.payment.onListRefunds = pmC.handleListRefunds
+		hC.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			capturedC = append(capturedC, req)
+			return pmC.handleCreateRefund(c, req)
+		}
+
+		if _, err := svcC.ConfirmReturnReceived(sellerCtxC, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retC}); err != nil {
+			t.Fatalf("PG PRE-01C ConfirmReturnReceived: %v", err)
+		}
+		if len(capturedC) != 2 {
+			t.Fatalf("PG PRE-01C: expected 2 CreateRefund calls, got %d", len(capturedC))
+		}
+		for i, req := range capturedC {
+			if req.GetRequestedBy() != "" || req.GetRequireApprovalIfLarge() || req.GetOperationTotalVnd() != 0 {
+				t.Fatalf("PG PRE-01C seller leg %d: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, \"\", 0)",
+					i, req.GetRequireApprovalIfLarge(), req.GetRequestedBy(), req.GetOperationTotalVnd())
+			}
+		}
+	})
 }

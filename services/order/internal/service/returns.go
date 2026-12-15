@@ -1927,14 +1927,17 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 					continue
 				}
 
-				// T27b Item C (P2-1): Leg 0 enforces F11 against the TOTAL operation amount across
-				// primary + surcharge legs (including surcharge-only returns where leg 0 IS a surcharge).
-				// Legs 1..N execute only after leg 0 passed without approval or checker approved leg 0.
+				// T27b Item C (P2-1) + PRE-01:
+				//   - Leg 0 enforces F11 against the TOTAL operation amount across primary + surcharge legs
+				//     (including surcharge-only returns where leg 0 IS a surcharge).
+				//   - Legs 1..N execute only after leg 0 passed without approval or checker approved leg 0;
+				//     they keep RequireApprovalIfLarge=false and OperationTotalVnd=0, while still sending
+				//     RequestedBy (when non-empty) so payment records maker attribution and includes legs
+				//     1..N in the 24-hour F11 rolling manual refund sum.
 				requireApproval := i == 0 && curRR.RequireApprovalIfLarge && !strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED")
-				reqBy := ""
+				reqBy := strings.TrimSpace(curRR.RefundRequestedBy)
 				opTotal := int64(0)
 				if requireApproval {
-					reqBy = strings.TrimSpace(curRR.RefundRequestedBy)
 					opTotal = totalOpVND
 				}
 
