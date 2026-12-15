@@ -117,3 +117,48 @@ Worktree: `/Users/Apple/Document/nexusmart-seed` (nhánh `feat/seed-data-v2`). K
     - **6 lỗi** trên `tools/seed/data/activity.json` (`activity.moderation_products[0..5].product` vẫn trỏ vào `gom-su-my-nghe`, `phu-kien-dien-thoai-may-tinh`, `cham-soc-co-the-toc`, `gia-dung-dien-nho`, `tra-ca-phe`, `qua-tang-thu-cong`).
   - **Lưu ý:** Worker nội dung đang phụ trách 20 file `shops/*.json`, nhưng manager cần nhớ cập nhật thêm 6 mục `category_slug` trong `tools/seed/data/activity.json` sang lá cấp 3 trước khi nghiệm thu `check:data`.
 - `tests/playwright` không có `node_modules` cài sẵn trong worktree nên chưa chạy `npx tsc --noEmit` ở đó (chỉ sửa duy nhất chuỗi URL mặc định trong `tests/playwright/playwright.config.ts`).
+
+---
+
+## Sửa lỗi `img:` ở web
+
+### Nguyên nhân
+- 82 SP thời trang mới trong `web/src/data/products.ts` dùng chuỗi `img:apparel/<khoá>` cho `image`, `gallery[]`, `colors[].image`.
+- `fromContent` trong `web/src/lib/catalog-map.ts` rải `...content` và sao chép `colors = [...content.colors]`, nên các chuỗi `img:` lọt thẳng vào view model lúc chạy (hỏng `<Image src>` ở `FlashSaleClient.tsx` và khiến `SiteProductCard`/`SitePdpView` phải bỏ toàn bộ ảnh sản phẩm về ảnh nền mặc định thay vì ảnh backend đã upload).
+- `searchProducts` trong `web/src/lib/search.ts` có tham số mặc định `catalog = PRODUCTS`, có thể trả về đối tượng chứa chuỗi `img:` nếu được gọi không truyền danh mục đã merge.
+
+### Thay đổi đã thực hiện
+1. **Guard dùng chung (`web/src/lib/product-image.ts`):**
+   - Tách một module thuần nhỏ không phụ thuộc I/O gồm `DEFAULT_PRODUCT_FALLBACK_IMAGE`, `isSeedImageToken`, `usableProductImageUrl` và `stripSeedImageTokens`.
+   - `stripSeedImageTokens(product, fallbackImage)` chặn mọi token `img:` ở `image`, `gallery`, `colors[].image`, và bỏ các trường ảnh phụ `onModelImage`, `videoPoster`, `videoUrl` nếu bắt đầu bằng `img:`; sản phẩm không chứa `img:` (18 SP cũ hoặc SP đã merge sạch) được trả lại nguyên tham chiếu.
+2. **Xử lý merge ảnh backend trong `web/src/lib/catalog-map.ts`:**
+   - Trong `fromContent`:
+     - Thu `backendImages` từ `p.images` (lọc qua `usableProductImageUrl`) và lập bảng `backendImageByColorCode` bằng cách khớp `content.skus` (`colorCode` → `sku_code`) sang `s.image_url` hợp lệ đầu tiên của màu đó.
+     - Tính `fallbackImage` bỏ qua `content.image` dạng `img:` (`backendImages[0] || usableProductImageUrl(content.image) || firstSkuImage || DEFAULT_PRODUCT_FALLBACK_IMAGE`).
+     - Với `image` / `gallery` chứa `img:`: lấy từ `backendImages` (`p.images`), dự phòng sang `[image]` khi `p.images` rỗng.
+     - Với `colors[].image` dạng `img:`: lấy `backendImageByColorCode.get(c.code) || fallbackImage`; SKU phát sinh (`extraSkus`) cũng lọc `s.image_url` qua `usableProductImageUrl`.
+     - Cuối `fromContent` gọi `stripSeedImageTokens(..., fallbackImage)` để bỏ `onModelImage`, `videoPoster`, `videoUrl` dạng `img:` và bảo đảm không còn chuỗi `img:` nào thoát ra.
+     - Giữ nguyên 100% hành vi của 18 SP cũ (ảnh `/products/`, `/models/`, `/atmosphere/` không bắt đầu bằng `img:`).
+   - Trong `generic` và `mergeCategories`: lọc `p.images`, `s.image_url`, `featuredImage` qua `usableProductImageUrl` để không lọt `img:` lạc.
+3. **Rà mọi nơi dùng `PRODUCTS` lúc chạy:**
+   - `web/src/lib/catalog.ts`, `web/src/lib/server/sites.ts`, `web/src/lib/server/collections.ts`, `web/src/lib/server/shopSearch.ts`, `web/src/features/site/siteContext.server.ts`, `web/src/app/(site)/s/[host]/page.tsx`: toàn bộ chỉ truyền `PRODUCTS` vào `mergeProducts` (đã chặn tập trung tại `catalog-map.ts`).
+   - `web/src/features/platform/legacy.server.ts`: chỉ đọc `content.shopId` để tìm site của shop rồi gọi `loadPublicSiteProduct` (đi qua `mergeProducts`) và trả về URL chuyển hướng, không đưa ảnh ra DOM.
+   - `web/src/lib/search.ts`: cho kết quả trả về của `searchProducts` đi qua cùng guard dùng chung `stripSeedImageTokens` để kể cả khi gọi với mặc định `catalog = PRODUCTS` cũng không để lọt chuỗi `img:` ra DOM.
+4. **Unit test (`node --test`):**
+   - `web/src/lib/catalog-map.test.mjs`: thêm 4 test cho `mergeProducts` / `mergeCategories` (SP có `img:` lấy `image` & `gallery` từ `p.images`, `colors[].image` từ SKU `image_url` theo màu hoặc `fallbackImage`, bỏ `onModelImage`/`videoPoster`/`videoUrl` dạng `img:`; dự phòng khi `p.images` / SKU rỗng; 18 SP cũ giữ nguyên `/products/`, `/models/`, `/atmosphere/`; lọc `img:` lạc ở `generic` và `mergeCategories`).
+   - `web/src/lib/catalog.test.mjs`: thêm 2 test trên toàn bộ `PRODUCTS` thật (82 SP `img:` lấy ảnh backend và không còn chuỗi `img:`, 18 SP cũ giữ nguyên ảnh tĩnh) và test `searchProducts` mặc định không làm lọt `img:`.
+
+### Danh sách file đã sửa trong đợt sửa lỗi này
+- `web/src/lib/product-image.ts` (mới)
+- `web/src/lib/catalog-map.ts`
+- `web/src/lib/search.ts`
+- `web/src/lib/catalog-map.test.mjs`
+- `web/src/lib/catalog.test.mjs`
+
+### Kiểm chứng sau khi sửa
+| Lệnh | Kết quả |
+| --- | --- |
+| `cd web && npm run lint` | **XANH** (0 lỗi, 0 cảnh báo) |
+| `cd web && npm run format:check` + `prettier --check` trên 5 file sửa/thêm | **XANH** |
+| `cd web && npm run test:unit` | **XANH** (`1624/1624` pass, 0 fail) |
+| `cd web && NEXT_DIST_DIR=.next-seedv2 npm run build` | **XANH** (108/108 static pages; First Load JS `/s/[host]` 274 kB, `/s/[host]/products/[slug]` 283 kB — dưới ngân sách 296 kB). Đã hoàn nguyên `web/tsconfig.json`, `web/next-env.d.ts` và xoá thư mục tạm `web/.next-seedv2`. |

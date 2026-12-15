@@ -68,6 +68,8 @@ const {
   mergeProducts,
 } = await import("./catalog-map.ts");
 const { CATEGORIES, PRODUCTS } = await import("../data/products.ts");
+const { isSeedImageToken } = await import("./product-image.ts");
+const { searchProducts } = await import("./search.ts");
 
 function jsonRes(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -432,5 +434,122 @@ test("fetchShopProductsBySkuIds splits 150 SKUs into 2 shop-scoped batches <=100
     assert.equal(partial[0].shop_id, shopId);
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test("mergeProducts resolves all real img: PRODUCTS from backend media while keeping all legacy static PRODUCTS unchanged", () => {
+  const legacyProducts = PRODUCTS.filter((p) => !isSeedImageToken(p.image));
+  const seedImgProducts = PRODUCTS.filter((p) => isSeedImageToken(p.image));
+  assert.equal(legacyProducts.length, 18, "expected 18 legacy static-image products");
+  assert.ok(seedImgProducts.length > 0, "expected seed img: products in PRODUCTS");
+
+  const gwCats = [...new Set(PRODUCTS.map((p) => p.categorySlug))].map((slug, idx) => ({
+    id: `cat-real-${idx}`,
+    slug,
+    name: slug,
+  }));
+  const catIdBySlug = new Map(gwCats.map((c) => [c.slug, c.id]));
+  const categoryIndex = extendCategoryIndexForShopProducts(
+    mergeCategories(gwCats, CATEGORIES),
+    gwCats,
+    gwCats.map((c) => ({
+      id: `probe-${c.id}`,
+      shop_id: "shop-probe",
+      category_id: c.id,
+      name: c.name,
+      status: "APPROVED",
+      skus: [{ id: `s-${c.id}`, sku_code: `P-${c.id}`, price_vnd: 100000, available_stock: 1 }],
+    }))
+  );
+
+  const gwProducts = PRODUCTS.map((p, idx) => ({
+    id: `gw-real-${idx}`,
+    shop_id: `gw-${p.shopId}`,
+    category_id: catIdBySlug.get(p.categorySlug),
+    name: p.name,
+    slug: p.slug,
+    images: p.gallery.map((_, imgIdx) => `/media/shops/${p.shopId}/${p.id}-${imgIdx}.webp`),
+    status: "APPROVED",
+    skus: p.skus.map((sku, skuIdx) => ({
+      id: `gw-sku-${idx}-${skuIdx}`,
+      sku_code: sku.skuCode,
+      price_vnd: sku.price,
+      available_stock: sku.stock,
+      image_url: `/media/shops/${p.shopId}/${p.id}-${sku.colorCode}.webp`,
+      is_active: true,
+    })),
+  }));
+
+  const shopIdByBackend = new Map(
+    [...new Set(PRODUCTS.map((p) => p.shopId))].map((sid) => [`gw-${sid}`, sid])
+  );
+  const merged = mergeProducts(gwProducts, {
+    content: PRODUCTS,
+    categories: categoryIndex,
+    shopIdByBackend,
+  });
+  assert.equal(merged.length, PRODUCTS.length);
+
+  const mergedById = new Map(merged.map((m) => [m.id, m]));
+  for (const legacy of legacyProducts) {
+    const m = mergedById.get(legacy.id);
+    assert.ok(m, `legacy product ${legacy.id} missing after merge`);
+    assert.equal(m.image, legacy.image);
+    assert.deepEqual(m.gallery, legacy.gallery);
+    assert.equal(m.onModelImage, legacy.onModelImage);
+    assert.deepEqual(
+      m.colors.map((c) => c.image),
+      legacy.colors.map((c) => c.image)
+    );
+  }
+
+  for (const seedProd of seedImgProducts) {
+    const m = mergedById.get(seedProd.id);
+    assert.ok(m, `seed product ${seedProd.id} missing after merge`);
+    assert.equal(
+      m.image,
+      `/media/shops/${seedProd.shopId}/${seedProd.id}-0.webp`,
+      `seed product ${seedProd.id} image must come from backend p.images[0]`
+    );
+    assert.equal(m.gallery.length, seedProd.gallery.length);
+    for (const color of m.colors) {
+      assert.equal(
+        color.image,
+        `/media/shops/${seedProd.shopId}/${seedProd.id}-${color.code}.webp`,
+        `seed product ${seedProd.id} color ${color.code} must use backend SKU image_url`
+      );
+    }
+    assert.equal(
+      JSON.stringify(m).includes("img:"),
+      false,
+      `seed product ${seedProd.id} leaked img: token after merge`
+    );
+  }
+});
+
+test("searchProducts default catalog guard strips img: tokens while preserving legacy static images", () => {
+  const all = searchProducts("");
+  assert.equal(all.length, PRODUCTS.length);
+  for (const p of all) {
+    assert.equal(
+      JSON.stringify(p).includes("img:"),
+      false,
+      `searchProducts("") leaked img: on ${p.id}`
+    );
+  }
+
+  const tees = searchProducts("ao thun");
+  assert.ok(tees.length >= 3);
+  for (const p of tees) {
+    assert.equal(
+      JSON.stringify(p).includes("img:"),
+      false,
+      `searchProducts("ao thun") leaked img: on ${p.id}`
+    );
+  }
+
+  const legacy = all.find((p) => p.slug === "ao-thun-cotton-compact-220gsm-co-tron");
+  if (legacy) {
+    assert.ok(legacy.image.startsWith("/products/"));
   }
 });
