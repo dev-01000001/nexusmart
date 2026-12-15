@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="680" viewBox="0 0 1060 680" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
-  <rect width="1060" height="680" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="728" viewBox="0 0 1060 728" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1060" height="728" fill="#FFFFFF"/>
 
   <defs>
     <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -12,7 +12,7 @@
       <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
     </marker>
   </defs>
-<rect x="210.0" y="16.0" width="640.0" height="648.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<rect x="210.0" y="16.0" width="640.0" height="640.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
 <text x="530.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#152330">Phân hệ Quản trị nền tảng (/admin — RBAC 6 vai trò / 56 quyền)</text>
 <circle cx="95.0" cy="108.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
 <line x1="95.0" y1="117.0" x2="95.0" y2="142.0" stroke="#152330" stroke-width="1.4"/>
@@ -49,38 +49,42 @@
 <line x1="955.0" y1="492.0" x2="967.0" y2="510.0" stroke="#152330" stroke-width="1.4"/>
 <text x="955.0" y="524.6" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">ops</text>
 <text x="955.0" y="540.2" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">(Vận hành)</text>
-<line x1="112.0" y1="130.0" x2="335.0" y2="80.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="130.0" x2="335.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="130.0" x2="335.0" y2="278.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="130.0" x2="335.0" y2="344.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="130.0" x2="335.0" y2="608.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="340.0" x2="335.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="340.0" x2="335.0" y2="212.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="340.0" x2="335.0" y2="278.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="550.0" x2="335.0" y2="344.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="550.0" x2="335.0" y2="410.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="220.0" x2="725.0" y2="476.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="220.0" x2="725.0" y2="542.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="480.0" x2="725.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="480.0" x2="725.0" y2="410.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="480.0" x2="725.0" y2="542.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="938.0" y1="480.0" x2="725.0" y2="608.0" stroke="#152330" stroke-width="1.25"/>
-<ellipse cx="530.0" cy="80.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="84.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A03/A11: Quản lý tài khoản, vai trò &amp; Audit Log</text>
-<ellipse cx="530.0" cy="146.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="150.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A01: Duyệt KYC shop &amp; tạm khóa 2 người</text>
-<ellipse cx="530.0" cy="212.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="216.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A02/A15: Kiểm duyệt sản phẩm &amp; từ khóa cấm</text>
-<ellipse cx="530.0" cy="278.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="282.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">Quản lý Website cửa hàng &amp; tạm khóa site</text>
-<ellipse cx="530.0" cy="344.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="348.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A05: Phân xử khiếu nại đổi trả leo thang</text>
-<ellipse cx="530.0" cy="410.0" rx="195.0" ry="23.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="414.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-AI12: Hàng đợi phiếu hỗ trợ CSKH (/admin/support)</text>
-<ellipse cx="530.0" cy="476.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="480.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-PAY03/04/05/A14: Đối soát, hoàn tiền &amp; duyệt rút</text>
-<ellipse cx="530.0" cy="542.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="546.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A09/A12/A13: Cấu hình phí, vận chuyển &amp; thanh toán</text>
-<ellipse cx="530.0" cy="608.0" rx="195.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="530.0" y="612.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-A04/A06/A07: Danh mục, Flash Sale &amp; Reindex Search</text>
+<line x1="112.0" y1="130.0" x2="330.0" y2="80.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="130.0" x2="330.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="130.0" x2="330.0" y2="212.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="340.0" x2="330.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="340.0" x2="330.0" y2="212.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="340.0" x2="330.0" y2="278.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="550.0" x2="330.0" y2="344.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="550.0" x2="330.0" y2="410.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="220.0" x2="730.0" y2="476.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="220.0" x2="730.0" y2="542.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="146.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="278.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="344.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="410.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="542.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="938.0" y1="480.0" x2="730.0" y2="608.0" stroke="#152330" stroke-width="1.25"/>
+<ellipse cx="530.0" cy="80.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="83.8" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A03/A11: Quản lý tài khoản, vai trò &amp; Nhật ký</text>
+<ellipse cx="530.0" cy="146.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="149.8" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A01: Duyệt KYC cửa hàng &amp; tạm khóa 2 người</text>
+<ellipse cx="530.0" cy="212.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="215.8" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A02/A15: Kiểm duyệt sản phẩm &amp; từ khóa cấm</text>
+<ellipse cx="530.0" cy="278.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="281.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">Quản lý Website cửa hàng &amp; tạm khóa website</text>
+<ellipse cx="530.0" cy="344.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="347.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A05: Phân xử khiếu nại trả hàng leo thang</text>
+<ellipse cx="530.0" cy="410.0" rx="200.0" ry="23.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="413.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-AI12*: Hàng đợi phiếu hỗ trợ CSKH (/admin/support)</text>
+<ellipse cx="530.0" cy="476.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="479.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-PAY03*/04*/05/07/A14: Đối soát, hoàn &amp; rút tiền</text>
+<ellipse cx="530.0" cy="542.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="545.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A09/A12/A13: Cấu hình phí, vận chuyển &amp; thanh toán</text>
+<ellipse cx="530.0" cy="608.0" rx="200.0" ry="23.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="611.9" text-anchor="middle" font-size="11.0" font-weight="400" font-style="normal" fill="#152330">UC-A04*/A06/A07: Danh mục, thống kê, Flash Sale, Reindex</text>
+<polygon points="180,668 866,668 880,682 880,714 180,714" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polyline points="866,668 866,682 880,682" fill="none" stroke="#152330" stroke-width="1.2"/>
+<text x="530.0" y="687.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">super_admin (56 quyền), admin (54 quyền) truy cập đủ 9 nhóm; vai trò khác xem Bảng 2.2</text>
+<text x="530.0" y="702.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Dấu (*): Triển khai một phần; không vẽ UC-A08, UC-A16 (mức Thấp, chưa cài đặt)</text>
 </svg>

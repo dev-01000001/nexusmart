@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="680" viewBox="0 0 1020 680" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
-  <rect width="1020" height="680" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="696" viewBox="0 0 1020 696" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1020" height="696" fill="#FFFFFF"/>
 
   <defs>
     <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -20,56 +20,57 @@
 <line x1="95.0" y1="332.0" x2="83.0" y2="350.0" stroke="#152330" stroke-width="1.4"/>
 <line x1="95.0" y1="332.0" x2="107.0" y2="350.0" stroke="#152330" stroke-width="1.4"/>
 <text x="95.0" y="364.6" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Người bán</text>
-<text x="95.0" y="380.2" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">(Chủ gian hàng)</text>
-<line x1="112.0" y1="320.0" x2="245.0" y2="84.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="154.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="224.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="294.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="364.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="434.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="504.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="112.0" y1="320.0" x2="245.0" y2="574.0" stroke="#152330" stroke-width="1.25"/>
-<line x1="545.0" y1="154.0" x2="645.0" y2="120.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="131.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
-<line x1="545.0" y1="154.0" x2="645.0" y2="188.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="165.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
-<line x1="545.0" y1="224.0" x2="645.0" y2="258.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="235.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;include&gt;&gt;</text>
-<line x1="545.0" y1="434.0" x2="645.0" y2="434.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="428.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
-<line x1="545.0" y1="504.0" x2="645.0" y2="504.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="498.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
-<line x1="545.0" y1="574.0" x2="645.0" y2="574.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<text x="595.0" y="568.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
-<ellipse cx="395.0" cy="84.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="88.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S01/SHIP06: Đăng ký shop &amp; kho lấy hàng</text>
-<ellipse cx="395.0" cy="154.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="158.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S02/S03/S07: Sản phẩm, SKU &amp; tồn kho</text>
-<ellipse cx="395.0" cy="224.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="228.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S04/S15: Xử lý đơn, vận đơn &amp; in nhãn</text>
-<ellipse cx="395.0" cy="294.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="298.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S10: Duyệt / từ chối yêu cầu đổi trả</text>
-<ellipse cx="395.0" cy="364.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="368.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S05/S08/S18: Voucher &amp; Flash Sale</text>
-<ellipse cx="395.0" cy="434.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="438.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S06/S17/PAY05: Số dư, TK NH &amp; rút tiền</text>
-<ellipse cx="395.0" cy="504.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="508.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S12: Site Studio 8 mẫu &amp; tên miền riêng</text>
-<ellipse cx="395.0" cy="574.0" rx="150.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="395.0" y="578.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S09: Chat khách &amp; cài trả lời tự động</text>
-<ellipse cx="790.0" cy="120.0" rx="145.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="124.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-S13: Nhập sản phẩm hàng loạt CSV</text>
-<ellipse cx="790.0" cy="188.0" rx="145.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="192.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-AI06: AI sinh mô tả sản phẩm</text>
-<ellipse cx="790.0" cy="258.0" rx="145.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="262.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-SHIP03/08: Tạo vận đơn chiều đi/hoàn</text>
-<ellipse cx="790.0" cy="434.0" rx="145.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="438.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-AI09: AI hỏi đáp báo cáo doanh thu</text>
-<ellipse cx="790.0" cy="504.0" rx="145.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="508.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">Quản lý trang CMS, bộ sưu tập &amp; CRM</text>
-<ellipse cx="790.0" cy="574.0" rx="145.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
-<text x="790.0" y="578.0" text-anchor="middle" font-size="11.3" font-weight="400" font-style="normal" fill="#152330">UC-AI10: AI gợi ý câu trả lời chat</text>
-<polygon points="625,636 976,636 990,650 990,670 625,670" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
-<polyline points="976,636 976,650 990,650" fill="none" stroke="#152330" stroke-width="1.2"/>
-<text x="807.5" y="657.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Màu vàng: Công cụ AI hỗ trợ Người bán (dùng JWT shop)</text>
+<text x="95.0" y="380.2" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">(Chủ cửa hàng)</text>
+<line x1="112.0" y1="320.0" x2="243.0" y2="84.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="154.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="224.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="294.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="364.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="237.0" y2="434.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="504.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="112.0" y1="320.0" x2="243.0" y2="574.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="547.0" y1="154.0" x2="642.0" y2="120.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="594.5" y="131.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
+<line x1="547.0" y1="154.0" x2="642.0" y2="188.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="594.5" y="165.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
+<line x1="547.0" y1="224.0" x2="642.0" y2="258.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="594.5" y="235.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;include&gt;&gt;</text>
+<line x1="553.0" y1="434.0" x2="642.0" y2="434.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="597.5" y="428.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
+<line x1="547.0" y1="504.0" x2="642.0" y2="504.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="594.5" y="498.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
+<line x1="547.0" y1="574.0" x2="642.0" y2="574.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="594.5" y="568.0" text-anchor="middle" font-size="11" fill="#152330">&lt;&lt;extend&gt;&gt;</text>
+<ellipse cx="395.0" cy="84.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="87.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S01/SHIP06*: Mở cửa hàng &amp; kho lấy hàng</text>
+<ellipse cx="395.0" cy="154.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="157.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S02/S03/S07: Sản phẩm, biến thể &amp; tồn kho</text>
+<ellipse cx="395.0" cy="224.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="227.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S04/S15: Xử lý đơn &amp; in vận đơn</text>
+<ellipse cx="395.0" cy="294.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="297.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S10: Xử lý yêu cầu trả hàng/hoàn tiền</text>
+<ellipse cx="395.0" cy="364.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="367.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S05/S08*/S18: Mã giảm giá &amp; Flash Sale</text>
+<ellipse cx="395.0" cy="434.0" rx="158.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="437.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S06/S17/PAY05: Số dư có thể rút &amp; rút tiền</text>
+<ellipse cx="395.0" cy="504.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="507.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S12: Thiết kế website 8 mẫu &amp; tên miền</text>
+<ellipse cx="395.0" cy="574.0" rx="152.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="395.0" y="577.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S09: Tin nhắn &amp; lời chào tự động</text>
+<ellipse cx="790.0" cy="120.0" rx="148.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="123.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-S13: Nhập sản phẩm hàng loạt CSV</text>
+<ellipse cx="790.0" cy="188.0" rx="148.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="191.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-AI06: AI sinh mô tả sản phẩm</text>
+<ellipse cx="790.0" cy="258.0" rx="148.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="261.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-SHIP03/08: Tạo vận đơn chiều đi/hoàn</text>
+<ellipse cx="790.0" cy="434.0" rx="148.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="437.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-AI09*: Báo cáo AI &amp; Cài đặt Trợ lý AI</text>
+<ellipse cx="790.0" cy="504.0" rx="148.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="507.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">Trang nội dung, bộ sưu tập &amp; khách hàng</text>
+<ellipse cx="790.0" cy="574.0" rx="148.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="790.0" y="577.9" text-anchor="middle" font-size="11.1" font-weight="400" font-style="normal" fill="#152330">UC-AI10: AI gợi ý câu trả lời Tin nhắn</text>
+<polygon points="515,634 976,634 990,648 990,682 515,682" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polyline points="976,634 976,648 990,648" fill="none" stroke="#152330" stroke-width="1.2"/>
+<text x="752.5" y="654.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Màu vàng: Trợ lý AI &amp; công cụ AI hỗ trợ Người bán (JWT cửa hàng)</text>
+<text x="752.5" y="669.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Dấu (*): Triển khai một phần; không vẽ UC-S14, UC-S16 (chưa cài)</text>
 </svg>

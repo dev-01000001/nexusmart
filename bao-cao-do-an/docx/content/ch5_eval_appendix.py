@@ -9,7 +9,7 @@ PHẦN CUỐI QUYỂN:
 - Tài liệu tham khảo
 - Phụ lục A: Danh mục đầy đủ 100 Use Case và trạng thái cài đặt thực tế (trích trực tiếp từ docs/spec.md)
 - Phụ lục B: Danh sách Endpoint REST, gRPC và 09 nhóm sự kiện NATS JetStream
-- Phụ lục C: Tổng hợp 11 CSDL và 131 tệp Migration SQL theo dịch vụ
+- Phụ lục C: Tổng hợp 11 CSDL và 137 tệp Migration SQL theo dịch vụ
 - Phụ lục D: Hướng dẫn cài đặt, chạy thử hệ thống và thực thi kiểm thử
 """
 
@@ -27,7 +27,6 @@ from docx_helpers import (
     add_code_block,
     add_front_heading,
     add_h2,
-    add_h3,
     add_numbered_item,
     add_para,
     add_styled_table,
@@ -36,51 +35,72 @@ from docx_helpers import (
 
 def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
     """
-    Đọc trực tiếp toàn bộ 100 Use Case từ D:/DATN/nexusmart/docs/spec.md để bảo đảm
-    100% khớp đặc tả gốc, không sai mã UC và gắn trạng thái cài đặt trung thực.
+    Đọc trực tiếp 100 Use Case từ docs/spec.md và gắn trạng thái 3 mức
+    (Đủ / Một phần / Chưa có) theo docs/research/on-dinh-dong-goi/ma-tran-luong.md.
     """
     spec_path = Path(__file__).resolve().parents[3] / "docs" / "spec.md"
-    if not spec_path.exists():
-        spec_path = Path(r"D:\DATN\nexusmart\docs\spec.md")
     if not spec_path.exists():
         return []
 
     status_overrides = {
-        # Nhóm Cao có lưu ý chế độ mock / môi trường cục bộ / thay đổi mô hình
-        "UC-B07": "Hoàn thiện (ZaloPay v2 adapter mock mặc định + fail-fast prod)",
-        "UC-B20": "Hoàn thiện (trang chủ/danh mục theo storefront riêng, bỏ sàn chung theo ADR-0010)",
-        "UC-PAY01": "Hoàn thiện (VietQR/payOS/SePay adapter mock mặc định + SSE)",
-        "UC-SHIP02": "Hoàn thiện (GHN/GHTK/Mock adapter có circuit breaker, mock mặc định)",
-        "UC-SHIP03": "Hoàn thiện (tạo vận đơn/nhãn PDF A6 qua adapter mock mặc định)",
-        "UC-SHIP04": "Hoàn thiện (webhook giao vận HMAC + polling dự phòng)",
-        "UC-AI01": "Hoàn thiện (RAG SSE; LLM/Embed chế độ mock mặc định)",
-        "UC-AI02": "Hoàn thiện (hybrid Meilisearch + pgvector RRF; Embed mock mặc định)",
-        "UC-AI13": "Hoàn thiện (feedback + bộ Eval 100 câu; chạy mock mặc định)",
-        "UC-OPS05": "Hoàn thiện (14 Helm Chart + CD workflow_dispatch; xác minh trên kind)",
-        # Nhóm Trung bình có phần mở / mock
-        "UC-A15": "Hoàn thiện phần lớn (sản phẩm/đánh giá + preview/rescan; chưa nối vào chat)",
-        "UC-B11": "Hoàn thiện (Quên/Đặt lại mật khẩu, đăng nhập Google; cần GOOGLE_OAUTH_CLIENT_ID, chưa thử với tài khoản Google thật)",
-        "UC-AI05": "Hoàn thiện (tóm tắt đánh giá; LLM chế độ mock mặc định)",
-        "UC-AI10": "Hoàn thiện (gợi ý trả lời chat cho người bán; LLM chế độ mock mặc định)",
-        "UC-OPS03": "Hoàn thiện (RCA AIOps Rust; LLM chế độ mock mặc định)",
-        "UC-OPS09": "Hoàn thiện sao lưu pg_dump + diễn tập khôi phục; PITR có cấu hình CloudNativePG và pitr-drill.sh, chưa ghi nhận lần diễn tập",
-        # Nhóm Thấp đã triển khai (có lưu ý mock/một phần)
-        "UC-AI06": "Hoàn thiện (AI sinh mô tả sản phẩm; LLM chế độ mock mặc định)",
-        "UC-AI07": "Đạt một phần (gợi ý sản phẩm tương tự SimilarProducts; chưa cá nhân hóa hành vi)",
-        "UC-AI09": "Hoàn thiện (hỏi đáp số liệu kinh doanh seller; LLM chế độ mock mặc định)",
-        "UC-B13": "Đạt một phần (Wishlist phía client StoreContext; chưa có theo dõi gian hàng)",
-        "UC-OPS04": "Hoàn thiện (tự khắc phục theo allowlist, mặc định dry_run = true)",
-        # Nhóm Thấp chưa cài đặt (đặc tả ghi rõ không bắt buộc cài đặt)
-        "UC-A08": "Không áp dụng (đã bỏ trang chủ sàn chung theo ADR-0010; thay bằng Site Studio UC-S12)",
-        "UC-A10": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-A16": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-AI08": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-B24": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-B27": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-PAY08": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-S11": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-S14": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
-        "UC-S16": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        # --- 8 Use Case Chưa có (đều mức Thấp, không bắt buộc theo đặc tả) ---
+        "UC-A08": "Chưa có (Thấp; đã bỏ sàn chung)",
+        "UC-A16": "Chưa có (Thấp; chưa có chấm điểm rủi ro)",
+        "UC-AI08": "Chưa có (Thấp; chưa tìm bằng ảnh)",
+        "UC-B24": "Chưa có (Thấp; chưa có báo cáo từ người mua)",
+        "UC-B27": "Chưa có (Thấp; chưa xóa TK/xuất dữ liệu)",
+        "UC-PAY08": "Chưa có (Thấp; chưa xuất biên nhận)",
+        "UC-S14": "Chưa có (Thấp; 1 tài khoản/cửa hàng)",
+        "UC-S16": "Chưa có (Thấp; chỉ xem tóm tắt AI)",
+        # --- 27 Use Case Một phần (9 Cao, 10 Trung bình, 8 Thấp) ---
+        # Mức Cao (9)
+        "UC-B06": "Một phần (thiếu VNPay/MoMo; mã lỗi hủy checkout)",
+        "UC-B15": "Một phần (site chỉ dùng mã shop, không dùng mã/xu sàn)",
+        "UC-B20": "Một phần (bỏ trang chủ sàn; gợi ý chưa cá nhân hóa)",
+        "UC-PAY01": "Một phần (mock; chưa hủy link PayOS; SSE 1 tiến trình)",
+        "UC-PAY06": "Một phần (watchdog order chưa hỏi lại VietQR/hủy PayOS)",
+        "UC-SHIP01": "Một phần (chưa lưu mã hãng trên địa chỉ; seller thiếu quy đổi)",
+        "UC-SHIP02": "Một phần (mock; chưa tính kích thước; UI chưa báo ngoài vùng)",
+        "UC-OPS02": "Một phần (cục bộ; chưa tự bật bảo trì khi deploy)",
+        "UC-OPS05": "Một phần (chỉ kind, workflow_dispatch; CI/CD tách rời)",
+        # Mức Trung bình (10)
+        "UC-A04": "Một phần (UI bảng phẳng, thiếu đổi danh mục cha)",
+        "UC-AI11": "Một phần (thiếu chat FAQ trên seller và trang slug gốc)",
+        "UC-AI12": "Một phần (chưa ép luật cứng chuyển người cho ca tiền ở LLM thật)",
+        "UC-B23": "Một phần (UI tài khoản thiếu lọc theo nhóm thông báo)",
+        "UC-PAY03": "Một phần (chỉ nhập CSV tay, chưa tự kéo API hãng)",
+        "UC-PAY04": "Một phần (ZaloPay timeout chưa tự chuyển rà soát tay)",
+        "UC-SHIP05": "Một phần (GHN bỏ ngày hẹn; quá 3 lần chưa tự hoàn)",
+        "UC-SHIP06": "Một phần (kích thước mặc định chưa áp vào tính phí/vận đơn)",
+        "UC-SHIP07": "Một phần (đã lấy chưa tự hoàn; hủy lỗi chưa báo admin)",
+        "UC-OPS06": "Một phần (rollback không hồi phục chưa tự gọi RCA)",
+        # Mức Thấp (8)
+        "UC-A10": "Một phần (có lọc từ cấm & log; thiếu điểm phạt/khiếu nại)",
+        "UC-AI07": "Một phần (gợi ý tĩnh; thiếu cá nhân hóa theo lịch sử)",
+        "UC-AI09": "Một phần (4 nhóm gợi ý chính định tuyến xác định)",
+        "UC-B13": "Một phần (yêu thích lưu trình duyệt; chưa báo giảm giá)",
+        "UC-B18": "Một phần (chưa có UI xu, thưởng đánh giá và hạn dùng)",
+        "UC-OPS04": "Một phần (dry-run; thiếu kiểm sau 5p; log lưu RAM)",
+        "UC-S08": "Một phần (không khóa trước tồn Flash Sale lúc duyệt)",
+        "UC-S11": "Một phần (thiếu trang tổng hợp, giao trễ, điểm phạt)",
+        # --- Một số Use Case Đủ có lưu ý chế độ mock / môi trường ---
+        "UC-B07": "Đủ (VietQR/ZaloPay chạy mock)",
+        "UC-B11": "Đủ (Google OAuth tắt trên prod)",
+        "UC-AI01": "Đủ (prod Anthropic; cục bộ & embed mock)",
+        "UC-AI02": "Đủ (RRF; embedding chạy mock)",
+        "UC-AI05": "Đủ (prod Anthropic; cục bộ mock)",
+        "UC-AI06": "Đủ (prod Anthropic; cục bộ mock)",
+        "UC-AI10": "Đủ (prod Anthropic; cục bộ mock)",
+        "UC-AI13": "Đủ (eval 109+51 mới chấm mock)",
+        "UC-OPS01": "Đủ (chạy cục bộ make obs-up)",
+        "UC-OPS03": "Đủ (cục bộ make obs-up; RCA mock)",
+        "UC-OPS07": "Đủ (cục bộ make obs-up)",
+        "UC-OPS08": "Đủ (đo sống 5/5 trên Compose)",
+        "UC-OPS09": "Đủ (pg_dump đã drill; PITR chưa drill)",
+        "UC-PAY05": "Đủ (có số dư có thể rút; chi hộ mock)",
+        "UC-PAY07": "Đủ (cổng thanh toán chạy mock)",
+        "UC-SHIP03": "Đủ (đơn vị vận chuyển chạy mock)",
+        "UC-SHIP04": "Đủ (HMAC 300s + polling dự phòng)",
     }
 
     rows: list[tuple[str, str, str, str, str, str]] = []
@@ -96,7 +116,7 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
         name = parts[2]
         services = parts[9]
         priority = parts[10]
-        status = status_overrides.get(uc_id, "Hoàn thiện")
+        status = status_overrides.get(uc_id, "Đủ")
         rows.append((uc_id, group, name, services, priority, status))
     return rows
 
@@ -111,152 +131,160 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "5.1. Mức độ hoàn thành mục tiêu và chức năng")
     add_para(
         doc,
-        "Đối chiếu với 100 Use Case trong đặc tả (docs/spec.md: 36 ưu tiên Cao, 45 Trung bình, 19 Thấp), nhóm đã "
-        "cài đặt 36/36 Use Case mức Cao và 45/45 Use Case mức Trung bình. Ở mức Thấp, 07 Use Case hoàn thiện, 02 "
-        "đạt một phần, UC-A08 không còn áp dụng sau khi bỏ trang chủ sàn chung, và 09 Use Case chưa cài đặt (đặc "
-        "tả không bắt buộc mức Thấp). Một số Use Case chạy với adapter mock cho dịch vụ bên ngoài (cổng thanh "
-        "toán, hãng vận chuyển, LLM); trạng thái từng Use Case nằm ở Phụ lục A. Bảng 5.1 đánh giá theo nhóm mục "
-        "tiêu; cột phần trăm là ước lượng của nhóm, không phải số đo.",
+        "Đối chiếu 100 Use Case đặc tả (36 Cao, 45 Trung bình, 19 Thấp) với bản phát hành v1.0.2 đạt "
+        "65 Đủ, 27 Một phần và 8 Chưa có. Mức Cao gồm 27 Đủ / 9 Một phần (0 Chưa có); Trung bình gồm "
+        "35 Đủ / 10 Một phần (0 Chưa có); Thấp gồm 3 Đủ (UC-AI06, UC-PAY05, UC-S12), 8 Một phần và "
+        "8 Chưa có (đặc tả không bắt buộc mức Thấp). Bảng 5.1 tổng hợp theo 07 nhóm (khớp Bảng 1.2 "
+        "và Phụ lục A).",
     )
     add_styled_table(
         doc,
-        headers=["Nhóm mục tiêu theo đặc tả", "Mức độ hoàn thiện", "Tóm tắt hiện trạng xác minh"],
+        headers=["Nhóm phân hệ", "Tổng", "Đủ", "Một phần", "Chưa có", "Hiện trạng chính"],
         rows=[
-            ["Kiến trúc 13 dịch vụ backend, web BFF (65 trang, 254 route)", "100%", "Chạy bằng Docker Compose (21 container mặc định) và 14 Helm chart."],
-            ["Đa cửa hàng, storefront theo Host (ADR-0001)", "100%", "Site Studio 8 mẫu JSON v2, tên miền riêng; E2E web 94/94 đạt."],
-            ["Định danh, phiên, RBAC 6 vai trò / 56 capability", "100%", "Argon2id, Ed25519, quản lý phiên và đổi email (UC-B19), đăng nhập Google (UC-B11), audit_logs."],
-            ["Catalog, SKU, nhập CSV, tìm kiếm lai", "100%", "UC-S13, từ khóa cấm, tìm kiếm có/không dấu, RRF k = 60."],
-            ["Checkout/Refund Saga, Flash Sale, sổ cái, vận chuyển 34 tỉnh", "95%", "Nghiệp vụ và sổ cái đã cài đặt; cổng thanh toán và hãng vận chuyển mặc định dùng adapter mock."],
-            ["Chat, thông báo offline, trợ lý AI và chuyển hỗ trợ", "95%", "UC-B14, UC-AI12 (/admin/support), guardrail 36/36; LLM và embedding mặc định chạy mock."],
-            ["Giám sát, AIOps, CI/CD, sao lưu", "90%", "5 dashboard, luật SLO, chaos 5/5, diễn tập khôi phục; K8s mới chạy trên kind; PITR chưa diễn tập."],
+            ["Người mua (UC-B)", "27", "19", "6", "2", "23 trang site, tìm kiếm, đặt/trả hàng, hoàn phụ phí; thiếu B24, B27."],
+            ["Người bán (UC-S)", "18", "14", "2", "2", "25 trang seller, 8 mẫu site, Tài chính, cài AI; thiếu S14, S16."],
+            ["Quản trị (UC-A)", "16", "12", "2", "2", "11 trang admin, 6 vai trò/56 quyền, duyệt 2 người; thiếu A08, A16."],
+            ["Thanh toán (UC-PAY)", "8", "3", "4", "1", "Sổ cái kép Rust VND, hoàn phụ phí, rút trừ nợ; mock; thiếu PAY08."],
+            ["Vận chuyển (UC-SHIP)", "8", "3", "5", "0", "34 tỉnh/3.321 xã, quy đổi 63 tỉnh, Carrier mock; thiếu kích thước."],
+            ["Trợ lý AI (UC-AI)", "14", "9", "4", "1", "RAG theo shop, 7 công cụ JWT, guardrail 51/51; thiếu AI08."],
+            ["Vận hành (UC-OPS)", "9", "5", "4", "0", "OTel, 5 dashboard, 14 Helm (kind), AIOps dry-run; cục bộ."],
+            ["Tổng cộng", "100", "65", "27", "8", "65 Đủ, 27 Một phần, 8 Chưa có (cả 8 mức Thấp, không bắt buộc)."],
         ],
-        col_widths=[5.8, 2.5, 7.7],
+        col_widths=[3.4, 0.9, 0.9, 1.4, 1.3, 8.1],
         table_num="5.1",
-        caption="Mức độ hoàn thành các nhóm mục tiêu chính (ước lượng của nhóm)",
+        caption="Tổng hợp mức độ hoàn thành 100 Use Case theo 07 nhóm phân hệ",
         font_size=10.0,
-        align_cols=["L", "C", "L"],
+        align_cols=["L", "C", "C", "C", "C", "L"],
     )
 
     # 5.2
     add_h2(doc, "5.2. Đánh giá kết quả kỹ thuật và số liệu thực nghiệm chính")
     add_para(
         doc,
-        "Mục này không lặp lại số liệu của Chương IV mà rút ra 05 nhận xét về kỹ thuật:",
+        "Từ các kết quả kiểm thử ở Chương IV, nhóm rút ra 05 nhận xét kỹ thuật chính:",
     )
     add_bullet(
         doc,
-        "Go dùng cho 11 dịch vụ cần phát triển nhanh; Rust dùng cho payment và aiops. Payment có độ bao phủ "
-        "kiểm thử 85,25%, cao nhất trong 04 dịch vụ giao dịch, và tính tiền bằng số nguyên nên không có sai số "
-        "làm tròn. AIOps đo được 20,83 MiB RAM khi chạy nền, đủ nhẹ để chạy cạnh các dịch vụ khác.",
+        "11 dịch vụ Go thuận lợi phát triển nghiệp vụ, còn 02 dịch vụ Rust đảm nhận tài chính và giám sát: "
+        "payment tính tiền bằng số nguyên int64 VND (coverage 87,54% trên PG thật) và aiops dùng 20,83 MiB "
+        "RAM khi chạy nền (đo 21/11/2026).",
         bold_prefix="Kết hợp Go và Rust: ",
     )
     add_bullet(
         doc,
-        "Khóa lạc quan trên PostgreSQL, Lua script trên Redis, sổ cái ghi kép và Outbox + consumer idempotent + "
-        "DLQ xử lý được các lỗi thường gặp trong các phép thử: không bán vượt khi 1.000 yêu cầu tranh 100 suất, "
-        "không ghi trùng bút toán khi webhook gửi lặp 10 lần, sản phẩm mới xuất hiện trong tìm kiếm sau khoảng "
-        "0,37 giây.",
-        bold_prefix="Nhất quán dữ liệu tồn kho và tài chính: ",
+        "Khóa lạc quan, Redis Lua, sổ cái ghi kép và Outbox/DLQ giữ nhất quán trong các phép thử: "
+        "100/100 suất Flash Sale không bán vượt, lặp 10 lần webhook chỉ ghi 01 bút toán, hoàn đúng từng "
+        "khoản phụ phí, chặn duyệt rút tiền khi nợ phí vượt khả dụng và đồng bộ tìm kiếm ~0,37 s (21/11).",
+        bold_prefix="Nhất quán tồn kho và tài chính: ",
     )
     add_bullet(
         doc,
-        "JSON v2 (ADR-0001) cùng việc tách theo Host ở BFF cho phép mỗi cửa hàng có giao diện riêng (8 mẫu, 14 "
-        "cửa hàng mẫu) mà vẫn chặn được 11/11 payload XSS/SSRF/SVG trong kiểm thử và không dùng chung cookie, dữ "
-        "liệu giữa các cửa hàng.",
-        bold_prefix="Tùy biến storefront và an toàn giữa các cửa hàng: ",
+        "Declarative Theme JSON v2 cùng BFF tách theo Host cho phép 14 cửa hàng dùng 08 mẫu giao diện "
+        "riêng, chặn 11/11 payload XSS/SSRF/SVG và đạt 97/97 ca E2E web về cô lập cookie và dữ liệu.",
+        bold_prefix="Tùy biến và cô lập đa cửa hàng: ",
     )
     add_bullet(
         doc,
-        "Trợ lý AI không có khóa đặc quyền riêng mà chuyển tiếp JWT của người dùng, kèm 04 lớp guardrail (chặn "
-        "36/36 ca prompt injection trong bộ thử). Khi thay mô hình mock bằng LLM thật, phân quyền không đổi vì "
-        "nằm ở Gateway và các dịch vụ, không nằm ở mô hình.",
-        bold_prefix="Trợ lý AI không có quyền ngầm định: ",
+        "07 công cụ Trợ lý AI chuyển tiếp JWT người dùng (không có khóa đặc quyền), bộ lọc chặn 51/51 "
+        "ca prompt injection (mock), tách hỏi thử khỏi thống kê và áp hạn mức ngày; ranh giới phân quyền "
+        "giữ nguyên khi chạy mô hình Anthropic thật trên môi trường vận hành.",
+        bold_prefix="Trợ lý AI chạy bằng JWT người dùng: ",
     )
     add_bullet(
         doc,
-        "Kiểm thử nhiều tầng (1158 unit test web, E2E backend 71 tệp / 120 ca, E2E web 24 tệp / 94 ca, k6, 5 "
-        "kịch bản chaos, diễn tập khôi phục 328.473 dòng) giúp phát hiện nhiều lỗi tích hợp trước khi kết thúc "
-        "đồ án, ví dụ payment chấp nhận khóa mẫu ở production hay luồng đăng ký kẹt trạng thái khi thiếu stream "
-        "JetStream.",
-        bold_prefix="Kiểm chứng bằng số liệu: ",
+        "Bộ kiểm thử nhiều tầng bản v1.0.2 đạt nhất quán (11/11 test-db 0 skip, 481 E2E, 97/97 E2E web, "
+        "1.617 unit web, 90/90 ui-flows, coverage 78,6%–87,54%, 0 P0/P1 mở) và dự án dựng lại được từ "
+        "kho mã sạch bằng make demo trong 10 phút 49 giây (có cache).",
+        bold_prefix="Kiểm chứng nhiều tầng và dựng lại độc lập: ",
     )
 
     # 5.3
     add_h2(doc, "5.3. Hạn chế và các phần chưa hoàn thiện")
     add_para(
         doc,
-        "Dưới đây là 06 hạn chế còn tồn tại, cho thấy khoảng cách giữa sản phẩm đồ án và một hệ thống thương "
-        "mại chạy thật trên Internet:",
+        "Ở bản phát hành v1.0.2 còn 06 hạn chế chính cần nêu rõ:",
     )
     add_numbered_item(
-        doc, "1.",
-        "Adapter cho Anthropic Claude (LLM_MODE=anthropic), mô hình embedding, ZaloPay sandbox, payOS/SePay, "
-        "GHN/GHTK và Telegram Bot API đã được viết kèm timeout, retry, circuit breaker và unit test với HTTP giả "
-        "lập, nhưng mặc định chạy mock vì kho mã không chứa khóa trả phí hay tài khoản doanh nghiệp. Chất lượng "
-        "câu trả lời và độ trễ TTFT (46,43 ms ở mock) sẽ khác khi nối LLM thật.",
-        bold_prefix="Dịch vụ bên ngoài mặc định chạy mock: ",
+        doc,
+        "1.",
+        "Trên cả cục bộ lẫn prod (https://nexusmartai.store), VietQR, Ví ZaloPay, GHN/GHTK, chi hộ ngân "
+        "hàng, Cloudflare DNS và embedding đều chạy mock; Google OAuth đang tắt (chưa thử tài khoản thật, "
+        "chưa có gỡ liên kết). Prod chỉ dùng Anthropic thật và SMTP Resend thật. Trước khi bật tích hợp "
+        "thật cần đóng các điều kiện bảo mật mở (đối khớp webhook theo mã đơn đã ký, chuẩn hóa mã giao "
+        "dịch, tách khóa HMAC theo từng đơn vị vận chuyển, loại trừ đặt lại mật khẩu và mã chuyển phiên "
+        "khỏi tên miền riêng).",
+        bold_prefix="Tích hợp bên ngoài còn mock và Google OAuth tắt: ",
     )
     add_numbered_item(
-        doc, "2.",
-        "Với rate limit mặc định, 200 VU đạt chỉ tiêu (checkout p95 = 204,95 ms, 0 lỗi 5xx). Khi tắt rate limit "
-        "và dồn tải vào 01 container PostgreSQL, 01 bản sao mỗi dịch vụ (PLT-07), checkout p95 lên 7.946 ms và "
-        "có 0,23% lỗi 5xx do tranh chấp khóa lạc quan trên SKU nóng. Cần chạy nhiều bản sao trên cụm K8s, chỉnh "
-        "pgxpool và thêm retry có backoff rồi đo lại.",
-        bold_prefix="Checkout 200 VU khi tắt rate limit trên một bản sao chưa đạt (PLT-07): ",
+        doc,
+        "2.",
+        "109/109 ca eval RAG, 51/51 ca prompt injection và TTFT 46,43 ms mới chấm ở LLM_MODE=mock và "
+        "EMBEDDING_MODE=mock, chưa chấm trên mô hình Anthropic thật nên chưa đo được chất lượng diễn đạt "
+        "hay độ trễ thực tế của LLM.",
+        bold_prefix="Bộ eval Trợ lý AI chưa chấm trên mô hình thật: ",
     )
     add_numbered_item(
-        doc, "3.",
-        "14 Helm chart, make deploy và workflow deploy.yml mới chạy trên cụm Kubernetes cục bộ (kind/k3d theo "
-        "ADR-0008), chưa triển khai lên cụm đám mây có cân bằng tải L7, chứng chỉ TLS wildcard tự động "
-        "(cert-manager) và tên miền công khai.",
-        bold_prefix="Chưa triển khai trên cụm Kubernetes đám mây: ",
+        doc,
+        "3.",
+        "Prod chạy Docker Compose trên một máy chủ sau Cloudflare Tunnel; stack giám sát và aiops (mặc "
+        "định dry-run) chỉ chạy cục bộ qua make obs-up. 14 Helm chart mới kiểm trên kind, chưa triển khai "
+        "K8s đám mây có TLS wildcard tự động hay diễn tập PITR. Ở tải đặt hàng 200 VU tắt rate limit trên "
+        "01 bản sao, checkout p95 đạt 7.946 ms và 0,23% lỗi 5xx do tranh chấp khóa lạc quan trên SKU nóng.",
+        bold_prefix="Vận hành một máy chủ, K8s chưa chạy prod và giới hạn tải 200 VU: ",
     )
     add_numbered_item(
-        doc, "4.",
-        "Đăng nhập Google (UC-B11) đã có route /api/auth/google/{start,callback,config} ở web và xử lý ở dịch "
-        "vụ user, nhưng cần cấu hình GOOGLE_OAUTH_CLIENT_ID và chưa được thử với tài khoản Google thật.",
-        bold_prefix="Đăng nhập Google chưa thử với tài khoản thật (UC-B11): ",
+        doc,
+        "4.",
+        "8 Use Case mức Thấp chưa cài đặt (UC-A08 đã bỏ sàn chung, UC-A16, UC-AI08, UC-B24, UC-B27, "
+        "UC-PAY08, UC-S14, UC-S16) và 27 Use Case đạt một phần (xem phần thiếu ở Phụ lục A, như phí vận "
+        "chuyển chưa xét kích thước, chưa gọi hủy liên kết PayOS khi hết hạn, danh mục dạng bảng phẳng).",
+        bold_prefix="8 Use Case Thấp chưa cài và 27 Use Case một phần: ",
     )
     add_numbered_item(
-        doc, "5.",
-        "Trên Docker Compose, sao lưu là pg_dump định kỳ (nhất quán MVCC), tùy chọn mã hóa AES-256-CBC và tải "
-        "lên S3/SeaweedFS. Cho Kubernetes, nhóm đã thêm cấu hình CloudNativePG với WAL archiving liên tục và "
-        "script tools/backup/pitr-drill.sh, nhưng chưa có lần diễn tập khôi phục theo thời điểm (PITR) nào được "
-        "ghi nhận trong báo cáo này.",
-        bold_prefix="Khôi phục theo thời điểm (PITR) chưa được diễn tập: ",
+        doc,
+        "5.",
+        "(a) Nội bộ dùng chung tài khoản PostgreSQL, NATS chưa bật xác thực/TLS/ACL, gRPC nội bộ và SSE "
+        "thanh toán chưa kiểm thu hồi jti, /metrics ở Gateway chưa xác thực; (b) trả hàng kẹt đang hoàn "
+        "quá 24 giờ mới ghi cảnh báo, còn cửa sổ tranh chấp đồng thời lúc chốt hoàn nếu chạy đa bản sao "
+        "order hoặc hoàn thủ công chen ngang, cùng ca biên chi hộ thất bại/đối soát COD đơn hủy/xác nhận "
+        "chuyển bù đồng thời; (c) bộ lọc luồng AI có thể tách giá trị sau biến môi trường (lọc toàn văn "
+        "vẫn che), cửa hàng > 500 SP dùng danh sách cắt gọn tra thuộc tính phụ và tab Trả hàng/Hoàn tiền "
+        "ở Kênh Người Bán còn lỗi đè chữ nhỏ ở khổ 1440 px.",
+        bold_prefix="Tồn đọng kỹ thuật ở hạ tầng nội bộ, biên hoàn tiền và giao diện: ",
     )
     add_numbered_item(
-        doc, "6.",
-        "Các dịch vụ Go đang dùng Go 1.22 (PLT-06), bản đã hết thời gian hỗ trợ; cần nâng lên bản Go còn được "
-        "hỗ trợ để tiếp tục nhận bản vá bảo mật.",
-        bold_prefix="Phiên bản Go cũ (PLT-06): ",
+        doc,
+        "6.",
+        "11 dịch vụ Go đang dùng Go 1.22 (đã hết thời gian hỗ trợ bảo mật), cần nâng lên bản còn duy trì.",
+        bold_prefix="Phiên bản Go 1.22 hết vòng đời hỗ trợ: ",
     )
 
     # 5.4
     add_h2(doc, "5.4. Hướng phát triển")
     add_para(
         doc,
-        "Từ kết quả và hạn chế ở trên, nhóm đề xuất 03 giai đoạn phát triển tiếp:",
+        "Từ 06 hạn chế trên, hướng phát triển tiếp theo chia thành 03 giai đoạn:",
     )
     add_bullet(
         doc,
-        "Nâng Go lên bản còn hỗ trợ; thử đăng nhập Google với client ID thật; nối sandbox ZaloPay, payOS, "
-        "GHN/GHTK và LLM thật rồi chạy lại 100 ca eval trợ lý AI; chỉnh pgxpool và retry có jitter rồi đo lại "
-        "kịch bản PLT-07.",
+        "Nâng Go lên bản còn hỗ trợ; chạy lại 109 ca eval và 51 ca prompt injection trên Anthropic thật; "
+        "thêm lease chốt hoàn tiền, leo thang kẹt quá 24 giờ và sửa các ca biên sổ cái/giao diện; đóng "
+        "điều kiện bảo mật chặn bật tích hợp thật (PayOS, ZaloPay, GHN/GHTK, Cloudflare DNS, Google OAuth); "
+        "chỉnh pgxpool, thêm backoff rồi đo lại kịch bản đặt hàng 200 VU.",
         bold_prefix="Ngắn hạn: ",
     )
     add_bullet(
         doc,
-        "Triển khai 14 Helm chart lên cụm Kubernetes đám mây với Ingress Controller, cert-manager cấp chứng chỉ "
-        "TLS cho tên miền riêng của từng cửa hàng và HPA; diễn tập PITR với CloudNativePG; thêm bản sao chỉ đọc "
-        "cho truy vấn báo cáo.",
+        "Tách 11 tài khoản PostgreSQL quyền tối thiểu (không SUPERUSER); bật xác thực/TLS/ACL trên NATS; "
+        "kiểm thu hồi jti ở gRPC nội bộ, SSE thanh toán và bảo vệ /metrics; triển khai 14 Helm chart kèm "
+        "giám sát/aiops lên K8s đám mây với TLS tự động (cert-manager), HPA và diễn tập PITR.",
         bold_prefix="Trung hạn: ",
     )
     add_bullet(
         doc,
-        "Gợi ý sản phẩm cá nhân hóa theo hành vi trong từng cửa hàng mà không vượt ranh giới dữ liệu; cho AIOps "
-        "liên hệ sự cố với lần triển khai và tự rollback bản canary khi vượt ngân sách lỗi SLO; ứng dụng di động "
-        "cho người bán quản lý đơn và chat.",
+        "Bổ sung các Use Case chưa cài (nhân viên cửa hàng, trả lời đánh giá, báo cáo vi phạm, phát hiện "
+        "gian lận, xóa tài khoản/xuất dữ liệu, tìm bằng ảnh, xuất biên nhận); cá nhân hóa gợi ý trong "
+        "phạm vi từng cửa hàng; mở rộng AIOps gắn sự cố với bản phát hành và rollback có kiểm soát.",
         bold_prefix="Dài hạn: ",
     )
 
@@ -266,26 +294,28 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_front_heading(doc, "KẾT LUẬN", page_break=True, in_toc=True)
     add_para(
         doc,
-        "Nhóm đã hoàn thành đồ án tốt nghiệp với sản phẩm là NexusMart, nền tảng thương mại điện tử đa cửa hàng "
-        "theo kiến trúc microservice, có trợ lý AI và giám sát AIOps. Mỗi cửa hàng có storefront riêng theo tên "
-        "miền phụ hoặc tên miền riêng, trong khi giao dịch, thanh toán, vận chuyển, tìm kiếm, chat và AI dùng "
-        "chung hạ tầng nhưng dữ liệu được tách theo cửa hàng.",
+        "Nhóm đã hoàn thành đồ án tốt nghiệp NexusMart — nền tảng thương mại điện tử đa cửa hàng theo kiến "
+        "trúc microservice tích hợp Trợ lý AI và giám sát AIOps. Mỗi cửa hàng vận hành trên website riêng "
+        "theo tên miền phụ hoặc tên miền riêng, dùng chung hạ tầng giao dịch nhưng tách biệt dữ liệu theo "
+        "cửa hàng.",
     )
     add_para(
         doc,
-        "Về kỹ thuật, hệ thống gồm 13 dịch vụ Go/Rust với 11 CSDL riêng; Checkout/Refund Saga có bù trừ; Flash "
-        "Sale bằng Redis Lua không bán vượt trong kiểm thử; sổ cái ghi kép tính tiền bằng số nguyên VND; "
-        "Transactional Outbox với NATS JetStream và DLQ; Site Studio 8 mẫu JSON v2 có kiểm tra XSS/SSRF; trợ lý "
-        "AI chạy bằng JWT người dùng, chặn 36/36 ca prompt injection trong bộ thử; giám sát metric, log, trace "
-        "và AIOps phát hiện 5/5 sự cố chaos dưới 31 giây. Các bộ kiểm thử tự động (E2E backend 119/120 ca đạt, "
-        "1 ca bỏ qua có chủ đích; E2E web 94/94; 1158/1158 unit test web; diễn tập khôi phục 328.473 dòng) đều "
-        "đạt ở lần chạy gần nhất.",
+        "Tại bản phát hành v1.0.2, hệ thống gồm 13 dịch vụ backend (11 Go, 2 Rust), 11 CSDL PostgreSQL "
+        "(137 tệp migration), 11 tệp Protobuf (293 RPC) và ứng dụng web Next.js 15 (67 trang, 263 BFF "
+        "route), đạt 65/100 Use Case Đủ, 27 Một phần và 8 Chưa có (đều mức Thấp). Trên mã nguồn 593ec39a "
+        "(15/12/2026), các bộ kiểm thử đều đạt: make up/lint rc=0, make test (122 gói Go, 399 Rust), "
+        "make test-db 11/11 dịch vụ 0 skip, make e2e (73 tệp, 122 bài cấp trên + 359 kiểm thử con: 481 "
+        "đạt, 0 lỗi, 1 bỏ qua có chủ đích), make e2e-web 25 tệp 97/97, unit web 1.617/1.617, ui-flows "
+        "90/90, eval AI 109/109 và prompt injection 51/51 (mock), coverage 78,6%–87,54% ở 03 dịch vụ lõi "
+        "và 0 lỗ hổng P0/P1 mở; dựng lại độc lập bằng make demo.",
     )
     add_para(
         doc,
-        "Hệ thống vẫn còn giới hạn: dịch vụ bên ngoài chạy mock, Kubernetes mới chạy cục bộ, checkout tải cao "
-        "trên một bản sao chưa đạt. Các hợp đồng gRPC, ADR và bộ kiểm thử hiện có là cơ sở để tiếp tục phát "
-        "triển theo lộ trình ở Mục 5.4.",
+        "Các giới hạn đã nêu ở Mục 5.3 (tích hợp thanh toán/vận chuyển/DNS/embedding còn mock, eval chưa "
+        "chấm trên mô hình thật, prod chạy Docker Compose một máy chủ, K8s mới kiểm cục bộ, đặt hàng 200 "
+        "VU tắt rate limit trên 01 bản sao chưa đạt) là cơ sở phát triển tiếp theo Mục 5.4 trên nền hợp "
+        "đồng gRPC, 13 ADR và bộ kiểm thử tự động hiện có.",
     )
 
     # ==================================================================
@@ -324,8 +354,8 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "Phụ lục A. Ma trận tổng hợp 100 Use Case và trạng thái cài đặt thực tế")
     add_para(
         doc,
-        "Bảng PL.1 liệt kê 100 Use Case trong docs/spec.md theo 07 nhóm phân hệ, kèm dịch vụ liên quan, mức ưu "
-        "tiên và trạng thái cài đặt tính đến 2026-12-12. Các ghi chú mock nêu rõ phần chạy bằng adapter giả lập.",
+        "Bảng PL.1 liệt kê 100 Use Case từ docs/spec.md đối chiếu mã nguồn bản v1.0.2 (15/12/2026): "
+        "65 Đủ, 27 Một phần (ghi ngắn phần thiếu) và 8 Chưa có (đều mức Thấp).",
     )
     uc_rows = _load_100_usecases_from_spec()
     if uc_rows:
@@ -333,38 +363,76 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             doc,
             headers=["Mã UC", "Phân hệ", "Tên Use Case", "Dịch vụ liên quan", "Ưu tiên", "Trạng thái thực tế"],
             rows=uc_rows,
-            col_widths=[1.8, 1.9, 4.3, 3.0, 1.5, 3.5],
+            col_widths=[1.75, 1.85, 4.15, 2.55, 1.35, 4.35],
             table_num="PL.1",
             caption=f"Danh mục đầy đủ {len(uc_rows)} Use Case của hệ thống NexusMart và trạng thái triển khai",
-            font_size=8.5,
+            font_size=9.5,
             align_cols=["L", "C", "L", "L", "C", "L"],
         )
     else:
-        add_para(doc, "[Không tìm thấy docs/spec.md để trích xuất tự động danh mục 100 Use Case.]", italic=True)
+        add_para(doc, "Không tìm thấy tệp docs/spec.md để trích xuất danh mục 100 Use Case.", italic=True)
 
     # PHỤ LỤC B: Danh mục API REST, gRPC và Sự kiện NATS trọng yếu
     doc.add_page_break()
     add_h2(doc, "Phụ lục B. Danh mục Endpoint REST, gRPC và sự kiện NATS JetStream")
     add_para(
         doc,
-        "Bảng PL.2 tổng hợp các nhóm endpoint REST chính tại API Gateway (:8080), phía trước là 254 route BFF "
-        "/api/* của web. Bảng PL.3 tóm tắt 09 nhóm subject trên stream NEXUSMART của NATS JetStream.",
+        "Bảng PL.2 tóm tắt các nhóm REST tại API Gateway (:8080, tiền tố /api/v1/* và /webhooks/*), phía "
+        "trước là 263 BFF route; nội bộ dùng 11 tệp .proto với 293 RPC (user 84, product 42, order 32, "
+        "payment 28, promotion 28, assistant 26, chat 17, shipping 15, search 8, notification 7, cart 6). "
+        "Bảng PL.3 liệt kê 09 nhóm subject stream NEXUSMART và NEXUSMART_DLQ.",
     )
     add_styled_table(
         doc,
-        headers=["Nhóm miền API", "Các Endpoint REST trọng yếu tại Gateway (/v1/*)", "Dịch vụ đích gRPC/HTTP"],
+        headers=["Nhóm miền API", "Endpoint REST trọng yếu tại Gateway", "Dịch vụ gRPC/HTTP"],
         rows=[
-            ["Xác thực & Phiên", "POST /v1/auth/{register,verify-otp,login,refresh,logout}\nGET/DELETE /v1/users/me/sessions, POST /v1/users/me/email-change/{request,confirm}", "user (:50051)"],
-            ["Storefront & Site Studio", "GET /v1/public/sites/resolve, GET /v1/public/templates\nGET/PUT /v1/seller/site/draft, POST /v1/seller/site/publish, /v1/seller/domains/*", "user (:50051)"],
-            ["Sản phẩm & Tìm kiếm", "GET /v1/search, /v1/search/suggest, /v1/products/{id}\nPOST /v1/seller/products, POST /v1/seller/products/import-csv", "search (:50059)\nproduct (:50052)"],
-            ["Giỏ hàng & Khuyến mãi", "GET/POST/PATCH/DELETE /v1/cart/items\nGET/POST /v1/vouchers/*, /v1/flash-sales/*, /v1/coins/balance", "cart (:50053)\npromotion (:50054)"],
-            ["Checkout, Đơn & Đổi trả", "POST /v1/checkout (Idempotency-Key), GET /v1/orders/*\nPOST /v1/orders/{id}/{cancel,confirm-received,return}, /v1/complaints/*", "order (:50055)"],
-            ["Thanh toán & Sổ cái", "POST /v1/payments/*, GET /v1/payments/{id}/events (SSE)\nPOST /webhooks/{vietqr,zalopay,payment}, /v1/seller/payouts, /v1/admin/reconciliation/*", "payment Rust (:50056 / HTTP :8086)"],
-            ["Vận chuyển 34 tỉnh", "GET /v1/shipping/{provinces,wards}, POST /v1/shipping/{map-legacy,calculate-fee}\nPOST /v1/seller/orders/{id}/shipment, POST /webhooks/shipping/{carrier}", "shipping (:50057)"],
-            ["Chat WS & Trợ lý AI", "POST /v1/chat/ws-ticket, WS /v1/chat/ws, GET/POST /v1/chat/conversations/*\nPOST /v1/assistant/chat (SSE), POST /v1/assistant/handoff, /v1/admin/support/tickets/*", "chat (:50060 / HTTP :8090)\nassistant (:50061 / HTTP :8091)"],
-            ["Quản trị & Kiểm toán", "GET/PATCH /v1/admin/{users,shops,products,reviews,banned-keywords,audit-logs}\nPOST /v1/admin/shops/{id}/suspend-{request,approve}", "user / product / order"],
+            [
+                "Xác thực & Phiên",
+                "POST /api/v1/auth/{register,verify-otp,login,refresh,logout,google,forgot-password,reset-password}; /users/me/sessions; /users/me/{email,phone}/{otp,verify}",
+                "user (:50051)",
+            ],
+            [
+                "Website & Thiết kế",
+                "GET /api/v1/sites/by-host, /site-templates; GET/PUT /seller/site/draft; POST /seller/site/{apply-template,publish,rollback}; /seller/site/{domains,pages}",
+                "user (:50051)",
+            ],
+            [
+                "Sản phẩm & Tìm kiếm",
+                "GET /api/v1/search, /search/suggest, /products/{id}; GET/POST /seller/products; POST /seller/products/import; /seller/collections",
+                "search (:50059)\nproduct (:50052)",
+            ],
+            [
+                "Giỏ & Khuyến mãi",
+                "GET/POST/PATCH/DELETE /api/v1/cart/items, /cart/selection; GET /vouchers, /flash-sales; POST /promotions/preview; /seller/discount-programs",
+                "cart (:50053)\npromotion (:50054)",
+            ],
+            [
+                "Đặt hàng & Trả hàng",
+                "POST /api/v1/checkout (Idempotency-Key); GET/PATCH /orders/{id}/address; POST /orders/{id}/{cancel,confirm-received,return}; /returns/{id}/escalate; /seller/orders/batch-ship",
+                "order (:50055)",
+            ],
+            [
+                "Thanh toán & Sổ cái",
+                "GET/POST /api/v1/payments/{id}[/retry], /payments/{id}/events (SSE); POST /webhooks/{vietqr,zalopay,payment}; /seller/{balance,ledger,payouts}; /admin/reconciliation/*",
+                "payment Rust\n(:50056 / :8086)",
+            ],
+            [
+                "Vận chuyển 34 tỉnh",
+                "GET /api/v1/shipping/provinces[/{code}/wards]; POST /shipping/{addresses/map-legacy,calculate-fee}; POST /seller/orders/{id}/ship; /shipping/labels/{tracking_code}; POST /webhooks/shipping/{carrier}",
+                "shipping (:50057)",
+            ],
+            [
+                "Tin nhắn & Trợ lý AI",
+                "POST /api/v1/chat/ws-ticket, WS /chat/ws, /chat/conversations; POST /assistant/chat (SSE), /assistant/{handoff,feedback}; /seller/assistant/profile; /admin/support-tickets",
+                "chat (:50060/:8090)\nassistant (:50061/:8091)",
+            ],
+            [
+                "Thông báo & Quản trị",
+                "GET /api/v1/notifications[/preferences,/push/subscriptions]; /admin/{users,shops,products,banned-keywords,audit-logs}; /admin/shops/{id}/suspend; /admin/approvals/{shop,refund}/{id}/decide",
+                "notification (:50058)\nuser / product / order",
+            ],
         ],
-        col_widths=[3.1, 9.2, 3.7],
+        col_widths=[2.9, 9.6, 3.5],
         table_num="PL.2",
         caption="Danh mục các nhóm Endpoint REST trọng yếu tại API Gateway và dịch vụ xử lý",
         font_size=9.5,
@@ -373,54 +441,53 @@ def build_chapter_5_and_ending(doc: Document) -> None:
 
     add_styled_table(
         doc,
-        headers=["Subject NATS (NEXUSMART)", "Dịch vụ phát (Outbox)", "Dịch vụ tiêu thụ (Idempotent)", "Các sự kiện tiêu biểu"],
+        headers=["Subject NATS", "Phát (Outbox/TT)", "Tiêu thụ (Idempotent)", "Sự kiện tiêu biểu"],
         rows=[
-            ["user.>", "user", "notification, product, promotion", "user.otp_requested, user.email_changed, shop.approved, shop.suspended"],
-            ["product.>", "product", "search, assistant", "product.created, product.updated, product.deleted"],
-            ["order.>", "order", "notification, promotion, payment, shipping", "order.created, order.confirmed, order.completed, order.cancelled, order.refunded"],
-            ["payment.>", "payment (Rust)", "order, notification", "payment.succeeded, payment.failed, payment.refunded, payment.payout_decided"],
-            ["shipment.>", "shipping", "order, notification, user", "shipment.created, shipment.status_updated, shipment.cod_rejected"],
-            ["promotion.>", "promotion", "notification, order", "flash_sale.approved, voucher.expired, coins.awarded"],
-            ["assistant.>", "assistant", "notification", "assistant.handoff_created, assistant.quota_warned"],
-            ["review.>", "product", "assistant", "review.created (cập nhật tóm tắt đánh giá, UC-AI05)"],
-            ["chat.>", "chat", "notification", "chat.message_created (phát khi người nhận offline, UC-B14)"],
-            ["NEXUSMART_DLQ", "Các consumer lỗi", "Vận hành / Kiểm toán", "Thông điệp vượt số lần thử lại (subject dlq.>); notification che OTP/PII trước khi ghi."],
+            ["user.>", "user (outbox + TT OTP)", "notification, product, promotion, search", "user.registered, password_reset_requested, password_changed, email_changed, shop_reviewed, shop_status_changed"],
+            ["product.>", "product (outbox)", "search, notification", "product.upserted, product.deleted, product.category_updated, product.reviewed, product.stock_changed"],
+            ["order.>", "order (outbox)", "notification, promotion, payment, shipping", "order.created, confirmed, preparing, shipped, delivered, completed, cancelled, returned, return_updated, address_updated"],
+            ["payment.>", "payment Rust (outbox)", "order, notification", "payment.succeeded, failed, expired, refunded, refund_settled, refund_rejected, reconciliation.resolved, payout_decided"],
+            ["shipment.>", "shipping (outbox)", "order, notification", "shipment.updated (FORWARD/RETURN), shipment.create_failed"],
+            ["promotion.>", "promotion (outbox/job)", "search, notification", "promotion.shop_discount_changed (search), promotion.voucher_expiring (notification)"],
+            ["assistant.>", "assistant (outbox)", "notification", "assistant.handoff.created, assistant.handoff.assigned, assistant.handoff.closed"],
+            ["review.>", "product (outbox)", "assistant", "review.created (tóm tắt đánh giá AI, UC-AI05)"],
+            ["chat.>", "chat (outbox)", "notification", "chat.message_created (khi người nhận ngoại tuyến, UC-B14)"],
+            ["NEXUSMART_DLQ (dlq.>)", "Consumer lỗi", "Vận hành / Kiểm toán", "Thông điệp quá lượt thử/sai định dạng (kèm dead_letter_events); notification che OTP/SĐT."],
         ],
-        col_widths=[3.3, 2.7, 4.0, 6.0],
+        col_widths=[2.9, 2.9, 3.6, 6.6],
         table_num="PL.3",
-        caption="09 nhóm subject NATS JetStream (stream NEXUSMART) và DLQ",
+        caption="09 nhóm subject NATS JetStream (stream NEXUSMART) và hàng đợi lỗi NEXUSMART_DLQ",
         font_size=9.5,
         align_cols=["L", "L", "L", "L"],
     )
 
-    # PHỤ LỤC C: Tổng hợp 11 CSDL và 131 Migration
-    add_h2(doc, "Phụ lục C. Phân bổ 131 tệp migration SQL trên 11 cơ sở dữ liệu")
+    # PHỤ LỤC C: Tổng hợp 11 CSDL và 137 Migration
+    add_h2(doc, "Phụ lục C. Phân bổ 137 tệp migration SQL trên 11 cơ sở dữ liệu")
     add_para(
         doc,
-        "Thay đổi lược đồ của 11 dịch vụ có trạng thái được quản lý bằng tệp SQL đánh số tuần tự, tự áp dụng "
-        "khi dịch vụ khởi động dưới PostgreSQL advisory lock. Bảng PL.4 liệt kê thư mục, số tệp và các bảng chính "
-        "của từng dịch vụ.",
+        "11 dịch vụ có trạng thái (10 CSDL trên postgres và search_db trên search-postgres/pgvector) dùng "
+        "137 tệp SQL forward-only tự áp dụng khi khởi động (Bảng PL.4).",
     )
     add_styled_table(
         doc,
-        headers=["Dịch vụ / CSDL", "Thư mục lưu migration", "Số tệp", "Phạm vi nâng cấp lược đồ chính (từ 001 đến mới nhất)"],
+        headers=["Dịch vụ / CSDL", "Thư mục migration", "Số tệp", "Các bảng và cột chính"],
         rows=[
-            ["user (user_db)", "services/user/migrations/", "20", "users, refresh_tokens (session metadata), shops, addresses 34 tỉnh, audit_logs trigger, sites/site_versions/domains/site_pages, cod_rejections, shop_bank_accounts (AES-GCM), shop_suspension_approvals, outbox_events."],
-            ["product (product_db)", "services/product/migrations/", "17", "categories, category_fee_schedules, products, skus (version + flash_sale_reserved_stock), stock_reservations/tombstones, stock_history, sku_price_history, product_reviews, banned_keywords, product_import_jobs/rows, shop_collections, outbox/dlq."],
-            ["order (order_db)", "services/order/migrations/", "26", "checkout_groups (idempotency), orders (6 tầng giảm giá), order_items, order_timeline_events, return_requests/events, complaints, order_address_changes, shop_customer_notes (CRM), outbox/processed/dlq."],
-            ["payment (payment_db)", "services/payment/migrations/", "25", "ledger_accounts/transactions/entries (CHECK single-sided), payments, payment_shop_allocations, webhook_events (UNIQUE provider_tx_id), refunds, reconciliation_queue/runs/items, seller_payouts, fee/method configs, cod_fee_adjustments, outbox/dlq."],
-            ["shipping (shipping_db)", "services/shipping/migrations/", "12", "provinces (34), wards (3.321), legacy_address_mappings (63→34), shipments, shipment_events, webhook_events, shop_shipping_settings, carrier_configs (AES-GCM), fallback_rates, shipment_create_jobs, outbox/dlq."],
-            ["promotion (promotion_db)", "services/promotion/internal/store/migrations/", "8", "vouchers, user_vouchers, flash_sales, flash_sale_items, coin_accounts/transactions, promotion_reservations (partial release), shop_discount_programs/items, promotion_user_usage, shop_suspension_state, dlq."],
-            ["notification (notification_db)", "services/notification/migrations/", "7", "notifications, notification_preferences, processed_events, dead_letter_events, user_contacts, order_participants, shop_owners, notification_email_dedups."],
-            ["search (search_db)", "services/search/migrations/", "7", "product_documents, search_categories, search_shops, product_embeddings (pgvector 1536 chiều, HNSW), search_history, reindex_jobs, processed/dlq."],
-            ["chat (chat_db)", "services/chat/migrations/", "4", "chat_conversations, chat_messages (seq BIGSERIAL + client_msg_id), chat_shop_auto_replies, outbox_events (UC-B14)."],
-            ["assistant (assistant_db)", "services/assistant/migrations/", "4", "assistant_conversations/messages/feedback, assistant_reviews/review_summaries, assistant_handoff_tickets (UC-AI12), assistant_usage_logs, assistant_processed_events."],
+            ["user (user_db)", "services/user/migrations/", "21", "users, refresh_tokens (expires_cap_at), shops, addresses 34 tỉnh, audit_logs, sites/versions/domains/pages, bank_accounts, violations, followers, outbox."],
+            ["product (product_db)", "services/product/migrations/", "17", "categories, fee_schedules, products, skus, stock_reservations/history, reviews, banned_keywords, product_import_jobs/rows, shop_collections, outbox/dlq."],
+            ["order (order_db)", "services/order/migrations/", "28", "checkout_groups, orders (compensation_refund_legs_json), order_items, timeline, return_requests (buyer_fee_withheld_vnd, refund_legs_json), address_changes (surcharge_refund_done), rollups, outbox/dlq."],
+            ["payment (payment_db)", "services/payment/migrations/", "25", "ledger_accounts/transactions/entries, payments, allocations, webhook_events, refunds, reconciliation_queue/runs/items (topup), seller_payouts, fee/method configs, outbox/dlq."],
+            ["shipping (shipping_db)", "services/shipping/migrations/", "12", "provinces (34), wards (3.321), legacy_address_mappings, shipments/events, webhook_events, shop_shipping_settings, carrier_configs, fallback_rates, create_jobs, outbox/dlq."],
+            ["promotion (promotion_db)", "services/promotion/internal/store/migrations/", "8", "vouchers, user_vouchers, flash_sales/items, coin_accounts/transactions, reservations, shop_discount_programs/items, user_usage, shop_suspension_state, dlq."],
+            ["notification (notification_db)", "services/notification/migrations/", "7", "notifications, preferences, push_subscriptions, processed_events, dead_letter_events, user_contacts, order_participants, shop_owners, email_dedups."],
+            ["search (search_db)", "services/search/migrations/", "7", "product_documents (giá giảm shop), search_categories, search_shops, product_embeddings (pgvector 1536, HNSW), search_history, reindex_jobs, pg_trgm, dlq."],
+            ["chat (chat_db)", "services/chat/migrations/", "5", "chat_conversations (last_greeting_at), chat_messages, auto_replies, quick_replies, blocked_buyers, outbox_events."],
+            ["assistant (assistant_db)", "services/assistant/migrations/", "6", "conversations (is_preview), messages/feedback, review_summaries, handoff_tickets (first_response_at), policy_docs, usage_logs (cache tokens), shop_profiles, shop_knowledge."],
             ["aiops (aiops_db)", "services/aiops/migrations/", "1", "incidents, rca_reports, deploy_events, maintenance_windows."],
         ],
-        col_widths=[2.7, 4.3, 1.4, 7.6],
+        col_widths=[2.7, 4.1, 1.2, 8.0],
         table_num="PL.4",
-        caption="Phân bổ 131 tệp migration SQL của 11 dịch vụ có trạng thái",
-        font_size=9.0,
+        caption="Phân bổ 137 tệp migration SQL của 11 dịch vụ có trạng thái",
+        font_size=9.5,
         align_cols=["L", "L", "C", "L"],
     )
 
@@ -428,46 +495,48 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "Phụ lục D. Hướng dẫn cài đặt, khởi chạy và thực thi kiểm thử hệ thống")
     add_para(
         doc,
-        "Hệ thống dựng được trên máy cục bộ (Docker Desktop hoặc Linux, khuyến nghị từ 16 GB RAM, 4 vCPU) bằng "
-        "các lệnh dưới đây:",
+        "Yêu cầu máy cục bộ (docs/INSTALL.md): Git >= 2.20, Docker >= 24.0 + Compose v2 >= 2.1.1, Make, "
+        "Bash, Node.js >= 22.18 (khuyến nghị 24 LTS), Docker VM >= 6 GB RAM, 15–20 GB đĩa trống.",
     )
     add_code_block(
         doc,
-        "# 1. Tạo cấu hình môi trường và dựng hệ thống\n"
-        "cp .env.example .env\n"
-        "make up                       # 21 container mặc định\n"
-        "make obs-up                   # (tùy chọn) Prometheus, Loki, Tempo, Grafana, AIOps\n\n"
-        "# 2. Nạp dữ liệu mẫu (idempotent): 14 cửa hàng, 8 mẫu giao diện, tài khoản demo\n"
-        "make seed\n"
-        "# (Tùy chọn) Sinh 20.000 sản phẩm để đo tìm kiếm\n"
-        "cd tools/catalog-gen && go run ./cmd/catalog-gen --count 20000 \\\n"
-        "    --gateway-url http://localhost:8080 --image-pool <tệp JSON ảnh>\n\n"
-        "# 3. Địa chỉ truy cập\n"
-        "# - Cổng nền tảng, Seller, Admin : http://nexusmart.localhost:3300\n"
-        "# - Storefront mẫu              : http://bach-dang.nexusmart.localhost:3300\n"
-        "# - API Gateway                 : http://localhost:8080/healthz\n"
-        "# - Mailpit (email OTP cục bộ)  : http://localhost:8025\n"
-        "# - Grafana                     : http://localhost:3400\n\n"
-        "# 4. Chạy kiểm thử\n"
-        "make test                     # unit test Go, Rust, Python\n"
-        "make test-db                  # kiểm thử với PostgreSQL thật\n"
-        "cd web && npm test            # unit test web\n"
-        "make e2e                      # E2E backend qua API Gateway\n"
-        "make e2e-web                  # E2E qua BFF, tách cửa hàng theo Host\n"
-        "cd tests/playwright && npm test   # kiểm thử trình duyệt\n"
-        "make eval-assistant           # 100 ca eval + 36 ca prompt injection\n\n"
-        "# 5. Diễn tập khôi phục và triển khai Kubernetes cục bộ (kind)\n"
-        "bash tools/backup/restore-drill.sh\n"
-        "make helm-lint && make deploy",
+        "# 1. Dựng nhanh một lệnh và nạp dữ liệu mẫu (docs/INSTALL.md)\n"
+        "# Tạo .env, dựng 21 container (--wait), chạy make seed\n"
+        "make demo\n"
+        "# Tùy chọn bỏ nạp 20.000 SP; make demo-reset để dựng lại sạch\n"
+        "SEED_CATALOG_COUNT=0 make demo\n"
+        "# Tùy chọn bật 9 container giám sát & AIOps (tắt: make obs-down)\n"
+        "make obs-up\n"
+        "cp .env.example .env && make up && make seed  # hoặc chạy tách từng bước\n\n"
+        "# 2. Cổng mặc định (đổi *_PORT trong .env nếu trùng;\n"
+        "#    0 cổng gRPC 50051-50061 mở ra host)\n"
+        "# Web (nền tảng/seller/admin): http://nexusmart.localhost:3300\n"
+        "# Site mẫu: http://bach-dang.nexusmart.localhost:3300\n"
+        "# Gateway: http://127.0.0.1:8080/healthz | Mailpit: :8025\n"
+        "# Hồ sơ obs (Grafana/Prom/Alert/AIOps): :3400/:9090/:9093/:8092\n\n"
+        "# 3. Kiểm tĩnh, kiểm thử và đánh giá\n"
+        "make lint && make test        # buf, Go (-race), Rust, Python unittest\n"
+        "# 11/11 dịch vụ trên PG/Redis/NATS/pgvector thật & coverage\n"
+        "make test-db && make coverage\n"
+        "cd web && npm run lint && npm run format:check \\\n"
+        "  && npm run check:data && npm run test:unit\n"
+        "# E2E backend (73 tệp) và web BFF (25 tệp, 97 ca)\n"
+        "make e2e && make e2e-web\n"
+        "cd tests/playwright && npm test  # Playwright (4 kịch bản)\n"
+        "# ui-flows: node tests/ui-flows/run.mjs --port 3300 --area site\n"
+        "make eval-assistant  # 109 ca eval + 51 ca prompt injection (mock mặc định)\n\n"
+        "# 4. Chaos, sao lưu/khôi phục và Kubernetes cục bộ (kind)\n"
+        "make chaos && make backup && make restore-drill \\\n"
+        "  && make helm-lint && make deploy",
         caption="Lệnh dựng hệ thống, nạp dữ liệu mẫu và chạy kiểm thử",
     )
 
     add_callout(
         doc,
-        "Tài khoản kiểm thử (môi trường cục bộ)",
+        "Tài khoản mẫu và chế độ cục bộ",
         [
-            "make seed tạo tài khoản người mua demo, tài khoản người bán cho các cửa hàng mẫu và tài khoản quản "
-            "trị (xem tools/seed/README.md và kịch bản trình diễn docs/DEMO.md). Khi chạy cục bộ, email OTP và "
-            "thông báo đơn hàng xem được trên Mailpit (http://localhost:8025), không cần máy chủ SMTP ngoài.",
+            "make demo / make seed tạo tài khoản người mua mẫu, 14 tài khoản người bán trưng bày và dùng "
+            "tài khoản quản trị khởi tạo (xem docs/DEMO.md mục 2 và tools/seed/README.md). Cục bộ chạy "
+            "mock toàn bộ tích hợp ngoài; email OTP và thông báo đơn xem trên Mailpit (http://127.0.0.1:8025).",
         ],
     )

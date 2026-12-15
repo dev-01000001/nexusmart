@@ -54,41 +54,41 @@
 <rect x="98.1" y="115.0" width="255.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
 <text x="226.0" y="127.0" text-anchor="middle" font-size="11.2" fill="#152330">1: POST /api/checkout (Idempotency-Key)</text>
 <polyline points="357.0,176.0 397.0,176.0 397.0,194.0 357.0,194.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="365.0" y="157.0" width="328.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="369.0" y="169.0" text-anchor="start" font-size="11.2" fill="#152330">2: Kiểm tra Idempotency, giá, rủi ro COD &amp; phí ship</text>
+<rect x="365.0" y="157.0" width="371.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="369.0" y="169.0" text-anchor="start" font-size="11.2" fill="#152330">2: Kiểm Idempotency, tính phí ship (Shipping) &amp; rủi ro COD</text>
 <line x1="357.0" y1="218.0" x2="599.0" y2="218.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="350.1" y="199.0" width="255.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="478.0" y="211.0" text-anchor="middle" font-size="11.2" fill="#152330">3: ReserveStock(skus) [Optimistic Lock]</text>
+<rect x="285.0" y="199.0" width="386.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="478.0" y="211.0" text-anchor="middle" font-size="11.2" fill="#152330">3: ReserveStock(skus) [Token order-service, Optimistic Lock]</text>
 <line x1="599.0" y1="260.0" x2="357.0" y2="260.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <rect x="356.3" y="241.0" width="243.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
 <text x="478.0" y="253.0" text-anchor="middle" font-size="11.2" fill="#152330">4: Reserved OK (reservation_group_id)</text>
 <line x1="357.0" y1="302.0" x2="851.0" y2="302.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="445.1" y="283.0" width="317.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="604.0" y="295.0" text-anchor="middle" font-size="11.2" fill="#152330">5: ReservePromotion(vouchers, coins, flash) [Lua]</text>
+<rect x="448.2" y="283.0" width="311.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="604.0" y="295.0" text-anchor="middle" font-size="11.2" fill="#152330">5: ReservePromotion(vouchers, flash) [Redis Lua]</text>
 <line x1="851.0" y1="344.0" x2="357.0" y2="344.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <rect x="522.6" y="325.0" width="162.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
 <text x="604.0" y="337.0" text-anchor="middle" font-size="11.2" fill="#152330">6: Promotion Reserved OK</text>
 <polyline points="357.0,386.0 397.0,386.0 397.0,404.0 357.0,404.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="365.0" y="367.0" width="297.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="369.0" y="379.0" text-anchor="start" font-size="11.2" fill="#152330">7: TX DB: Lưu checkout_group + orders + outbox</text>
+<rect x="365.0" y="367.0" width="303.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="369.0" y="379.0" text-anchor="start" font-size="11.2" fill="#152330">7: TX DB: Lưu checkout_groups + orders + outbox</text>
 <line x1="357.0" y1="428.0" x2="1103.0" y2="428.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="561.8" y="409.0" width="336.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="730.0" y="421.0" text-anchor="middle" font-size="11.2" fill="#152330">8: CreatePayment(order_group_id, method, amount_vnd)</text>
+<rect x="552.5" y="409.0" width="355.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="730.0" y="421.0" text-anchor="middle" font-size="11.2" fill="#152330">8: CreatePayment(checkout_group_id, method, amount_vnd)</text>
 <line x1="1103.0" y1="470.0" x2="357.0" y2="470.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<rect x="564.9" y="451.0" width="330.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="730.0" y="463.0" text-anchor="middle" font-size="11.2" fill="#152330">9: [Thành công] PaymentCreated (COD / QR / ZaloPay)</text>
+<rect x="555.6" y="451.0" width="348.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="730.0" y="463.0" text-anchor="middle" font-size="11.2" fill="#152330">9: [Thành công] PaymentCreated (COD / QR / Ví ZaloPay)</text>
 <line x1="347.0" y1="512.0" x2="105.0" y2="512.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
-<rect x="119.8" y="493.0" width="212.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="226.0" y="505.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Trả 201 Created + thanh toán</text>
+<rect x="88.8" y="493.0" width="274.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="226.0" y="505.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Trả 201 Created + thông tin thanh toán</text>
 <line x1="1103.0" y1="554.0" x2="357.0" y2="554.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <rect x="592.8" y="535.0" width="274.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
 <text x="730.0" y="547.0" text-anchor="middle" font-size="11.2" fill="#152330">11: [Lỗi tạo thanh toán] Trả lỗi / Timeout</text>
 <line x1="357.0" y1="596.0" x2="851.0" y2="596.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="460.6" y="577.0" width="286.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="604.0" y="589.0" text-anchor="middle" font-size="11.2" fill="#152330">12: Bù trừ: ReleasePromotion(order_group_id)</text>
+<rect x="451.3" y="577.0" width="305.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="604.0" y="589.0" text-anchor="middle" font-size="11.2" fill="#152330">12: Bù trừ: ReleasePromotion(checkout_group_id)</text>
 <line x1="357.0" y1="638.0" x2="599.0" y2="638.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
-<rect x="365.6" y="619.0" width="224.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
-<text x="478.0" y="631.0" text-anchor="middle" font-size="11.2" fill="#152330">13: Bù trừ: ReleaseStock(group_id)</text>
+<rect x="337.7" y="619.0" width="280.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="478.0" y="631.0" text-anchor="middle" font-size="11.2" fill="#152330">13: Bù trừ: ReleaseStock(checkout_group_id)</text>
 <line x1="347.0" y1="680.0" x2="105.0" y2="680.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <rect x="113.6" y="661.0" width="224.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
 <text x="226.0" y="673.0" text-anchor="middle" font-size="11.2" fill="#152330">14: Hủy nhóm đơn &amp; trả lỗi an toàn</text>

@@ -35,7 +35,7 @@ from content.ch2_analysis import build_chapter_2
 from content.ch3_design import build_chapter_3
 from content.ch4_impl_test import build_chapter_4
 from content.ch5_eval_appendix import build_chapter_5_and_ending
-from docx_helpers import create_ptit_document, start_body_section
+from docx_helpers import create_ptit_document, start_body_section, sync_table_grids
 
 
 def update_word_toc_via_com(docx_path: Path, export_pdf: Path | None = None) -> int | None:
@@ -118,6 +118,7 @@ def build_report(render_diagrams: bool = False, update_word_fields: bool = True,
     build_chapter_4(doc)
     build_chapter_5_and_ending(doc)
 
+    sync_table_grids(doc)
     OUTPUT_DOCX.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(OUTPUT_DOCX))
 

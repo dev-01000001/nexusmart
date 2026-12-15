@@ -1153,3 +1153,83 @@ def add_db_schema_table(
         font_size=10.5,
         align_cols=["L", "L", "C", "L"],
     )
+
+
+def _row_tc_widths_if_unmerged(tr) -> list[str] | None:
+    """Trả danh sách tcW/@w:w (dxa) của một hàng không có ô gộp (gridSpan > 1)."""
+    cells = tr.findall(qn("w:tc"))
+    if not cells:
+        return None
+    widths: list[str] = []
+    for tc in cells:
+        tcPr = tc.find(qn("w:tcPr"))
+        if tcPr is None:
+            return None
+        grid_span = tcPr.find(qn("w:gridSpan"))
+        if grid_span is not None and int(grid_span.get(qn("w:val"), "1")) > 1:
+            return None
+        tcW = tcPr.find(qn("w:tcW"))
+        if tcW is None:
+            return None
+        w_val = tcW.get(qn("w:w"))
+        w_type = tcW.get(qn("w:type"), "dxa")
+        if not w_val or w_type != "dxa":
+            return None
+        widths.append(w_val)
+    return widths
+
+
+def _sync_tbl_grid(tbl) -> bool:
+    """Đồng bộ w:tblGrid/w:gridCol/@w:w của một w:tbl theo w:tcW của hàng không gộp đầu tiên."""
+    ref_widths: list[str] | None = None
+    for tr in tbl.findall(qn("w:tr")):
+        ref_widths = _row_tc_widths_if_unmerged(tr)
+        if ref_widths is not None:
+            break
+    if not ref_widths:
+        return False
+
+    tblGrid = tbl.find(qn("w:tblGrid"))
+    if tblGrid is None:
+        tblGrid = OxmlElement("w:tblGrid")
+        insert_at = 1 if len(tbl) > 0 and tbl[0].tag == qn("w:tblPr") else 0
+        tbl.insert(insert_at, tblGrid)
+    else:
+        for old in list(tblGrid):
+            tblGrid.remove(old)
+
+    for w_val in ref_widths:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), w_val)
+        tblGrid.append(gc)
+    return True
+
+
+def sync_table_grids(doc: Document) -> int:
+    """
+    Đồng bộ w:tblGrid (gridCol) của mọi w:tbl trong thân văn bản (kể cả bảng lồng)
+    và header/footer theo w:tcW của hàng đầu không gộp ô, để LibreOffice và Word
+    hiển thị đúng độ rộng cột đã khai báo.
+    """
+    roots = [doc.element.body]
+    seen_ids = {id(doc.element.body)}
+    for sec in doc.sections:
+        for hf in (
+            sec.header,
+            sec.footer,
+            sec.first_page_header,
+            sec.first_page_footer,
+            sec.even_page_header,
+            sec.even_page_footer,
+        ):
+            el = hf._element
+            if el is not None and id(el) not in seen_ids:
+                seen_ids.add(id(el))
+                roots.append(el)
+
+    synced = 0
+    for root in roots:
+        for tbl in root.iter(qn("w:tbl")):
+            if _sync_tbl_grid(tbl):
+                synced += 1
+    return synced

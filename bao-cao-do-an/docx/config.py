@@ -26,9 +26,9 @@ THESIS_SUBTITLE = (
     "độc lập theo tên miền phụ/tên miền riêng"
 )
 
-ADVISOR_NAME = "[Điền học vị & Họ tên Giảng viên hướng dẫn]"
-REVIEWER_NAME = "[Điền học vị & Họ tên Giảng viên phản biện]"
-CLASS_NAME = "[Điền Lớp], Khóa 2022 – 2027"
+ADVISOR_NAME = "………………………………………"
+REVIEWER_NAME = "………………………………………"
+CLASS_NAME = "………………… – Khóa 2022–2027"
 MAJOR_NAME = "Công nghệ thông tin"
 ACADEMIC_YEAR = "HÀ NỘI – 2026"
 SHORT_GROUP_FOOTER = "Nhóm SV: Tiệp, Thái, Tuấn, Tài, Tân"
@@ -39,11 +39,11 @@ GROUP_MEMBERS = [
         "stt": "1",
         "name": "Thân Văn Tiệp (Trưởng nhóm)",
         "student_id": "B22DCCN728",
-        "role": "Frontend & BFF Đa cửa hàng (web/)",
+        "role": "Frontend & BFF (web/)",
         "scope": (
-            "Thiết kế và cài đặt ứng dụng Next.js 15 App Router (65 trang, 254 BFF API route), "
-            "cơ chế định tuyến đa cửa hàng theo Host (middleware.ts), cô lập phiên cookie HttpOnly, "
-            "Site Studio 8 mẫu giao diện, Kênh Người Bán, Trang Quản Trị 6 vai trò và kiểm thử Web."
+            "Next.js 15 (67 trang, 263 BFF), tách Host/cookie; "
+            "thiết kế website 8 mẫu, Kênh Người Bán (cài đặt Trợ lý AI), Quản trị 6 vai trò; "
+            "1.617 unit, 97 E2E web."
         ),
         "weight": "20%",
     },
@@ -51,11 +51,10 @@ GROUP_MEMBERS = [
         "stt": "2",
         "name": "Bùi Thiên Thái",
         "student_id": "B22DCCN776",
-        "role": "Định danh, Sản phẩm & Tìm kiếm (user, product, search)",
+        "role": "user, product, search",
         "scope": (
-            "Phát triển dịch vụ user (Argon2id, Ed25519 JWT, xoay vòng refresh token, RBAC 6 vai trò / 56 quyền, "
-            "audit log, quản lý phiên & đổi email OTP, quản lý site/domain), dịch vụ product (SKU, optimistic locking, "
-            "nhập CSV hàng loạt, kiểm duyệt từ khóa cấm) và dịch vụ search (hybrid Meilisearch + pgvector RRF)."
+            "user (Argon2id, Ed25519 JWT, 6 vai trò/56 quyền, Nhật ký, OTP, tên miền); "
+            "product (SKU, optimistic locking, CSV, từ cấm); search (Meilisearch + pgvector RRF)."
         ),
         "weight": "20%",
     },
@@ -63,12 +62,10 @@ GROUP_MEMBERS = [
         "stt": "3",
         "name": "Đặng Anh Tuấn",
         "student_id": "B22DCCN752",
-        "role": "Giao dịch, Khuyến mãi, Thanh toán Rust & Vận chuyển",
+        "role": "cart, promo, order, payment, shipping",
         "scope": (
-            "Phát triển dịch vụ cart (Redis), promotion (voucher, xu, Flash Sale Lua script nguyên tử), "
-            "order (Checkout Saga + bù trừ, máy trạng thái đơn & đổi trả, khiếu nại), "
-            "payment bằng Rust (sổ cái ghi kép VND, COD/VietQR/ZaloPay, webhook HMAC/replay/idempotent, đối soát, chi trả) "
-            "và shipping (adapter GHN/GHTK/Mock, circuit breaker, địa chỉ 34 tỉnh 2 cấp)."
+            "cart, promotion (Flash Sale Lua), order (Checkout Saga, hoàn từng khoản); "
+            "payment Rust (sổ cái VND, COD/VietQR/ZaloPay mock, HMAC, số dư rút); shipping (34 tỉnh)."
         ),
         "weight": "20%",
     },
@@ -76,12 +73,10 @@ GROUP_MEMBERS = [
         "stt": "4",
         "name": "Nguyễn Minh Tài",
         "student_id": "B22DCCN704",
-        "role": "Trợ lý AI, Chat thời gian thực & Thông báo",
+        "role": "assistant, chat, notification",
         "scope": (
-            "Phát triển dịch vụ assistant (SSE streaming, RAG sản phẩm/chính sách cô lập theo shop_id, "
-            "6 tool dùng JWT người dùng, 4 lớp Guardrail chống Prompt Injection, hàng đợi phiếu hỗ trợ CSKH, bộ Eval 100+36 ca), "
-            "dịch vụ chat (WebSocket đa instance Redis Pub/Sub, vé ws-ticket, outbox thông báo offline) "
-            "và dịch vụ notification (consumer idempotent, email OTP/đơn hàng, DLQ che PII)."
+            "assistant (SSE, RAG shop_id, cài đặt AI riêng, 7 công cụ JWT, 4 lớp guardrail, Báo cáo AI, "
+            "eval 109 & 51 injection mock); chat (WebSocket Redis); notification (email, Web Push, DLQ)."
         ),
         "weight": "20%",
     },
@@ -89,12 +84,10 @@ GROUP_MEMBERS = [
         "stt": "5",
         "name": "Phạm Ngọc Tân",
         "student_id": "B22DCCN716",
-        "role": "API Gateway, Hạ tầng K8s/Helm, CI/CD, Observability & AIOps Rust",
+        "role": "gateway, hạ tầng, giám sát & aiops",
         "scope": (
-            "Phát triển API Gateway (rate limit Redis, RBAC biên, SSE/WS proxy, OTel propagation), "
-            "dịch vụ AIOps bằng Rust (z-score + EWMA, RCA, tự khắc phục dry-run), "
-            "stack giám sát (Prometheus, Loki, Tempo, Grafana, luật SLO và cảnh báo), 14 Helm chart, "
-            "workflow CI/CD và quét bảo mật, kịch bản tải k6, 5 kịch bản chaos, sao lưu và diễn tập khôi phục."
+            "Gateway (rate limit, RBAC, OTel); AIOps Rust (z-score/EWMA, RCA, dry-run); "
+            "Prometheus/Loki/Tempo/Grafana (5 dashboard); 14 Helm (kind), prod Compose, make demo, k6, 5 chaos."
         ),
         "weight": "20%",
     },
