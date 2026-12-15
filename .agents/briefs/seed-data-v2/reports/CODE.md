@@ -162,3 +162,41 @@ Worktree: `/Users/Apple/Document/nexusmart-seed` (nhánh `feat/seed-data-v2`). K
 | `cd web && npm run format:check` + `prettier --check` trên 5 file sửa/thêm | **XANH** |
 | `cd web && npm run test:unit` | **XANH** (`1624/1624` pass, 0 fail) |
 | `cd web && NEXT_DIST_DIR=.next-seedv2 npm run build` | **XANH** (108/108 static pages; First Load JS `/s/[host]` 274 kB, `/s/[host]/products/[slug]` 283 kB — dưới ngân sách 296 kB). Đã hoàn nguyên `web/tsconfig.json`, `web/next-env.d.ts` và xoá thư mục tạm `web/.next-seedv2`. |
+
+---
+
+## Sửa lỗi T33
+
+### Nguyên nhân
+- Khi chạy với dữ liệu thật đã gộp (APPAREL thêm 205 khoá `img:apparel/*` vào `tools/seed/data/images.json`) ở chế độ `SEED_PROFILE=prod` với cache ảnh rỗng, `preflightApparelShopImages` bỏ đúng 4 shop thời trang nhưng `seedLegacyShopVouchers` (bước 3c-bis) không có cơ chế bỏ qua shop thời trang đã bị hủy vì thiếu ảnh nên ném `Seed failed: No seller found for legacy shop voucher BACHDANG20 (shop-bach-dang)`, chặn các bước sau (`seedShowcaseSites`, `seedVerticalShops`, bảng `Seed Summary`, và thông báo tổng hợp shop bị bỏ).
+- Ngoài ra, `seedShowcaseCollections` và `seedShowcaseSites` trước đó chỉ dùng cờ boolean `skipMissingShops` âm thầm `continue` không log, còn các hàm phụ thuộc khác (`seedShowcaseCustomDomains`, `seedShopDiscountPrograms`, `seedDemoOrders`, `seedChatSampleData`) chưa đi qua một guard thống nhất; cuối `main()` gộp chung shop thời trang bị bỏ vào tiêu đề `Vertical shops skipped due to missing images:`.
+
+### Thay đổi đã thực hiện
+1. **Guard dùng chung `resolveSeededApparelSeller` trong `tools/seed/seed.mjs`:**
+   - Thêm hàm dùng chung `resolveSeededApparelSeller(sellerByStaticShopId, staticShopId, { stepLabel, skippedShopIds, skipMissingShops, missingErrorMessage, logger })`:
+     - Nếu `staticShopId` nằm trong `skippedShopIds` (tập shop thời trang bị hủy do thiếu ảnh, hoặc `skipMissingShops`), ghi log `[skip] Skipping <step> for aborted apparel shop "<shopId>" (missing images)` và trả `null`.
+     - Nếu thiếu seller ngoài ý muốn (không nằm trong `skippedShopIds`), vẫn ném lỗi `missingErrorMessage` như cũ để không nuốt bug thật.
+   - Đưa toàn bộ các bước phụ thuộc shop thời trang qua cùng guard này: `seedShowcaseCollections`, `seedLegacyShopVouchers`, `seedShowcaseSites` (đồng thời bỏ qua gọi `GET /api/v1/site-templates` nếu toàn bộ 4 shop thời trang đều bị bỏ), `seedShowcaseCustomDomains`, `seedShopDiscountPrograms`, `seedDemoOrders`, `seedChatSampleData`.
+   - Trong `main()`, lập `skippedApparelShopIds` từ `failedApparelShops` (cả bước 3a và `apparelProdResult.failedShops`, đồng thời xóa khỏi `sellerByStaticShopId` nếu có shop hủy ở bước 3b) và truyền xuống mọi bước phụ thuộc để các shop hợp lệ khác (thời trang lẫn đa ngành) vẫn chạy hết.
+2. **Báo cáo tổng hợp thống nhất (`reportSkippedShowcaseShops` / `reportFailedVerticalShops` / `guardActivityAgainstFailedVerticalShops`):**
+   - Tách rõ 2 mục khi tổng hợp cuối `main()` và trước lớp `hoat-dong`:
+     - `Apparel shops skipped due to missing images:` (khi có shop thời trang bị bỏ),
+     - `Vertical shops skipped due to missing images:` (khi có shop đa ngành bị bỏ),
+     - Giữ tương thích ngược cho `reportFailedVerticalShops` và thoát mã `1` khi bất kỳ mục nào khác rỗng.
+3. **Cập nhật T33 & thêm unit test trong `tools/seed/seed.test.mjs`:**
+   - Cập nhật T33 kiểm đủ 4 nhánh với dữ liệu thật (`PRODUCTS`, `categories.json` + 1 shop đa ngành):
+     - **Case A (`dev`, cache rỗng):** thoát mã `0`, upload đủ ảnh thay thế PNG duy nhất, tạo đủ 5 shop, không in dòng skipped.
+     - **Case B (`prod`, cache rỗng):** không crash `Seed failed:`, log `[skip]` cho collection/voucher/site của shop thời trang bị bỏ, chạy tiếp `seedVerticalShops`, in cả `Apparel shops skipped due to missing images:` (đủ 4 slug) lẫn `Vertical shops skipped due to missing images:` (`gom-men-lam-bat-trang`), 0 upload, thoát mã `1`.
+     - **Case B2 (`prod`, cache thiếu 1 ảnh của `shop-bach-dang`):** chỉ bỏ `xuong-det-bach-dang` và bước phụ thuộc của nó; 3 shop thời trang còn lại + 1 shop đa ngành chạy xong toàn bộ (4 shop, 4 site, 4 bộ sưu tập, 3 shop voucher, ảnh WebP thật), in `Apparel shops skipped due to missing images:` chỉ liệt kê `xuong-det-bach-dang` và thoát mã `1`.
+     - **Case C (`dev`, có cache thật):** thoát mã `0`, không cảnh báo ảnh thay thế, 5 shop, ảnh WebP thật.
+   - Thêm unit test cho `resolveSeededApparelSeller`, các hàm phụ thuộc, lỗi chặt khi thiếu ngoài ý muốn, `reportSkippedShowcaseShops`, và `guardActivityAgainstFailedVerticalShops`.
+
+### File đã sửa
+- `tools/seed/seed.mjs`
+- `tools/seed/seed.test.mjs`
+
+### Kiểm chứng
+| Lệnh | Kết quả |
+| --- | --- |
+| `cd tools/seed && node --test seed.test.mjs fetch-images.test.mjs pixabay-search.test.mjs lib/*.test.mjs` | **XANH** (`93/93` pass, 0 fail) |
+| `node --check tools/seed/seed.mjs && node --check tools/seed/seed.test.mjs` | **XANH** |

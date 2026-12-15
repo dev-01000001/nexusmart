@@ -3469,13 +3469,19 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
   const shopsDir = join(dataDir, "shops");
   const emptyImageDir = join(workDir, "empty-images");
   const cachedImageDir = join(workDir, "cached-images");
+  const partialImageDir = join(workDir, "partial-images");
   mkdirSync(shopsDir, { recursive: true });
   mkdirSync(emptyImageDir, { recursive: true });
   mkdirSync(join(cachedImageDir, "gom-men-lam"), { recursive: true });
+  mkdirSync(join(partialImageDir, "gom-men-lam"), { recursive: true });
 
   const { collectApparelProductImageKeys } = await import(`./seed.mjs?t33-keys=${Date.now()}`);
   const { PRODUCTS: REAL_PRODUCTS } = await import("../../web/src/data/products.ts");
   const apparelImgKeys = collectApparelProductImageKeys(REAL_PRODUCTS);
+  const bachDangMissingKey = collectApparelProductImageKeys(
+    REAL_PRODUCTS.filter((p) => p.shopId === "shop-bach-dang")
+  )[0];
+  assert.ok(bachDangMissingKey, "expected at least one img: key on shop-bach-dang in REAL_PRODUCTS");
 
   const fixtureKeys = [
     "gom-men-lam/logo",
@@ -3488,9 +3494,15 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
   for (let i = 0; i < uniqueFixtureKeys.length; i += 1) {
     const key = uniqueFixtureKeys[i];
     manifest[key] = { source: "pixabay", id: 900 + i };
+    const payload = Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`);
     const dest = join(cachedImageDir, `${key}.webp`);
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`));
+    writeFileSync(dest, payload);
+    if (key !== bachDangMissingKey) {
+      const partialDest = join(partialImageDir, `${key}.webp`);
+      mkdirSync(dirname(partialDest), { recursive: true });
+      writeFileSync(partialDest, payload);
+    }
   }
   const expectedUploadCount = uniqueFixtureKeys.length;
   const expectedFallbackUniqueCount = uniqueFixtureKeys.length;
@@ -3744,7 +3756,15 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
       });
     });
 
-    return { server, mediaUploads, shops };
+    return {
+      server,
+      mediaUploads,
+      shops,
+      productsByShop,
+      collectionsByShop,
+      vouchersByShop,
+      sitesByShop,
+    };
   }
 
   const runSeedCli = (envOverrides) =>
@@ -3788,7 +3808,9 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
       assert.equal(resDev.code, 0, `expected dev exit 0, got ${resDev.code}\nstderr:\n${resDev.stderr}`);
       assert.match(resDev.stderr, new RegExp(`${expectedFallbackUniqueCount} ảnh thay thế PNG`));
       assert.match(resDev.stderr, /fetch-images\.mjs/);
+      assert.equal(resDev.stderr.includes("Apparel shops skipped"), false);
       assert.equal(resDev.stderr.includes("Vertical shops skipped"), false);
+      assert.equal(gwDev.shops.length, 5);
       assert.ok(gwDev.mediaUploads.length >= expectedUploadCount);
       assert.ok(gwDev.mediaUploads.every((u) => u.contentType === "image/png"));
       assert.equal(new Set(gwDev.mediaUploads.map((u) => u.url)).size, gwDev.mediaUploads.length);
@@ -3796,7 +3818,7 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
       gwDev.server.close();
     }
 
-    // Case B: prod profile + empty imageDir -> exit 1, skips vertical shop, 0 fallback PNG uploads.
+    // Case B: prod profile + empty imageDir -> skips all 4 apparel shops + dependent steps + vertical shop, exits 1 with combined summary and 0 uploads.
     const gwProd = startMockGateway("ops-admin@nexusmart.example");
     await new Promise((r) => gwProd.server.listen(0, "127.0.0.1", r));
     try {
@@ -3811,11 +3833,69 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
         ADMIN_BOOTSTRAP_PASSWORD: "RealProdPassword!98765",
       });
       assert.equal(resProd.code, 1, `expected prod exit 1, got ${resProd.code}\nstdout:\n${resProd.stdout}\nstderr:\n${resProd.stderr}`);
-      assert.match(resProd.stderr, /Vertical shops skipped due to missing images/);
+      assert.equal(
+        resProd.stderr.includes("Seed failed:"),
+        false,
+        `prod run must not crash on dependent steps:\n${resProd.stderr}`
+      );
+      assert.match(resProd.stderr, /\[skip\] Skipping collection .* for aborted apparel shop "shop-bach-dang"/);
+      assert.match(resProd.stderr, /\[skip\] Skipping legacy shop voucher BACHDANG20 for aborted apparel shop "shop-bach-dang"/);
+      assert.match(resProd.stderr, /\[skip\] Skipping site "bachdang-cotton" for aborted apparel shop "shop-bach-dang"/);
+      assert.match(resProd.stderr, /Apparel shops skipped due to missing images:/);
+      for (const slug of [
+        "xuong-det-bach-dang",
+        "kho-basic-sai-gon",
+        "soi-tu-nhien-da-nang",
+        "det-kim-ha-noi",
+      ]) {
+        assert.match(resProd.stderr, new RegExp(`- ${slug}:`));
+      }
+      assert.match(resProd.stderr, /Vertical shops skipped due to missing images:/);
+      assert.match(resProd.stderr, /- gom-men-lam-bat-trang:/);
+      assert.match(resProd.stdout, /=== Seed Summary/);
       assert.equal(resProd.stderr.includes("ảnh thay thế"), false);
       assert.equal(gwProd.mediaUploads.length, 0);
+      assert.equal(gwProd.shops.length, 0);
     } finally {
       gwProd.server.close();
+    }
+
+    // Case B2: prod profile + partial cache (only shop-bach-dang missing 1 image) -> skips only shop-bach-dang & its dependent steps, finishes all other 3 apparel + 1 vertical shops, exits 1 with apparel summary.
+    const gwPartial = startMockGateway("ops-admin@nexusmart.example");
+    await new Promise((r) => gwPartial.server.listen(0, "127.0.0.1", r));
+    try {
+      const port = gwPartial.server.address().port;
+      const resPartial = await runSeedCli({
+        SEED_PROFILE: "prod",
+        SEED_PASSWORDS_FILE: join(workDir, "prod-passwords-partial.json"),
+        SEED_IMAGE_DIR: partialImageDir,
+        SEED_GATEWAY_URL: `http://127.0.0.1:${port}`,
+        MAILPIT_URL: `http://127.0.0.1:${port}`,
+        ADMIN_BOOTSTRAP_EMAIL: "ops-admin@nexusmart.example",
+        ADMIN_BOOTSTRAP_PASSWORD: "RealProdPassword!98765",
+      });
+      assert.equal(
+        resPartial.code,
+        1,
+        `expected partial prod exit 1, got ${resPartial.code}\nstdout:\n${resPartial.stdout}\nstderr:\n${resPartial.stderr}`
+      );
+      assert.equal(resPartial.stderr.includes("Seed failed:"), false);
+      assert.match(resPartial.stderr, /\[abort\] Skipping apparel shop "xuong-det-bach-dang"/);
+      assert.match(resPartial.stderr, /\[skip\] Skipping legacy shop voucher BACHDANG20 for aborted apparel shop "shop-bach-dang"/);
+      assert.match(resPartial.stderr, /Apparel shops skipped due to missing images:/);
+      assert.match(resPartial.stderr, new RegExp(`- xuong-det-bach-dang:.*${bachDangMissingKey}`));
+      assert.equal(resPartial.stderr.includes("Vertical shops skipped due to missing images"), false);
+      assert.deepEqual(
+        gwPartial.shops.map((s) => s.slug).sort(),
+        ["det-kim-ha-noi", "gom-men-lam-bat-trang", "kho-basic-sai-gon", "soi-tu-nhien-da-nang"]
+      );
+      assert.equal(gwPartial.sitesByShop.size, 4);
+      assert.equal(gwPartial.collectionsByShop.size, 4);
+      assert.equal(gwPartial.vouchersByShop.size, 3);
+      assert.ok(gwPartial.mediaUploads.length > 0);
+      assert.ok(gwPartial.mediaUploads.every((u) => u.contentType === "image/webp"));
+    } finally {
+      gwPartial.server.close();
     }
 
     // Case C: dev profile + real cache present -> exit 0, uses real WebP, NO fallback warning.
@@ -3833,6 +3913,7 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
       });
       assert.equal(resCached.code, 0, `expected cached dev exit 0, got ${resCached.code}\nstderr:\n${resCached.stderr}`);
       assert.equal(resCached.stderr.includes("ảnh thay thế"), false);
+      assert.equal(gwCached.shops.length, 5);
       assert.ok(gwCached.mediaUploads.length >= expectedUploadCount);
       assert.ok(gwCached.mediaUploads.every((u) => u.contentType === "image/webp"));
     } finally {
@@ -4221,4 +4302,201 @@ test("buildCatalogImagePool resolves img: keys on legacy apparel products (cache
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
+});
+
+test("resolveSeededApparelSeller skips aborted apparel shop steps with logs, preserves strict errors, and reportSkippedShowcaseShops prints apparel/vertical summaries", async () => {
+  const {
+    resolveSeededApparelSeller,
+    seedLegacyShopVouchers,
+    seedShowcaseCollections,
+    seedShowcaseSites,
+    seedShowcaseCustomDomains,
+    seedShopDiscountPrograms,
+    seedChatSampleData,
+    reportSkippedShowcaseShops,
+    guardActivityAgainstFailedVerticalShops,
+  } = await import(`./seed.mjs?skip-guard=${Date.now()}`);
+
+  const logs = [];
+  const log = (msg) => logs.push(msg);
+  const skippedShopIds = new Set(["shop-bach-dang", "shop-da-nang", "shop-ha-noi"]);
+  const sellerByStaticShopId = new Map([
+    [
+      "shop-sai-gon",
+      {
+        token: "tok-sg",
+        backendShop: { id: "be-sg", slug: "kho-basic-sai-gon" },
+      },
+    ],
+  ]);
+
+  // Shared helper returns seller when seeded, logs & returns null when skipped, throws when unexpectedly missing.
+  assert.equal(
+    resolveSeededApparelSeller(sellerByStaticShopId, "shop-sai-gon", {
+      stepLabel: "voucher",
+      skippedShopIds,
+      missingErrorMessage: "boom",
+      logger: log,
+    })?.token,
+    "tok-sg"
+  );
+  assert.equal(
+    resolveSeededApparelSeller(sellerByStaticShopId, "shop-bach-dang", {
+      stepLabel: "voucher BACHDANG20",
+      skippedShopIds,
+      missingErrorMessage: "boom",
+      logger: log,
+    }),
+    null
+  );
+  assert.throws(
+    () =>
+      resolveSeededApparelSeller(sellerByStaticShopId, "shop-unknown", {
+        stepLabel: "voucher X",
+        skippedShopIds,
+        missingErrorMessage: "unexpected missing shop",
+        logger: log,
+      }),
+    /unexpected missing shop/
+  );
+
+  // Vouchers: skips shop-bach-dang with log, still creates shop-sai-gon voucher; without skippedShopIds throws.
+  const vouchers = [
+    {
+      code: "BACHDANG20",
+      title: "Giảm 20k",
+      scope: "shop",
+      shopId: "shop-bach-dang",
+      discountType: "fixed",
+      discountValue: 20000,
+      minOrderValue: 200000,
+      totalUses: 100,
+      expiresAt: "2027-01-01T00:00:00Z",
+    },
+    {
+      code: "SAIGON15",
+      title: "Giảm 15k",
+      scope: "shop",
+      shopId: "shop-sai-gon",
+      discountType: "fixed",
+      discountValue: 15000,
+      minOrderValue: 150000,
+      totalUses: 100,
+      expiresAt: "2027-01-01T00:00:00Z",
+    },
+  ];
+  const createdVouchers = [];
+  const vRes = await seedLegacyShopVouchers({
+    vouchers,
+    sellerByStaticShopId,
+    skippedShopIds,
+    logger: log,
+    apiFn: async (method, path, opts) => {
+      if (method === "GET" && path.startsWith("/api/v1/seller/vouchers")) {
+        return { status: 200, ok: true, data: { vouchers: [] } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/vouchers") {
+        createdVouchers.push(opts.body.code);
+        return { status: 201, ok: true, data: { voucher: { id: "v-sg", ...opts.body } } };
+      }
+      throw new Error(`unexpected ${method} ${path}`);
+    },
+  });
+  assert.equal(vRes.created, 1);
+  assert.deepEqual(createdVouchers, ["SAIGON15"]);
+  await assert.rejects(
+    () =>
+      seedLegacyShopVouchers({
+        vouchers,
+        sellerByStaticShopId,
+        apiFn: async () => ({ status: 200, ok: true, data: { vouchers: [] } }),
+      }),
+    /No seller found for legacy shop voucher BACHDANG20/
+  );
+
+  // Collections, sites, custom domains, discount programs, chat all skip aborted shops cleanly with logs.
+  const allSkipped = new Set(["shop-bach-dang", "shop-sai-gon", "shop-da-nang", "shop-ha-noi"]);
+  const emptySellers = new Map();
+  let apiCalls = 0;
+  const countingApi = async (method, path) => {
+    apiCalls += 1;
+    if (path.startsWith("/api/v1/chat/conversations")) {
+      return { status: 200, ok: true, data: { items: [] } };
+    }
+    throw new Error(`unexpected API call when all apparel shops skipped: ${method} ${path}`);
+  };
+  const colRes = await seedShowcaseCollections({
+    sellerByStaticShopId: emptySellers,
+    productByStaticId: new Map(),
+    skippedShopIds: allSkipped,
+    logger: log,
+    apiFn: countingApi,
+  });
+  assert.equal(colRes.created, 0);
+  const siteRes = await seedShowcaseSites({
+    sellerByStaticShopId: emptySellers,
+    productByStaticId: new Map(),
+    skippedShopIds: allSkipped,
+    logger: log,
+    apiFn: countingApi,
+  });
+  assert.equal(siteRes.created, 0);
+  const domRes = await seedShowcaseCustomDomains({
+    sellerByStaticShopId: emptySellers,
+    skippedShopIds: allSkipped,
+    logger: log,
+    apiFn: countingApi,
+  });
+  assert.equal(domRes.created, 0);
+  const discRes = await seedShopDiscountPrograms({
+    sellerByStaticShopId: emptySellers,
+    productByStaticId: new Map(),
+    skippedShopIds: allSkipped,
+    logger: log,
+    apiFn: countingApi,
+  });
+  assert.equal(discRes.created, 0);
+  assert.equal(apiCalls, 0, "collections/sites/domains/discounts must issue 0 API calls when all apparel shops skipped");
+
+  const chatRes = await seedChatSampleData({
+    buyerToken: "tok-b",
+    sellerByStaticShopId: emptySellers,
+    productByStaticId: new Map(),
+    skippedShopIds: allSkipped,
+    logger: log,
+    apiFn: countingApi,
+  });
+  assert.equal(chatRes.created, 0);
+  assert.ok(logs.some((l) => l.includes('Skipping collection "cotton-220gsm-bach-dang"')));
+  assert.ok(logs.some((l) => l.includes('Skipping site "bachdang-cotton"')));
+  assert.ok(logs.some((l) => l.includes('Skipping custom domain')));
+  assert.ok(logs.some((l) => l.includes('Skipping chat thread "bachdang-cotton"')));
+
+  // Unified summary reporting: apparel-only & combined.
+  const summaryLogs = [];
+  const hadSkipped = reportSkippedShowcaseShops(
+    {
+      failedApparelShops: [{ slug: "xuong-det-bach-dang", missingKeys: ["apparel/bd-1"] }],
+      failedVerticalShops: [{ slug: "gom-men-lam-bat-trang", missingKeys: ["gom-men-lam/logo"] }],
+    },
+    { logger: (line) => summaryLogs.push(line) }
+  );
+  assert.equal(hadSkipped, true);
+  assert.match(summaryLogs.join("\n"), /Apparel shops skipped due to missing images:/);
+  assert.match(summaryLogs.join("\n"), /Vertical shops skipped due to missing images:/);
+
+  const actLogs = [];
+  assert.throws(
+    () =>
+      guardActivityAgainstFailedVerticalShops(
+        {
+          failedApparelShops: [{ slug: "xuong-det-bach-dang", missingKeys: ["apparel/bd-1"] }],
+          failedShops: [],
+        },
+        new Set(["trung-bay", "hoat-dong"]),
+        { logger: (line) => actLogs.push(line) }
+      ),
+    /1 apparel shop\(s\) were skipped due to missing images: xuong-det-bach-dang/
+  );
+  assert.match(actLogs.join("\n"), /Apparel shops skipped due to missing images:/);
 });

@@ -748,6 +748,46 @@ export function preflightApparelShopImages(
 }
 
 /**
+ * Single shared guard for every step that depends on a seeded apparel shop.
+ * If the shop was aborted due to missing images (`skippedShopIds.has(staticShopId)`
+ * or `skipMissingShops`), logs a `[skip]` line and returns `null` so dependent
+ * steps skip cleanly while other shops finish. Otherwise throws `missingErrorMessage`
+ * when supplied, or returns `null` for optional steps.
+ */
+export function resolveSeededApparelSeller(
+  sellerByStaticShopId,
+  staticShopId,
+  {
+    stepLabel = "step",
+    skippedShopIds = null,
+    skipMissingShops = false,
+    missingErrorMessage = "",
+    logger = console.warn,
+  } = {}
+) {
+  const sellerEntry = sellerByStaticShopId?.get?.(staticShopId) || null;
+  if (sellerEntry) return sellerEntry;
+
+  const isSkipped =
+    Boolean(skipMissingShops) ||
+    Boolean(
+      skippedShopIds &&
+        typeof skippedShopIds.has === "function" &&
+        skippedShopIds.has(staticShopId)
+    );
+  if (isSkipped) {
+    logger(
+      `  [skip] Skipping ${stepLabel} for aborted apparel shop "${staticShopId}" (missing images)`
+    );
+    return null;
+  }
+  if (missingErrorMessage) {
+    throw new Error(missingErrorMessage);
+  }
+  return null;
+}
+
+/**
  * Seed apparel showcase products for the 4 fashion shops, resolving `img:<key>` tokens via
  * lib/media.mjs + lib/verticals.mjs while keeping legacy `/products/...` and `/models/...` intact.
  */
@@ -2089,7 +2129,10 @@ export async function seedShopDiscountPrograms({
   sellerByStaticShopId,
   productByStaticId,
   liveFlashSkuIds = new Set(),
+  skippedShopIds = null,
+  skipMissingShops = false,
   nowMs = Date.now(),
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const result = { created: 0, existing: 0 };
@@ -2097,7 +2140,12 @@ export async function seedShopDiscountPrograms({
   const endsAt = new Date(nowMs + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   for (const spec of SHOP_DISCOUNT_PROGRAM_SPECS) {
-    const sellerEntry = sellerByStaticShopId.get(spec.shopStaticId);
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, spec.shopStaticId, {
+      stepLabel: `shop discount program "${spec.name}"`,
+      skippedShopIds,
+      skipMissingShops,
+      logger,
+    });
     const backendProd = productByStaticId.get(spec.productStaticId);
     if (!sellerEntry || !backendProd) continue;
 
@@ -2254,8 +2302,11 @@ export async function seedDemoOrders({
   buyerAddress,
   sellerByStaticShopId,
   productByStaticId,
+  skippedShopIds = null,
+  skipMissingShops = false,
   paymentWebhookSecret = PAYMENT_WEBHOOK_SECRET,
   shippingWebhookSecret = SHIPPING_WEBHOOK_SECRET,
+  logger = console.warn,
   apiFn = apiRequest,
   pollIntervalMs = 250,
   pollTimeoutMs = 15000,
@@ -2263,9 +2314,16 @@ export async function seedDemoOrders({
   const result = { created: 0, existing: 0, mismatched: 0, orders: [] };
 
   for (const spec of DEMO_ORDER_SPECS) {
-    const sellerEntry = sellerByStaticShopId.get(spec.shopStaticId);
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, spec.shopStaticId, {
+      stepLabel: `demo order "${spec.key}"`,
+      skippedShopIds,
+      skipMissingShops,
+      missingErrorMessage: `Cannot seed demo order ${spec.key}: missing shop or product`,
+      logger,
+    });
+    if (!sellerEntry) continue;
     const backendProd = productByStaticId.get(spec.productStaticId);
-    if (!sellerEntry || !backendProd) {
+    if (!backendProd) {
       throw new Error(`Cannot seed demo order ${spec.key}: missing shop or product`);
     }
     const sku = pickOrderSku(backendProd, spec.preferredSkuCode);
@@ -3215,20 +3273,23 @@ export function buildShowcaseCollectionSpecs(productByStaticId) {
 export async function seedShowcaseCollections({
   sellerByStaticShopId,
   productByStaticId,
+  skippedShopIds = null,
   skipMissingShops = false,
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const specs = buildShowcaseCollectionSpecs(productByStaticId);
   const result = { created: 0, existing: 0, updated: 0, collections: {} };
 
   for (const spec of specs) {
-    const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
-    if (!sellerEntry) {
-      if (skipMissingShops) continue;
-      throw new Error(
-        `Missing seeded shop for collection ${spec.slug} (${spec.mockShopId})`
-      );
-    }
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, spec.mockShopId, {
+      stepLabel: `collection "${spec.slug}"`,
+      skippedShopIds,
+      skipMissingShops,
+      missingErrorMessage: `Missing seeded shop for collection ${spec.slug} (${spec.mockShopId})`,
+      logger,
+    });
+    if (!sellerEntry) continue;
     const res = await ensureShopCollection(sellerEntry.token, spec, apiFn);
     if (res.created) result.created += 1;
     else {
@@ -3250,11 +3311,28 @@ export async function seedShowcaseSites({
   productByStaticId,
   siteRootDomain = SITE_ROOT_DOMAIN,
   includeCustomDomains = true,
+  skippedShopIds = null,
   skipMissingShops = false,
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const showcaseSiteSpecs = buildShowcaseSiteSpecs(productByStaticId);
   const templates = { skipped: true, available: 0, applied: 0 };
+
+  const activeEntries = [];
+  for (const spec of showcaseSiteSpecs) {
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, spec.mockShopId, {
+      stepLabel: `site "${spec.subdomain}"`,
+      skippedShopIds,
+      skipMissingShops,
+      missingErrorMessage: `Missing seeded shop for site ${spec.subdomain} (${spec.mockShopId})`,
+      logger,
+    });
+    if (sellerEntry) activeEntries.push({ spec, sellerEntry });
+  }
+  if (activeEntries.length === 0) {
+    return { created: 0, existing: 0, templates, sites: {} };
+  }
 
   const tplRes = await apiFn("GET", "/api/v1/site-templates", {
     allowStatuses: [404, 502, 503],
@@ -3267,16 +3345,14 @@ export async function seedShowcaseSites({
     }
     templates.skipped = false;
     templates.available = tplRes.data.templates.length;
-    templates.applied = applyTemplatesToShowcaseSpecs(showcaseSiteSpecs, templatesByKey);
+    templates.applied = applyTemplatesToShowcaseSpecs(
+      activeEntries.map((entry) => entry.spec),
+      templatesByKey
+    );
   }
 
   const result = { created: 0, existing: 0, templates, sites: {} };
-  for (const spec of showcaseSiteSpecs) {
-    const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
-    if (!sellerEntry) {
-      if (skipMissingShops) continue;
-      throw new Error(`Missing seeded shop for site ${spec.subdomain} (${spec.mockShopId})`);
-    }
+  for (const { spec, sellerEntry } of activeEntries) {
     const { created, site } = await ensurePublishedSite(
       sellerEntry.token,
       spec,
@@ -3316,12 +3392,20 @@ export async function seedShowcaseSites({
 export async function seedShowcaseCustomDomains({
   sellerByStaticShopId,
   siteRootDomain = SITE_ROOT_DOMAIN,
+  skippedShopIds = null,
+  skipMissingShops = false,
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const specs = buildShowcaseSiteSpecs(new Map()).filter((s) => Boolean(s.customDomain));
   const result = { created: 0, existing: 0, domains: {} };
   for (const spec of specs) {
-    const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, spec.mockShopId, {
+      stepLabel: `custom domain "${spec.customDomain.hostname}"`,
+      skippedShopIds,
+      skipMissingShops,
+      logger,
+    });
     if (!sellerEntry) continue;
     const custom = await ensureCustomDomain(sellerEntry.token, spec.customDomain, apiFn);
     if (custom.created) result.created += 1;
@@ -3344,6 +3428,9 @@ export async function seedChatSampleData({
   sellerByStaticShopId,
   productByStaticId,
   siteRootDomain = SITE_ROOT_DOMAIN,
+  skippedShopIds = null,
+  skipMissingShops = false,
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const probe = await apiFn("GET", "/api/v1/chat/conversations?page=1&page_size=1", {
@@ -3444,7 +3531,12 @@ export async function seedChatSampleData({
   ];
 
   for (const cfg of chatSeeds) {
-    const sellerEntry = sellerByStaticShopId.get(cfg.mockShopId);
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, cfg.mockShopId, {
+      stepLabel: `chat thread "${cfg.subSlug}"`,
+      skippedShopIds,
+      skipMissingShops,
+      logger,
+    });
     const prod = productByStaticId.get(cfg.mockProductId);
     if (!sellerEntry || !prod) continue;
 
@@ -3541,7 +3633,10 @@ export async function seedChatSampleData({
 export async function seedLegacyShopVouchers({
   vouchers,
   sellerByStaticShopId,
+  skippedShopIds = null,
+  skipMissingShops = false,
   nowMs = Date.now(),
+  logger = console.warn,
   apiFn = apiRequest,
 }) {
   const shopVouchers = (vouchers || []).filter(
@@ -3554,10 +3649,14 @@ export async function seedLegacyShopVouchers({
   let existing = 0;
 
   for (const v of shopVouchers) {
-    const sellerEntry = sellerByStaticShopId.get(v.shopId);
-    if (!sellerEntry) {
-      throw new Error(`No seller found for legacy shop voucher ${v.code} (${v.shopId})`);
-    }
+    const sellerEntry = resolveSeededApparelSeller(sellerByStaticShopId, v.shopId, {
+      stepLabel: `legacy shop voucher ${v.code}`,
+      skippedShopIds,
+      skipMissingShops,
+      missingErrorMessage: `No seller found for legacy shop voucher ${v.code} (${v.shopId})`,
+      logger,
+    });
+    if (!sellerEntry) continue;
     if (!existingByShop.has(v.shopId)) {
       const listRes = await apiFn("GET", "/api/v1/seller/vouchers?include_inactive=true", {
         token: sellerEntry.token,
@@ -4022,14 +4121,36 @@ export function reportFallbackImagesUsed(fallbackImageKeys, { logger = console.w
   return true;
 }
 
-export function reportFailedVerticalShops(verticalResult, { logger = console.error } = {}) {
-  const failed = Array.isArray(verticalResult?.failedShops) ? verticalResult.failedShops : [];
-  if (failed.length === 0) return false;
-  logger("\nVertical shops skipped due to missing images:");
-  for (const f of failed) {
-    logger(`  - ${f.slug}: ${(f.missingKeys || []).join(", ")}`);
+export function reportSkippedShowcaseShops(
+  { failedApparelShops = [], failedVerticalShops = [] } = {},
+  { logger = console.error } = {}
+) {
+  const apparel = Array.isArray(failedApparelShops) ? failedApparelShops : [];
+  const vertical = Array.isArray(failedVerticalShops) ? failedVerticalShops : [];
+  if (apparel.length === 0 && vertical.length === 0) return false;
+  if (apparel.length > 0) {
+    logger("\nApparel shops skipped due to missing images:");
+    for (const f of apparel) {
+      logger(`  - ${f.slug}: ${(f.missingKeys || []).join(", ")}`);
+    }
+  }
+  if (vertical.length > 0) {
+    logger("\nVertical shops skipped due to missing images:");
+    for (const f of vertical) {
+      logger(`  - ${f.slug}: ${(f.missingKeys || []).join(", ")}`);
+    }
   }
   return true;
+}
+
+export function reportFailedVerticalShops(verticalResult, { logger = console.error } = {}) {
+  return reportSkippedShowcaseShops(
+    {
+      failedApparelShops: verticalResult?.failedApparelShops,
+      failedVerticalShops: verticalResult?.failedShops,
+    },
+    { logger }
+  );
 }
 
 export function guardActivityAgainstFailedVerticalShops(
@@ -4039,9 +4160,20 @@ export function guardActivityAgainstFailedVerticalShops(
 ) {
   if (!layers?.has?.("hoat-dong")) return;
   if (reportFailedVerticalShops(verticalResult, { logger })) {
-    const slugs = verticalResult.failedShops.map((f) => f.slug).join(", ");
+    const apparel = Array.isArray(verticalResult?.failedApparelShops)
+      ? verticalResult.failedApparelShops
+      : [];
+    const vertical = Array.isArray(verticalResult?.failedShops) ? verticalResult.failedShops : [];
+    const all = [...apparel, ...vertical];
+    const slugs = all.map((f) => f.slug).join(", ");
+    const kind =
+      apparel.length > 0 && vertical.length === 0
+        ? "apparel"
+        : apparel.length === 0
+          ? "vertical"
+          : "showcase";
     throw new Error(
-      `Cannot run hoat-dong layer because ${verticalResult.failedShops.length} vertical shop(s) were skipped due to missing images: ${slugs}`
+      `Cannot run hoat-dong layer because ${all.length} ${kind} shop(s) were skipped due to missing images: ${slugs}`
     );
   }
 }
@@ -4235,18 +4367,23 @@ async function main() {
     stats.products.existing += apparelProdResult.products.existing;
     stats.products.updated += apparelProdResult.products.updated;
     apparelFallbackImages = apparelProdResult.fallbackImages;
-    for (const f of apparelProdResult.failedShops) failedApparelShops.push(f);
+    for (const f of apparelProdResult.failedShops) {
+      failedApparelShops.push(f);
+      if (f.shopId) sellerByStaticShopId.delete(f.shopId);
+    }
     for (const [staticId, prod] of apparelProdResult.productByStaticId) {
       productByStaticId.set(staticId, prod);
     }
 
-    const skipAbortedApparel = failedApparelShops.length > 0;
+    const skippedApparelShopIds = new Set(
+      failedApparelShops.map((f) => f.shopId).filter(Boolean)
+    );
 
     // 3c. 4 legacy showcase shop collections.
     const collectionResult = await seedShowcaseCollections({
       sellerByStaticShopId,
       productByStaticId,
-      skipMissingShops: skipAbortedApparel,
+      skippedShopIds: skippedApparelShopIds,
     });
     stats.collections.created += collectionResult.created;
     stats.collections.existing += collectionResult.existing;
@@ -4256,6 +4393,7 @@ async function main() {
     const legacyShopVoucherResult = await seedLegacyShopVouchers({
       vouchers: SHOWCASE_VOUCHERS,
       sellerByStaticShopId,
+      skippedShopIds: skippedApparelShopIds,
     });
     stats.vouchers.created += legacyShopVoucherResult.created;
     stats.vouchers.existing += legacyShopVoucherResult.existing;
@@ -4266,7 +4404,7 @@ async function main() {
       productByStaticId,
       siteRootDomain: SITE_ROOT_DOMAIN,
       includeCustomDomains: false,
-      skipMissingShops: skipAbortedApparel,
+      skippedShopIds: skippedApparelShopIds,
     });
     stats.sites.created += legacySiteResult.created;
     stats.sites.existing += legacySiteResult.existing;
@@ -4355,8 +4493,12 @@ async function main() {
   let DEMO_USER = null;
   let initialCoins = 0;
 
+  const skippedApparelShopIdsForActivity = new Set(
+    failedApparelShops.map((f) => f.shopId).filter(Boolean)
+  );
   const combinedFailedShowcaseResult = {
-    failedShops: [...failedApparelShops, ...(verticalResult?.failedShops || [])],
+    failedApparelShops,
+    failedShops: verticalResult?.failedShops || [],
   };
 
   if (layers.has("hoat-dong")) {
@@ -4376,6 +4518,7 @@ async function main() {
     const customDomainResult = await seedShowcaseCustomDomains({
       sellerByStaticShopId,
       siteRootDomain: SITE_ROOT_DOMAIN,
+      skippedShopIds: skippedApparelShopIdsForActivity,
     });
     stats.customDomains = {
       created: customDomainResult.created,
@@ -4520,6 +4663,7 @@ async function main() {
       sellerByStaticShopId,
       productByStaticId,
       liveFlashSkuIds,
+      skippedShopIds: skippedApparelShopIdsForActivity,
       nowMs,
     });
     stats.shopDiscountPrograms = discountProgResult;
@@ -4586,6 +4730,7 @@ async function main() {
       buyerAddress: buyerDefaultAddress,
       sellerByStaticShopId,
       productByStaticId,
+      skippedShopIds: skippedApparelShopIdsForActivity,
       paymentWebhookSecret: PAYMENT_WEBHOOK_SECRET,
       shippingWebhookSecret: SHIPPING_WEBHOOK_SECRET,
     });
@@ -4601,6 +4746,7 @@ async function main() {
       sellerByStaticShopId,
       productByStaticId,
       siteRootDomain: SITE_ROOT_DOMAIN,
+      skippedShopIds: skippedApparelShopIdsForActivity,
     });
     stats.chatThreads = { created: chatResult.created, existing: chatResult.existing };
 
