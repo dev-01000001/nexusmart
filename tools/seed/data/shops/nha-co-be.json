@@ -1,9 +1,9 @@
 {
   "slug": "nha-co-be",
   "name": "Nhà Có Bé",
-  "subdomain": "nha-co-be",
-  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cửa hàng đồ dùng cho bé, đồ chơi giáo dục bằng gỗ sơn gốc nước an toàn và phụ kiện nghỉ ngơi cho mẹ bầu tại TP.HCM.",
-  "tagline": "Đồ chơi gỗ an toàn, đồ dùng cotton mềm mại cho bé và góc nghỉ êm ái cho mẹ bầu",
+  "subdomain": "nhacobe-kids",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cửa hàng đồ dùng cho bé, đồ chơi giáo dục bằng gỗ sơn gốc nước an toàn, đồ ăn dặm, cũi nôi và đồ chăm sóc mẹ bầu sau sinh tại TP.HCM.",
+  "tagline": "Đồ chơi gỗ an toàn, đồ dùng cotton mềm mại cho bé và giải pháp nghỉ ngơi tiện lợi cho mẹ bầu",
   "seller": {
     "full_name": "Nguyễn Thảo Vy",
     "phone": "0934812605",
@@ -21,46 +21,58 @@
   "products": [
     {
       "key": "bo-xep-hinh-go-tu-nhien-36-chi-tiet",
-      "name": "Bộ xếp hình khối gỗ tự nhiên 36 chi tiết bo góc",
-      "category_slug": "do-choi-giao-duc",
-      "description": "Bộ đồ chơi xếp hình 36 khối gỗ dẻ gai tự nhiên được mài nhẵn thủ công và bo tròn mọi cạnh để an toàn cho bàn tay nhỏ của bé từ 18 tháng tuổi. Lớp sơn màu gốc nước dịu mắt, không mùi hắc và không bong tróc khi bé cầm nắm hằng ngày, giúp trẻ làm quen với màu sắc cơ bản, hình khối học và phát triển khả năng phối hợp tay mắt. Kèm túi vải cotton dây rút giúp bé tự cất gọn sau mỗi giờ chơi. Lau sạch bằng khăn ẩm và để khô tự nhiên nơi thoáng mát.",
+      "name": "Bộ xếp hình khối gỗ tự nhiên bo góc nhiều màu",
+      "category_slug": "do-choi-go-montessori",
+      "description": "Bộ đồ chơi xếp hình từ gỗ dẻ gai tự nhiên được mài nhẵn thủ công và bo tròn mọi cạnh để an toàn cho bàn tay nhỏ của bé từ 18 tháng tuổi. Bộ gồm các khối cơ bản như lập phương cạnh 3,5 cm, trụ tròn, tam giác và vòm cầu, phủ lớp sơn màu gốc nước dịu mắt không mùi hắc và không bong tróc khi bé cầm nắm hằng ngày. Khi tự do ghép nhà, cầu và tháp, trẻ rèn luyện tư duy không gian, nhận diện màu sắc cơ bản cùng khả năng phối hợp tay mắt linh hoạt. Phiên bản 36 chi tiết đi kèm túi vải cotton dây rút gọn nhẹ, còn bản 60 chi tiết có hộp cất giữ chắc chắn giúp bé tạo thói quen tự dọn đồ sau giờ chơi. Vệ sinh nhanh bằng khăn ẩm mềm rồi để khô tự nhiên ở nơi thoáng mát, không ngâm ngập nước hay phơi nắng gắt.",
       "images": [
-        "nha-co-be/xep-hinh-mau",
-        "nha-co-be/xep-hinh-chu",
-        "nha-co-be/ban-do-choi-go"
+        "nha-co-be/khoi-go-hinh-hoc-mau",
+        "nha-co-be/khoi-go-trong-hop",
+        "nha-co-be/khoi-go-xep-thanh-pho"
       ],
       "skus": [
         {
           "sku_code": "NCB-XH01-36",
           "name": "Bộ 36 chi tiết — Màu cơ bản (từ 18 tháng)",
-          "attributes": { "Độ tuổi": "Từ 18 tháng", "Quy cách": "36 chi tiết + túi vải" },
+          "attributes": {
+            "Độ tuổi": "Từ 18 tháng",
+            "Quy cách": "36 chi tiết + túi vải"
+          },
           "price_vnd": 245000,
           "stock": 28,
           "weight_grams": 780,
-          "image": "nha-co-be/xep-hinh-mau"
+          "image": "nha-co-be/khoi-go-hinh-hoc-mau"
         },
         {
           "sku_code": "NCB-XH01-60",
           "name": "Bộ 60 chi tiết — Mở rộng sáng tạo (từ 2 tuổi)",
-          "attributes": { "Độ tuổi": "Từ 2 tuổi", "Quy cách": "60 chi tiết + hộp gỗ" },
+          "attributes": {
+            "Độ tuổi": "Từ 2 tuổi",
+            "Quy cách": "60 chi tiết + hộp gỗ"
+          },
           "price_vnd": 365000,
           "stock": 14,
           "weight_grams": 1250,
-          "image": "nha-co-be/ban-do-choi-go"
+          "image": "nha-co-be/khoi-go-trong-hop"
         }
       ]
     },
     {
       "key": "bo-khoi-go-bang-chu-cai-abc",
       "name": "Bộ khối gỗ bảng chữ cái và số đếm Montessori",
-      "category_slug": "do-choi-giao-duc",
-      "description": "Bộ khối gỗ vuông khắc chìm chữ cái in hoa, số đếm và ký hiệu cơ bản trên bề mặt gỗ sồi mộc, hỗ trợ bé từ 2 đến 5 tuổi vừa chơi xếp tháp vừa làm quen mặt chữ một cách tự nhiên. Kích thước mỗi khối 3,5 cm vừa vặn tay trẻ nhỏ, giảm nguy cơ nuốt phải và đủ đầm tay để dựng công trình vững chắc. Gỗ được sấy khô chống cong vênh, không phủ vecni hóa chất. Thích hợp làm quà sinh nhật hoặc học cụ tương tác tại nhà cùng ba mẹ.",
-      "images": ["nha-co-be/xep-hinh-chu", "nha-co-be/chu-cai-go"],
+      "category_slug": "do-choi-go-montessori",
+      "description": "Bộ khối gỗ tự nhiên khắc chìm chữ cái in hoa, số đếm và ký hiệu cơ bản trên bề mặt gỗ sồi mộc, hỗ trợ bé từ 2 đến 6 tuổi vừa chơi xếp tháp vừa làm quen mặt chữ một cách tự nhiên. Mỗi khối lập phương có kích thước cạnh 3,5 cm hoặc thẻ phẳng dày 8 mm vừa vặn tay trẻ nhỏ, giảm nguy cơ nuốt phải và đủ đầm tay để dựng công trình vững chắc. Gỗ được sấy khô ổn định độ ẩm dưới 12% giúp hạn chế cong vênh, nứt tách và hoàn toàn không phủ vecni hóa chất gây kích ứng. Ba mẹ có thể cùng bé chơi ghép vần ngắn, phân nhóm chữ cái hoặc đếm số để tăng tương tác tại nhà mỗi tối. Sau khi chơi chỉ cần lau bụi bằng khăn khô hoặc khăn vắt kiệt nước, bảo quản nơi khô ráo tránh ẩm mốc.",
+      "images": [
+        "nha-co-be/xep-hinh-chu",
+        "nha-co-be/chu-cai-go"
+      ],
       "skus": [
         {
           "sku_code": "NCB-CC02-28",
           "name": "Bộ 28 khối chữ cái — Gỗ mộc tự nhiên",
-          "attributes": { "Độ tuổi": "2–5 tuổi", "Số khối": "28 khối vuông 3,5 cm" },
+          "attributes": {
+            "Độ tuổi": "2–5 tuổi",
+            "Quy cách": "28 khối vuông 3,5 cm"
+          },
           "price_vnd": 215000,
           "stock": 24,
           "weight_grams": 640,
@@ -69,7 +81,10 @@
         {
           "sku_code": "NCB-CC02-40",
           "name": "Bộ 40 thẻ gỗ chữ cái & số đếm",
-          "attributes": { "Độ tuổi": "3–6 tuổi", "Số khối": "40 thẻ gỗ phẳng" },
+          "attributes": {
+            "Độ tuổi": "3–6 tuổi",
+            "Quy cách": "40 thẻ gỗ phẳng"
+          },
           "price_vnd": 185000,
           "stock": 19,
           "weight_grams": 420,
@@ -80,14 +95,21 @@
     {
       "key": "tau-hoa-go-son-an-toan-cho-be",
       "name": "Đầu máy tàu hỏa gỗ bánh lăn sơn gốc nước",
-      "category_slug": "do-choi-giao-duc",
-      "description": "Đồ chơi đầu máy tàu hỏa chế tác từ gỗ nguyên khối dày dặn, bánh xe tròn lăn mượt trên nền sàn gỗ hoặc thảm chơi, khuyến khích bé vận động bò, đẩy và sáng tạo câu chuyện nhập vai. Mọi góc cạnh được bo tròn êm tay, sử dụng sơn gốc nước đạt tiêu chuẩn an toàn đồ chơi trẻ em, không chứa chì hay mùi nhựa. Thiết kế bền chắc chịu được va đập khi bé chơi hằng ngày. Không ngâm trực tiếp vào nước để giữ trục bánh xe bền lâu.",
-      "images": ["nha-co-be/tau-go-xanh", "nha-co-be/ban-do-choi-go"],
+      "category_slug": "do-choi-go-montessori",
+      "description": "Đồ chơi tàu hỏa chế tác từ gỗ dẻ gai nguyên khối dày dặn, trục bánh xe tròn xoay trơn tru trên sàn gỗ hoặc thảm chơi, khuyến khích bé từ 12 tháng tuổi vận động bò, đẩy và sáng tạo câu chuyện nhập vai. Đầu máy đơn dài khoảng 12 cm, cao 8,5 cm với mọi góc cạnh được mài bo tròn êm tay và phủ sơn gốc nước không chứa chì hay mùi nhựa khó chịu. Phiên bản 3 toa nối nam châm giúp bé tập thao tác gắn tách đơn giản, kéo chạy nối đuôi nhau mượt mà trên nhiều bề mặt sàn phẳng. Sản phẩm chịu va đập tốt khi bé chơi hằng ngày và đóng gói hộp giấy gọn gàng thích hợp làm quà tặng sinh nhật. Lau sạch bằng khăn ẩm rồi thấm khô ngay, không ngâm trực tiếp vào nước để giữ trục bánh xe bền lâu.",
+      "images": [
+        "nha-co-be/tau-go-xanh",
+        "nha-co-be/tau-go-nhieu-toa-mau",
+        "nha-co-be/tau-go-moc-tu-nhien"
+      ],
       "skus": [
         {
           "sku_code": "NCB-TH03-XANH",
           "name": "Đầu máy đơn — Xanh lá bánh đỏ",
-          "attributes": { "Độ tuổi": "Từ 12 tháng", "Phiên bản": "Đầu máy đơn" },
+          "attributes": {
+            "Độ tuổi": "Từ 12 tháng",
+            "Phiên bản": "Đầu máy đơn"
+          },
           "price_vnd": 165000,
           "stock": 22,
           "weight_grams": 380,
@@ -96,25 +118,35 @@
         {
           "sku_code": "NCB-TH03-BO3",
           "name": "Bộ 3 toa nối nam châm — Nhiều màu",
-          "attributes": { "Độ tuổi": "Từ 18 tháng", "Phiên bản": "3 toa nối nam châm" },
+          "attributes": {
+            "Độ tuổi": "Từ 18 tháng",
+            "Phiên bản": "3 toa nối nam châm"
+          },
           "price_vnd": 295000,
           "stock": 9,
           "weight_grams": 760,
-          "image": "nha-co-be/ban-do-choi-go"
+          "image": "nha-co-be/tau-go-nhieu-toa-mau"
         }
       ]
     },
     {
       "key": "bo-but-chi-mau-va-tap-giay-ve-cho-be",
       "name": "Bộ bút chì màu gỗ 24 sắc kèm tập giấy vẽ định lượng dày",
-      "category_slug": "do-choi-giao-duc",
-      "description": "Bộ họa cụ cơ bản dành cho bé từ 3 tuổi tập tô và sáng tác tranh hằng ngày, gồm 24 cây bút chì màu thân gỗ lục giác dễ cầm chống trơn và một cuốn giấy vẽ khổ A4 định lượng 160 gsm bám màu đều, không thấm lem mặt sau. Ruột màu mềm mịn ra nét tươi mà không cần ấn mạnh tay, giảm mỏi ngón tay khi trẻ vẽ lâu. Hộp đựng gọn gàng thuận tiện mang theo đi học mẫu giáo hoặc dã ngoại cuối tuần.",
-      "images": ["nha-co-be/tap-ve-mau", "nha-co-be/giay-ve-be", "nha-co-be/tranh-ve-be"],
+      "category_slug": "do-choi-nghe-thuat-thu-cong-be",
+      "description": "Bộ họa cụ cơ bản dành cho bé từ 3 tuổi tập tô và sáng tác tranh hằng ngày, gồm bút chì màu thân gỗ tự nhiên dáng lục giác dài 17,5 cm chống lăn và dễ cầm nắm cho bàn tay nhỏ. Ruột chì đường kính 3 mm mềm mịn, bám màu đều và lên sắc tươi sáng mà không cần ấn mạnh, giúp trẻ vẽ lâu không bị mỏi ngón tay. Tập giấy vẽ khổ A4 (21 × 29,7 cm) định lượng 160 gsm có bề mặt vân nhẹ ăn chì tốt, hạn chế rách giấy khi tẩy xóa hay thấm lem sang trang sau. Hộp đựng phân ngăn gọn gàng thuận tiện cho bé mang theo đi học mẫu giáo, học năng khiếu hoặc dã ngoại cuối tuần cùng gia đình. Đóng nắp hộp sau khi sử dụng, tránh làm rơi mạnh gây gãy ruột chì bên trong và để nơi khô thoáng.",
+      "images": [
+        "nha-co-be/tap-ve-mau",
+        "nha-co-be/giay-ve-be",
+        "nha-co-be/tranh-ve-be"
+      ],
       "skus": [
         {
           "sku_code": "NCB-BV04-24",
           "name": "24 màu + 1 tập giấy vẽ A4 (40 tờ)",
-          "attributes": { "Độ tuổi": "Từ 3 tuổi", "Quy cách": "24 màu + tập A4" },
+          "attributes": {
+            "Độ tuổi": "Từ 3 tuổi",
+            "Quy cách": "24 màu + 1 tập A4"
+          },
           "price_vnd": 145000,
           "stock": 36,
           "weight_grams": 460,
@@ -123,7 +155,10 @@
         {
           "sku_code": "NCB-BV04-36",
           "name": "36 màu + 2 tập giấy vẽ A4 (80 tờ)",
-          "attributes": { "Độ tuổi": "Từ 4 tuổi", "Quy cách": "36 màu + 2 tập A4" },
+          "attributes": {
+            "Độ tuổi": "Từ 4 tuổi",
+            "Quy cách": "36 màu + 2 tập A4"
+          },
           "price_vnd": 225000,
           "stock": 18,
           "weight_grams": 780,
@@ -134,14 +169,20 @@
     {
       "key": "gau-bong-det-len-cotton-cho-be",
       "name": "Thú bông gấu dệt len sợi cotton mềm không rụng lông",
-      "category_slug": "do-choi-giao-duc",
-      "description": "Gấu bông thủ công dệt từ sợi cotton chải kỹ mềm mại, nhồi bông gòn tinh khiết đàn hồi êm ái và không bay bụi vải, thân thiện với làn da nhạy cảm của trẻ nhỏ. Các chi tiết mắt, mũi được thêu chỉ chắc chắn thay vì gắn nút nhựa rời, đảm bảo an toàn khi bé ôm ngủ hoặc mang theo đi học. Có thể giặt tay nhẹ bằng nước giặt trẻ em hoặc bỏ túi giặt chế độ nhẹ rồi phơi ngang nơi râm mát.",
-      "images": ["nha-co-be/gau-len-xam", "nha-co-be/gau-bong-trang"],
+      "category_slug": "thu-bong-do-choi-van-dong-be",
+      "description": "Thú bông chú gấu được dệt móc tỉ mỉ từ sợi cotton 100% chải kỹ mềm mại, bên trong nhồi bông gòn tinh khiết đàn hồi êm ái và không bay bụi vải, thân thiện với làn da nhạy cảm của trẻ từ 6 tháng tuổi. Các chi tiết mắt, mũi và khuôn mặt đều được thêu chỉ thủ công chắc chắn thay vì gắn nút nhựa rời, giúp ba mẹ yên tâm khi bé ôm ngủ trưa hay mang theo ra ngoài. Kích thước chiều cao 28 cm hoặc 32 cm vừa vặn vòng tay trẻ nhỏ, trọng lượng nhẹ chỉ khoảng 290–340 g nên bé dễ dàng cầm nắm tự chơi. Bảng màu trung tính xám tro và kem trắng dễ phối với không gian cũi và phòng ngủ của bé trai lẫn bé gái. Nên giặt tay nhẹ bằng nước giặt dịu nhẹ hoặc cho vào túi giặt lưới ở chế độ nhẹ rồi phơi ngang nơi râm mát.",
+      "images": [
+        "nha-co-be/gau-len-xam",
+        "nha-co-be/gau-bong-trang"
+      ],
       "skus": [
         {
           "sku_code": "NCB-GB05-XAM",
           "name": "Gấu len xám tro — Cao 28 cm",
-          "attributes": { "Màu sắc": "Xám tro", "Kích thước": "Cao 28 cm" },
+          "attributes": {
+            "Màu sắc": "Xám tro",
+            "Kích thước": "Cao 28 cm"
+          },
           "price_vnd": 235000,
           "stock": 20,
           "weight_grams": 290,
@@ -150,7 +191,10 @@
         {
           "sku_code": "NCB-GB05-TRANG",
           "name": "Gấu bông kem trắng — Cao 32 cm",
-          "attributes": { "Màu sắc": "Kem trắng", "Kích thước": "Cao 32 cm" },
+          "attributes": {
+            "Màu sắc": "Kem trắng",
+            "Kích thước": "Cao 32 cm"
+          },
           "price_vnd": 265000,
           "stock": 15,
           "weight_grams": 340,
@@ -161,41 +205,57 @@
     {
       "key": "bo-khan-tam-va-chan-xo-cotton-4-lop",
       "name": "Bộ khăn tắm và chăn xô sợi cotton 4 lớp thấm hút",
-      "category_slug": "do-dung-cho-be",
-      "description": "Bộ khăn xô dệt 4 lớp từ 100% sợi cotton tự nhiên không chất tẩy quang học, bề mặt càng giặt càng mềm xốp và thấm hút nước nhanh giúp lau khô nhẹ nhàng cho bé sau khi tắm. Viền khăn may cuốn chắc chắn không xổ chỉ, bảng màu trung tính dịu mắt phù hợp cả bé trai lẫn bé gái. Có thể dùng linh hoạt làm khăn tắm, khăn quấn ủ sơ sinh hoặc chăn đắp mỏng trong phòng máy lạnh. Giặt máy túi lưới ở nhiệt độ dưới 40 độ C.",
-      "images": ["nha-co-be/khan-xo-cotton"],
+      "category_slug": "khan-tam-chan-xo-be",
+      "description": "Bộ khăn tắm và chăn xô dệt 4 đến 6 lớp từ 100% sợi cotton tự nhiên không chất tẩy quang học, cấu trúc dệt thoáng khí giúp thấm hút nước nhanh và càng giặt càng mềm xốp trên da bé sơ sinh. Đường viền khăn được may cuốn kín chắc chắn, hạn chế xổ chỉ hay xù lông sau nhiều chu kỳ giặt máy hằng tuần. Mẹ có thể dùng linh hoạt bộ 2 khăn 80 × 100 cm để lau khô sau khi tắm, quấn ủ ấm cho bé sơ sinh hoặc chọn bản chăn xô 6 lớp 110 × 110 cm đắp nhẹ trong phòng điều hòa. Tông màu pastel và ghi kem dịu mắt phù hợp cho cả bé trai và bé gái từ 0 đến 4 tuổi. Giặt lần đầu bằng nước mát dưới 40 độ C trong túi giặt lưới, tránh dùng chất tẩy mạnh và không sấy nhiệt độ cao.",
+      "images": [
+        "nha-co-be/khan-xo-cotton",
+        "nha-co-be/khan-cotton-pastel-xep-chong",
+        "nha-co-be/khan-cotton-mem-ghi-kem"
+      ],
       "skus": [
         {
           "sku_code": "NCB-KX06-SET2",
-          "name": "Bộ 2 khăn tắm 80×100 cm — Tông pastel",
-          "attributes": { "Độ tuổi": "0–3 tuổi", "Quy cách": "2 khăn 80×100 cm" },
+          "name": "Bộ 2 khăn tắm 80 × 100 cm — Tông pastel",
+          "attributes": {
+            "Độ tuổi": "0–3 tuổi",
+            "Quy cách": "2 khăn 80 × 100 cm"
+          },
           "price_vnd": 195000,
           "stock": 34,
           "weight_grams": 420,
-          "image": "nha-co-be/khan-xo-cotton"
+          "image": "nha-co-be/khan-cotton-pastel-xep-chong"
         },
         {
           "sku_code": "NCB-KX06-CHAN",
-          "name": "Chăn xô 6 lớp 110×110 cm — Ghi kem",
-          "attributes": { "Độ tuổi": "0–4 tuổi", "Quy cách": "1 chăn 110×110 cm" },
+          "name": "Chăn xô 6 lớp 110 × 110 cm — Ghi kem",
+          "attributes": {
+            "Độ tuổi": "0–4 tuổi",
+            "Quy cách": "1 chăn 110 × 110 cm"
+          },
           "price_vnd": 255000,
           "stock": 17,
           "weight_grams": 560,
-          "image": "nha-co-be/khan-xo-cotton"
+          "image": "nha-co-be/khan-cotton-mem-ghi-kem"
         }
       ]
     },
     {
       "key": "giay-tap-di-de-mem-thoang-khi",
       "name": "Giày tập đi đế cao su mềm chống trượt cho bé",
-      "category_slug": "do-dung-cho-be",
-      "description": "Giày tập đi thiết kế mũi rộng thoáng ngón theo dáng bàn chân tự nhiên của trẻ từ 6 đến 24 tháng, kết hợp đế cao su mỏng uốn gập linh hoạt có vân chống trượt giúp bé giữ thăng bằng tốt trong những bước đi đầu đời. Phần thân vải mềm nhẹ ôm gọn cổ chân không gây hằn đỏ, dễ xỏ và khó tuột khi bé vận động. Phiên bản giày len đan tay giữ ấm cho bé sơ sinh dưới 9 tháng cũng có sẵn để ba mẹ chọn theo độ tuổi.",
-      "images": ["nha-co-be/giay-tap-di", "nha-co-be/giay-len-so-sinh"],
+      "category_slug": "giay-tap-di-cham-soc-be",
+      "description": "Giày tập đi thiết kế mũi rộng thoáng ngón theo dáng bàn chân tự nhiên của trẻ từ 6 đến 24 tháng, kết hợp đế cao su mỏng 4 mm uốn gập linh hoạt có vân nổi chống trượt giúp bé giữ thăng bằng tốt trong những bước đi đầu đời. Phần thân vải mềm nhẹ lót cotton thấm mồ hôi, cổ giày bo êm ôm gọn không gây hằn đỏ và hạn chế tuột khi bé vận động. Phiên bản giày len đan tay lòng 10 cm dành riêng cho bé sơ sinh 0–6 tháng giữ ấm bàn chân nhẹ nhàng trong phòng máy lạnh hoặc khi ra ngoài. Ba mẹ nên đo chiều dài bàn chân bé rồi cộng thêm 0,5 đến 1 cm để chọn cỡ thoải mái nhất. Giặt tay nhẹ nhàng với xà phòng trung tính, không vắt xoắn mạnh và phơi nơi thoáng gió tránh nắng trực tiếp.",
+      "images": [
+        "nha-co-be/giay-tap-di",
+        "nha-co-be/giay-len-so-sinh"
+      ],
       "skus": [
         {
           "sku_code": "NCB-GD07-115",
-          "name": "Cỡ 11,5 cm (6–12 tháng) — Xanh lá đế mềm",
-          "attributes": { "Độ tuổi": "6–12 tháng", "Chiều dài lòng": "11,5 cm" },
+          "name": "Cỡ 11,5 cm (6–12 tháng) — Xanh rêu đế mềm",
+          "attributes": {
+            "Độ tuổi": "6–12 tháng",
+            "Chiều dài lòng": "11,5 cm"
+          },
           "price_vnd": 155000,
           "stock": 22,
           "weight_grams": 180,
@@ -203,8 +263,11 @@
         },
         {
           "sku_code": "NCB-GD07-130",
-          "name": "Cỡ 13 cm (12–24 tháng) — Xanh lá đế mềm",
-          "attributes": { "Độ tuổi": "12–24 tháng", "Chiều dài lòng": "13 cm" },
+          "name": "Cỡ 13 cm (12–24 tháng) — Xanh rêu đế mềm",
+          "attributes": {
+            "Độ tuổi": "12–24 tháng",
+            "Chiều dài lòng": "13 cm"
+          },
           "price_vnd": 165000,
           "stock": 4,
           "weight_grams": 210,
@@ -212,8 +275,11 @@
         },
         {
           "sku_code": "NCB-GD07-LEN",
-          "name": "Giày len sơ sinh 10 cm (0–6 tháng) — Xanh pastel",
-          "attributes": { "Độ tuổi": "0–6 tháng", "Chiều dài lòng": "10 cm" },
+          "name": "Giày len sơ sinh 10 cm (0–6 tháng) — Hồng pastel",
+          "attributes": {
+            "Độ tuổi": "0–6 tháng",
+            "Chiều dài lòng": "10 cm"
+          },
           "price_vnd": 115000,
           "stock": 18,
           "weight_grams": 120,
@@ -224,14 +290,21 @@
     {
       "key": "bo-bat-thia-go-an-dam-cho-be",
       "name": "Bộ bát sứ men mịn và thìa gỗ ăn dặm cho bé từ 6 tháng",
-      "category_slug": "do-dung-cho-be",
-      "description": "Bộ bát ăn dặm gồm bát sứ tráng men trắng mịn không chứa chì kết hợp thìa gỗ tròn bo cạnh mềm giúp mẹ đút bột, cháo nghiền hoặc hoa quả nghiền êm dịu cho nướu nhạy cảm của bé từ 6 tháng tuổi. Lòng bát sâu vừa phải giữ nhiệt tốt và dễ vét sạch thức ăn, trọng lượng bát đầm hạn chế trượt lật trên bàn ăn. Bát sứ rửa được bằng máy rửa chén và tiệt trùng hơi nước; riêng thìa gỗ nên rửa tay nhanh và lau khô ngay sau bữa ăn.",
-      "images": ["nha-co-be/bat-an-dam-1", "nha-co-be/bat-an-dam-2", "nha-co-be/bat-an-dam-3"],
+      "category_slug": "do-an-dam-binh-uong",
+      "description": "Bộ đồ ăn dặm gồm bát sứ tráng men trắng mịn nung ở nhiệt độ cao không chứa chì kết hợp thìa gỗ tự nhiên đầu bo tròn, hỗ trợ mẹ đút bột, cháo nghiền hoặc hoa quả nghiền êm dịu cho nướu nhạy cảm của bé từ 6 tháng tuổi. Mỗi bát có dung tích 180 ml, đường kính 11 cm và thành sâu vừa phải giúp giữ ấm thức ăn tốt hơn đồng thời dễ vét sạch không sót đáy. Trọng lượng bát sứ đầm tay giúp hạn chế tình trạng trượt lật trên khay ghế ăn khi bé tập tự xúc. Bát sứ dùng được trong lò vi sóng, máy rửa chén và máy tiệt trùng hơi nước ở mức nhiệt chuẩn; riêng thìa gỗ nên rửa tay nhanh rồi lau khô ngay sau mỗi bữa ăn. Hỗ trợ đổi mới trong 7 ngày nếu sản phẩm nứt vỡ trong quá trình vận chuyển.",
+      "images": [
+        "nha-co-be/bat-an-dam-1",
+        "nha-co-be/bat-an-dam-2",
+        "nha-co-be/bat-an-dam-3"
+      ],
       "skus": [
         {
           "sku_code": "NCB-AD08-SET2",
           "name": "Bộ 2 bát 180 ml + 1 thìa gỗ",
-          "attributes": { "Độ tuổi": "Từ 6 tháng", "Quy cách": "2 bát + 1 thìa gỗ" },
+          "attributes": {
+            "Độ tuổi": "Từ 6 tháng",
+            "Quy cách": "2 bát 180 ml + 1 thìa gỗ"
+          },
           "price_vnd": 175000,
           "stock": 30,
           "weight_grams": 540,
@@ -240,7 +313,10 @@
         {
           "sku_code": "NCB-AD08-SET4",
           "name": "Bộ 4 bát 180 ml + 2 thìa gỗ",
-          "attributes": { "Độ tuổi": "Từ 6 tháng", "Quy cách": "4 bát + 2 thìa gỗ" },
+          "attributes": {
+            "Độ tuổi": "Từ 6 tháng",
+            "Quy cách": "4 bát 180 ml + 2 thìa gỗ"
+          },
           "price_vnd": 310000,
           "stock": 14,
           "weight_grams": 980,
@@ -251,14 +327,21 @@
     {
       "key": "cui-go-son-goc-nuoc-da-nang-cho-be",
       "name": "Cũi gỗ sơn gốc nước 3 nấc hạ sàn cho bé sơ sinh",
-      "category_slug": "do-dung-cho-be",
-      "description": "Cũi gỗ thông tự nhiên sơn trắng gốc nước không mùi, thiết kế thanh chắn khoảng cách 5,5 cm an toàn giúp bé không bị kẹt tay chân khi lẫy và tập đứng. Sàn cũi điều chỉnh được 3 mức độ cao linh hoạt theo từng giai đoạn phát triển từ sơ sinh đến 3 tuổi, dễ tháo một bên thành để ghép sát giường ba mẹ khi cần chăm bé ban đêm. Đóng kiện tháo rời kèm bộ ốc lục giác và hướng dẫn lắp ráp rõ ràng tại nhà.",
-      "images": ["nha-co-be/cui-go-trang", "nha-co-be/banner"],
+      "category_slug": "cui-noi-giac-ngu-be",
+      "description": "Cũi trẻ em làm từ gỗ thông tự nhiên sấy khô phủ sơn trắng gốc nước không mùi, thiết kế các thanh nan bo tròn với khoảng cách chuẩn 5,5 cm giúp bé không bị kẹt tay chân khi lẫy và tập vịn đứng. Sàn cũi kích thước lọt lòng 70 × 120 cm điều chỉnh linh hoạt 3 mức chiều cao theo từng giai đoạn từ sơ sinh đến 3 tuổi, chịu tải trọng tối đa 35 kg. Một bên thành cũi có thể tháo lắp dễ dàng để ghép sát giường ba mẹ, thuận tiện chăm bé và cho bú vào ban đêm mà vẫn giữ không gian ngủ độc lập an toàn. Phiên bản đầy đủ đi kèm đệm bông ép thoáng khí dày 7 cm và bộ ga cotton mềm thấm mồ hôi. Sản phẩm đóng kiện tháo rời kèm bộ ốc lục giác và hướng dẫn lắp ráp chi tiết tại nhà, bảo hành kết cấu gỗ 12 tháng.",
+      "images": [
+        "nha-co-be/cui-go-trang",
+        "nha-co-be/cui-go-trang-kem-dem",
+        "nha-co-be/cui-go-trang-phong-be"
+      ],
       "skus": [
         {
           "sku_code": "NCB-CG09-120",
-          "name": "Khung cũi 70×120 cm — Trắng tinh khiết",
-          "attributes": { "Kích thước": "70×120 cm", "Độ tuổi": "0–3 tuổi" },
+          "name": "Khung cũi 70 × 120 cm — Trắng tinh khiết",
+          "attributes": {
+            "Kích thước": "70 × 120 cm",
+            "Độ tuổi": "0–3 tuổi"
+          },
           "price_vnd": 2450000,
           "stock": 8,
           "weight_grams": 16500,
@@ -266,26 +349,36 @@
         },
         {
           "sku_code": "NCB-CG09-FULL",
-          "name": "Cũi 70×120 cm kèm đệm bông ép & ga cotton",
-          "attributes": { "Kích thước": "70×120 cm + đệm ga", "Độ tuổi": "0–3 tuổi" },
+          "name": "Cũi 70 × 120 cm kèm đệm bông ép & ga cotton",
+          "attributes": {
+            "Kích thước": "70 × 120 cm + đệm ga",
+            "Độ tuổi": "0–3 tuổi"
+          },
           "price_vnd": 2980000,
           "stock": 0,
           "weight_grams": 19800,
-          "image": "nha-co-be/banner"
+          "image": "nha-co-be/cui-go-trang-kem-dem"
         }
       ]
     },
     {
       "key": "bo-goi-tua-lung-va-goi-om-me-bau-cotton",
       "name": "Bộ gối tựa lưng và gối ôm nâng đỡ bụng cho mẹ bầu",
-      "category_slug": "cham-soc-me-bau-sau-sinh",
-      "description": "Bộ gối hỗ trợ nghỉ ngơi cho mẹ bầu và mẹ sau sinh với vỏ bọc 100% vải cotton dệt mật độ cao thoáng mát, ruột bông sợi siêu mịn đàn hồi đều giúp nâng đỡ vùng thắt lưng, bụng và chân khi nằm nghiêng hoặc ngồi tựa cho bé bú. Vỏ gối có khóa kéo giấu kín tiện tháo giặt hằng tuần giữ vệ sinh sạch sẽ. Tông màu be kem trang nhã dễ phối cùng chăn ga phòng ngủ gia đình. Nên vỗ nhẹ và phơi nắng dịu định kỳ để ruột bông luôn phồng êm.",
-      "images": ["nha-co-be/goi-om-me-bau", "nha-co-be/phong-ngu-be", "nha-co-be/goi-tua-lung"],
+      "category_slug": "goi-bau-ho-tro-giac-ngu-me",
+      "description": "Bộ 2 gối hỗ trợ nghỉ ngơi cho mẹ bầu và mẹ sau sinh gồm một gối tựa lưng cỡ 50 × 65 cm và một gối ôm kê bụng dáng dài 35 × 115 cm. Vỏ gối may từ 100% vải cotton dệt mật độ cao thoáng khí, giảm bí nóng vùng lưng khi nằm nghiêng lâu hoặc ngồi tựa cho bé bú. Ruột gối nhồi bông sợi microfiber đàn hồi êm ái, nâng đỡ nhẹ nhàng vùng thắt lưng, bụng bầu và khớp gối để mẹ tìm tư thế nằm thoải mái hơn. Thiết kế khóa kéo ẩn dọc thân vỏ giúp tháo rời giặt máy tiện lợi mỗi tuần nhằm giữ vệ sinh sạch sẽ cho cả mẹ và bé. Nên giặt vỏ ở chế độ nhẹ dưới 40 độ C, vỗ đều ruột gối và phơi nắng dịu định kỳ để bông luôn tơi phồng.",
+      "images": [
+        "nha-co-be/goi-om-me-bau",
+        "nha-co-be/phong-ngu-be",
+        "nha-co-be/goi-tua-lung"
+      ],
       "skus": [
         {
           "sku_code": "NCB-GM10-BE",
           "name": "Bộ 2 gối tựa & gối ôm — Màu be kem",
-          "attributes": { "Màu sắc": "Be kem", "Chất liệu vỏ": "Cotton 100% tháo rời" },
+          "attributes": {
+            "Màu sắc": "Be kem",
+            "Chất liệu vỏ": "Cotton 100% tháo rời"
+          },
           "price_vnd": 465000,
           "stock": 21,
           "weight_grams": 1450,
@@ -294,11 +387,1360 @@
         {
           "sku_code": "NCB-GM10-HOA",
           "name": "Bộ 2 gối tựa & gối ôm — Họa tiết gấu pastel",
-          "attributes": { "Màu sắc": "Gấu pastel", "Chất liệu vỏ": "Cotton 100% tháo rời" },
+          "attributes": {
+            "Màu sắc": "Gấu pastel",
+            "Chất liệu vỏ": "Cotton 100% tháo rời"
+          },
           "price_vnd": 495000,
           "stock": 11,
           "weight_grams": 1520,
           "image": "nha-co-be/phong-ngu-be"
+        }
+      ]
+    },
+    {
+      "key": "thap-xep-vong-cau-vong-go-montessori",
+      "name": "Tháp xếp vòng cầu vồng bằng gỗ tự nhiên Montessori",
+      "category_slug": "do-choi-go-montessori",
+      "description": "Tháp xếp vòng cầu vồng Montessori chế tác từ gỗ cao su tự nhiên mài nhẵn toàn bộ bề mặt và phủ sơn gốc nước không độc hại, dành cho trẻ từ 12 tháng đến 3 tuổi. Bộ gồm chân đế vững vàng kèm 7 hoặc 9 vòng tròn kích thước giảm dần theo thứ tự sắc cầu vồng cùng chóp cầu tròn phía trên, tổng chiều cao 18 cm đến 23 cm. Qua hoạt động xỏ vòng vào trụ gỗ, trẻ luyện tập kỹ năng cầm nắm tinh, phân biệt to nhỏ theo trình tự và nhận biết màu sắc cơ bản một cách trực quan. Trụ gỗ giữa có đầu bo tròn dày dặn giảm nguy cơ va chạm khi bé chơi độc lập trên thảm. Lau sạch định kỳ bằng khăn ẩm mềm, không ngâm trong nước nóng hay phơi trực tiếp dưới nắng gắt để giữ màu sơn bền đẹp.",
+      "images": [
+        "nha-co-be/thap-vong-cau-vong-go-1",
+        "nha-co-be/thap-vong-cau-vong-go-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TV11-7V",
+          "name": "Tháp 7 vòng gỗ — Cao 18 cm",
+          "attributes": {
+            "Độ tuổi": "Từ 12 tháng",
+            "Quy cách": "7 vòng gỗ + đế"
+          },
+          "price_vnd": 155000,
+          "stock": 32,
+          "weight_grams": 480,
+          "image": "nha-co-be/thap-vong-cau-vong-go-1"
+        },
+        {
+          "sku_code": "NCB-TV11-9V",
+          "name": "Tháp 9 vòng gỗ — Cao 23 cm",
+          "attributes": {
+            "Độ tuổi": "Từ 18 tháng",
+            "Quy cách": "9 vòng gỗ + đế"
+          },
+          "price_vnd": 215000,
+          "stock": 16,
+          "weight_grams": 650,
+          "image": "nha-co-be/thap-vong-cau-vong-go-2"
+        }
+      ]
+    },
+    {
+      "key": "ban-tinh-hat-go-hoc-dem-cho-be",
+      "name": "Bàn tính hạt gỗ 10 hàng học đếm nhiều màu cho bé",
+      "category_slug": "do-choi-go-montessori",
+      "description": "Bàn tính học đếm khung gỗ tự nhiên chắc chắn gồm 10 thanh trượt ngang xỏ tổng cộng 100 hạt gỗ tròn sơn màu gốc nước tươi sáng, giúp trẻ từ 2 đến 6 tuổi làm quen phép cộng trừ cơ bản bằng thao tác gạt hạt trực quan. Khung đứng dạng chữ A kích thước 24 × 20 cm hoặc bản lớn 30 × 25 cm có chân đế ổn định đặt vững trên bàn học hay mặt sàn. Các hạt gỗ đường kính 1,8 cm được đánh bóng mịn không dằm xước, trượt nhẹ tay không kẹt rít và giúp trẻ phát triển sự khéo léo của ngón tay. Sản phẩm là học cụ bền đẹp hỗ trợ ba mẹ ôn tập đếm số, phân nhóm hàng chục và màu sắc cùng con mỗi ngày. Bảo quản nơi khô thoáng, lau sạch bụi bằng khăn khô mềm và tránh để gần nguồn ẩm.",
+      "images": [
+        "nha-co-be/ban-tinh-hat-go-1",
+        "nha-co-be/ban-tinh-hat-go-2",
+        "nha-co-be/ban-tinh-hat-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-BT12-M",
+          "name": "Cỡ tiêu chuẩn 24 × 20 cm — 100 hạt gỗ",
+          "attributes": {
+            "Kích thước": "24 × 20 cm",
+            "Độ tuổi": "2–6 tuổi"
+          },
+          "price_vnd": 175000,
+          "stock": 27,
+          "weight_grams": 520,
+          "image": "nha-co-be/ban-tinh-hat-go-1"
+        },
+        {
+          "sku_code": "NCB-BT12-L",
+          "name": "Cỡ lớn 30 × 25 cm — 100 hạt gỗ khung dày",
+          "attributes": {
+            "Kích thước": "30 × 25 cm",
+            "Độ tuổi": "3–7 tuổi"
+          },
+          "price_vnd": 245000,
+          "stock": 5,
+          "weight_grams": 780,
+          "image": "nha-co-be/ban-tinh-hat-go-2"
+        }
+      ]
+    },
+    {
+      "key": "binh-sua-thuy-tinh-co-rong-cho-be",
+      "name": "Bình sữa thủy tinh borosilicate cổ rộng chia vạch cho bé",
+      "category_slug": "do-an-dam-binh-uong",
+      "description": "Bình sữa làm từ thủy tinh borosilicate chịu sốc nhiệt đến 180 độ C, bề mặt trong suốt không bám mùi sữa và không chứa BPA, an toàn cho bé từ sơ sinh đến 18 tháng tuổi. Thiết kế cổ rộng đường kính 5 cm giúp mẹ dễ dàng đong sữa bột không rơi vãi và cọ rửa sạch sẽ đến tận đáy bình. Thân bình in vạch chia rõ ràng theo từng mốc 20 ml giúp kiểm soát lượng sữa chính xác trong mỗi cữ bú, kết hợp núm ti silicone mềm có van thông khí hạn chế nuốt hơi. Có hai dung tích 160 ml phù hợp bé 0–3 tháng và 240 ml kèm hũ thủy tinh trữ thức ăn cho giai đoạn lớn hơn. Tiệt trùng an toàn bằng nước sôi, máy tiệt trùng hơi nước hoặc tia UV, tránh làm rơi va đập mạnh vào nền cứng.",
+      "images": [
+        "nha-co-be/binh-sua-thuy-tinh-1",
+        "nha-co-be/binh-sua-thuy-tinh-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-BS13-160",
+          "name": "Bình 160 ml — Núm ti SS (0–3 tháng)",
+          "attributes": {
+            "Dung tích": "160 ml",
+            "Độ tuổi": "0–3 tháng"
+          },
+          "price_vnd": 185000,
+          "stock": 38,
+          "weight_grams": 280,
+          "image": "nha-co-be/binh-sua-thuy-tinh-1"
+        },
+        {
+          "sku_code": "NCB-BS13-240",
+          "name": "Bình 240 ml kèm hũ trữ đồ ăn — Núm ti M (3–12 tháng)",
+          "attributes": {
+            "Dung tích": "240 ml",
+            "Độ tuổi": "3–12 tháng"
+          },
+          "price_vnd": 245000,
+          "stock": 22,
+          "weight_grams": 420,
+          "image": "nha-co-be/binh-sua-thuy-tinh-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-khay-dia-va-coc-tap-uong-an-dam-cho-be",
+      "name": "Bộ khay đĩa ăn dặm có tay cầm và cốc tập uống cho bé",
+      "category_slug": "do-an-dam-binh-uong",
+      "description": "Bộ đồ dùng ăn dặm đồng bộ gồm khay đĩa có quai cầm hai bên kích thước 22 × 18 cm, bát sâu lòng 200 ml và cốc tập uống 160 ml dành cho bé từ 6 đến 36 tháng tuổi đang tập ăn tự lập. Chất liệu sứ tráng men mịn kết hợp khay nhựa sinh học PP nguyên sinh không BPA, chịu nhiệt từ -20 đến 120 độ C và không ám màu từ rau củ quả. Thành khay bo cong vừa tầm giúp trẻ dễ dàng múc thức ăn mà không bị rơi vãi ra bàn, đồng thời phân tách rõ phần cơm, cháo và trái cây cắt miếng. Hai tông màu xanh cốm tươi sáng và hồng pastel dịu nhẹ tạo hứng thú cho bé trong mỗi bữa ăn gia đình. Rửa sạch bằng nước rửa bình chuyên dụng sau khi dùng, không đặt trực tiếp lên bếp lửa và kiểm tra độ nguyên vẹn trước khi cho bé cầm.",
+      "images": [
+        "nha-co-be/khay-an-dam-xanh-la",
+        "nha-co-be/dia-bat-su-an-dam-trang",
+        "nha-co-be/coc-bat-an-dam-hong"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-KD14-XANH",
+          "name": "Bộ khay + bát 200 ml — Xanh cốm",
+          "attributes": {
+            "Màu sắc": "Xanh cốm",
+            "Quy cách": "1 khay + 1 bát 200 ml"
+          },
+          "price_vnd": 195000,
+          "stock": 26,
+          "weight_grams": 560,
+          "image": "nha-co-be/khay-an-dam-xanh-la"
+        },
+        {
+          "sku_code": "NCB-KD14-HONG",
+          "name": "Bộ bát + cốc tập uống 160 ml — Hồng pastel",
+          "attributes": {
+            "Màu sắc": "Hồng pastel",
+            "Quy cách": "1 bát + 1 cốc 160 ml"
+          },
+          "price_vnd": 185000,
+          "stock": 19,
+          "weight_grams": 520,
+          "image": "nha-co-be/coc-bat-an-dam-hong"
+        },
+        {
+          "sku_code": "NCB-KD14-TRANG",
+          "name": "Bộ đĩa + bát + thìa sứ — Trắng kem",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Quy cách": "1 đĩa + 1 bát + 1 thìa"
+          },
+          "price_vnd": 235000,
+          "stock": 3,
+          "weight_grams": 680,
+          "image": "nha-co-be/dia-bat-su-an-dam-trang"
+        }
+      ]
+    },
+    {
+      "key": "bo-mau-sap-ong-an-toan-cho-be",
+      "name": "Bộ bút sáp màu sáp ong tự nhiên không bám bẩn tay cho bé",
+      "category_slug": "do-choi-nghe-thuat-thu-cong-be",
+      "description": "Bộ bút sáp màu pha trộn từ sáp ong tự nhiên và bột màu thực vật lành tính, không mùi hóa chất nồng và không gây dính rít hay lem bẩn đầu ngón tay khi trẻ từ 2 tuổi tập vẽ. Thân sáp đúc đặc đường kính 10 mm, dài 9 cm chắc chắn khó gãy khi bé cầm ấn mạnh, giúp trẻ thoải mái tô mảng lớn trên giấy vẽ hoặc bìa carton. Màu lên mịn đều, chồng lớp tự nhiên và dễ dàng lau sạch bằng khăn ướt nếu trẻ vô tình quẹt ra mặt bàn gỗ hay gạch men. Ba mẹ có thể chọn hộp 12 màu cơ bản cho bé mới làm quen hoặc hộp 24 màu và 36 màu để trẻ phối sắc phong phú hơn khi học mẫu giáo. Bảo quản trong hộp ở nhiệt độ phòng dưới 35 độ C, tránh để gần nguồn nhiệt hoặc ánh nắng chiếu trực tiếp gây chảy mềm sáp.",
+      "images": [
+        "nha-co-be/mau-sap-ong-12-sac",
+        "nha-co-be/mau-sap-ong-hop-giay",
+        "nha-co-be/mau-sap-ong-nhieu-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-MS15-12",
+          "name": "Hộp 12 màu sáp ong — Bản cơ bản",
+          "attributes": {
+            "Số màu": "12 màu",
+            "Độ tuổi": "Từ 2 tuổi"
+          },
+          "price_vnd": 85000,
+          "stock": 48,
+          "weight_grams": 180,
+          "image": "nha-co-be/mau-sap-ong-12-sac"
+        },
+        {
+          "sku_code": "NCB-MS15-24",
+          "name": "Hộp 24 màu sáp ong — Hộp giấy dày",
+          "attributes": {
+            "Số màu": "24 màu",
+            "Độ tuổi": "Từ 2 tuổi"
+          },
+          "price_vnd": 145000,
+          "stock": 29,
+          "weight_grams": 340,
+          "image": "nha-co-be/mau-sap-ong-hop-giay"
+        },
+        {
+          "sku_code": "NCB-MS15-36",
+          "name": "Hộp 36 màu sáp ong — Phối sắc mở rộng",
+          "attributes": {
+            "Số màu": "36 màu",
+            "Độ tuổi": "Từ 3 tuổi"
+          },
+          "price_vnd": 195000,
+          "stock": 15,
+          "weight_grams": 490,
+          "image": "nha-co-be/mau-sap-ong-nhieu-mau"
+        }
+      ]
+    },
+    {
+      "key": "bo-dat-nan-bot-mi-huu-co-cho-be",
+      "name": "Bộ đất nặn bột mì an toàn kèm khuôn tạo hình cho bé",
+      "category_slug": "do-choi-nghe-thuat-thu-cong-be",
+      "description": "Bộ đất nặn thủ công làm từ bột mì, nước tinh khiết, muối ăn và màu thực phẩm an toàn, kết cấu mềm dẻo không dính tay và không có mùi dầu khoáng, phù hợp cho trẻ từ 3 tuổi thỏa sức sáng tạo. Mỗi thanh đất nặn khối lượng 20 g dễ nhào trộn để pha ra sắc thái mới, giúp trẻ rèn lực cơ ngón tay, phát triển xúc giác và khả năng tạo hình 3D. Phiên bản kèm dụng cụ bổ sung cây lăn bột bằng gỗ và bộ khuôn inox bo cạnh an toàn hình trái tim, ngôi sao và bông hoa để bé tập cắt hình thú vị. Trẻ nhỏ dưới 3 tuổi nên chơi dưới sự quan sát của người lớn để tránh cho đất nặn vào miệng. Sau giờ chơi cần cất lại vào hộp đậy kín nắp để đất giữ ẩm lâu, nếu hơi khô chỉ cần nhào thêm vài giọt nước sạch là mềm trở lại.",
+      "images": [
+        "nha-co-be/dat-nan-huu-co-thanh",
+        "nha-co-be/dat-nan-huu-co-hop",
+        "nha-co-be/dat-nan-khuon-tao-hinh"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-DN16-12M",
+          "name": "Hộp 12 màu đất nặn (240 g)",
+          "attributes": {
+            "Khối lượng": "240 g",
+            "Quy cách": "12 màu cơ bản"
+          },
+          "price_vnd": 95000,
+          "stock": 42,
+          "weight_grams": 310,
+          "image": "nha-co-be/dat-nan-huu-co-thanh"
+        },
+        {
+          "sku_code": "NCB-DN16-FULL",
+          "name": "Bộ 12 màu (240 g) + cây lăn gỗ & 6 khuôn cắt",
+          "attributes": {
+            "Khối lượng": "240 g",
+            "Quy cách": "12 màu + khuôn & cây lăn"
+          },
+          "price_vnd": 165000,
+          "stock": 21,
+          "weight_grams": 480,
+          "image": "nha-co-be/dat-nan-khuon-tao-hinh"
+        }
+      ]
+    },
+    {
+      "key": "yem-an-dam-cotton-co-cai-cho-be",
+      "name": "Yếm ăn dặm cotton 2 lớp cúc bấm cổ dáng cà vạt cho bé",
+      "category_slug": "do-an-dam-binh-uong",
+      "description": "Yếm ăn dặm may 2 lớp gồm mặt trước vải cotton dệt mềm thoáng khí và mặt sau lót bông thấm hút nhanh, giúp giữ khô cổ áo khi bé tập ăn dặm hoặc trong giai đoạn mọc răng nhiều dãi. Thiết kế dáng cà vạt dài 30 cm, rộng ngang 18 cm che phủ trọn vùng ngực áo mà vẫn gọn nhẹ không gây vướng víu khi bé cử động tay. Phần cổ yếm trang bị 2 nấc cúc bấm nhựa bo tròn không gỉ, dễ dàng điều chỉnh độ rộng theo vòng cổ của bé từ 4 đến 24 tháng tuổi. Bảng màu tươi sáng với bản vàng nắng trơn và bản kẻ sọc đa sắc dễ phối cùng trang phục hằng ngày hoặc dùng khi đi chơi cùng gia đình. Giặt tay hoặc giặt máy trong túi lưới ở mức nhiệt dưới 40 độ C, không dùng thuốc tẩy mạnh và phơi nơi thoáng gió.",
+      "images": [
+        "nha-co-be/yem-cotton-vang-tuoi",
+        "nha-co-be/yem-cotton-ke-soc-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-YM17-VANG",
+          "name": "Bộ 2 yếm cotton — Vàng nắng",
+          "attributes": {
+            "Màu sắc": "Vàng nắng",
+            "Quy cách": "2 chiếc"
+          },
+          "price_vnd": 95000,
+          "stock": 44,
+          "weight_grams": 120,
+          "image": "nha-co-be/yem-cotton-vang-tuoi"
+        },
+        {
+          "sku_code": "NCB-YM17-SOC",
+          "name": "Bộ 2 yếm cotton — Kẻ sọc nhiều màu",
+          "attributes": {
+            "Màu sắc": "Kẻ sọc nhiều màu",
+            "Quy cách": "2 chiếc"
+          },
+          "price_vnd": 105000,
+          "stock": 31,
+          "weight_grams": 120,
+          "image": "nha-co-be/yem-cotton-ke-soc-mau"
+        }
+      ]
+    },
+    {
+      "key": "bo-giay-gap-origami-thu-cong-cho-be",
+      "name": "Bộ giấy gấp origami vuông nhiều màu kèm mẫu thủ công cho bé",
+      "category_slug": "do-choi-nghe-thuat-thu-cong-be",
+      "description": "Bộ giấy gấp origami cắt vuông chuẩn xác kích thước 15 × 15 cm dành cho trẻ từ 4 đến 10 tuổi rèn luyện sự khéo léo, khả năng quan sát hình học và tính kiên nhẫn qua từng nếp gấp thủ công. Giấy định lượng 75 gsm có độ dẻo dai vừa phải, giữ nếp phẳng đẹp mà không dễ rách ở các đường gấp lặp lại nhiều lần. Bề mặt giấy nhuộm màu đều hai mặt với 20 tông sắc pastel cùng bản giấy họa tiết hoa văn sinh động để bé sáng tạo hạc giấy, thỏ, hộp đựng và đồ trang trí góc học tập. Sản phẩm đi kèm tờ hướng dẫn minh họa 12 mẫu gấp phân cấp từ cơ bản đến nâng cao để ba mẹ cùng gấp với con vào dịp cuối tuần. Bảo quản túi giấy phẳng trên bàn học nơi khô thoáng, tránh để gần nước hoặc vật nặng đè cong mép giấy.",
+      "images": [
+        "nha-co-be/giay-origami-pastel",
+        "nha-co-be/giay-origami-o-vuong",
+        "nha-co-be/giay-origami-tho-hoa"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-OG18-100",
+          "name": "Tập 100 tờ giấy trơn 20 màu — Cỡ 15 × 15 cm",
+          "attributes": {
+            "Quy cách": "100 tờ trơn 20 màu",
+            "Kích thước": "15 × 15 cm"
+          },
+          "price_vnd": 65000,
+          "stock": 56,
+          "weight_grams": 210,
+          "image": "nha-co-be/giay-origami-pastel"
+        },
+        {
+          "sku_code": "NCB-OG18-200",
+          "name": "Bộ 200 tờ trơn & họa tiết — Cỡ 15 × 15 cm",
+          "attributes": {
+            "Quy cách": "200 tờ trơn + họa tiết",
+            "Kích thước": "15 × 15 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 28,
+          "weight_grams": 410,
+          "image": "nha-co-be/giay-origami-tho-hoa"
+        }
+      ]
+    },
+    {
+      "key": "bo-khan-sua-cotton-huu-co-6-lop",
+      "name": "Bộ khăn sữa cotton mềm 6 lớp thấm hút cho bé sơ sinh",
+      "category_slug": "khan-tam-chan-xo-be",
+      "description": "Bộ khăn sữa dệt từ 100% sợi cotton tự nhiên chưa qua tẩy trắng quang học, kết cấu 6 lớp mỏng đan thoáng khí giúp thấm nhanh sữa, mồ hôi và nước tắm mà không gây cọ xát trên làn da non nớt của bé sơ sinh. Mỗi chiếc khăn có kích thước vuông 30 × 30 cm được vắt sổ viền chỉ dày dặn, hạn chế bung sợi hay biến dạng sau nhiều lần giặt vò hằng ngày. Mẹ có thể dùng lau mặt, thấm sữa sau cữ bú, lót vai khi vỗ ợ hơi hoặc làm khăn lau vệ sinh riêng cho bé khi đi ra ngoài. Bảng màu trắng kem tinh tế và kẻ sọc hồng nhạt giúp mẹ dễ phân biệt mục đích sử dụng giữa khăn lau mặt và khăn lau cơ thể. Nên giặt sơ bằng nước ấm trước lần dùng đầu tiên, phơi dưới nắng nhẹ và thay mới định kỳ sau 3 đến 4 tháng sử dụng.",
+      "images": [
+        "nha-co-be/khan-xo-ke-hong-xep",
+        "nha-co-be/khan-sua-trang-cuon",
+        "nha-co-be/khan-sua-cotton-vien-ke"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-KS19-TRANG",
+          "name": "Bộ 6 khăn sữa 30 × 30 cm — Trắng viền ghi",
+          "attributes": {
+            "Màu sắc": "Trắng viền ghi",
+            "Quy cách": "6 chiếc 30 × 30 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 45,
+          "weight_grams": 220,
+          "image": "nha-co-be/khan-sua-cotton-vien-ke"
+        },
+        {
+          "sku_code": "NCB-KS19-HONG",
+          "name": "Bộ 10 khăn sữa 30 × 30 cm — Trắng kẻ hồng",
+          "attributes": {
+            "Màu sắc": "Trắng kẻ hồng",
+            "Quy cách": "10 chiếc 30 × 30 cm"
+          },
+          "price_vnd": 175000,
+          "stock": 30,
+          "weight_grams": 360,
+          "image": "nha-co-be/khan-xo-ke-hong-xep"
+        }
+      ]
+    },
+    {
+      "key": "bo-khan-tam-soi-bong-cotton-nhieu-mau",
+      "name": "Bộ khăn tắm sợi bông cotton mềm dày cho bé từ 1 tuổi",
+      "category_slug": "khan-tam-chan-xo-be",
+      "description": "Bộ khăn tắm sợi bông cotton chải kỹ định lượng 450 gsm có bề mặt vòng bông dày êm, thấm khô nước tức thì sau khi bé tắm nước ấm hoặc đi bơi mà không để lại bụi vải trên da. Kích thước khăn lớn 65 × 130 cm đủ rộng để quấn kín giữ ấm từ vai đến chân cho trẻ từ 1 đến 6 tuổi, kèm khăn lau đầu 35 × 70 cm đồng màu tiện lợi. Sợi bông nhuộm màu thực vật bền sắc, không phai lem khi giặt cùng quần áo sáng màu của bé. Thiết kế 3 tông màu tươi tắn hồng san hô, xanh cốm và vàng mù tạt giúp mỗi thành viên nhỏ trong nhà dễ nhận diện khăn riêng của mình. Giặt bằng chế độ nhẹ dưới 40 độ C, hạn chế nước xả vải đậm đặc để giữ nguyên độ thấm hút tự nhiên của sợi cotton.",
+      "images": [
+        "nha-co-be/khan-tam-hong-san-ho",
+        "nha-co-be/khan-tam-xanh-com",
+        "nha-co-be/khan-tam-vang-mu-tat"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-KT20-HONG",
+          "name": "Bộ 2 khăn (tắm + gội) — Hồng san hô",
+          "attributes": {
+            "Màu sắc": "Hồng san hô",
+            "Quy cách": "1 khăn 65 × 130 cm + 1 khăn 35 × 70 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 25,
+          "weight_grams": 540,
+          "image": "nha-co-be/khan-tam-hong-san-ho"
+        },
+        {
+          "sku_code": "NCB-KT20-XANH",
+          "name": "Bộ 2 khăn (tắm + gội) — Xanh cốm",
+          "attributes": {
+            "Màu sắc": "Xanh cốm",
+            "Quy cách": "1 khăn 65 × 130 cm + 1 khăn 35 × 70 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 18,
+          "weight_grams": 540,
+          "image": "nha-co-be/khan-tam-xanh-com"
+        },
+        {
+          "sku_code": "NCB-KT20-VANG",
+          "name": "Bộ 2 khăn (tắm + gội) — Vàng mù tạt",
+          "attributes": {
+            "Màu sắc": "Vàng mù tạt",
+            "Quy cách": "1 khăn 65 × 130 cm + 1 khăn 35 × 70 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 4,
+          "weight_grams": 540,
+          "image": "nha-co-be/khan-tam-vang-mu-tat"
+        }
+      ]
+    },
+    {
+      "key": "chan-chan-bong-cotton-ghep-vai-cho-be",
+      "name": "Chăn chần bông cotton ghép vải thủ công đắp cũi cho bé",
+      "category_slug": "khan-tam-chan-xo-be",
+      "description": "Chăn chần bông thủ công ghép mảng vải cotton 100% dịu mắt, bên trong chần lớp bông tấm mỏng nhẹ giúp giữ ấm vừa phải khi bé ngủ trong phòng điều hòa hoặc tiết trời se lạnh. Đường chần chỉ cố định đều tay trên toàn bộ bề mặt giúp lớp bông không bị xô lệch hay vón cục sau nhiều lần giặt máy. Kích thước 100 × 130 cm vừa vặn cho cũi gỗ, giường đơn trẻ em hoặc dùng làm thảm trải chơi êm ái trên sàn phòng ngủ. Ba mẫu họa tiết ghép vải thủ công gồm hoa xanh pastel, ngôi nhà nhiều màu và hoa nhí kèm gối tạo điểm nhấn ấm cúng cho góc nghỉ của bé. Giặt máy chế độ nhẹ với nước lạnh trong túi giặt lớn, phơi trải ngang nơi có gió để giữ phom chăn phẳng đẹp lâu dài.",
+      "images": [
+        "nha-co-be/chan-chan-bong-ngoi-nha",
+        "nha-co-be/chan-chan-bong-hoa-xanh",
+        "nha-co-be/chan-chan-bong-cui-be"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-CB21-NHA",
+          "name": "Chăn 100 × 130 cm — Họa tiết ngôi nhà",
+          "attributes": {
+            "Họa tiết": "Ngôi nhà nhiều màu",
+            "Kích thước": "100 × 130 cm"
+          },
+          "price_vnd": 425000,
+          "stock": 16,
+          "weight_grams": 780,
+          "image": "nha-co-be/chan-chan-bong-ngoi-nha"
+        },
+        {
+          "sku_code": "NCB-CB21-HOA",
+          "name": "Chăn 100 × 130 cm — Hoa xanh pastel",
+          "attributes": {
+            "Họa tiết": "Hoa xanh pastel",
+            "Kích thước": "100 × 130 cm"
+          },
+          "price_vnd": 425000,
+          "stock": 12,
+          "weight_grams": 780,
+          "image": "nha-co-be/chan-chan-bong-hoa-xanh"
+        },
+        {
+          "sku_code": "NCB-CB21-SET",
+          "name": "Bộ chăn 100 × 130 cm + vỏ gối — Hoa nhí kem",
+          "attributes": {
+            "Họa tiết": "Hoa nhí kem + vỏ gối",
+            "Kích thước": "100 × 130 cm"
+          },
+          "price_vnd": 515000,
+          "stock": 0,
+          "weight_grams": 920,
+          "image": "nha-co-be/chan-chan-bong-cui-be"
+        }
+      ]
+    },
+    {
+      "key": "noi-may-dan-thu-cong-kem-mai-che-cho-be",
+      "name": "Nôi mây đan thủ công có mái che thoáng khí cho bé sơ sinh",
+      "category_slug": "cui-noi-giac-ngu-be",
+      "description": "Nôi mây đan thủ công từ sợi mây tự nhiên xử lý chống mối mọt và chà nhẵn hoàn toàn không gai xước, tạo không gian ngủ ấm cúng, thoáng khí cho bé từ sơ sinh đến 6 tháng tuổi. Lòng nôi kích thước 45 × 80 cm, thành cao 26 cm kết hợp mái che uốn vòm giúp chắn gió lùa và giảm ánh sáng chói trực tiếp vào mắt trẻ khi ngủ trưa. Cấu trúc nôi gọn nhẹ chỉ khoảng 3,2 kg giúp ba mẹ dễ dàng di chuyển giữa phòng ngủ và phòng khách mà không làm thức giấc bé. Phiên bản kèm đệm đi cùng tấm đệm bông ép mỏng 4 cm bọc vỏ cotton 100% tháo rời giặt máy thuận tiện. Đặt nôi trên mặt phẳng vững chắc, tránh môi trường ẩm thấp và lau sạch thân mây bằng khăn khô hoặc chổi lông mềm định kỳ.",
+      "images": [
+        "nha-co-be/noi-may-dan-hong-1",
+        "nha-co-be/noi-may-dan-hong-2",
+        "nha-co-be/noi-may-dan-hong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-NM22-KHUNG",
+          "name": "Nôi mây đan 45 × 80 cm — Chỉ khung nôi",
+          "attributes": {
+            "Quy cách": "Khung nôi mây",
+            "Kích thước": "45 × 80 cm"
+          },
+          "price_vnd": 1150000,
+          "stock": 11,
+          "weight_grams": 3400,
+          "image": "nha-co-be/noi-may-dan-hong-1"
+        },
+        {
+          "sku_code": "NCB-NM22-DEM",
+          "name": "Nôi mây đan 45 × 80 cm kèm đệm & ga cotton",
+          "attributes": {
+            "Quy cách": "Nôi + đệm bông ép & ga",
+            "Kích thước": "45 × 80 cm"
+          },
+          "price_vnd": 1450000,
+          "stock": 6,
+          "weight_grams": 4500,
+          "image": "nha-co-be/noi-may-dan-hong-2"
+        }
+      ]
+    },
+    {
+      "key": "noi-go-bap-benh-tu-nhien-cho-be-so-sinh",
+      "name": "Nôi gỗ tự nhiên dáng bập bênh có chốt khóa an toàn cho bé",
+      "category_slug": "cui-noi-giac-ngu-be",
+      "description": "Nôi ngủ bằng gỗ sồi và gỗ thông sấy khô tự nhiên thiết kế chân cong đưa nhẹ nhàng theo nhịp tay mẹ, hỗ trợ bé sơ sinh đến 12 tháng dễ vào giấc ngủ êm ái mà không cần nguồn điện. Phần chân đế tích hợp chốt khóa cố định chắc chắn khi cần chuyển sang chế độ nằm tĩnh hoàn toàn, chịu tải trọng an toàn tới 25 kg. Toàn bộ cạnh thanh nan được bo tròn mịn màng, phủ dầu thực vật không mùi giúp giữ vân gỗ mộc sáng đẹp và an toàn khi bé lớn lên hay gặm thành nôi. Ngoài bản nôi bập bênh 55 × 95 cm, cửa hàng có thêm mẫu cũi gỗ mộc 65 × 120 cm kèm đệm cho gia đình muốn dùng lâu dài đến 3 tuổi. Sản phẩm giao dạng kiện đóng gói kèm bộ phụ kiện lắp ráp và bảo hành khung gỗ 12 tháng.",
+      "images": [
+        "nha-co-be/noi-go-bap-benh-soi",
+        "nha-co-be/noi-go-bap-benh-mai",
+        "nha-co-be/cui-go-moc-tu-nhien"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-NG23-SOI",
+          "name": "Nôi bập bênh gỗ sồi 55 × 95 cm — Gỗ sáng",
+          "attributes": {
+            "Phiên bản": "Nôi bập bênh gỗ sồi",
+            "Kích thước": "55 × 95 cm"
+          },
+          "price_vnd": 1850000,
+          "stock": 9,
+          "weight_grams": 11200,
+          "image": "nha-co-be/noi-go-bap-benh-soi"
+        },
+        {
+          "sku_code": "NCB-NG23-MAI",
+          "name": "Nôi bập bênh có mái che gỗ nâu — 55 × 95 cm",
+          "attributes": {
+            "Phiên bản": "Nôi bập bênh có mái che",
+            "Kích thước": "55 × 95 cm"
+          },
+          "price_vnd": 2150000,
+          "stock": 3,
+          "weight_grams": 12800,
+          "image": "nha-co-be/noi-go-bap-benh-mai"
+        },
+        {
+          "sku_code": "NCB-NG23-CUI",
+          "name": "Cũi gỗ mộc kèm đệm hồng pastel — 65 × 120 cm",
+          "attributes": {
+            "Phiên bản": "Cũi gỗ mộc + đệm",
+            "Kích thước": "65 × 120 cm"
+          },
+          "price_vnd": 2650000,
+          "stock": 5,
+          "weight_grams": 17500,
+          "image": "nha-co-be/cui-go-moc-tu-nhien"
+        }
+      ]
+    },
+    {
+      "key": "treo-noi-thu-bong-mem-diu-mat-cho-be",
+      "name": "Treo nôi thú bông mềm và len móc thủ công gắn cũi cho bé",
+      "category_slug": "cui-noi-giac-ngu-be",
+      "description": "Bộ đồ chơi treo nôi thủ công kết hợp khung treo gỗ nhẹ và các nhân vật thú nhỏ bằng vải bông mềm hoặc len cotton móc tay, thiết kế dành cho bé từ 0 đến 9 tháng tuổi. Chuyển động xoay chậm tự nhiên của các chi tiết treo ở khoảng cách cách mặt đệm khoảng 35–40 cm giúp kích thích khả năng tập trung thị giác và theo dõi chuyển động của trẻ sơ sinh. Toàn bộ đường khâu và dây treo được cố định chắc chắn, không dùng chi tiết hạt nhựa rời để đảm bảo an toàn trong không gian cũi. Có ba mẫu chủ đề nhẹ nhàng gồm cừu bông kem, thú móc len sắc màu và thú rừng kèm kẹp gắn thành cũi tiện lắp đặt. Nên tháo rời hoặc nâng cao khung treo khi bé bắt đầu biết chống tay ngồi dậy và với nắm đồ vật.",
+      "images": [
+        "nha-co-be/treo-noi-cuu-bong",
+        "nha-co-be/treo-noi-len-moc",
+        "nha-co-be/treo-noi-thu-rung"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TN24-CUU",
+          "name": "Mẫu cừu bông kem — Không kèm cần kẹp",
+          "attributes": {
+            "Mẫu thiết kế": "Cừu bông kem",
+            "Phụ kiện": "Dây treo trần / mái nôi"
+          },
+          "price_vnd": 245000,
+          "stock": 22,
+          "weight_grams": 280,
+          "image": "nha-co-be/treo-noi-cuu-bong"
+        },
+        {
+          "sku_code": "NCB-TN24-LEN",
+          "name": "Mẫu thú len móc thủ công — Vòng gỗ 22 cm",
+          "attributes": {
+            "Mẫu thiết kế": "Thú len móc nhiều màu",
+            "Phụ kiện": "Vòng gỗ treo 22 cm"
+          },
+          "price_vnd": 295000,
+          "stock": 15,
+          "weight_grams": 340,
+          "image": "nha-co-be/treo-noi-len-moc"
+        },
+        {
+          "sku_code": "NCB-TN24-RUNG",
+          "name": "Mẫu thú rừng kèm cần kẹp thành cũi",
+          "attributes": {
+            "Mẫu thiết kế": "Thú rừng pastel",
+            "Phụ kiện": "Kèm cần kẹp thành cũi"
+          },
+          "price_vnd": 365000,
+          "stock": 10,
+          "weight_grams": 620,
+          "image": "nha-co-be/treo-noi-thu-rung"
+        }
+      ]
+    },
+    {
+      "key": "giay-boot-da-mem-tap-di-cho-be",
+      "name": "Giày da mềm và boot cổ lửng lót bông giữ ấm cho bé tập đi",
+      "category_slug": "giay-tap-di-cham-soc-be",
+      "description": "Giày tập đi cổ lửng may từ chất liệu da mềm thân thiện kết hợp lớp lót cotton hoặc lông cừu nhân tạo mịn êm, giúp ôm gọn cổ chân và giữ ấm bàn chân cho trẻ từ 9 đến 24 tháng tuổi khi di chuyển ngoài trời. Phần mũi giày tạo phom rộng tự nhiên để các ngón chân bé co duỗi thoải mái, kết hợp đế dẻo chống trượt có độ bám tốt trên mặt sân lát gạch hay sàn gỗ. Dây buộc mềm hoặc cổ gấp nút tim giúp mẹ xỏ tháo nhanh gọn mà giày vẫn chắc chân khi bé chạy nhảy. Cửa hàng có ba lựa chọn gồm giày da mềm nâu bò, giày cổ thấp hồng phấn và boot lót lông hồng cánh sen cho ngày trời mát. Lau sạch bề mặt bằng khăn ẩm mềm, nhét giấy giữ phom sau khi vệ sinh và tránh phơi dưới ánh nắng gắt.",
+      "images": [
+        "nha-co-be/giay-da-mem-nau-bo",
+        "nha-co-be/giay-da-mem-hong-nhat",
+        "nha-co-be/giay-boot-lot-long-hong"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-GB25-NAU",
+          "name": "Giày da mềm nâu bò — Lòng 12,5 cm (12–18 tháng)",
+          "attributes": {
+            "Màu sắc": "Nâu bò",
+            "Chiều dài lòng": "12,5 cm"
+          },
+          "price_vnd": 235000,
+          "stock": 19,
+          "weight_grams": 240,
+          "image": "nha-co-be/giay-da-mem-nau-bo"
+        },
+        {
+          "sku_code": "NCB-GB25-HONG",
+          "name": "Giày cổ thấp hồng phấn — Lòng 11,5 cm (6–12 tháng)",
+          "attributes": {
+            "Màu sắc": "Hồng phấn",
+            "Chiều dài lòng": "11,5 cm"
+          },
+          "price_vnd": 195000,
+          "stock": 24,
+          "weight_grams": 190,
+          "image": "nha-co-be/giay-da-mem-hong-nhat"
+        },
+        {
+          "sku_code": "NCB-GB25-BOOT",
+          "name": "Boot lót bông hồng cánh sen — Lòng 13,5 cm (18–24 tháng)",
+          "attributes": {
+            "Màu sắc": "Hồng cánh sen",
+            "Chiều dài lòng": "13,5 cm"
+          },
+          "price_vnd": 265000,
+          "stock": 4,
+          "weight_grams": 280,
+          "image": "nha-co-be/giay-boot-lot-long-hong"
+        }
+      ]
+    },
+    {
+      "key": "bo-tat-len-cotton-dan-tay-giu-am-cho-be",
+      "name": "Bộ tất len sợi cotton đan tay mềm ấm cho bé sơ sinh",
+      "category_slug": "giay-tap-di-cham-soc-be",
+      "description": "Bộ tất vớ đan từ sợi cotton pha len lông cừu mềm mịn không xù ngứa, giúp giữ ấm đôi chân bé sơ sinh từ 0 đến 12 tháng khi ngủ trong phòng điều hòa hoặc đi ra ngoài buổi sáng sớm. Phần cổ tất dệt bo gân co giãn êm ái, ôm nhẹ cổ chân để tất không dễ bị tuột khi bé đạp chân nhưng vẫn không để lại vết hằn đỏ trên da. Mặt trong mũi tất xử lý đường nối phẳng mịn, hạn chế vướng chỉ vào ngón chân non nớt của trẻ nhỏ. Mẹ có thể chọn lẻ 1 đôi màu kem sọc xám, bộ 2 đôi tiết kiệm hoặc mẫu tất len cổ cao kẻ xanh có dây buộc nhẹ tiện giữ phom. Giặt tay nhẹ nhàng với nước giặt trẻ em ở nhiệt độ thường, bóp ráo nước bằng khăn khô và phơi phẳng nơi râm mát.",
+      "images": [
+        "nha-co-be/tat-len-kem-xam",
+        "nha-co-be/tat-len-set-2-doi",
+        "nha-co-be/tat-len-ke-xanh-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TL26-1D",
+          "name": "1 đôi tất len kem sọc xám — 0–6 tháng",
+          "attributes": {
+            "Quy cách": "1 đôi",
+            "Độ tuổi": "0–6 tháng"
+          },
+          "price_vnd": 65000,
+          "stock": 42,
+          "weight_grams": 70,
+          "image": "nha-co-be/tat-len-kem-xam"
+        },
+        {
+          "sku_code": "NCB-TL26-2D",
+          "name": "Bộ 2 đôi tất len kem & ghi than — 0–6 tháng",
+          "attributes": {
+            "Quy cách": "2 đôi",
+            "Độ tuổi": "0–6 tháng"
+          },
+          "price_vnd": 115000,
+          "stock": 30,
+          "weight_grams": 130,
+          "image": "nha-co-be/tat-len-set-2-doi"
+        },
+        {
+          "sku_code": "NCB-TL26-XANH",
+          "name": "1 đôi tất len cổ cao dây buộc xanh trắng — 6–12 tháng",
+          "attributes": {
+            "Quy cách": "1 đôi cổ cao",
+            "Độ tuổi": "6–12 tháng"
+          },
+          "price_vnd": 85000,
+          "stock": 21,
+          "weight_grams": 90,
+          "image": "nha-co-be/tat-len-ke-xanh-trang"
+        }
+      ]
+    },
+    {
+      "key": "bo-bong-tam-bot-bien-va-vit-tam-cho-be",
+      "name": "Bộ bông tắm bọt biển mềm và đồ chơi vịt tắm nổi cho bé",
+      "category_slug": "giay-tap-di-cham-soc-be",
+      "description": "Bộ dụng cụ hỗ trợ giờ tắm cho bé từ 3 đến 36 tháng tuổi gồm bông tắm bọt biển siêu mềm và đồ chơi vịt cao su thả nổi không chứa chất hóa dẻo độc hại. Bông tắm cấu trúc lỗ rỗng mịn tạo bọt nhanh chỉ với lượng nhỏ sữa tắm dịu nhẹ, giúp làm sạch mồ hôi và kẽ da nhạy cảm của bé mà không gây trầy xước. Phiên bản bông tắm tự nhiên đường kính 11 cm mềm nở ngay khi thấm nước ấm, còn bản bọt biển hình chú vịt vàng cỡ 13 × 9 cm tạo sự thích thú mỗi lần bé vào bồn tắm. Bộ kèm vịt thả nổi và cốc rót nước giúp trẻ tập thao tác múc nước, phát triển giác quan trong giờ tắm hằng ngày. Sau mỗi lần dùng cần xả sạch xà phòng, vắt nhẹ không vặn xoắn và treo nơi khô thoáng để bông nhanh ráo nước.",
+      "images": [
+        "nha-co-be/bong-tam-bot-bien-vit",
+        "nha-co-be/bong-tam-hinh-vit-vang",
+        "nha-co-be/do-choi-vit-tam-tha-noi"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-BT27-BIEN",
+          "name": "Bông tắm bọt biển tự nhiên 11 cm + 1 vịt nổi",
+          "attributes": {
+            "Quy cách": "1 bông biển + 1 vịt",
+            "Độ tuổi": "Từ 3 tháng"
+          },
+          "price_vnd": 125000,
+          "stock": 34,
+          "weight_grams": 140,
+          "image": "nha-co-be/bong-tam-bot-bien-vit"
+        },
+        {
+          "sku_code": "NCB-BT27-VIT",
+          "name": "Bộ 2 bông tắm mềm hình vịt vàng",
+          "attributes": {
+            "Quy cách": "2 bông hình vịt",
+            "Độ tuổi": "Từ 6 tháng"
+          },
+          "price_vnd": 75000,
+          "stock": 50,
+          "weight_grams": 110,
+          "image": "nha-co-be/bong-tam-hinh-vit-vang"
+        },
+        {
+          "sku_code": "NCB-BT27-BO",
+          "name": "Bộ vịt tắm thả nổi & thuyền xếp cốc múc nước",
+          "attributes": {
+            "Quy cách": "1 vịt + thuyền & cốc",
+            "Độ tuổi": "Từ 12 tháng"
+          },
+          "price_vnd": 145000,
+          "stock": 18,
+          "weight_grams": 260,
+          "image": "nha-co-be/do-choi-vit-tam-tha-noi"
+        }
+      ]
+    },
+    {
+      "key": "thu-bong-tho-tai-dai-vai-cotton-cho-be",
+      "name": "Thú bông thỏ tai dài vải cotton và len móc mềm ôm ngủ cho bé",
+      "category_slug": "thu-bong-do-choi-van-dong-be",
+      "description": "Thú bông hình chú thỏ tai dài được may và móc thủ công từ sợi cotton tự nhiên và vải linen thoáng khí, mang đến người bạn nhỏ êm ái đồng hành cùng bé từ 6 tháng tuổi trong giờ ngủ trưa và khi đi chơi. Bên trong nhồi bông gòn bi tinh khiết đàn hồi nhẹ, không xẹp lún và không sinh bụi mịn gây khó chịu cho đường hô hấp trẻ nhỏ. Đường chỉ may viền chắc chắn, đôi tai dài mềm mại dễ cầm nắm giúp bé luyện phản xạ nắm giữ và tìm thấy cảm giác an tâm mỗi khi tự ngủ. Cửa hàng có ba mẫu phong cách nhẹ nhàng gồm thỏ mặc áo len xanh cao 26 cm, thỏ móc len thủ công cao 22 cm và cặp thỏ vải linen trang nhã. Nên giặt tay bằng nước giặt dịu nhẹ hoặc cho vào túi giặt lưới ở chế độ nhẹ, tránh sấy nhiệt cao.",
+      "images": [
+        "nha-co-be/thu-bong-tho-ao-len",
+        "nha-co-be/thu-bong-tho-moc-len",
+        "nha-co-be/thu-bong-tho-vai-linen"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TT28-AOLEN",
+          "name": "Thỏ bông áo len xanh — Cao 26 cm",
+          "attributes": {
+            "Phiên bản": "Thỏ áo len xanh",
+            "Kích thước": "Cao 26 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 24,
+          "weight_grams": 260,
+          "image": "nha-co-be/thu-bong-tho-ao-len"
+        },
+        {
+          "sku_code": "NCB-TT28-MOC",
+          "name": "Thỏ móc len sợi cotton nâu kem — Cao 22 cm",
+          "attributes": {
+            "Phiên bản": "Thỏ móc len cotton",
+            "Kích thước": "Cao 22 cm"
+          },
+          "price_vnd": 195000,
+          "stock": 19,
+          "weight_grams": 210,
+          "image": "nha-co-be/thu-bong-tho-moc-len"
+        },
+        {
+          "sku_code": "NCB-TT28-LINEN",
+          "name": "Cặp thỏ vải linen thủ công — Cao 30 cm & 18 cm",
+          "attributes": {
+            "Phiên bản": "Cặp thỏ vải linen",
+            "Kích thước": "Cao 30 cm & 18 cm"
+          },
+          "price_vnd": 315000,
+          "stock": 11,
+          "weight_grams": 340,
+          "image": "nha-co-be/thu-bong-tho-vai-linen"
+        }
+      ]
+    },
+    {
+      "key": "thu-bong-voi-tai-to-nhoi-bong-mem-cho-be",
+      "name": "Thú bông voi tai to nhồi bông mềm mịn ôm ngủ cho bé",
+      "category_slug": "thu-bong-do-choi-van-dong-be",
+      "description": "Thú bông hình chú voi tai to may từ vải nhung lông ngắn sợi mịn không rụng xơ, bề mặt mềm mượt giúp bé từ sơ sinh đến 5 tuổi ôm ngủ thoải mái hoặc kê tựa đầu nhẹ khi ngồi chơi trên thảm. Ruột nhồi 100% bông sợi polyester nguyên sinh có độ phồng đều, giữ dáng tốt mà vẫn nhẹ tay để trẻ dễ dàng bế mang đi khắp nhà. Từng đường may ở vòi, tai và chân voi đều được khóa mũi cẩn thận, hạn chế bung chỉ khi bé kéo nắm thường xuyên. Gia đình có thể chọn mẫu voi xám trơn cao 30 cm, mẫu voi đeo nơ hồng ca rô cao 32 cm hoặc bộ voi mẹ con cỡ lớn 55 cm dùng làm gối ôm chặn ngủ trong cũi. Giặt bằng túi lưới chế độ nhẹ với nước dưới 30 độ C, vỗ đều form và phơi nơi nắng nhẹ thoáng gió.",
+      "images": [
+        "nha-co-be/thu-bong-voi-me-con",
+        "nha-co-be/thu-bong-voi-no-hong",
+        "nha-co-be/thu-bong-voi-xam-nhat"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TV29-30",
+          "name": "Voi bông xám nhạt — Cao 30 cm",
+          "attributes": {
+            "Phiên bản": "Voi xám nhạt",
+            "Kích thước": "Cao 30 cm"
+          },
+          "price_vnd": 215000,
+          "stock": 28,
+          "weight_grams": 350,
+          "image": "nha-co-be/thu-bong-voi-xam-nhat"
+        },
+        {
+          "sku_code": "NCB-TV29-NO",
+          "name": "Voi bông đeo nơ hồng ca rô — Cao 32 cm",
+          "attributes": {
+            "Phiên bản": "Voi nơ hồng ca rô",
+            "Kích thước": "Cao 32 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 17,
+          "weight_grams": 390,
+          "image": "nha-co-be/thu-bong-voi-no-hong"
+        },
+        {
+          "sku_code": "NCB-TV29-MECON",
+          "name": "Bộ gối ôm voi mẹ con xám — Dài 55 cm",
+          "attributes": {
+            "Phiên bản": "Bộ voi mẹ con",
+            "Kích thước": "Dài 55 cm"
+          },
+          "price_vnd": 395000,
+          "stock": 0,
+          "weight_grams": 850,
+          "image": "nha-co-be/thu-bong-voi-me-con"
+        }
+      ]
+    },
+    {
+      "key": "ngua-go-bap-benh-van-dong-cho-be",
+      "name": "Ngựa gỗ bập bênh và thú bông bập bênh rèn thăng bằng cho bé",
+      "category_slug": "thu-bong-do-choi-van-dong-be",
+      "description": "Đồ chơi bập bênh vận động trong nhà dành cho trẻ từ 18 tháng đến 4 tuổi, giúp bé rèn khả năng giữ thăng bằng cơ thể, phát triển nhóm cơ chân và phối hợp nhịp điệu tự nhiên. Thanh đế cong làm từ gỗ thông và gỗ sồi nguyên khối dày 2,2 cm có góc lắc giới hạn an toàn, hạn chế tình trạng lật nhào về phía trước hay phía sau khi bé nhún mạnh. Phần yên ngồi cao 30 cm vừa tầm chân trẻ nhỏ, tích hợp tay nắm tròn chắc chắn và thanh kê chân cố định chịu tải trọng tối đa 30 kg. Ngoài hai mẫu ngựa gỗ sơn gốc nước cổ điển và ngựa gỗ trắng mộc, cửa hàng còn có phiên bản voi bông êm ái gắn đế gỗ cho bé nhỏ tuổi hơn. Lau sạch phần khung gỗ bằng khăn ẩm rồi thấm khô, kiểm tra siết lại ốc định kỳ mỗi tháng trong quá trình sử dụng.",
+      "images": [
+        "nha-co-be/ngua-go-bap-benh-doi",
+        "nha-co-be/ngua-go-bap-benh-trang",
+        "nha-co-be/voi-bong-bap-benh-de-go"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-NB30-MOC",
+          "name": "Ngựa gỗ bập bênh cổ điển — Gỗ mộc họa tiết đỏ",
+          "attributes": {
+            "Phiên bản": "Ngựa gỗ mộc",
+            "Kích thước": "74 × 30 × 52 cm"
+          },
+          "price_vnd": 785000,
+          "stock": 11,
+          "weight_grams": 4200,
+          "image": "nha-co-be/ngua-go-bap-benh-doi"
+        },
+        {
+          "sku_code": "NCB-NB30-TRANG",
+          "name": "Ngựa gỗ bập bênh sơn trắng kem bo cạnh",
+          "attributes": {
+            "Phiên bản": "Ngựa gỗ trắng kem",
+            "Kích thước": "72 × 28 × 50 cm"
+          },
+          "price_vnd": 745000,
+          "stock": 8,
+          "weight_grams": 3900,
+          "image": "nha-co-be/ngua-go-bap-benh-trang"
+        },
+        {
+          "sku_code": "NCB-NB30-VOI",
+          "name": "Voi bông bập bênh có tựa lưng đế gỗ",
+          "attributes": {
+            "Phiên bản": "Voi bông tựa lưng",
+            "Kích thước": "66 × 32 × 48 cm"
+          },
+          "price_vnd": 895000,
+          "stock": 4,
+          "weight_grams": 4500,
+          "image": "nha-co-be/voi-bong-bap-benh-de-go"
+        }
+      ]
+    },
+    {
+      "key": "bo-xe-o-to-go-banh-lan-van-dong-cho-be",
+      "name": "Bộ xe ô tô gỗ nguyên khối bánh lăn bo góc cho bé",
+      "category_slug": "thu-bong-do-choi-van-dong-be",
+      "description": "Xe đồ chơi đẩy tay chế tác từ gỗ tự nhiên nguyên khối dày dặn, thiết kế thân xe thuôn gọn dài 11–14 cm vừa vặn bàn tay nhỏ của trẻ từ 10 tháng đến 3 tuổi. Toàn bộ cạnh xe được chà nhám mịn và bo tròn êm ái, sử dụng dầu lau gỗ tự nhiên hoặc sơn màu gốc nước không chì, an toàn khi trẻ cầm nắm hằng ngày. Hệ trục gỗ gắn bánh xe to bản quay trơn nhẹ trên sàn gạch, sàn gỗ hoặc thảm chơi, khuyến khích bé tập bò đuổi theo xe và rèn luyện kỹ năng vận động thô. Ba phiên bản gồm xe tải gỗ mộc tự nhiên, xe con bo tròn sơn đỏ và xe con lăn bánh họa tiết xoắn ốc giúp ba mẹ dễ dàng mua lẻ hoặc gộp thành bộ sưu tập nhỏ. Lau bụi bằng khăn ẩm vắt kiệt nước sau khi chơi và tránh ngâm ngập trong nước.",
+      "images": [
+        "nha-co-be/xe-o-to-go-moc",
+        "nha-co-be/xe-o-to-go-do-tron",
+        "nha-co-be/xe-go-banh-xoay-do"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-XG31-MOC",
+          "name": "Xe tải gỗ mộc nguyên khối — Dài 13 cm",
+          "attributes": {
+            "Phiên bản": "Xe tải gỗ mộc",
+            "Độ tuổi": "Từ 12 tháng"
+          },
+          "price_vnd": 125000,
+          "stock": 33,
+          "weight_grams": 260,
+          "image": "nha-co-be/xe-o-to-go-moc"
+        },
+        {
+          "sku_code": "NCB-XG31-DO",
+          "name": "Xe con bo tròn sơn đỏ — Dài 11 cm",
+          "attributes": {
+            "Phiên bản": "Xe con sơn đỏ",
+            "Độ tuổi": "Từ 10 tháng"
+          },
+          "price_vnd": 135000,
+          "stock": 26,
+          "weight_grams": 240,
+          "image": "nha-co-be/xe-o-to-go-do-tron"
+        },
+        {
+          "sku_code": "NCB-XG31-BO3",
+          "name": "Bộ 3 xe gỗ bánh lăn (mộc + đỏ + bánh xoắn)",
+          "attributes": {
+            "Phiên bản": "Bộ 3 xe tổng hợp",
+            "Độ tuổi": "Từ 12 tháng"
+          },
+          "price_vnd": 345000,
+          "stock": 15,
+          "weight_grams": 740,
+          "image": "nha-co-be/xe-go-banh-xoay-do"
+        }
+      ]
+    },
+    {
+      "key": "goi-ngu-cotton-thoang-khi-nang-do-co-vai-me-bau",
+      "name": "Bộ gối ngủ và gối tựa lưng vỏ cotton thoáng khí cho mẹ bầu",
+      "category_slug": "goi-bau-ho-tro-giac-ngu-me",
+      "description": "Bộ gối ngủ và gối tựa lưng dành riêng cho mẹ bầu và phụ nữ sau sinh, thiết kế độ cao vừa phải 11–13 cm giúp nâng đỡ êm vùng cổ vai gáy và hạn chế cảm giác nóng bí lưng khi nằm lâu. Vỏ gối may từ vải cotton chải kỹ hoặc cotton pha linen thoáng khí có khóa kéo giấu kín bên hông, dễ dàng tháo rời giặt sạch hằng tuần. Ruột gối nhồi bông sợi microfiber siêu mịn đàn hồi đều, không xẹp cục và giữ độ phồng ổn định qua thời gian dài sử dụng. Mẹ có thể chọn cặp 2 gối nằm trắng 48 × 74 cm, bộ gối tựa lưng vỏ linen xanh trắng 45 × 45 cm hoặc gối tựa kẻ sọc be kích thước lớn 50 × 65 cm để kê sau lưng khi đọc sách hay cho bé bú. Giặt vỏ ở nhiệt độ dưới 40 độ C, vỗ nhẹ và phơi ruột gối nơi nắng dịu định kỳ hai tuần một lần.",
+      "images": [
+        "nha-co-be/goi-ngu-cotton-trang-doi",
+        "nha-co-be/goi-ngu-linen-xanh-trang",
+        "nha-co-be/goi-tua-ke-soc-be"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-GN32-TRANG",
+          "name": "Cặp 2 gối ngủ cotton — Trắng tinh (48 × 74 cm)",
+          "attributes": {
+            "Phiên bản": "Cặp 2 gối ngủ",
+            "Kích thước": "48 × 74 cm"
+          },
+          "price_vnd": 345000,
+          "stock": 25,
+          "weight_grams": 1350,
+          "image": "nha-co-be/goi-ngu-cotton-trang-doi"
+        },
+        {
+          "sku_code": "NCB-GN32-LINEN",
+          "name": "Bộ 2 gối tựa lưng linen — Xanh navy & trắng",
+          "attributes": {
+            "Phiên bản": "Bộ 2 gối tựa vuông",
+            "Kích thước": "45 × 45 cm"
+          },
+          "price_vnd": 295000,
+          "stock": 19,
+          "weight_grams": 980,
+          "image": "nha-co-be/goi-ngu-linen-xanh-trang"
+        },
+        {
+          "sku_code": "NCB-GN32-SOC",
+          "name": "Gối tựa lưng cỡ lớn — Kẻ sọc be kem (50 × 65 cm)",
+          "attributes": {
+            "Phiên bản": "1 gối tựa lưng lớn",
+            "Kích thước": "50 × 65 cm"
+          },
+          "price_vnd": 265000,
+          "stock": 14,
+          "weight_grams": 860,
+          "image": "nha-co-be/goi-tua-ke-soc-be"
+        }
+      ]
+    },
+    {
+      "key": "bo-chan-mong-va-bit-mat-ngu-ngon-cho-me-bau",
+      "name": "Bộ chăn mỏng cotton thoáng khí và bịt mắt ngủ cho mẹ bầu",
+      "category_slug": "goi-bau-ho-tro-giac-ngu-me",
+      "description": "Bộ sản phẩm hỗ trợ giấc ngủ trưa và nghỉ ngơi ban đêm cho mẹ bầu cùng mẹ sau sinh, kết hợp chăn mỏng cotton 100% dệt thoáng và bịt mắt vải mềm chắn sáng dịu nhẹ. Chăn mỏng kích thước 160 × 200 cm trọng lượng khoảng 950 g tạo cảm giác nhẹ tênh khi đắp trong phòng máy lạnh, giúp điều hòa nhiệt độ cơ thể mà không gây nặng bụng hay đổ mồ hôi lưng. Bịt mắt ngủ lót bông mỏng với dây chun bọc vải êm không siết đầu, hỗ trợ mẹ tranh thủ chợp mắt sâu hơn vào ban ngày khi bé ngủ. Thiết kế tông trắng kem và xanh dịu mắt dễ phối cùng bộ ga giường sẵn có trong phòng ngủ gia đình. Giặt máy trong túi lưới ở chế độ nhẹ với nước giặt không chất tẩy, tránh sấy quá khô để giữ độ mềm xốp tự nhiên của vải cotton.",
+      "images": [
+        "nha-co-be/bit-mat-ngu-cotton-xanh",
+        "nha-co-be/chan-mong-cotton-kem",
+        "nha-co-be/bo-chan-goi-trang-mem"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-BM33-MASK",
+          "name": "Bịt mắt ngủ cotton + gối nhỏ kê cổ — Xanh & trắng",
+          "attributes": {
+            "Quy cách": "1 bịt mắt + 1 gối nhỏ",
+            "Chất liệu": "Cotton 100%"
+          },
+          "price_vnd": 165000,
+          "stock": 36,
+          "weight_grams": 340,
+          "image": "nha-co-be/bit-mat-ngu-cotton-xanh"
+        },
+        {
+          "sku_code": "NCB-BM33-CHAN",
+          "name": "Chăn mỏng cotton 160 × 200 cm kèm bịt mắt ngủ",
+          "attributes": {
+            "Quy cách": "1 chăn 160 × 200 cm + bịt mắt",
+            "Chất liệu": "Cotton 100%"
+          },
+          "price_vnd": 485000,
+          "stock": 16,
+          "weight_grams": 1150,
+          "image": "nha-co-be/chan-mong-cotton-kem"
+        },
+        {
+          "sku_code": "NCB-BM33-FULL",
+          "name": "Bộ chăn 180 × 220 cm + 2 vỏ gối + bịt mắt — Trắng kem",
+          "attributes": {
+            "Quy cách": "1 chăn + 2 vỏ gối + bịt mắt",
+            "Chất liệu": "Cotton 100%"
+          },
+          "price_vnd": 695000,
+          "stock": 4,
+          "weight_grams": 1680,
+          "image": "nha-co-be/bo-chan-goi-trang-mem"
+        }
+      ]
+    },
+    {
+      "key": "binh-giu-nhiet-pha-sua-inox-316",
+      "name": "Bình giữ nhiệt ruột inox 316 giữ ấm nước pha sữa cho mẹ và bé",
+      "category_slug": "do-dung-cho-con-bu-sau-sinh",
+      "description": "Bình giữ nhiệt hai lớp chân không có ruột trong bằng thép không gỉ inox 316 chống ăn mòn và không thôi nhiễm mùi kim loại, hỗ trợ mẹ trữ sẵn nước ấm pha sữa cho bé ban đêm hoặc khi đưa bé ra ngoài. Khả năng giữ nhiệt ổn định từ 8 đến 12 giờ giúp duy trì nguồn nước ấm ở mức 45–55 độ C tiện pha sữa nhanh mà không cần đun lại nhiều lần. Nắp vặn có gioăng silicone kín khít chống rò rỉ khi đặt nghiêng trong ba lô bỉm sữa, miệng bình rộng 4,5 cm dễ vệ sinh bằng cọ mềm. Cửa hàng cung cấp ba phiên bản tông màu pastel nhẹ nhàng gồm bản trơn tối giản 500 ml, bản nắp tai mèo 380 ml và bản nắp tai thỏ 420 ml gọn tay. Rửa sạch bằng nước ấm pha chút nước rửa bình trước lần dùng đầu, không cho vào lò vi sóng hay tủ đông.",
+      "images": [
+        "nha-co-be/binh-giu-nhiet-pastel-1",
+        "nha-co-be/binh-giu-nhiet-tai-meo",
+        "nha-co-be/binh-giu-nhiet-tai-tho"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-GN34-500",
+          "name": "Bình trơn tối giản 500 ml — Tông pastel",
+          "attributes": {
+            "Dung tích": "500 ml",
+            "Phiên bản": "Nắp trơn tối giản"
+          },
+          "price_vnd": 285000,
+          "stock": 29,
+          "weight_grams": 340,
+          "image": "nha-co-be/binh-giu-nhiet-pastel-1"
+        },
+        {
+          "sku_code": "NCB-GN34-MEO",
+          "name": "Bình nắp tai mèo 380 ml — Vàng đồng & hồng",
+          "attributes": {
+            "Dung tích": "380 ml",
+            "Phiên bản": "Nắp tai mèo"
+          },
+          "price_vnd": 245000,
+          "stock": 21,
+          "weight_grams": 290,
+          "image": "nha-co-be/binh-giu-nhiet-tai-meo"
+        },
+        {
+          "sku_code": "NCB-GN34-THO",
+          "name": "Bình nắp tai thỏ 420 ml — Xanh & hồng ánh kim",
+          "attributes": {
+            "Dung tích": "420 ml",
+            "Phiên bản": "Nắp tai thỏ"
+          },
+          "price_vnd": 265000,
+          "stock": 15,
+          "weight_grams": 310,
+          "image": "nha-co-be/binh-giu-nhiet-tai-tho"
+        }
+      ]
+    },
+    {
+      "key": "tra-hoa-cuc-thao-moc-khong-caffeine-cho-me-sau-sinh",
+      "name": "Trà hoa cúc trắng sấy lạnh không caffeine cho mẹ sau sinh",
+      "category_slug": "do-dung-cho-con-bu-sau-sinh",
+      "description": "Trà thảo mộc làm từ 100% nụ hoa cúc trắng nguyên bông thu hái sạch và sấy lạnh giữ trọn hương thơm dịu tự nhiên, hoàn toàn không chứa caffeine, không hương liệu nhân tạo và không chất bảo quản. Thức uống ấm nhẹ vị ngọt thanh giúp mẹ bầu và mẹ sau sinh bổ sung nước ấm hằng ngày một cách dễ uống, tạo cảm giác thư giãn trong những khoảng nghỉ ngắn giữa các cữ chăm bé. Mỗi lần dùng lấy khoảng 5–7 bông hoa hãm cùng 250 ml nước nóng 85–90 độ C trong 4 phút, có thể thêm chút mật ong hoặc lát gừng tươi tùy khẩu vị. Sản phẩm đóng lọ thủy tinh hoặc túi zip kín khí khối lượng 100 g và 200 g, lưu ý đây là thực phẩm thảo mộc uống hằng ngày, không phải là thuốc. Bảo quản nơi khô ráo thoáng mát, đậy kín nắp ngay sau khi lấy trà và tránh ánh nắng trực tiếp.",
+      "images": [
+        "nha-co-be/tra-hoa-cuc-am-tra",
+        "nha-co-be/tra-hoa-cuc-tach-su",
+        "nha-co-be/tra-hoa-cuc-kho"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-TH35-100",
+          "name": "Gói 100 g hoa cúc nguyên bông sấy lạnh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Quy cách": "Túi zip hai lớp"
+          },
+          "price_vnd": 135000,
+          "stock": 38,
+          "weight_grams": 150,
+          "image": "nha-co-be/tra-hoa-cuc-kho"
+        },
+        {
+          "sku_code": "NCB-TH35-200",
+          "name": "Hộp 200 g hoa cúc nguyên bông sấy lạnh",
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Quy cách": "Hộp quà + lọ kín khí"
+          },
+          "price_vnd": 245000,
+          "stock": 20,
+          "weight_grams": 380,
+          "image": "nha-co-be/tra-hoa-cuc-am-tra"
+        }
+      ]
+    },
+    {
+      "key": "bo-binh-va-hu-thuy-tinh-tru-sua-cho-me",
+      "name": "Bộ bình và hũ thủy tinh nắp kín trữ sữa mẹ và đồ ăn dặm",
+      "category_slug": "do-dung-cho-con-bu-sau-sinh",
+      "description": "Bộ bình và hũ thủy tinh dày dặn không chứa BPA, không ám mùi và dễ quan sát lượng sữa bên trong, hỗ trợ mẹ hút sữa và bảo quản sữa mẹ trong ngăn mát hoặc ngăn đông tủ lạnh gọn gàng. Nắp vặn có vòng đệm kín khít giúp ngăn không khí và mùi thực phẩm khác xâm nhập, giữ nguyên độ tươi sạch của sữa mẹ hay khẩu phần cháo, trái cây nghiền ăn dặm. Thành thủy tinh nhẵn mịn không bám váng chất béo sữa, dễ tiệt trùng bằng nước sôi hoặc máy tiệt trùng hơi nước ở nhiệt độ chuẩn. Ba mẹ có thể chọn bộ 4 bình cổ rộng 200 ml nắp trắng, bộ 6 hũ nhỏ 150 ml nắp đỏ hoặc bộ bình kèm ca rót thủy tinh 500 ml tiện chia cữ. Khi cấp đông chỉ nên rót đầy tối đa 80% dung tích bình để chừa khoảng giãn nở và rã đông từ từ trong ngăn mát.",
+      "images": [
+        "nha-co-be/binh-thuy-tinh-tru-sua-1",
+        "nha-co-be/hu-thuy-tinh-nap-kin",
+        "nha-co-be/binh-ca-thuy-tinh-sua"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-HT36-4B",
+          "name": "Bộ 4 bình thủy tinh trữ sữa 200 ml — Nắp trắng",
+          "attributes": {
+            "Dung tích": "200 ml / bình",
+            "Quy cách": "Bộ 4 bình"
+          },
+          "price_vnd": 165000,
+          "stock": 32,
+          "weight_grams": 820,
+          "image": "nha-co-be/binh-thuy-tinh-tru-sua-1"
+        },
+        {
+          "sku_code": "NCB-HT36-6H",
+          "name": "Bộ 6 hũ thủy tinh 150 ml — Nắp đỏ kín khí",
+          "attributes": {
+            "Dung tích": "150 ml / hũ",
+            "Quy cách": "Bộ 6 hũ"
+          },
+          "price_vnd": 185000,
+          "stock": 24,
+          "weight_grams": 960,
+          "image": "nha-co-be/hu-thuy-tinh-nap-kin"
+        },
+        {
+          "sku_code": "NCB-HT36-SET",
+          "name": "Bộ bình trữ 500 ml + ca rót thủy tinh chia cữ",
+          "attributes": {
+            "Dung tích": "500 ml + ca 300 ml",
+            "Quy cách": "Bộ bình & ca rót"
+          },
+          "price_vnd": 235000,
+          "stock": 0,
+          "weight_grams": 1120,
+          "image": "nha-co-be/binh-ca-thuy-tinh-sua"
+        }
+      ]
+    },
+    {
+      "key": "khan-choang-cotton-che-nang-cho-be-bu",
+      "name": "Khăn choàng vải cotton voan thoáng khí cho mẹ cho bé bú",
+      "category_slug": "do-dung-cho-con-bu-sau-sinh",
+      "description": "Khăn choàng đa năng dệt từ 100% sợi cotton voan mỏng nhẹ, bề mặt thoáng gió giúp mẹ kín đáo và thoải mái hơn khi cho bé bú nơi công cộng hoặc dùng làm tấm che nắng, chắn gió nhẹ trên xe đẩy. Kích thước bản rộng 95 × 175 cm đủ độ rủ che phủ gọn gàng từ vai xuống ngang hông mà vẫn giúp mẹ dễ dàng quan sát nhịp thở và biểu cảm của con bên dưới. Sợi vải tự nhiên mềm mát không gây bí nóng hay đổ mồ hôi đầu cho bé trong thời tiết nhiệt đới, gấp gọn nhẹ chỉ khoảng 140 g dễ mang theo trong túi bỉm sữa. Sản phẩm có ba nhóm sắc màu dịu mắt gồm tông hồng pastel, xanh ngọc và vàng cam ấm áp để mẹ phối cùng trang phục hằng ngày. Nên giặt tay nhẹ nhàng bằng nước mát, không vắt xoắn mạnh và phơi râm nơi thoáng gió để giữ sợi vải bền lâu.",
+      "images": [
+        "nha-co-be/khan-choang-cotton-pastel",
+        "nha-co-be/khan-choang-cotton-xanh-ngoc",
+        "nha-co-be/khan-choang-cotton-cam-vang"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-KC37-HONG",
+          "name": "Khăn choàng 95 × 175 cm — Hồng pastel",
+          "attributes": {
+            "Màu sắc": "Hồng pastel",
+            "Kích thước": "95 × 175 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 34,
+          "weight_grams": 160,
+          "image": "nha-co-be/khan-choang-cotton-pastel"
+        },
+        {
+          "sku_code": "NCB-KC37-XANH",
+          "name": "Khăn choàng 95 × 175 cm — Xanh ngọc biển",
+          "attributes": {
+            "Màu sắc": "Xanh ngọc biển",
+            "Kích thước": "95 × 175 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 26,
+          "weight_grams": 160,
+          "image": "nha-co-be/khan-choang-cotton-xanh-ngoc"
+        },
+        {
+          "sku_code": "NCB-KC37-CAM",
+          "name": "Khăn choàng 95 × 175 cm — Vàng cam ấm",
+          "attributes": {
+            "Màu sắc": "Vàng cam ấm",
+            "Kích thước": "95 × 175 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 19,
+          "weight_grams": 160,
+          "image": "nha-co-be/khan-choang-cotton-cam-vang"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-vai-canvas-dung-do-bim-sua-cho-me",
+      "name": "Ba lô vải canvas dày đa ngăn đựng đồ bỉm sữa cho mẹ và bé",
+      "category_slug": "tui-bim-sua-diu-em-be",
+      "description": "Ba lô đựng đồ cho mẹ và bé may từ vải canvas cotton định lượng dày dặn có lớp lót trượt nước bên trong, giúp bảo vệ tã giấy, khăn sữa và quần áo dự phòng của bé luôn khô ráo khi ra ngoài. Khoang chính dung tích 18–22 lít mở miệng rộng kèm các ngăn chia bên trong và túi hộp mặt trước để phân tách rõ bình sữa, hộp chia sữa bột, khăn ướt cùng đồ cá nhân của ba mẹ. Quai đeo bản rộng 5 cm có lớp đệm êm giúp giảm áp lực lên vai khi di chuyển xa hoặc đi khám định kỳ cùng con. Ngoài hai phiên bản ba lô kem sữa và xanh rêu dáng du lịch, cửa hàng còn có bản túi đeo chéo gọn nhẹ dành cho những chuyến đi dạo ngắn quanh nhà. Vệ sinh bằng bàn chải lông mềm pha nước xà phòng loãng, không giặt máy chế độ vắt mạnh để giữ phom vải canvas.",
+      "images": [
+        "nha-co-be/ba-lo-bim-sua-kem-canvas",
+        "nha-co-be/ba-lo-bim-sua-xanh-reu",
+        "nha-co-be/tui-deo-cheo-do-ra-ngoai"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-BL38-KEM",
+          "name": "Ba lô canvas nắp gập 18 lít — Kem sữa",
+          "attributes": {
+            "Phiên bản": "Ba lô 18 lít",
+            "Màu sắc": "Kem sữa"
+          },
+          "price_vnd": 425000,
+          "stock": 22,
+          "weight_grams": 680,
+          "image": "nha-co-be/ba-lo-bim-sua-kem-canvas"
+        },
+        {
+          "sku_code": "NCB-BL38-REU",
+          "name": "Ba lô canvas du lịch 22 lít — Xanh rêu phối da",
+          "attributes": {
+            "Phiên bản": "Ba lô 22 lít",
+            "Màu sắc": "Xanh rêu"
+          },
+          "price_vnd": 545000,
+          "stock": 14,
+          "weight_grams": 840,
+          "image": "nha-co-be/ba-lo-bim-sua-xanh-reu"
+        },
+        {
+          "sku_code": "NCB-BL38-CHEO",
+          "name": "Túi đeo chéo đựng đồ đi dạo gọn nhẹ — Kem phối nâu",
+          "attributes": {
+            "Phiên bản": "Túi đeo chéo 8 lít",
+            "Màu sắc": "Kem phối nâu"
+          },
+          "price_vnd": 285000,
+          "stock": 4,
+          "weight_grams": 450,
+          "image": "nha-co-be/tui-deo-cheo-do-ra-ngoai"
+        }
+      ]
+    },
+    {
+      "key": "gio-xach-dung-do-bim-sua-quai-day-cho-me",
+      "name": "Giỏ xách đựng đồ bỉm sữa đan sợi tự nhiên đặt cạnh cũi cho bé",
+      "category_slug": "tui-bim-sua-diu-em-be",
+      "description": "Giỏ xách lưu trữ đồ dùng sơ sinh đan chắc tay từ sợi cói và sợi thực vật tự nhiên đã xử lý chống ẩm mốc, giúp mẹ gom gọn tã bỉm, kem hăm, khăn xô và quần áo thay hằng ngày ngay cạnh cũi hoặc bàn thay tã. Kích thước giỏ rộng rãi 32 × 24 × 20 cm chứa vừa đủ vật dụng chăm bé cả ngày, tích hợp quai dây thừng cotton hoặc tay nắm khoét liền thân dễ dàng xách di chuyển sang phòng khác. Bề mặt đan mịn không gờ sắc nhọn, an toàn khi đặt trong phòng ngủ có trẻ nhỏ tập đi. Ba mẹ có thể chọn bộ 2 giỏ quai dây thừng màu xanh cam nổi bật, bộ 2 giỏ cói mộc tự nhiên hoặc bộ 2 giỏ tròn có nắp đậy chống bụi cho đồ vải của bé. Lau sạch định kỳ bằng khăn ẩm vắt kiệt và phơi nơi khô thoáng, tránh để nước đọng lâu dưới đáy giỏ.",
+      "images": [
+        "nha-co-be/gio-bim-sua-quai-thung",
+        "nha-co-be/gio-bim-sua-coi-moc",
+        "nha-co-be/gio-bim-sua-co-nap-day"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-GB39-THUNG",
+          "name": "Bộ 2 giỏ quai dây thừng 32 × 24 cm — Xanh lá & cam",
+          "attributes": {
+            "Phiên bản": "Bộ 2 giỏ quai dây",
+            "Kích thước": "32 × 24 × 20 cm"
+          },
+          "price_vnd": 345000,
+          "stock": 20,
+          "weight_grams": 950,
+          "image": "nha-co-be/gio-bim-sua-quai-thung"
+        },
+        {
+          "sku_code": "NCB-GB39-MOC",
+          "name": "Bộ 2 giỏ cói mộc tay khoét 30 × 22 cm — Nâu tự nhiên",
+          "attributes": {
+            "Phiên bản": "Bộ 2 giỏ cói mộc",
+            "Kích thước": "30 × 22 × 26 cm"
+          },
+          "price_vnd": 385000,
+          "stock": 15,
+          "weight_grams": 1120,
+          "image": "nha-co-be/gio-bim-sua-coi-moc"
+        },
+        {
+          "sku_code": "NCB-GB39-NAP",
+          "name": "Bộ 2 giỏ tròn có nắp đậy chống bụi — Xanh sọc trắng",
+          "attributes": {
+            "Phiên bản": "Bộ 2 giỏ có nắp",
+            "Kích thước": "Đường kính 26 & 34 cm"
+          },
+          "price_vnd": 445000,
+          "stock": 10,
+          "weight_grams": 1240,
+          "image": "nha-co-be/gio-bim-sua-co-nap-day"
+        }
+      ]
+    },
+    {
+      "key": "xe-day-gap-gon-di-dao-cho-be",
+      "name": "Xe đẩy gấp gọn khung nhôm nhẹ mái che nắng đi dạo cho bé",
+      "category_slug": "tui-bim-sua-diu-em-be",
+      "description": "Xe đẩy du lịch gấp gọn sử dụng khung hợp kim nhôm sơn tĩnh điện nhẹ chỉ 5,8 kg nhưng vẫn chịu tải trọng ổn định tới 18 kg, phù hợp cho bé từ 6 đến 36 tháng tuổi khi đi dạo công viên hoặc du lịch cùng gia đình. Lưng ghế đệm vải thoáng khí điều chỉnh được 3 góc nghiêng từ ngồi thẳng đến ngả nghỉ 155 độ, đi kèm dây đai an toàn 5 điểm và mái che gấp gọn cản nắng nhẹ. Hệ thống 4 cụm bánh xoay 360 độ bọc lốp cao su êm giảm xóc nhẹ khi qua gờ lát gạch, tích hợp phanh chân khóa cứng ở cặp bánh sau giúp dừng xe an toàn. Xe gập gọn nhanh dạng thanh nhỏ kích thước 28 × 24 × 102 cm dễ xếp vào cốp ô tô hoặc treo gọn góc nhà, kèm giỏ vải dưới gầm đựng túi bỉm sữa tiện lợi. Bảo hành khung và cụm bánh 12 tháng, lau sạch bụi sau khi đi mưa và giữ khớp gập luôn khô ráo.",
+      "images": [
+        "nha-co-be/xe-day-gap-gon-den",
+        "nha-co-be/xe-day-gap-gon-nhieu-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "NCB-XD40-DEN",
+          "name": "Xe đẩy gấp gọn 5,8 kg — Đen ghi tối giản",
+          "attributes": {
+            "Màu sắc": "Đen ghi",
+            "Tải trọng": "Tối đa 18 kg"
+          },
+          "price_vnd": 1650000,
+          "stock": 9,
+          "weight_grams": 6400,
+          "image": "nha-co-be/xe-day-gap-gon-den"
+        },
+        {
+          "sku_code": "NCB-XD40-DO",
+          "name": "Xe đẩy gấp gọn 5,8 kg — Đỏ san hô kèm túi treo",
+          "attributes": {
+            "Màu sắc": "Đỏ san hô",
+            "Tải trọng": "Tối đa 18 kg"
+          },
+          "price_vnd": 1750000,
+          "stock": 0,
+          "weight_grams": 6600,
+          "image": "nha-co-be/xe-day-gap-gon-nhieu-mau"
         }
       ]
     }
@@ -307,27 +1749,87 @@
     {
       "slug": "do-choi-go-va-sang-tao",
       "title": "Đồ Chơi Gỗ & Sáng Tạo",
-      "description": "Khối gỗ xếp hình, bảng chữ cái Montessori, đầu máy tàu hỏa gỗ, thú bông dệt len và bộ tập vẽ cho bé.",
-      "cover_image": "nha-co-be/xep-hinh-mau",
+      "description": "Khối gỗ xếp hình, bảng chữ cái, tháp vòng cầu vồng, bàn tính Montessori cùng bộ bút chì màu, sáp ong, đất nặn và giấy gấp origami cho bé.",
+      "cover_image": "nha-co-be/khoi-go-hinh-hoc-mau",
       "product_keys": [
         "bo-xep-hinh-go-tu-nhien-36-chi-tiet",
         "bo-khoi-go-bang-chu-cai-abc",
         "tau-hoa-go-son-an-toan-cho-be",
+        "thap-xep-vong-cau-vong-go-montessori",
+        "ban-tinh-hat-go-hoc-dem-cho-be",
         "bo-but-chi-mau-va-tap-giay-ve-cho-be",
-        "gau-bong-det-len-cotton-cho-be"
+        "bo-mau-sap-ong-an-toan-cho-be",
+        "bo-dat-nan-bot-mi-huu-co-cho-be",
+        "bo-giay-gap-origami-thu-cong-cho-be"
       ]
     },
     {
       "slug": "do-dung-cham-soc-me-va-be",
       "title": "Đồ Dùng Chăm Sóc Mẹ & Bé",
-      "description": "Khăn chăn xô cotton 4 lớp, giày tập đi đế mềm, bộ bát thìa ăn dặm, cũi gỗ sơn gốc nước và gối tựa mẹ bầu.",
+      "description": "Tuyển chọn đồ thiết yếu hằng ngày gồm khăn chăn xô cotton, giày tập đi, bát ăn dặm, bình sữa thủy tinh, cũi gỗ, gối mẹ bầu và ba lô bỉm sữa.",
       "cover_image": "nha-co-be/banner",
       "product_keys": [
         "bo-khan-tam-va-chan-xo-cotton-4-lop",
+        "bo-khan-sua-cotton-huu-co-6-lop",
+        "bo-khan-tam-soi-bong-cotton-nhieu-mau",
+        "chan-chan-bong-cotton-ghep-vai-cho-be",
         "giay-tap-di-de-mem-thoang-khi",
         "bo-bat-thia-go-an-dam-cho-be",
+        "binh-sua-thuy-tinh-co-rong-cho-be",
         "cui-go-son-goc-nuoc-da-nang-cho-be",
-        "bo-goi-tua-lung-va-goi-om-me-bau-cotton"
+        "bo-goi-tua-lung-va-goi-om-me-bau-cotton",
+        "ba-lo-vai-canvas-dung-do-bim-sua-cho-me"
+      ]
+    },
+    {
+      "slug": "an-dam-va-giac-ngu-em-ai",
+      "title": "Ăn Dặm & Giấc Ngủ Êm Ái",
+      "description": "Trọn bộ bát sứ, khay đĩa, yếm cotton, bình sữa thủy tinh cùng cũi gỗ thông, nôi mây đan, nôi gỗ bập bênh và treo nôi êm dịu cho bé.",
+      "cover_image": "nha-co-be/khay-an-dam-xanh-la",
+      "product_keys": [
+        "bo-bat-thia-go-an-dam-cho-be",
+        "binh-sua-thuy-tinh-co-rong-cho-be",
+        "bo-khay-dia-va-coc-tap-uong-an-dam-cho-be",
+        "yem-an-dam-cotton-co-cai-cho-be",
+        "cui-go-son-goc-nuoc-da-nang-cho-be",
+        "noi-may-dan-thu-cong-kem-mai-che-cho-be",
+        "noi-go-bap-benh-tu-nhien-cho-be-so-sinh",
+        "treo-noi-thu-bong-mem-diu-mat-cho-be"
+      ]
+    },
+    {
+      "slug": "thu-bong-va-van-dong-dau-doi",
+      "title": "Thú Bông & Vận Động Đầu Đời",
+      "description": "Thú bông cotton gấu, thỏ, voi ôm ngủ cùng ngựa gỗ bập bênh, xe gỗ bánh lăn, giày tập đi, tất len và bộ bông tắm bọt biển cho bé.",
+      "cover_image": "nha-co-be/ngua-go-bap-benh-doi",
+      "product_keys": [
+        "gau-bong-det-len-cotton-cho-be",
+        "thu-bong-tho-tai-dai-vai-cotton-cho-be",
+        "thu-bong-voi-tai-to-nhoi-bong-mem-cho-be",
+        "ngua-go-bap-benh-van-dong-cho-be",
+        "bo-xe-o-to-go-banh-lan-van-dong-cho-be",
+        "giay-tap-di-de-mem-thoang-khi",
+        "giay-boot-da-mem-tap-di-cho-be",
+        "bo-tat-len-cotton-dan-tay-giu-am-cho-be",
+        "bo-bong-tam-bot-bien-va-vit-tam-cho-be"
+      ]
+    },
+    {
+      "slug": "me-bau-va-sau-sinh-an-tam",
+      "title": "Mẹ Bầu & Sau Sinh An Tâm",
+      "description": "Gối tựa bụng, chăn mỏng cotton, bình giữ nhiệt pha sữa inox 316, bình thủy tinh trữ sữa, khăn choàng cho bé bú, ba lô bỉm sữa và xe đẩy gấp gọn.",
+      "cover_image": "nha-co-be/goi-om-me-bau",
+      "product_keys": [
+        "bo-goi-tua-lung-va-goi-om-me-bau-cotton",
+        "goi-ngu-cotton-thoang-khi-nang-do-co-vai-me-bau",
+        "bo-chan-mong-va-bit-mat-ngu-ngon-cho-me-bau",
+        "binh-giu-nhiet-pha-sua-inox-316",
+        "tra-hoa-cuc-thao-moc-khong-caffeine-cho-me-sau-sinh",
+        "bo-binh-va-hu-thuy-tinh-tru-sua-cho-me",
+        "khan-choang-cotton-che-nang-cho-be-bu",
+        "ba-lo-vai-canvas-dung-do-bim-sua-cho-me",
+        "gio-xach-dung-do-bim-sua-quai-day-cho-me",
+        "xe-day-gap-gon-di-dao-cho-be"
       ]
     }
   ],
@@ -351,6 +1853,26 @@
       "min_order_vnd": 180000,
       "quota": 200,
       "days": 365
+    },
+    {
+      "code": "NHACOBE60",
+      "name": "Giảm 60.000₫ cho đơn cũi nôi, xe đẩy hoặc đồ dùng từ 600.000₫",
+      "discount_type": "FIXED",
+      "value": 60000,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 600000,
+      "quota": 150,
+      "days": 365
+    },
+    {
+      "code": "DOCHOIGO12",
+      "name": "Giảm 12% tối đa 80.000₫ cho đơn đồ chơi gỗ & sáng tạo từ 450.000₫",
+      "discount_type": "PERCENT",
+      "value": 12,
+      "max_discount_vnd": 80000,
+      "min_order_vnd": 450000,
+      "quota": 150,
+      "days": 365
     }
   ],
   "site": {
@@ -368,7 +1890,7 @@
         "logo_url": "img:nha-co-be/logo",
         "banner_url": "img:nha-co-be/banner",
         "brand_name": "Nhà Có Bé",
-        "tagline": "Đồ chơi gỗ an toàn, đồ dùng cotton mềm mại cho bé và góc nghỉ êm ái cho mẹ bầu",
+        "tagline": "Đồ chơi gỗ an toàn, đồ dùng cotton mềm mại cho bé và giải pháp nghỉ ngơi tiện lợi cho mẹ bầu",
         "radius": "md",
         "density": "balanced"
       },
@@ -379,8 +1901,12 @@
         "container_width": "standard",
         "card_style": "minimal",
         "show_announcement": true,
-        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Tuyển chọn đồ chơi gỗ & đồ dùng cotton tại TP.HCM",
-        "slots": { "search": true, "chat": true, "assistant": true }
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · 40 sản phẩm đồ chơi gỗ, đồ dùng cho bé & chăm sóc mẹ bầu tại TP.HCM",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
       },
       "sections": [
         {
@@ -388,11 +1914,14 @@
           "type": "hero",
           "visible": true,
           "variant": "fullbleed",
-          "settings": { "surface": "bg", "padding": "generous" },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
           "props": {
             "eyebrow": "Cửa hàng mẫu · Phú Nhuận, TP. Hồ Chí Minh",
             "title": "Chất liệu lành tính đồng hành cùng những năm đầu đời",
-            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ chơi gỗ bo góc sơn gốc nước, khăn xô cotton 100% và đồ dùng chăm sóc mẹ bầu chọn lọc kỹ lưỡng.",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ chơi gỗ Montessori bo góc, họa cụ thủ công, khăn xô cotton 100%, đồ ăn dặm, cũi nôi và đồ chăm sóc mẹ bầu chọn lọc kỹ lưỡng.",
             "image_url": "img:nha-co-be/banner",
             "cta_label": "Khám phá đồ cho bé",
             "cta_href": "/products"
@@ -401,7 +1930,11 @@
             {
               "id": "ncb-h-b1",
               "type": "cta",
-              "props": { "label": "Xem chính sách đổi trả", "href": "/policies", "style": "secondary" }
+              "props": {
+                "label": "Xem chính sách đổi trả",
+                "href": "/policies",
+                "style": "secondary"
+              }
             }
           ]
         },
@@ -410,7 +1943,11 @@
           "type": "metrics_strip",
           "visible": true,
           "variant": "cards-3",
-          "settings": { "surface": "surface", "padding": "normal", "columns": 3 },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
           "props": {
             "title": "Tiêu chuẩn chọn lọc tại Nhà Có Bé",
             "subtitle": ""
@@ -419,17 +1956,29 @@
             {
               "id": "ncb-m1",
               "type": "stat",
-              "props": { "value": "Gỗ tự nhiên", "label": "Bo góc nhẵn mịn", "note": "Sơn gốc nước không mùi" }
+              "props": {
+                "value": "Gỗ tự nhiên",
+                "label": "Bo góc nhẵn mịn",
+                "note": "Sơn gốc nước không mùi"
+              }
             },
             {
               "id": "ncb-m2",
               "type": "stat",
-              "props": { "value": "Cotton 100%", "label": "Mềm dịu làn da bé", "note": "Không chất tẩy quang học" }
+              "props": {
+                "value": "Cotton 100%",
+                "label": "Mềm dịu làn da bé",
+                "note": "Không chất tẩy quang học"
+              }
             },
             {
               "id": "ncb-m3",
               "type": "stat",
-              "props": { "value": "7 ngày", "label": "Hỗ trợ đổi cỡ nhanh", "note": "Kiểm hàng trước khi nhận" }
+              "props": {
+                "value": "7 ngày",
+                "label": "Hỗ trợ đổi cỡ nhanh",
+                "note": "Kiểm hàng trước khi nhận"
+              }
             }
           ]
         },
@@ -438,12 +1987,23 @@
           "type": "featured_products",
           "visible": true,
           "variant": "grid-3",
-          "settings": { "surface": "bg", "padding": "normal", "columns": 3 },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
           "props": {
-            "title": "Món đồ được gia đình trẻ chọn nhiều",
-            "subtitle": "Chia rõ theo từng mốc độ tuổi để ba mẹ dễ chọn đúng nhu cầu.",
-            "product_ids": [],
-            "limit": 6
+            "title": "Sản phẩm tiêu biểu được gia đình trẻ chọn nhiều",
+            "subtitle": "Tuyển chọn theo từng mốc phát triển của bé và nhu cầu thiết yếu của mẹ bầu sau sinh.",
+            "limit": 6,
+            "product_keys": [
+              "bo-xep-hinh-go-tu-nhien-36-chi-tiet",
+              "thap-xep-vong-cau-vong-go-montessori",
+              "bo-khay-dia-va-coc-tap-uong-an-dam-cho-be",
+              "noi-may-dan-thu-cong-kem-mai-che-cho-be",
+              "ngua-go-bap-benh-van-dong-cho-be",
+              "ba-lo-vai-canvas-dung-do-bim-sua-cho-me"
+            ]
           }
         },
         {
@@ -451,7 +2011,10 @@
           "type": "voucher_strip",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "accent-soft", "padding": "normal" },
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "normal"
+          },
           "props": {
             "title": "Mã giảm giá Nhà Có Bé",
             "subtitle": "Lưu mã giảm giá cửa hàng để áp dụng trực tiếp khi thanh toán.",
@@ -463,10 +2026,13 @@
           "type": "text",
           "visible": true,
           "variant": "split",
-          "settings": { "surface": "surface", "padding": "generous" },
+          "settings": {
+            "surface": "surface",
+            "padding": "generous"
+          },
           "props": {
             "title": "Góc nhỏ gọn gàng và an toàn cho tổ ấm có trẻ nhỏ",
-            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nhà Có Bé đặt kho tại phường Phú Nhuận, TP. Hồ Chí Minh, tập trung vào các dòng đồ chơi giáo dục gỗ tự nhiên, đồ dùng ăn dặm, khăn cotton và gối nghỉ cho mẹ bầu.\n\nMỗi sản phẩm đều ghi rõ chất liệu, độ tuổi gợi ý và cách vệ sinh tại nhà để ba mẹ an tâm sử dụng hằng ngày.\n\nẢnh minh hoạ: Pixabay.",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nhà Có Bé đặt kho tại phường Phú Nhuận, TP. Hồ Chí Minh, cung cấp đầy đủ 10 nhóm danh mục mẹ và bé từ đồ chơi gỗ Montessori, đồ vẽ thủ công, thú bông vận động đến đồ ăn dặm, khăn chăn cotton, cũi nôi và đồ dùng chăm sóc mẹ bầu sau sinh.\n\nMỗi sản phẩm đều ghi rõ chất liệu, thông số kích thước, độ tuổi gợi ý và hướng dẫn vệ sinh tại nhà để ba mẹ an tâm sử dụng hằng ngày.\n\nẢnh minh hoạ: Pixabay.",
             "align": "left"
           }
         },
@@ -475,17 +2041,21 @@
           "type": "policies",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "bg", "padding": "normal", "columns": 2 },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 2
+          },
           "props": {
-            "title": "Chính sách giao nhận và đổi cỡ",
+            "title": "Chính sách giao nhận và đổi trả",
             "items": [
               {
                 "heading": "Giao nhanh nội thành TP.HCM",
-                "detail": "Đơn đặt trước 16:00 bàn giao đơn vị vận chuyển trong ngày, giao liên tỉnh 2–3 ngày."
+                "detail": "Đơn đặt trước 16:00 bàn giao đơn vị vận chuyển trong ngày, giao liên tỉnh từ 2 đến 3 ngày. Miễn phí đóng gói chống sốc hai lớp cho sản phẩm thủy tinh và gốm sứ."
               },
               {
-                "heading": "Đổi trả trong 7 ngày",
-                "detail": "Hỗ trợ đổi cỡ giày tập đi hoặc hoàn tiền nếu sản phẩm còn nguyên tem nhãn và chưa qua giặt rửa."
+                "heading": "Đổi kích cỡ và hoàn tiền trong 7 ngày",
+                "detail": "Hỗ trợ đổi kích cỡ giày tập đi, khăn chăn hoặc hoàn tiền trong 7 ngày nếu sản phẩm còn nguyên tem nhãn, chưa qua giặt rửa và sử dụng."
               }
             ]
           }
@@ -499,7 +2069,7 @@
           "show_search": true,
           "show_sku_matrix": false,
           "intro_title": "Danh mục đồ mẹ & bé",
-          "intro_subtitle": "Đồ chơi giáo dục gỗ, đồ dùng cho bé theo độ tuổi và đồ nghỉ cho mẹ bầu.",
+          "intro_subtitle": "40 sản phẩm chia đều 10 danh mục mẹ & bé: đồ chơi gỗ, họa cụ, thú bông, ăn dặm, khăn chăn, cũi nôi, giày tất và đồ mẹ bầu sau sinh.",
           "sections": []
         },
         "pdp": {
@@ -527,8 +2097,8 @@
         }
       },
       "seo": {
-        "meta_title": "Nhà Có Bé — Đồ chơi gỗ giáo dục & đồ dùng mẹ bé an toàn",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ chơi gỗ bo góc, khăn xô cotton 4 lớp, bát ăn dặm và gối tựa mẹ bầu tại TP.HCM.",
+        "meta_title": "Nhà Có Bé — Đồ chơi gỗ Montessori & đồ dùng mẹ bé an toàn",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ chơi gỗ bo góc, họa cụ thủ công, khăn xô cotton, đồ ăn dặm, cũi nôi, ba lô bỉm sữa và gối mẹ bầu tại TP.HCM.",
         "og_image_url": "img:nha-co-be/banner"
       }
     }

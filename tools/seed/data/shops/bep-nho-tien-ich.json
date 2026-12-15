@@ -1,9 +1,9 @@
 {
   "slug": "bep-nho-tien-ich",
   "name": "Bếp Nhỏ Tiện Ích",
-  "subdomain": "bep-nho-tien-ich",
-  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Thiết bị gia dụng điện nhỏ gọn cho căn bếp gia đình và căn hộ tại Đà Nẵng, đầy đủ thông số công suất và dung tích theo từng SKU.",
-  "tagline": "Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày",
+  "subdomain": "bepnho-kitchen",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Thiết bị gia dụng điện nhỏ, dụng cụ pha chế, làm bánh và nồi chảo đáy từ cho căn bếp gia đình và căn hộ tại Đà Nẵng, đầy đủ thông số công suất và dung tích theo từng SKU.",
+  "tagline": "Gia dụng điện nhỏ, dụng cụ pha chế và nồi chảo bền bỉ cho gian bếp mỗi ngày",
   "seller": {
     "full_name": "Trần Minh Khang",
     "phone": "0905673419",
@@ -22,10 +22,10 @@
     {
       "key": "am-sieu-toc-thuy-tinh-den-led-18l",
       "name": "Ấm siêu tốc thủy tinh borosilicate có đèn LED báo sôi",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Ấm đun nước siêu tốc thân thủy tinh borosilicate chịu sốc nhiệt cao kết hợp mâm nhiệt inox 304 tiếp xúc nước an toàn không bám cặn mùi kim loại. Vòng đèn LED xanh dịu sáng tự động khi đun giúp quan sát mực nước dễ dàng qua vạch chia bên hông, đi kèm rơ-le tự ngắt ngay khi nước sôi hoặc cạn nước. Đế tiếp điện xoay 360 độ có rãnh cuộn dây gọn gàng dưới đáy, nắp bật một chạm có lưới lọc cặn tháo rửa nhanh. Điện áp dân dụng 220V/50Hz tiết kiệm thời gian chuẩn bị trà, cà phê mỗi sáng.",
+      "category_slug": "am-sieu-toc-binh-thuy-dien",
+      "description": "Ấm đun nước siêu tốc thân thủy tinh borosilicate chịu sốc nhiệt đến 150 °C kết hợp mâm nhiệt inox 304 tiếp xúc nước an toàn, không thôi nhiễm mùi kim loại. Vòng đèn LED xanh dương tự động bật sáng dọc đáy ấm khi đun sôi giúp quan sát mực nước rõ ràng qua vạch chia từng 0,2 lít trên thân. Rơ-le nhiệt kép tự động ngắt điện khi nước sôi 100 °C hoặc khi ấm cạn nước, vận hành ổn định với điện áp dân dụng 220 V / 50 Hz và công suất từ 1200 W đến 1850 W tùy phiên bản. Đế tiếp điện xoay 360 độ có rãnh cuộn dây dài 75 cm gọn gàng, nắp bật một chạm đi kèm lưới lọc cặn tháo rửa nhanh. Nên tẩy cặn vôi định kỳ 2–4 tuần một lần bằng nước giấm loãng hoặc axit chanh và không nhúng phần đế tiếp điện vào nước; sản phẩm được bảo hành kỹ thuật 12 tháng.",
       "images": [
-        "bep-nho/am-thuy-tinh-1",
+        "bep-nho/am-thuy-tinh-led",
         "bep-nho/am-thuy-tinh-2",
         "bep-nho/am-thuy-tinh-3"
       ],
@@ -33,16 +33,22 @@
         {
           "sku_code": "BNT-AS01-15L",
           "name": "Dung tích 1,5 lít — Công suất 1500W (Viền inox bạc)",
-          "attributes": { "Dung tích": "1,5 lít", "Công suất": "1500 W" },
+          "attributes": {
+            "Dung tích": "1,5 lít",
+            "Công suất": "1500 W"
+          },
           "price_vnd": 385000,
           "stock": 28,
           "weight_grams": 1150,
-          "image": "bep-nho/am-thuy-tinh-1"
+          "image": "bep-nho/am-thuy-tinh-led"
         },
         {
           "sku_code": "BNT-AS01-18L",
           "name": "Dung tích 1,8 lít — Công suất 1850W (Viền inox đậm)",
-          "attributes": { "Dung tích": "1,8 lít", "Công suất": "1850 W" },
+          "attributes": {
+            "Dung tích": "1,8 lít",
+            "Công suất": "1850 W"
+          },
           "price_vnd": 445000,
           "stock": 19,
           "weight_grams": 1320,
@@ -51,7 +57,10 @@
         {
           "sku_code": "BNT-AS01-12L",
           "name": "Dung tích 1,2 lít — Mini căn hộ (Đen trắng)",
-          "attributes": { "Dung tích": "1,2 lít", "Công suất": "1200 W" },
+          "attributes": {
+            "Dung tích": "1,2 lít",
+            "Công suất": "1200 W"
+          },
           "price_vnd": 345000,
           "stock": 5,
           "weight_grams": 980,
@@ -62,8 +71,8 @@
     {
       "key": "may-xay-sinh-to-de-ban-coi-thuy-tinh",
       "name": "Máy xay sinh tố để bàn cối thủy tinh lưỡi inox 6 cánh",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Máy xay sinh tố gia đình công suất 500W sử dụng bộ lưỡi dao thép không gỉ 6 cánh răng cưa xay nhuyễn trái cây tươi, rau củ và đá viên nhỏ chỉ trong 30 giây. Cối xay dung tích 1,5 lít làm từ thủy tinh dày chịu lực, không bám màu thực phẩm và dễ tháo rời phần cụm dao để rửa sạch sau khi dùng. Núm vặn cơ 2 tốc độ kèm chế độ nhồi giúp kiểm soát độ mịn linh hoạt, chân đế cao su hút chặt mặt bàn giảm rung ồn khi vận hành. Có khóa an toàn chỉ chạy khi lắp khớp cối.",
+      "category_slug": "may-xay-may-ep-trai-cay",
+      "description": "Máy xay sinh tố để bàn động cơ dây đồng công suất 500 W đến 600 W sử dụng cụm lưỡi dao thép không gỉ 6 cánh răng cưa xay nhuyễn trái cây tươi, rau củ và đá viên nhỏ chỉ trong 30–45 giây. Cối xay chính dung tích 1,5 lít đúc từ thủy tinh cường lực dày 5 mm không bám màu hay ám mùi thực phẩm, dễ tháo rời cụm dao để vệ sinh sau khi sử dụng. Núm vặn cơ 2 mức tốc độ kèm chế độ nhồi giúp kiểm soát độ mịn linh hoạt cho sinh tố, súp nhuyễn hoặc nghiền hạt khô ở phiên bản kèm cối phụ 300 ml. Chân đế cao su chống trượt hút chặt mặt bàn giúp giảm rung ồn, kết hợp khóa an toàn chỉ cho máy vận hành khi lắp khớp cối vào thân. Không xay liên tục quá 60 giây mỗi lượt để bảo vệ động cơ và không đổ nước sôi trên 70 °C vào cối; bảo hành động cơ 12 tháng.",
       "images": [
         "bep-nho/may-xay-den",
         "bep-nho/may-xay-trang",
@@ -73,7 +82,10 @@
         {
           "sku_code": "BNT-MX02-DEN",
           "name": "1 cối sinh tố 1,5 L — Đen nhám (500W)",
-          "attributes": { "Màu sắc": "Đen nhám", "Phụ kiện": "1 cối 1,5 L" },
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Phụ kiện": "1 cối 1,5 L"
+          },
           "price_vnd": 690000,
           "stock": 22,
           "weight_grams": 2650,
@@ -82,7 +94,10 @@
         {
           "sku_code": "BNT-MX02-TRANG",
           "name": "Bộ 2 cối (1,5 L + cối xay hạt khô) — Trắng kem (600W)",
-          "attributes": { "Màu sắc": "Trắng kem", "Phụ kiện": "1 cối 1,5 L + 1 cối khô" },
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Phụ kiện": "1 cối 1,5 L + 1 cối khô"
+          },
           "price_vnd": 845000,
           "stock": 14,
           "weight_grams": 3100,
@@ -93,8 +108,8 @@
     {
       "key": "am-pha-ca-phe-espresso-moka-va-bo-rot",
       "name": "Ấm pha cà phê Moka áp suất hơi và bộ bình rót nhỏ giọt",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Dụng cụ pha cà phê tại nhà gọn nhẹ cho người yêu vị cà phê đậm đà chuẩn quán mà không tốn diện tích mặt bếp. Phiên bản ấm Moka đúc hợp kim dày dẫn nhiệt đều tạo áp suất hơi chiết xuất cà phê đậm thơm chỉ sau 4 phút trên bếp ga hoặc bếp hồng ngoại, trang bị van xả áp an toàn và tay cầm cách nhiệt. Phiên bản bộ bình rót cổ ngỗng kèm phễu thủy tinh phù hợp chiết xuất cà phê lọc giấy sạch vị. Rửa sạch bằng nước ấm không dùng chất tẩy mạnh.",
+      "category_slug": "may-pha-ca-phe-do-uong",
+      "description": "Bộ dụng cụ pha cà phê thủ công tại nhà gọn nhẹ cho người yêu thích chiết xuất cà phê đậm vị mà không chiếm nhiều diện tích mặt bếp. Phiên bản ấm Moka dung tích 150 ml (3 tách) và 300 ml (6 tách) đúc hợp kim nhôm dày 3 mm truyền nhiệt đều, chiết xuất cà phê bằng áp suất hơi nước trong 3–5 phút trên bếp gas hoặc bếp hồng ngoại, có van xả áp an toàn và tay cầm cách nhiệt. Phiên bản bộ bình rót cổ ngỗng 600 ml kèm phễu thủy tinh phù hợp phương pháp pha lọc giấy sạch vị, dễ kiểm soát tốc độ dòng nước. Sau khi pha cần để nguội hoàn toàn rồi tháo rửa bằng nước ấm, tránh dùng xà phòng tẩy mạnh hay miếng cọ sắt làm ảnh hưởng lớp bề mặt. Lau khô kỹ các chi tiết kim loại và bảo quản nơi thoáng mát; hỗ trợ đổi mới 7 ngày nếu lỗi hoàn thiện.",
       "images": [
         "bep-nho/am-moka-espresso",
         "bep-nho/bo-pha-ca-phe-rot",
@@ -104,7 +119,10 @@
         {
           "sku_code": "BNT-CP03-MOKA3",
           "name": "Ấm Moka 3 tách (150 ml) — Hợp kim bạc",
-          "attributes": { "Phiên bản": "Ấm Moka 3 tách", "Dung tích": "150 ml" },
+          "attributes": {
+            "Phiên bản": "Ấm Moka 3 tách",
+            "Dung tích": "150 ml"
+          },
           "price_vnd": 325000,
           "stock": 26,
           "weight_grams": 540,
@@ -113,7 +131,10 @@
         {
           "sku_code": "BNT-CP03-MOKA6",
           "name": "Ấm Moka 6 tách (300 ml) — Hợp kim bạc",
-          "attributes": { "Phiên bản": "Ấm Moka 6 tách", "Dung tích": "300 ml" },
+          "attributes": {
+            "Phiên bản": "Ấm Moka 6 tách",
+            "Dung tích": "300 ml"
+          },
           "price_vnd": 435000,
           "stock": 16,
           "weight_grams": 760,
@@ -122,7 +143,10 @@
         {
           "sku_code": "BNT-CP03-DRIP",
           "name": "Bộ bình rót cổ ngỗng 600 ml + phễu thủy tinh",
-          "attributes": { "Phiên bản": "Bộ pha rót thủ công", "Dung tích": "600 ml" },
+          "attributes": {
+            "Phiên bản": "Bộ pha rót thủ công",
+            "Dung tích": "600 ml"
+          },
           "price_vnd": 560000,
           "stock": 11,
           "weight_grams": 980,
@@ -133,8 +157,8 @@
     {
       "key": "may-nuong-banh-mi-2-lat-6-muc-nhiet",
       "name": "Máy nướng bánh mì sandwich 2 lát 6 mức nhiệt tự bật",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Máy nướng bánh mì gối 2 khe rộng công suất 750W giúp chuẩn bị bữa sáng giòn thơm đều hai mặt chỉ trong 2 phút. Núm vặn điều chỉnh 6 mức độ giòn từ vàng nhẹ đến giòn rụm kèm nút hủy nướng tức thì, nút hâm nóng và chế độ rã đông bánh mì để tủ lạnh. Cơ chế tự động đẩy lát bánh lên và ngắt điện khi hoàn tất, đi kèm khay hứng vụn bánh kéo trượt phía dưới thuận tiện vệ sinh hằng ngày. Vỏ cách nhiệt gọn gàng dễ đặt trên góc bàn ăn nhỏ.",
+      "category_slug": "may-nuong-lo-nuong-noi-chien",
+      "description": "Máy nướng bánh mì gối 2 khe rộng 32 mm vận hành bằng điện áp 220 V / 50 Hz với công suất 750 W đến 850 W giúp làm vàng giòn đều cả hai mặt lát bánh chỉ trong 90–150 giây. Núm vặn cơ 6 mức nhiệt từ vàng nhạt đến giòn đậm kết hợp ba nút chức năng gồm hủy nướng tức thì, hâm nóng lại bánh nguội và rã đông bánh bảo quản lạnh. Thanh kẹp tự căn giữa lát bánh kèm cơ chế tự đẩy bánh lên và ngắt điện hoàn toàn khi hết chu trình giúp tránh cháy khét. Phía dưới thân máy có khay hứng vụn bánh kéo trượt dễ dàng đổ bỏ và lau sạch sau mỗi vài lần sử dụng. Không đặt bánh phết bơ đường dày trực tiếp vào khe nướng và chỉ vệ sinh bằng khăn khô khi đã rút phích cắm, máy nguội hẳn; bảo hành kỹ thuật 12 tháng.",
       "images": [
         "bep-nho/may-nuong-banh-trang",
         "bep-nho/may-nuong-banh-inox",
@@ -144,7 +168,10 @@
         {
           "sku_code": "BNT-NB04-TRANG",
           "name": "2 khe nướng 750W — Trắng tối giản",
-          "attributes": { "Màu sắc": "Trắng nhám", "Công suất": "750 W" },
+          "attributes": {
+            "Màu sắc": "Trắng nhám",
+            "Công suất": "750 W"
+          },
           "price_vnd": 465000,
           "stock": 25,
           "weight_grams": 1280,
@@ -153,7 +180,10 @@
         {
           "sku_code": "BNT-NB04-INOX",
           "name": "2 khe nướng 850W — Vỏ thép không gỉ",
-          "attributes": { "Màu sắc": "Thép không gỉ", "Công suất": "850 W" },
+          "attributes": {
+            "Màu sắc": "Thép không gỉ",
+            "Công suất": "850 W"
+          },
           "price_vnd": 545000,
           "stock": 15,
           "weight_grams": 1460,
@@ -164,8 +194,8 @@
     {
       "key": "may-nuong-banh-waffle-chong-dinh-mini",
       "name": "Máy nướng bánh waffle và sandwich khuôn chống dính 2 mặt",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Máy làm bánh waffle và kẹp bánh mì nóng sử dụng hai mặt khuôn gia nhiệt đồng đều công suất 650W giúp bánh chín vàng ruộm bên ngoài mà vẫn mềm xốp bên trong chỉ sau 3–4 phút. Bề mặt khuôn phủ lớp chống dính an toàn thực phẩm hạn chế dùng dầu bơ và dễ lau sạch bằng khăn giấy ẩm sau khi máy nguội. Trang bị đèn báo nguồn và đèn báo đủ nhiệt độ, tay cầm khóa chốt cách nhiệt cùng chân đứng dựng thẳng tiết kiệm chỗ cất trong tủ bếp.",
+      "category_slug": "may-nuong-lo-nuong-noi-chien",
+      "description": "Máy nướng bánh waffle và kẹp bánh mì nóng gia nhiệt đồng thời hai mặt khuôn với công suất 650 W đến 750 W giúp vỏ bánh chín vàng đều, giòn nhẹ bên ngoài và mềm xốp bên trong chỉ sau 3–4 phút. Hai mặt khuôn hợp kim nhôm phủ lớp chống dính an toàn thực phẩm không chứa PFOA giúp lấy bánh nguyên vẹn, hạn chế dầu bơ và lau sạch nhanh bằng khăn mềm ẩm. Thân máy trang bị đèn báo nguồn, đèn báo đủ nhiệt độ nướng, tay cầm khóa chốt cách nhiệt chắc chắn và chân đế chống trượt dựng thẳng gọn gàng trong tủ bếp. Phiên bản khuôn vuông đi kèm hai bộ vỉ tháo rời đổi nhanh giữa bánh waffle và bánh mì kẹp tam giác. Rút nguồn điện và để khuôn nguội tự nhiên trước khi vệ sinh, không dùng dao kéo kim loại cạo mặt khuôn; bảo hành 12 tháng.",
       "images": [
         "bep-nho/may-nuong-waffle-tron",
         "bep-nho/may-nuong-waffle-vuong",
@@ -175,7 +205,10 @@
         {
           "sku_code": "BNT-WF05-TRON",
           "name": "Khuôn tròn tổ ong 16 cm — 650W",
-          "attributes": { "Kiểu khuôn": "Tròn tổ ong", "Công suất": "650 W" },
+          "attributes": {
+            "Kiểu khuôn": "Tròn tổ ong",
+            "Công suất": "650 W"
+          },
           "price_vnd": 420000,
           "stock": 24,
           "weight_grams": 1350,
@@ -184,7 +217,10 @@
         {
           "sku_code": "BNT-WF05-VUONG",
           "name": "Khuôn vuông 2 ngăn (waffle + sandwich) — 750W",
-          "attributes": { "Kiểu khuôn": "Vuông 2 ngăn tháo rời", "Công suất": "750 W" },
+          "attributes": {
+            "Kiểu khuôn": "Vuông 2 ngăn tháo rời",
+            "Công suất": "750 W"
+          },
           "price_vnd": 565000,
           "stock": 13,
           "weight_grams": 1680,
@@ -195,14 +231,20 @@
     {
       "key": "may-tron-bot-va-danh-trung-de-ban-45l",
       "name": "Máy trộn bột và đánh trứng để bàn tô inox 4,5 lít 6 tốc độ",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Máy nhào bột để bàn dành cho người làm bánh gia đình với động cơ đồng bền bỉ 800W và cơ chế xoay hành tinh giúp trộn đều nguyên liệu sát thành tô. Đi kèm đầy đủ 3 đầu phụ kiện tháo lắp nhanh gồm phới lồng đánh bông lòng trắng trứng và kem tươi, phới dẹt trộn bơ đường làm bánh quy, cùng móc câu nhào bột bánh mì mịn dai. Tô inox 304 dung tích 4,5 lít có tay cầm và nắp chắn bắn bột trong suốt, chân đế giác hút giữ máy đứng vững khi nhào mẻ bột nặng.",
-      "images": ["bep-nho/may-danh-trung-1", "bep-nho/may-danh-trung-2"],
+      "category_slug": "may-tron-bot-danh-trung",
+      "description": "Máy trộn bột và đánh trứng để bàn dành cho gia đình làm bánh tại nhà sử dụng động cơ dây đồng công suất 800 W đến 1000 W kết hợp trục quay hành tinh đảo đều nguyên liệu sát thành tô. Bộ sản phẩm gồm 3 đầu phụ kiện tháo lắp nhanh là phới lồng inox đánh bông lòng trắng trứng và kem tươi, phới dẹt trộn bơ đường làm bánh quy, cùng móc câu chữ C nhào bột bánh mì mịn dai tới 1,2 kg bột ướt mỗi mẻ. Tô trộn inox 304 dung tích 4,5 lít hoặc 5,0 lít có tay cầm và nắp chắn bắn bột trong suốt kèm cửa tiếp nguyên liệu tiện lợi. Hệ thống 6 mức tốc độ và chế độ nhồi kết hợp 4 chân giác hút cao su giúp máy đứng vững, hạn chế rung lắc trên mặt đá bếp. Chỉ chạy tối đa 10 phút liên tục rồi cho máy nghỉ 15 phút để đảm bảo tuổi thọ động cơ; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/may-danh-trung-1",
+        "bep-nho/may-danh-trung-2"
+      ],
       "skus": [
         {
           "sku_code": "BNT-TB06-BAC",
           "name": "Tô inox 4,5 L — 800W (Bạc xám)",
-          "attributes": { "Dung tích tô": "4,5 lít", "Công suất": "800 W" },
+          "attributes": {
+            "Dung tích tô": "4,5 lít",
+            "Công suất": "800 W"
+          },
           "price_vnd": 1890000,
           "stock": 10,
           "weight_grams": 4650,
@@ -211,7 +253,10 @@
         {
           "sku_code": "BNT-TB06-DO",
           "name": "Tô inox 5,0 L — 1000W (Đỏ rượu vang)",
-          "attributes": { "Dung tích tô": "5,0 lít", "Công suất": "1000 W" },
+          "attributes": {
+            "Dung tích tô": "5,0 lít",
+            "Công suất": "1000 W"
+          },
           "price_vnd": 2290000,
           "stock": 0,
           "weight_grams": 5200,
@@ -222,8 +267,8 @@
     {
       "key": "dung-cu-vat-cam-chanh-inox-304-co-loc-hat",
       "name": "Dụng cụ vắt cam chanh inox 304 có khay lọc hạt và ca hứng",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Dụng cụ vắt cam chanh thủ công gia công từ thép không gỉ 304 dày dặn, không phản ứng với axit trái cây giúp giữ nguyên vị tươi tự nhiên của nước ép mà không lo gỉ sét hay ám mùi nhựa. Đầu múi vắt thiết kế rãnh sâu kiệt nước cho cả cam sành, quýt lẫn chanh vàng, khay lọc khe mảnh giữ trọn hạt và tép xơ lớn. Toàn bộ chi tiết tháo rời gọn nhẹ, rửa sạch nhanh dưới vòi nước hoặc dùng an toàn trong máy rửa chén.",
+      "category_slug": "dung-cu-so-che-lam-banh",
+      "description": "Dụng cụ vắt cam chanh thủ công thiết kế gọn gàng cho gian bếp nhỏ, gồm hai lựa chọn chất liệu thép không gỉ 304 dày 1,2 mm hoặc thủy tinh dày chịu lực, không phản ứng với axit trái cây và không ám mùi nhựa. Đầu múi vắt đường kính 7,5 cm với các rãnh sâu sắc nét giúp ép kiệt nước từ cam sành, quýt, chanh vàng lẫn bưởi cỡ nhỏ chỉ với thao tác xoay tay nhẹ nhàng. Khay lọc khe mảnh phía trên giữ trọn hạt và tép xơ lớn, dẫn nước ép trực tiếp xuống ca hứng dung tích 350 ml đến 400 ml có miệng rót chống nhỏ giọt. Các bộ phận tách rời hoàn toàn nên rửa sạch nhanh dưới vòi nước lạnh hoặc đặt trong ngăn trên máy rửa chén. Rửa ngay sau khi vắt để tránh tinh dầu vỏ cam khô bám, lau ráo trước khi cất tủ; hỗ trợ đổi mới 7 ngày nếu lỗi sản xuất.",
       "images": [
         "bep-nho/may-vat-cam-inox",
         "bep-nho/may-vat-cam-cam",
@@ -233,7 +278,10 @@
         {
           "sku_code": "BNT-VC07-INOX",
           "name": "Bản inox 304 kèm khay hứng 400 ml",
-          "attributes": { "Chất liệu": "Inox 304", "Dung tích hứng": "400 ml" },
+          "attributes": {
+            "Chất liệu": "Inox 304",
+            "Dung tích hứng": "400 ml"
+          },
           "price_vnd": 185000,
           "stock": 38,
           "weight_grams": 380,
@@ -242,7 +290,10 @@
         {
           "sku_code": "BNT-VC07-TT",
           "name": "Bản thủy tinh dày có tay cầm 350 ml",
-          "attributes": { "Chất liệu": "Thủy tinh dày", "Dung tích hứng": "350 ml" },
+          "attributes": {
+            "Chất liệu": "Thủy tinh dày",
+            "Dung tích hứng": "350 ml"
+          },
           "price_vnd": 145000,
           "stock": 26,
           "weight_grams": 520,
@@ -253,14 +304,20 @@
     {
       "key": "can-dien-tu-nha-bep-5kg-kem-to-dong",
       "name": "Cân điện tử nhà bếp tải trọng 5 kg chia vạch 1 g kèm tô đong",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Cân tiểu ly điện tử độ chính xác cao chia vạch từng 1 gram với tải trọng tối đa 5 kg, hỗ trợ đong bột làm bánh, pha cà phê thủ công và chia khẩu phần ăn hằng ngày. Màn hình LCD hiển thị rõ nét, chuyển đổi linh hoạt các đơn vị gram, mililít và ounce cùng nút trừ bì (Tare) giúp cân liên tiếp nhiều nguyên liệu trong cùng một tô. Đi kèm tô cân rời tháo rửa dễ dàng và chế độ tự tắt sau 2 phút không dùng để tiết kiệm pin AAA.",
-      "images": ["bep-nho/can-dien-tu-inox", "bep-nho/can-dien-tu-nhua"],
+      "category_slug": "dung-cu-so-che-lam-banh",
+      "description": "Cân điện tử nhà bếp độ chính xác cao tải trọng tối đa 5 kg với độ chia nhỏ nhất 1 g giúp định lượng bột làm bánh, cà phê rang xay và khẩu phần ăn hằng ngày một cách chuẩn xác. Màn hình LCD kích thước 48 × 20 mm hiển thị số rõ nét, hỗ trợ chuyển đổi nhanh giữa các đơn vị gram (g), mililít (ml) và ounce (oz) cùng nút trừ bì (Tare) để cân liên tiếp nhiều nguyên liệu trong cùng một tô. Bộ cân đi kèm tô đong rời dung tích 1,8 lít hoặc 2,0 lít vừa vặn mặt cân, dễ tháo ra vệ sinh sau khi đong bột hoặc chất lỏng. Cân dùng 2 pin AAA phổ thông với tính năng tự động tắt nguồn sau 120 giây không thao tác nhằm tiết kiệm pin. Luôn đặt cân trên mặt bàn phẳng cứng, không cân vật quá 5 kg và không rửa trực tiếp phần đế điện tử dưới vòi nước; bảo hành 6 tháng.",
+      "images": [
+        "bep-nho/can-dien-tu-inox",
+        "bep-nho/can-dien-tu-nhua"
+      ],
       "skus": [
         {
           "sku_code": "BNT-CD08-INOX",
           "name": "Kèm tô inox 2,0 L — Tải trọng 5 kg / 1 g",
-          "attributes": { "Loại tô": "Tô inox 2,0 L", "Tải trọng": "5 kg (sai số 1 g)" },
+          "attributes": {
+            "Loại tô": "Tô inox 2,0 L",
+            "Tải trọng": "5 kg (sai số 1 g)"
+          },
           "price_vnd": 265000,
           "stock": 34,
           "weight_grams": 680,
@@ -269,7 +326,10 @@
         {
           "sku_code": "BNT-CD08-NHUA",
           "name": "Kèm tô trong suốt 1,8 L — Tải trọng 5 kg / 1 g",
-          "attributes": { "Loại tô": "Tô trong suốt 1,8 L", "Tải trọng": "5 kg (sai số 1 g)" },
+          "attributes": {
+            "Loại tô": "Tô trong suốt 1,8 L",
+            "Tải trọng": "5 kg (sai số 1 g)"
+          },
           "price_vnd": 215000,
           "stock": 29,
           "weight_grams": 560,
@@ -280,8 +340,8 @@
     {
       "key": "noi-ap-suat-va-noi-ham-inox-day-tu",
       "name": "Nồi áp suất cơ và nồi hầm inox 304 đáy từ 3 lớp",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Dòng nồi hầm và nồi áp suất chế tạo từ thép không gỉ 304 sáng bóng kết cấu đáy 3 lớp truyền nhiệt nhanh và bắt từ hiệu quả trên bếp từ, bếp ga lẫn bếp hồng ngoại. Phiên bản nồi áp suất trang bị 2 van xả an toàn, gioăng silicon kín hơi giúp hầm xương, nấu cháo và kho thịt mềm nhừ nhanh gấp đôi mà vẫn giữ ngọt nước dùng. Phiên bản nồi hầm nắp kính cường lực có lỗ thoát hơi giúp quan sát món ăn tiện lợi. Quai cầm tán đinh chắc chắn dễ nâng nhấc.",
+      "category_slug": "noi-chao-dung-cu-nau-an",
+      "description": "Dòng nồi áp suất cơ và nồi hầm chế tạo từ thép không gỉ 304 an toàn thực phẩm kết hợp kết cấu đáy 3 lớp dày 4,5 mm truyền nhiệt đồng đều và bắt từ nhạy trên bếp từ, bếp gas lẫn bếp hồng ngoại. Phiên bản nồi áp suất cơ 4 lít trang bị 2 van xả áp chính phụ cùng gioăng silicon kín hơi giúp hầm xương, nấu cháo và kho thịt mềm nhừ trong 20–30 phút, tiết kiệm đáng kể thời gian đun nấu. Phiên bản nồi hầm đường kính 24 cm và bộ 2 nồi 18 cm – 22 cm sử dụng nắp kính cường lực viền inox có lỗ thoát hơi chống tràn giúp dễ quan sát món ăn. Tay cầm tán đinh chắc chắn, bên trong lòng nồi khắc vạch chia dung tích tiện canh mực nước. Chỉ mở nắp nồi áp suất sau khi van đã xả hết hơi hoàn toàn và không đun nồi không có nước trên lửa lớn; bảo hành thân nồi 24 tháng.",
       "images": [
         "bep-nho/noi-ap-suat-inox",
         "bep-nho/noi-ham-day-tu",
@@ -291,7 +351,10 @@
         {
           "sku_code": "BNT-NH09-AP4L",
           "name": "Nồi áp suất cơ 4 lít — Đáy từ 3 lớp",
-          "attributes": { "Loại nồi": "Nồi áp suất 2 van", "Dung tích": "4 lít" },
+          "attributes": {
+            "Loại nồi": "Nồi áp suất 2 van",
+            "Dung tích": "4 lít"
+          },
           "price_vnd": 1180000,
           "stock": 14,
           "weight_grams": 2450,
@@ -300,7 +363,10 @@
         {
           "sku_code": "BNT-NH09-HAM24",
           "name": "Nồi hầm nắp kính Ø 24 cm (5 lít) — Đáy từ",
-          "attributes": { "Loại nồi": "Nồi hầm nắp kính", "Dung tích": "5 lít" },
+          "attributes": {
+            "Loại nồi": "Nồi hầm nắp kính",
+            "Dung tích": "5 lít"
+          },
           "price_vnd": 695000,
           "stock": 20,
           "weight_grams": 1950,
@@ -309,7 +375,10 @@
         {
           "sku_code": "BNT-NH09-BO2",
           "name": "Bộ 2 nồi inox đáy từ Ø 18 cm & Ø 22 cm",
-          "attributes": { "Loại nồi": "Bộ 2 nồi nắp kính", "Dung tích": "2,5 L + 4,2 L" },
+          "attributes": {
+            "Loại nồi": "Bộ 2 nồi nắp kính",
+            "Dung tích": "2,5 L + 4,2 L"
+          },
           "price_vnd": 985000,
           "stock": 11,
           "weight_grams": 2850,
@@ -320,14 +389,20 @@
     {
       "key": "coi-xay-hat-ca-phe-co-dien-luoi-gang",
       "name": "Cối xay hạt cà phê thủ công thân gỗ sồi lưỡi gang chỉnh cỡ",
-      "category_slug": "gia-dung-dien-nho",
-      "description": "Cối xay cà phê quay tay phong cách cổ điển với thân gỗ cứng phủ dầu bóng mờ, phễu đồng và bộ lưỡi nghiền gang sắc bén giúp xay đều cỡ hạt từ mịn pha Moka đến thô pha phin hoặc pha lạnh Cold Brew mà không sinh nhiệt làm mất hương tinh dầu cà phê. Ngăn kéo hứng bột phía dưới tháo trượt nhẹ nhàng, dung tích mỗi mẻ xay 25–30 g đủ cho hai tách cà phê thơm mới mỗi sáng. Dùng chổi lông mềm quét sạch bột cà phê sau khi xay, không ngâm rửa phần thân gỗ.",
-      "images": ["bep-nho/coi-xay-ca-phe-go", "bep-nho/coi-xay-ca-phe-ban"],
+      "category_slug": "may-pha-ca-phe-do-uong",
+      "description": "Cối xay hạt cà phê quay tay phong cách cổ điển kích thước 11 × 11 × 18 cm với thân hộp gỗ cứng hoàn thiện dầu bóng mờ, phễu đồng và cụm lưỡi nghiền gang hình nón sắc bén. Cơ chế đai ốc chỉnh cỡ hạt cho phép tùy biến độ mịn từ mức mịn vừa pha ấm Moka đến cỡ vừa pha phin truyền thống hoặc thô pha ủ lạnh mà không sinh nhiệt làm bay hương tinh dầu cà phê. Tay quay dài 10 cm bọc núm gỗ giúp nghiền nhẹ tay, ngăn kéo hứng bột phía dưới trượt êm với sức chứa 25–30 g hạt mỗi mẻ, vừa đủ cho 2 tách cà phê thơm mới mỗi sáng. Phiên bản sơn kem đi kèm chổi lông mềm chuyên dụng để phủi sạch bột cà phê bám trên lưỡi nghiền sau khi dùng. Tuyệt đối không ngâm rửa thân gỗ trong nước, bảo quản nơi khô ráo thoáng gió; hỗ trợ đổi trả 7 ngày nếu lỗi gia công.",
+      "images": [
+        "bep-nho/coi-xay-ca-phe-go",
+        "bep-nho/coi-xay-ca-phe-ban"
+      ],
       "skus": [
         {
           "sku_code": "BNT-CX10-GO",
           "name": "Cối gỗ nâu cổ điển — Lưỡi gang chỉnh cỡ",
-          "attributes": { "Chất liệu": "Gỗ cứng + phễu đồng", "Dung tích mẻ": "30 g hạt" },
+          "attributes": {
+            "Chất liệu": "Gỗ cứng + phễu đồng",
+            "Dung tích mẻ": "30 g hạt"
+          },
           "price_vnd": 455000,
           "stock": 18,
           "weight_grams": 740,
@@ -336,11 +411,1336 @@
         {
           "sku_code": "BNT-CX10-KEM",
           "name": "Cối gỗ phủ sơn kem — Kèm chổi vệ sinh",
-          "attributes": { "Chất liệu": "Gỗ cứng + phễu đồng", "Dung tích mẻ": "30 g hạt" },
+          "attributes": {
+            "Chất liệu": "Gỗ cứng + phễu đồng",
+            "Dung tích mẻ": "30 g hạt"
+          },
           "price_vnd": 485000,
           "stock": 9,
           "weight_grams": 780,
           "image": "bep-nho/coi-xay-ca-phe-ban"
+        }
+      ]
+    },
+    {
+      "key": "am-dun-nuoc-co-ngong-pha-tra-ca-phe",
+      "name": "Ấm đun nước cổ ngỗng vòi mảnh pha trà và cà phê thủ công",
+      "category_slug": "am-sieu-toc-binh-thuy-dien",
+      "description": "Ấm đun nước cổ ngỗng chuyên dụng cho pha trà lá và cà phê lọc giấy với thiết kế vòi mảnh đường kính 6 mm uốn cong đều giúp kiểm soát lưu lượng và hướng dòng nước chính xác từng giọt. Thân ấm gia công từ thép không gỉ 304 dày 0,8 mm hoặc phiên bản đồng đỏ truyền nhiệt nhanh, sử dụng linh hoạt trên bếp từ, bếp hồng ngoại và bếp gas nhỏ. Tay cầm uốn góc công thái học cách nhiệt tốt, nắp đậy có 3 lỗ thoát hơi giúp cân bằng áp suất khi rót và hạn chế bỏng tay do hơi nước. Dung tích 600 ml và 850 ml gọn nhẹ, phù hợp cho bàn pha chế tại nhà hoặc góc làm việc cá nhân. Rửa ấm bằng nước ấm với mút mềm sau mỗi lần pha, lau khô ngay mặt ngoài để giữ độ bóng đẹp; hỗ trợ đổi trả 7 ngày nếu lỗi hoàn thiện.",
+      "images": [
+        "bep-nho/am-co-ngong-den",
+        "bep-nho/am-co-ngong-inox",
+        "bep-nho/am-co-ngong-dong"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CN11-DEN600",
+          "name": "Inox phủ sơn đen nhám — 600 ml",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Dung tích": "600 ml"
+          },
+          "price_vnd": 340000,
+          "stock": 24,
+          "weight_grams": 520,
+          "image": "bep-nho/am-co-ngong-den"
+        },
+        {
+          "sku_code": "BNT-CN11-INOX850",
+          "name": "Inox 304 bóng bạc — 850 ml",
+          "attributes": {
+            "Màu sắc": "Inox bạc",
+            "Dung tích": "850 ml"
+          },
+          "price_vnd": 395000,
+          "stock": 18,
+          "weight_grams": 610,
+          "image": "bep-nho/am-co-ngong-inox"
+        },
+        {
+          "sku_code": "BNT-CN11-DONG850",
+          "name": "Vỏ đồng cổ điển — 850 ml",
+          "attributes": {
+            "Màu sắc": "Đồng đỏ",
+            "Dung tích": "850 ml"
+          },
+          "price_vnd": 490000,
+          "stock": 4,
+          "weight_grams": 680,
+          "image": "bep-nho/am-co-ngong-dong"
+        }
+      ]
+    },
+    {
+      "key": "am-dun-nuoc-inox-coi-bao-soi-day-tu",
+      "name": "Ấm đun nước inox 304 còi báo sôi đáy từ tay cầm cách nhiệt",
+      "category_slug": "am-sieu-toc-binh-thuy-dien",
+      "description": "Ấm đun nước truyền thống chế tạo từ thép không gỉ 304 sáng bóng kết hợp đáy từ dày 3 mm truyền nhiệt đều và đun sôi nhanh trên bếp từ, bếp gas lẫn bếp hồng ngoại. Nắp vòi gắn cơ chế còi hú tự động phát âm thanh rõ ràng ngay khi nước đạt 100 °C giúp người nấu kịp thời tắt bếp, tránh đun cạn nước gây nguy hiểm. Tay cầm vòng cung bọc nhựa chịu nhiệt chắc chắn cùng lẫy mở nắp vòi ngay dưới ngón cái hỗ trợ rót nước gọn gàng bằng một tay. Dung tích lớn từ 2,0 lít đến 3,0 lít đáp ứng nhu cầu pha trà, tráng bát và nấu ăn hằng ngày cho gia đình 3–5 người. Không đổ nước vượt quá vạch dưới miệng vòi để còi hoạt động chuẩn và vệ sinh cặn nước định kỳ mỗi tháng bằng giấm loãng; bảo hành thân ấm 12 tháng.",
+      "images": [
+        "bep-nho/am-coi-inox-1",
+        "bep-nho/am-coi-inox-2",
+        "bep-nho/am-coi-inox-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CB12-20L",
+          "name": "Dung tích 2,0 lít — Đáy từ inox 304",
+          "attributes": {
+            "Dung tích": "2,0 lít",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 265000,
+          "stock": 32,
+          "weight_grams": 820,
+          "image": "bep-nho/am-coi-inox-1"
+        },
+        {
+          "sku_code": "BNT-CB12-25L",
+          "name": "Dung tích 2,5 lít — Đáy từ inox 304",
+          "attributes": {
+            "Dung tích": "2,5 lít",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 310000,
+          "stock": 21,
+          "weight_grams": 960,
+          "image": "bep-nho/am-coi-inox-2"
+        },
+        {
+          "sku_code": "BNT-CB12-30L",
+          "name": "Dung tích 3,0 lít — Đáy từ inox 304",
+          "attributes": {
+            "Dung tích": "3,0 lít",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 355000,
+          "stock": 14,
+          "weight_grams": 1120,
+          "image": "bep-nho/am-coi-inox-3"
+        }
+      ]
+    },
+    {
+      "key": "am-sieu-toc-hai-lop-chong-bong-15l",
+      "name": "Ấm siêu tốc hai lớp cách nhiệt chống bỏng công suất 1500 W",
+      "category_slug": "am-sieu-toc-binh-thuy-dien",
+      "description": "Ấm đun nước siêu tốc thiết kế hai lớp cách nhiệt với ruột đúc liền từ inox 304 an toàn thực phẩm và lớp vỏ ngoài chống bỏng giữ bề mặt ấm chỉ khoảng 45 °C khi nước đang sôi 100 °C. Công suất đun từ 1500 W đến 1800 W dùng nguồn điện 220 V / 50 Hz giúp đun sôi 1,5 lít nước trong khoảng 4–5 phút, đi kèm vạch báo mực nước rõ ràng và đèn báo trạng thái gia nhiệt. Bộ cảm biến nhiệt tự ngắt khi nước đạt độ sôi hoặc khi không có nước trong bình, bảo vệ gia đình có trẻ nhỏ và người lớn tuổi. Đế tiếp điện rời xoay tròn 360 độ tiện cầm đặt theo mọi hướng, nắp mở góc rộng 75 độ giúp dễ đưa tay vệ sinh lòng ấm. Lau khô phần đáy tiếp xúc trước khi đặt lên đế điện và xả cặn định kỳ mỗi tháng bằng nước chanh pha loãng; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/am-sieu-toc-trang-1",
+        "bep-nho/am-sieu-toc-trang-2",
+        "bep-nho/am-sieu-toc-inox-khay"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-AL13-TR15",
+          "name": "Vỏ trắng cách nhiệt — 1,5 lít (1500 W)",
+          "attributes": {
+            "Phiên bản": "Trắng cách nhiệt",
+            "Dung tích": "1,5 lít"
+          },
+          "price_vnd": 325000,
+          "stock": 35,
+          "weight_grams": 1080,
+          "image": "bep-nho/am-sieu-toc-trang-1"
+        },
+        {
+          "sku_code": "BNT-AL13-TR17",
+          "name": "Vỏ trắng cách nhiệt — 1,7 lít (1800 W)",
+          "attributes": {
+            "Phiên bản": "Trắng cách nhiệt",
+            "Dung tích": "1,7 lít"
+          },
+          "price_vnd": 375000,
+          "stock": 22,
+          "weight_grams": 1190,
+          "image": "bep-nho/am-sieu-toc-trang-2"
+        },
+        {
+          "sku_code": "BNT-AL13-IN17",
+          "name": "Vỏ inox bạc phay xước — 1,7 lít (1800 W)",
+          "attributes": {
+            "Phiên bản": "Inox bạc phay",
+            "Dung tích": "1,7 lít"
+          },
+          "price_vnd": 415000,
+          "stock": 16,
+          "weight_grams": 1240,
+          "image": "bep-nho/am-sieu-toc-inox-khay"
+        }
+      ]
+    },
+    {
+      "key": "binh-giu-nhiet-inox-304-chan-khong-nap-coc",
+      "name": "Bình giữ nhiệt chân không inox 304 hai lớp giữ nóng 12 giờ",
+      "category_slug": "am-sieu-toc-binh-thuy-dien",
+      "description": "Bình giữ nhiệt chân không gia công từ hai lớp thép không gỉ 304 cao cấp không bám mùi, giúp giữ nước sôi nóng trên 65 °C tới 12 giờ và giữ lạnh đá mát tới 24 giờ cho gia đình và văn phòng. Nắp vặn kín tích hợp gioăng silicon chống rò rỉ nước khi đặt nghiêng trong túi xách hoặc balo, riêng phiên bản dung tích 1,0 lít trang bị thêm nắp ngoài kiêm cốc uống tiện dụng. Thân bình phủ sơn tĩnh điện nhám hoặc inox mờ chống trầy xước, miệng bình rộng 4,8 cm thuận tiện cho đá viên lớn và dễ luồn cọ rửa sạch bên trong. Sản phẩm có ba mức dung tích 500 ml, 750 ml và 1,0 lít đáp ứng đa dạng nhu cầu pha trà, giữ nước ấm pha sữa hoặc mang đi làm hằng ngày. Tránh dùng trong lò vi sóng hay máy rửa chén để bảo vệ lớp chân không cách nhiệt; bảo hành nắp gioăng 6 tháng.",
+      "images": [
+        "bep-nho/binh-giu-nhiet-bac",
+        "bep-nho/binh-giu-nhiet-do",
+        "bep-nho/binh-giu-nhiet-doi"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-BN14-500",
+          "name": "Dung tích 500 ml — Đỏ đen sơn tĩnh điện",
+          "attributes": {
+            "Dung tích": "500 ml",
+            "Màu sắc": "Đỏ / Đen nhám"
+          },
+          "price_vnd": 215000,
+          "stock": 42,
+          "weight_grams": 360,
+          "image": "bep-nho/binh-giu-nhiet-doi"
+        },
+        {
+          "sku_code": "BNT-BN14-750",
+          "name": "Dung tích 750 ml — Inox bạc nắp vân gỗ",
+          "attributes": {
+            "Dung tích": "750 ml",
+            "Màu sắc": "Inox bạc"
+          },
+          "price_vnd": 275000,
+          "stock": 26,
+          "weight_grams": 460,
+          "image": "bep-nho/binh-giu-nhiet-bac"
+        },
+        {
+          "sku_code": "BNT-BN14-1000",
+          "name": "Dung tích 1,0 lít — Đỏ đô kèm nắp cốc",
+          "attributes": {
+            "Dung tích": "1,0 lít",
+            "Màu sắc": "Đỏ đô"
+          },
+          "price_vnd": 345000,
+          "stock": 3,
+          "weight_grams": 590,
+          "image": "bep-nho/binh-giu-nhiet-do"
+        }
+      ]
+    },
+    {
+      "key": "may-pha-ca-phe-espresso-ap-suat-15-bar",
+      "name": "Máy pha cà phê Espresso bán tự động áp suất 15 bar có vòi đánh sữa",
+      "category_slug": "may-pha-ca-phe-do-uong",
+      "description": "Máy pha cà phê Espresso gia đình trang bị bơm áp suất 15 bar cùng bộ gia nhiệt nhanh công suất 1100 W đến 1350 W giúp chiết xuất lớp crema nâu sánh mịn và hương cà phê đậm đà chỉ trong 25–30 giây. Thân máy nhỏ gọn chiều ngang 20 cm dễ bố trí trên quầy bếp căn hộ, đi kèm tay cầm portafilter đường kính 51 mm bằng hợp kim nhôm và 2 phin lọc cho một hoặc hai tách. Vòi đánh hơi inox xoay góc linh hoạt tạo bọt sữa mịn mượt cho cappuccino và latte ngay tại nhà, bình chứa nước tháo rời dung tích 1,2 lít có vạch chia mực nước rõ ràng. Khay hứng nước thừa bằng thép không gỉ dễ nhấc ra rửa sạch sau mỗi buổi pha chế. Nên sử dụng nước lọc tinh khiết để hạn chế đóng cặn và tẩy cặn định kỳ sau mỗi 200 lần pha; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/may-pha-espresso-den",
+        "bep-nho/may-pha-espresso-inox",
+        "bep-nho/may-pha-espresso-voi"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-ES15-DEN",
+          "name": "Bản vỏ đen gọn — 1100 W / Bình 1,2 L",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Công suất": "1100 W"
+          },
+          "price_vnd": 2690000,
+          "stock": 11,
+          "weight_grams": 3850,
+          "image": "bep-nho/may-pha-espresso-den"
+        },
+        {
+          "sku_code": "BNT-ES15-INOX",
+          "name": "Bản vỏ inox bóng — 1350 W / Bình 1,5 L",
+          "attributes": {
+            "Màu sắc": "Inox bóng",
+            "Công suất": "1350 W"
+          },
+          "price_vnd": 3450000,
+          "stock": 5,
+          "weight_grams": 4600,
+          "image": "bep-nho/may-pha-espresso-inox"
+        },
+        {
+          "sku_code": "BNT-ES15-PRO",
+          "name": "Bản inox kèm ca đánh sữa 350 ml — 1350 W",
+          "attributes": {
+            "Màu sắc": "Inox + ca sữa",
+            "Công suất": "1350 W"
+          },
+          "price_vnd": 3690000,
+          "stock": 0,
+          "weight_grams": 4950,
+          "image": "bep-nho/may-pha-espresso-voi"
+        }
+      ]
+    },
+    {
+      "key": "bo-pheu-loc-pha-ca-phe-pour-over-thuy-tinh",
+      "name": "Bộ phễu lọc pha cà phê Pour-Over gốm sứ và bình thủy tinh 600 ml",
+      "category_slug": "may-pha-ca-phe-do-uong",
+      "description": "Bộ phễu lọc pha cà phê thủ công Pour-Over thiết kế góc nón 60 độ với các đường gân xoắn bên trong giúp không khí thoát đều, tạo tốc độ chiết xuất ổn định và tách vị chua ngọt thanh sạch cho cà phê rang sáng hoặc rang vừa. Phiên bản phễu gốm sứ tráng men giữ nhiệt tốt trong suốt quá trình ủ nở bột cà phê, còn phiên bản phễu thủy tinh borosilicate chịu nhiệt 150 °C giúp quan sát trực tiếp dòng chảy vào bình hứng dung tích 600 ml. Bộ sản phẩm sử dụng giấy lọc hình nón cỡ V02 phổ biến, đi kèm sẵn 40 tờ giấy lọc không tẩy trắng để bắt đầu pha ngay tại nhà. Dụng cụ dễ vệ sinh dưới vòi nước ấm mà không bám dầu cà phê, trọng lượng nhẹ tiện mang theo đến văn phòng. Tránh va đập mạnh lên bề mặt đá cứng và không đun bình thủy tinh trực tiếp trên lửa gas; đổi mới 7 ngày nếu lỗi sản xuất.",
+      "images": [
+        "bep-nho/bo-pour-over-su",
+        "bep-nho/bo-pour-over-thuy-tinh",
+        "bep-nho/pheu-loc-giay-ca-phe"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-PO16-SU",
+          "name": "Phễu gốm sứ cỡ V02 + 40 giấy lọc",
+          "attributes": {
+            "Chất liệu phễu": "Gốm sứ tráng men",
+            "Quy cách": "Phễu V02 + 40 giấy"
+          },
+          "price_vnd": 195000,
+          "stock": 34,
+          "weight_grams": 420,
+          "image": "bep-nho/bo-pour-over-su"
+        },
+        {
+          "sku_code": "BNT-PO16-TT",
+          "name": "Phễu thủy tinh + Bình hứng 600 ml + 40 giấy lọc",
+          "attributes": {
+            "Chất liệu phễu": "Thủy tinh borosilicate",
+            "Quy cách": "Phễu + Bình 600 ml"
+          },
+          "price_vnd": 345000,
+          "stock": 19,
+          "weight_grams": 740,
+          "image": "bep-nho/bo-pour-over-thuy-tinh"
+        }
+      ]
+    },
+    {
+      "key": "may-xay-sinh-to-cong-suat-lon-xay-da",
+      "name": "Máy xay sinh tố công suất lớn xay đá cối thủy tinh 1,75 lít",
+      "category_slug": "may-xay-may-ep-trai-cay",
+      "description": "Máy xay sinh tố để bàn công suất lớn từ 850 W đến 1200 W sử dụng động cơ lõi đồng tốc độ quay 22.000 vòng/phút kết hợp cụm 6 lưỡi dao thép không gỉ răng cưa dày 2 mm xay mịn đá viên, trái cây đông lạnh và các loại hạt nấu sữa. Cối thủy tinh borosilicate chịu lực dung tích 1,75 lít có vạch chia mililít rõ ràng, nắp cao su kín khít đi kèm lỗ tiếp nguyên liệu trên đỉnh tiện thêm đá hoặc sữa khi đang xay. Thân máy bọc thép không gỉ phay xước chống bám vân tay với núm vặn vô cấp hoặc bảng phím chọn tốc độ rõ ràng, đi kèm rơ-le tự ngắt khi quá nhiệt bảo vệ động cơ. Bộ chân đế cao su giảm chấn hạn chế rung trượt trên mặt đá bếp, cụm dao tháo rời dễ vệ sinh sạch sẽ sau mỗi lần sử dụng. Không đổ chất lỏng nóng trên 70 °C vào cối khi đậy kín nắp và cho máy nghỉ 2 phút sau mỗi chu kỳ 60 giây; bảo hành động cơ 18 tháng.",
+      "images": [
+        "bep-nho/may-xay-xay-da-inox",
+        "bep-nho/may-xay-xay-da-bac",
+        "bep-nho/may-xay-xay-da-coi"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-XD17-850",
+          "name": "Bản núm vặn cơ 850 W — Cối thủy tinh 1,5 L",
+          "attributes": {
+            "Công suất": "850 W",
+            "Dung tích cối": "1,5 lít"
+          },
+          "price_vnd": 1090000,
+          "stock": 18,
+          "weight_grams": 3450,
+          "image": "bep-nho/may-xay-xay-da-inox"
+        },
+        {
+          "sku_code": "BNT-XD17-1200",
+          "name": "Bản phím đa tốc độ 1200 W — Cối thủy tinh 1,75 L",
+          "attributes": {
+            "Công suất": "1200 W",
+            "Dung tích cối": "1,75 lít"
+          },
+          "price_vnd": 1450000,
+          "stock": 12,
+          "weight_grams": 3980,
+          "image": "bep-nho/may-xay-xay-da-bac"
+        }
+      ]
+    },
+    {
+      "key": "may-xay-sinh-to-mini-cam-tay-500ml",
+      "name": "Máy xay sinh tố mini cá nhân cối Tritan 500 ml kèm nắp uống",
+      "category_slug": "may-xay-may-ep-trai-cay",
+      "description": "Máy xay sinh tố cá nhân nhỏ gọn thiết kế cối xay kiêm bình uống dung tích 400 ml hoặc 500 ml làm từ nhựa Tritan không chứa BPA, chịu va đập tốt và an toàn khi tiếp xúc thực phẩm tươi sống. Động cơ 300 W dùng nguồn điện 220 V / 50 Hz cùng lưỡi dao inox 4 cánh sắc bén xay nhuyễn dâu tây, việt quất, chuối và rau xanh chỉ trong 25–35 giây cho một phần sinh tố buổi sáng. Sau khi xay xong chỉ cần tháo cối khỏi thân đế và thay bằng nắp bật chống rò rỉ đi kèm để mang thẳng tới văn phòng hoặc phòng tập mà không cần rửa thêm ly. Trọng lượng nhẹ, diện tích chiếm chỗ dưới 12 cm phù hợp sinh viên, người ở căn hộ nhỏ hoặc gia đình cần xay lượng ít cho bữa phụ. Cắt nhỏ trái cây dưới 2 cm và thêm tối thiểu 100 ml nước hoặc sữa trước khi xay để lưỡi quay trơn tru; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/may-xay-mini-dau-1",
+        "bep-nho/may-xay-mini-dau-2",
+        "bep-nho/may-xay-mini-dau-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-MN18-1COI",
+          "name": "Bộ 1 cối Tritan 500 ml + nắp bật mang đi",
+          "attributes": {
+            "Dung tích cối": "500 ml",
+            "Bộ phụ kiện": "1 cối + 1 nắp"
+          },
+          "price_vnd": 385000,
+          "stock": 31,
+          "weight_grams": 1050,
+          "image": "bep-nho/may-xay-mini-dau-1"
+        },
+        {
+          "sku_code": "BNT-MN18-2COI",
+          "name": "Bộ 2 cối Tritan (400 ml + 500 ml) + 2 nắp bật",
+          "attributes": {
+            "Dung tích cối": "400 ml + 500 ml",
+            "Bộ phụ kiện": "2 cối + 2 nắp"
+          },
+          "price_vnd": 465000,
+          "stock": 20,
+          "weight_grams": 1280,
+          "image": "bep-nho/may-xay-mini-dau-2"
+        }
+      ]
+    },
+    {
+      "key": "may-xay-thit-dien-gia-dinh-da-nang",
+      "name": "Máy xay thịt điện gia đình đầu đùn hợp kim công suất 800 W",
+      "category_slug": "may-xay-may-ep-trai-cay",
+      "description": "Máy xay thịt đùn trục vít dùng điện 220 V / 50 Hz trang bị động cơ công suất từ 800 W đến 1200 W giúp xay nhuyễn thịt heo, thịt bò, cá và rau củ tốc độ 1,2–1,8 kg mỗi phút cho bữa cơm gia đình hoặc làm xúc xích, chả viên tại nhà. Cụm trục vít và khay tiếp thịt bằng hợp kim nhôm đúc chắc chắn đi kèm 3 mặt sàng thép không gỉ lỗ nhỏ 3 mm, vừa 5 mm và lớn 7 mm cùng đầu nhồi xúc xích tháo lắp nhanh bằng nút khóa. Nút điều khiển có chế độ đảo chiều (Reverse) giúp gỡ gân thịt kẹt tức thì mà không cần tháo trục giữa chừng, kết hợp rơ-le bảo vệ chống quá tải động cơ. Các chi tiết tiếp xúc thực phẩm tháo rời gọn để rửa bằng nước ấm pha nước rửa chén dịu nhẹ rồi lau khô ngay nhằm tránh oxy hóa hợp kim. Không cho xương cứng, gân quá dai hoặc thịt đông đá chưa rã đông vào ống tiếp liệu; bảo hành động cơ 12 tháng.",
+      "images": [
+        "bep-nho/may-xay-thit-inox",
+        "bep-nho/may-xay-thit-trang-1",
+        "bep-nho/may-xay-thit-trang-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-MT19-TR800",
+          "name": "Vỏ trắng gọn — 800 W kèm 2 mặt sàng",
+          "attributes": {
+            "Phiên bản": "Vỏ trắng gọn",
+            "Công suất": "800 W"
+          },
+          "price_vnd": 1150000,
+          "stock": 15,
+          "weight_grams": 3200,
+          "image": "bep-nho/may-xay-thit-trang-1"
+        },
+        {
+          "sku_code": "BNT-MT19-IN1200",
+          "name": "Vỏ inox phay — 1200 W kèm 3 mặt sàng & đầu nhồi",
+          "attributes": {
+            "Phiên bản": "Vỏ inox phay",
+            "Công suất": "1200 W"
+          },
+          "price_vnd": 1680000,
+          "stock": 4,
+          "weight_grams": 4100,
+          "image": "bep-nho/may-xay-thit-inox"
+        }
+      ]
+    },
+    {
+      "key": "may-danh-trung-cam-tay-5-toc-do-inox",
+      "name": "Máy đánh trứng cầm tay 5 tốc độ kèm 2 cặp que trộn inox 304",
+      "category_slug": "may-tron-bot-danh-trung",
+      "description": "Máy đánh trứng cầm tay trọng lượng nhẹ 850 g trang bị động cơ dây đồng công suất 300 W đến 400 W vận hành bằng nguồn điện 220 V / 50 Hz, đáp ứng nhanh nhu cầu đánh bông lòng trắng trứng, kem tươi và trộn bột bánh bông lan hằng ngày. Thân máy thiết kế công thái học cầm chắc tay với cần gạt chọn 5 cấp tốc độ cùng nút tăng tốc Turbo tức thì và nút đẩy tháo que một chạm an toàn. Bộ sản phẩm bao gồm 2 cặp phụ kiện bằng thép không gỉ 304 gồm que đánh trứng dạng lồng và que móc xoắn trộn bột mềm, không gỉ sét và vệ sinh dễ dàng dưới vòi nước. Khe tản nhiệt đa hướng bố trí hai bên vỏ giúp động cơ vận hành mát mẻ, giảm tiếng ồn khi trộn ở tốc độ cao. Không chạy máy liên tục quá 5 phút mỗi lần và tuyệt đối không rửa phần thân động cơ dưới nước; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/may-danh-trung-cam-tay-trang",
+        "bep-nho/may-danh-trung-cam-tay-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-DT20-TR300",
+          "name": "Màu trắng ngà — Công suất 300 W (5 tốc độ)",
+          "attributes": {
+            "Màu sắc": "Trắng ngà",
+            "Công suất": "300 W"
+          },
+          "price_vnd": 315000,
+          "stock": 36,
+          "weight_grams": 1020,
+          "image": "bep-nho/may-danh-trung-cam-tay-trang"
+        },
+        {
+          "sku_code": "BNT-DT20-KM400",
+          "name": "Màu vàng kem — Công suất 400 W (5 tốc độ + Turbo)",
+          "attributes": {
+            "Màu sắc": "Vàng kem",
+            "Công suất": "400 W"
+          },
+          "price_vnd": 385000,
+          "stock": 21,
+          "weight_grams": 1150,
+          "image": "bep-nho/may-danh-trung-cam-tay-kem"
+        }
+      ]
+    },
+    {
+      "key": "may-tron-bot-lam-banh-co-dien-55l",
+      "name": "Máy trộn bột làm bánh dáng cổ điển tô inox 5,5 lít 1200 W",
+      "category_slug": "may-tron-bot-danh-trung",
+      "description": "Máy trộn bột để bàn phiên bản dáng cổ điển hoàn thiện sơn tĩnh điện bóng đẹp, trang bị động cơ công suất lớn 1200 W cùng hộp số bánh răng kim loại bền bỉ cho nhu cầu làm bánh mì nguyên cám, bánh bao và bánh ngọt tại gia đình. Tô trộn dung tích 5,5 lít làm từ inox 304 dày 1 mm cho phép nhào tối đa 1,5 kg bột ướt hoặc đánh bông cùng lúc 10 lòng trắng trứng chỉ trong một mẻ. Đầu máy thiết kế bản lề nghiêng khóa chốt chắc chắn giúp thay nhanh phới lồng, phới dẹt trộn bơ và móc nhào bột mà không cần nhấc tô khỏi đế. Cần gạt 8 cấp tốc độ tăng dần mượt mà kết hợp chân đế đúc nặng 5,8 kg giữ máy đứng đầm chắc trên mặt bàn đá. Nên dừng máy chuyển số từ thấp lên cao, lau sạch thân máy bằng khăn ẩm mềm sau khi làm bánh; bảo hành động cơ 18 tháng.",
+      "images": [
+        "bep-nho/may-tron-bot-kem",
+        "bep-nho/may-tron-bot-xanh",
+        "bep-nho/may-tron-bot-do"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-TK21-KEM",
+          "name": "Màu vàng kem cổ điển — Tô inox 5,5 lít",
+          "attributes": {
+            "Màu sắc": "Vàng kem",
+            "Dung tích tô": "5,5 lít"
+          },
+          "price_vnd": 3290000,
+          "stock": 9,
+          "weight_grams": 6400,
+          "image": "bep-nho/may-tron-bot-kem"
+        },
+        {
+          "sku_code": "BNT-TK21-XANH",
+          "name": "Màu xanh bạc hà — Tô inox 5,5 lít",
+          "attributes": {
+            "Màu sắc": "Xanh bạc hà",
+            "Dung tích tô": "5,5 lít"
+          },
+          "price_vnd": 3290000,
+          "stock": 4,
+          "weight_grams": 6400,
+          "image": "bep-nho/may-tron-bot-xanh"
+        },
+        {
+          "sku_code": "BNT-TK21-DO",
+          "name": "Màu đỏ son — Tô inox 5,5 lít",
+          "attributes": {
+            "Màu sắc": "Đỏ son",
+            "Dung tích tô": "5,5 lít"
+          },
+          "price_vnd": 3390000,
+          "stock": 0,
+          "weight_grams": 6400,
+          "image": "bep-nho/may-tron-bot-do"
+        }
+      ]
+    },
+    {
+      "key": "bep-chien-nhung-dien-inox-gio-loc-dau",
+      "name": "Bếp chiên nhúng điện vỏ inox 304 kèm giỏ lọc dầu tay cầm cách nhiệt",
+      "category_slug": "may-nuong-lo-nuong-noi-chien",
+      "description": "Bếp chiên nhúng điện để bàn thiết kế gọn gàng bằng thép không gỉ 304 dày dặn, sử dụng thanh nhiệt chữ U công suất 1800 W đến 2500 W giúp làm nóng dầu nhanh và duy trì nhiệt độ ổn định từ 60 °C đến 200 °C. Khoang chứa dầu tháo rời dung tích 3,5 lít ở bản đơn hoặc 2 × 3,5 lít ở bản đôi cho phép chiên giòn khoai tây, gà rán, nem cuốn và bánh ngọt đều màu mà không bị cháy khét. Đi kèm giỏ lưới inox mắt mịn có móc treo ráo dầu trực tiếp trên thành khoang cùng nắp đậy chống bắn dầu đảm bảo an toàn và sạch sẽ cho mặt bếp. Núm vặn điều chỉnh nhiệt độ đi kèm đèn báo nguồn và đèn báo đủ nhiệt, tích hợp rơ-le tự ngắt khi quá nhiệt 230 °C. Đổ dầu nằm giữa vạch MIN và MAX trước khi bật điện, để dầu nguội hẳn mới tháo khoang rửa sạch; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/bep-chien-nhung-1",
+        "bep-nho/bep-chien-nhung-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CN22-DON",
+          "name": "Bếp chiên đơn 3,5 lít — 1800 W",
+          "attributes": {
+            "Phiên bản": "1 ngăn 3,5 lít",
+            "Công suất": "1800 W"
+          },
+          "price_vnd": 890000,
+          "stock": 14,
+          "weight_grams": 3250,
+          "image": "bep-nho/bep-chien-nhung-1"
+        },
+        {
+          "sku_code": "BNT-CN22-DOI",
+          "name": "Bếp chiên đôi 2 × 3,5 lít — 2500 W",
+          "attributes": {
+            "Phiên bản": "2 ngăn 7,0 lít",
+            "Công suất": "2500 W"
+          },
+          "price_vnd": 1490000,
+          "stock": 7,
+          "weight_grams": 5400,
+          "image": "bep-nho/bep-chien-nhung-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-phoi-danh-trung-quay-tay-inox-lam-banh",
+      "name": "Bộ phới đánh trứng quay tay cơ học và phới lồng inox làm bánh",
+      "category_slug": "may-tron-bot-danh-trung",
+      "description": "Bộ dụng cụ đánh trứng và khuấy bột thủ công gia công từ thép không gỉ 304 sáng bóng, không cần cắm điện nhưng vẫn đánh bông trứng, sốt mayonnaise, nước chấm và bột bánh crepe mịn đều trong 1–2 phút. Phiên bản máy đánh trứng quay tay sử dụng hệ bánh răng kép giúp tăng gấp 3 lần vòng quay mỗi lượt vặn tay cầm, giảm mỏi cổ tay khi đánh mẻ trứng lớn. Phiên bản bộ 2 phới lồng chiều dài 25 cm và 30 cm gồm nan thép đàn hồi 10 sợi chắc chắn, có lựa chọn cán gỗ dẻ gai cầm êm tay hoặc cán inox nguyên khối có móc treo gọn gàng. Dụng cụ vận hành êm ái không gây tiếng ồn, thuận tiện sử dụng mọi lúc kể cả khi nấu ăn buổi sáng sớm hoặc mang đi cắm trại. Rửa sạch ngay dưới vòi nước ấm để tránh trứng khô bám vào trục bánh răng và lau ráo trước khi cất; đổi mới 7 ngày nếu lỗi sản xuất.",
+      "images": [
+        "bep-nho/phoi-danh-trung-quay-tay",
+        "bep-nho/phoi-long-can-go",
+        "bep-nho/phoi-long-inox"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-PD23-QUAY",
+          "name": "Dụng cụ đánh trứng quay tay inox — Dài 26 cm",
+          "attributes": {
+            "Loại dụng cụ": "Đánh trứng quay tay",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 145000,
+          "stock": 40,
+          "weight_grams": 240,
+          "image": "bep-nho/phoi-danh-trung-quay-tay"
+        },
+        {
+          "sku_code": "BNT-PD23-GO",
+          "name": "Bộ 2 phới lồng cán gỗ (25 cm + 30 cm)",
+          "attributes": {
+            "Loại dụng cụ": "Bộ 2 phới lồng cán gỗ",
+            "Chất liệu": "Inox 304 + Gỗ tự nhiên"
+          },
+          "price_vnd": 125000,
+          "stock": 35,
+          "weight_grams": 210,
+          "image": "bep-nho/phoi-long-can-go"
+        },
+        {
+          "sku_code": "BNT-PD23-COMBO",
+          "name": "Bộ đầy đủ (1 quay tay + 2 phới lồng inox)",
+          "attributes": {
+            "Loại dụng cụ": "Bộ 3 món tổng hợp",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 235000,
+          "stock": 18,
+          "weight_grams": 410,
+          "image": "bep-nho/phoi-long-inox"
+        }
+      ]
+    },
+    {
+      "key": "chao-gang-duc-nguyen-khoi-26cm",
+      "name": "Chảo gang đúc nguyên khối giữ nhiệt lâu dùng cho mọi loại bếp",
+      "category_slug": "noi-chao-dung-cu-nau-an",
+      "description": "Chảo gang đúc nguyên khối thành dày 4,5 mm đã tôi dầu thực vật sẵn tại xưởng, có khả năng tích trữ và tỏa nhiệt đồng đều giúp áp chảo bít tết, chiên trứng, làm bánh mì chảo hay nướng trực tiếp trong lò lên tới 260 °C. Hai bên vành chảo đúc rãnh rót dầu tiện lợi, đi kèm quai phụ đối diện tay cầm dài ở cỡ 28 cm giúp nâng nhấc an toàn khi món ăn nặng. Càng sử dụng lâu và dưỡng dầu đúng cách, bề mặt chảo càng hình thành lớp chống dính tự nhiên bền bỉ, hoàn toàn không chứa lớp phủ hóa học tổng hợp và tương thích tốt với bếp từ, bếp gas, bếp hồng ngoại lẫn bếp than. Rửa sạch bằng nước ấm và bàn chải mềm khi chảo còn âm ấm, lau khô hoàn toàn trên lửa nhỏ rồi thoa một lớp dầu ăn mỏng chống gỉ sét. Không ngâm chảo lâu trong nước rửa chén hay cho vào máy rửa chén; bảo hành nứt vỡ do lỗi đúc 24 tháng.",
+      "images": [
+        "bep-nho/chao-gang-24cm",
+        "bep-nho/chao-gang-28cm",
+        "bep-nho/chao-gang-18cm"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CG24-18",
+          "name": "Chảo gang mini Ø 18 cm — Phù hợp trứng ốp la, bánh mì chảo",
+          "attributes": {
+            "Đường kính": "18 cm",
+            "Kiểu tay cầm": "1 tay cầm dài"
+          },
+          "price_vnd": 295000,
+          "stock": 28,
+          "weight_grams": 1450,
+          "image": "bep-nho/chao-gang-18cm"
+        },
+        {
+          "sku_code": "BNT-CG24-24",
+          "name": "Chảo gang gia đình Ø 24 cm — Dày 4,5 mm",
+          "attributes": {
+            "Đường kính": "24 cm",
+            "Kiểu tay cầm": "1 tay cầm dài"
+          },
+          "price_vnd": 465000,
+          "stock": 21,
+          "weight_grams": 2250,
+          "image": "bep-nho/chao-gang-24cm"
+        },
+        {
+          "sku_code": "BNT-CG24-28",
+          "name": "Chảo gang cỡ lớn Ø 28 cm — Có quai phụ nâng đỡ",
+          "attributes": {
+            "Đường kính": "28 cm",
+            "Kiểu tay cầm": "Tay cầm dài + Quai phụ"
+          },
+          "price_vnd": 585000,
+          "stock": 5,
+          "weight_grams": 2950,
+          "image": "bep-nho/chao-gang-28cm"
+        }
+      ]
+    },
+    {
+      "key": "chao-sau-long-chong-dinh-day-tu-nap-kinh",
+      "name": "Chảo sâu lòng chống dính tổ ong đáy từ kèm nắp kính cường lực",
+      "category_slug": "noi-chao-dung-cu-nau-an",
+      "description": "Chảo xào sâu lòng đường kính 28 cm và 30 cm thiết kế thành cao 8,5 cm hạn chế bắn dầu mỡ khi xào rau, chiên ngập dầu hoặc nấu canh nhanh cho gia đình 3–5 người. Lòng chảo phủ 3 lớp chống dính vân tổ ong không chứa PFOA giúp thực phẩm trượt nhẹ với lượng dầu ăn tối thiểu, dễ lau rửa sạch bóng chỉ với mút mềm. Đáy chảo ép tấm inox dẫn từ phẳng dày 3,2 mm bắt nhiệt nhanh trên bếp từ, bếp hồng ngoại và bếp gas, đi kèm tay cầm nhựa Bakelite cách nhiệt bắt vít chắc chắn. Phiên bản kèm nắp kính cường lực trong suốt có lỗ thoát hơi và núm dựng đứng tiết kiệm diện tích mặt bếp khi mở nắp đảo thức ăn. Nên dùng đũa gỗ hoặc xẻng silicon khi xào nấu và để chảo nguội khoảng 5 phút trước khi tráng nước lạnh nhằm giữ bền lớp chống dính; bảo hành đáy từ 12 tháng.",
+      "images": [
+        "bep-nho/chao-sau-long-den",
+        "bep-nho/chao-sau-long-do",
+        "bep-nho/chao-sau-long-nap-kinh"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CS25-DEN28",
+          "name": "Ø 28 cm — Đen nhám không nắp",
+          "attributes": {
+            "Đường kính": "28 cm",
+            "Phiên bản": "Đen nhám không nắp"
+          },
+          "price_vnd": 345000,
+          "stock": 30,
+          "weight_grams": 1150,
+          "image": "bep-nho/chao-sau-long-den"
+        },
+        {
+          "sku_code": "BNT-CS25-DO28",
+          "name": "Ø 28 cm — Đỏ sơn chịu nhiệt không nắp",
+          "attributes": {
+            "Đường kính": "28 cm",
+            "Phiên bản": "Đỏ chịu nhiệt không nắp"
+          },
+          "price_vnd": 365000,
+          "stock": 22,
+          "weight_grams": 1180,
+          "image": "bep-nho/chao-sau-long-do"
+        },
+        {
+          "sku_code": "BNT-CS25-NAP30",
+          "name": "Ø 30 cm — Đen nhám kèm nắp kính cường lực",
+          "attributes": {
+            "Đường kính": "30 cm",
+            "Phiên bản": "Đen nhám kèm nắp kính"
+          },
+          "price_vnd": 485000,
+          "stock": 14,
+          "weight_grams": 1820,
+          "image": "bep-nho/chao-sau-long-nap-kinh"
+        }
+      ]
+    },
+    {
+      "key": "noi-ham-gang-va-su-trang-men-co-nap",
+      "name": "Nồi hầm gang tráng men và nồi đất sứ giữ nhiệt có nắp đậy",
+      "category_slug": "noi-chao-dung-cu-nau-an",
+      "description": "Bộ sưu tập nồi hầm giữ nhiệt lâu dành cho các món kho tiêu, bò sốt vang, súp rau củ và nướng bỏ lò chuẩn vị tại gia đình. Phiên bản nồi gang đúc tráng men đỏ dung tích 3,8 lít đường kính 24 cm dùng được trên mọi loại bếp kể cả bếp từ, bề mặt men gốm trơn mịn không phản ứng với thực phẩm có tính axit như cà chua hay rượu vang. Phiên bản nồi sứ tráng men nâu 2,2 lít và nồi đất nung nướng lò 2,5 lít giữ ấm món ăn tới 30 phút sau khi dọn lên bàn mà không bị khô mặt thịt. Thiết kế nắp đậy khít giữ trọn hơi nước tuần hoàn bên trong giúp thực phẩm mềm ngọt tự nhiên khi nấu lửa nhỏ. Tránh gây sốc nhiệt khi nồi đang nóng bằng cách không xả nước lạnh trực tiếp và luôn dùng găng tay cách nhiệt khi nhấc quai; hỗ trợ đổi mới 7 ngày nếu lỗi men.",
+      "images": [
+        "bep-nho/noi-gang-men-do",
+        "bep-nho/noi-su-ham-nau",
+        "bep-nho/noi-dat-nung-nap"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-NG26-GANG24",
+          "name": "Nồi gang tráng men đỏ Ø 24 cm (3,8 lít)",
+          "attributes": {
+            "Chất liệu": "Gang đúc tráng men",
+            "Dung tích": "3,8 lít"
+          },
+          "price_vnd": 1490000,
+          "stock": 11,
+          "weight_grams": 4650,
+          "image": "bep-nho/noi-gang-men-do"
+        },
+        {
+          "sku_code": "BNT-NG26-SU22",
+          "name": "Nồi sứ tráng men nâu 2,2 lít dùng lò nướng",
+          "attributes": {
+            "Chất liệu": "Sứ chịu nhiệt tráng men",
+            "Dung tích": "2,2 lít"
+          },
+          "price_vnd": 420000,
+          "stock": 20,
+          "weight_grams": 2100,
+          "image": "bep-nho/noi-su-ham-nau"
+        },
+        {
+          "sku_code": "BNT-NG26-DAT25",
+          "name": "Nồi đất nung chữ nhật 2,5 lít nướng hầm chậm",
+          "attributes": {
+            "Chất liệu": "Đất nung chịu nhiệt",
+            "Dung tích": "2,5 lít"
+          },
+          "price_vnd": 385000,
+          "stock": 4,
+          "weight_grams": 2350,
+          "image": "bep-nho/noi-dat-nung-nap"
+        }
+      ]
+    },
+    {
+      "key": "bo-muoi-xeng-nau-an-inox-va-go-tu-nhien",
+      "name": "Bộ muôi xẻng nấu ăn inox 304 và gỗ tự nhiên chịu nhiệt",
+      "category_slug": "noi-chao-dung-cu-nau-an",
+      "description": "Bộ dụng cụ đứng bếp thiết yếu gồm muôi múc canh, vợt vớt ráo dầu, thìa xào, xẻng lật có rãnh và xẻng phẳng chiều dài tiêu chuẩn 32–35 cm giúp thao tác thoải mái mà không lo nóng tay. Phiên bản bộ 5 món inox 304 dày 1,5 mm cứng cáp, chịu nhiệt cao, không gỉ sét và đi kèm thanh treo tường gọn gàng; phiên bản bộ 6 món gỗ tự nhiên mài nhẵn bo tròn cạnh giúp bảo vệ tối đa lớp chống dính trên chảo và nồi tráng men. Phiên bản tổng hợp kết hợp phới đánh trứng, xẻng gỗ, muôi nylon chịu nhiệt 210 °C cùng găng tay vải cách nhiệt tiện dụng cho căn bếp mới dọn vào. Mỗi cán đều có lỗ treo cuối đuôi giúp phơi ráo nhanh sau khi rửa. Với bộ gỗ không nên ngâm nước lâu và có thể lau dưỡng định kỳ bằng dầu thực vật để bề mặt luôn bền đẹp; đổi trả 7 ngày nếu lỗi hoàn thiện.",
+      "images": [
+        "bep-nho/bo-muoi-xeng-inox",
+        "bep-nho/bo-muoi-xeng-go",
+        "bep-nho/bo-muoi-xeng-tong-hop"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-MX27-INOX5",
+          "name": "Bộ 5 món inox 304 kèm thanh treo tường",
+          "attributes": {
+            "Chất liệu": "Inox 304",
+            "Số lượng": "5 món + thanh treo"
+          },
+          "price_vnd": 285000,
+          "stock": 34,
+          "weight_grams": 760,
+          "image": "bep-nho/bo-muoi-xeng-inox"
+        },
+        {
+          "sku_code": "BNT-MX27-GO6",
+          "name": "Bộ 6 món muôi xẻng gỗ tự nhiên cho chảo chống dính",
+          "attributes": {
+            "Chất liệu": "Gỗ tự nhiên nguyên khối",
+            "Số lượng": "6 món"
+          },
+          "price_vnd": 225000,
+          "stock": 40,
+          "weight_grams": 540,
+          "image": "bep-nho/bo-muoi-xeng-go"
+        },
+        {
+          "sku_code": "BNT-MX27-TH5",
+          "name": "Bộ tổng hợp 5 món (muôi, xẻng, phới, găng cách nhiệt)",
+          "attributes": {
+            "Chất liệu": "Nylon chịu nhiệt + Gỗ + Inox",
+            "Số lượng": "5 món"
+          },
+          "price_vnd": 255000,
+          "stock": 25,
+          "weight_grams": 620,
+          "image": "bep-nho/bo-muoi-xeng-tong-hop"
+        }
+      ]
+    },
+    {
+      "key": "bo-dao-bep-thep-khong-gi-kem-de-go",
+      "name": "Bộ dao bếp thép không gỉ sắc bén kèm đế cắm gỗ và thanh mài",
+      "category_slug": "dung-cu-so-che-lam-banh",
+      "description": "Bộ dao bếp gia đình rèn từ thép không gỉ chuyên dụng độ cứng 56 HRC cho lưỡi sắc ngọt, giữ bén lâu và chống ăn mòn tốt trong môi trường bếp ẩm. Bộ 5 món đầy đủ gồm dao đầu bếp lưỡi 20 cm thái thịt cá, dao răng cưa cắt bánh mì 20 cm, dao thái lát 18 cm, dao đa năng 13 cm và dao gọt hoa quả 9 cm đáp ứng trọn vẹn nhu cầu sơ chế hằng ngày. Cán dao đúc liền khối hoặc ốp nhựa chịu lực bắt 3 đinh tán chắc chắn mang lại cảm giác cầm cân bằng, chống trượt tay khi thái thực phẩm ướt. Phiên bản kèm hộp cắm gỗ nghiêng giúp bảo vệ lưỡi dao khỏi va đập và giữ mặt bếp gọn gàng, bản bộ kèm thanh liếc thép hỗ trợ phục hồi độ sắc nhanh chóng. Rửa sạch bằng tay và lau khô ngay sau khi dùng, không đặt vào máy rửa chén để tránh mẻ lưỡi; bảo hành gãy cán 12 tháng.",
+      "images": [
+        "bep-nho/bo-dao-inox-5-mon",
+        "bep-nho/bo-dao-de-go",
+        "bep-nho/dao-bep-thanh-mai"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-DB28-INOX5",
+          "name": "Bộ 5 dao đúc liền inox không đế",
+          "attributes": {
+            "Phiên bản": "Bộ 5 dao đúc liền",
+            "Phụ kiện kèm": "Không kèm đế"
+          },
+          "price_vnd": 495000,
+          "stock": 22,
+          "weight_grams": 1180,
+          "image": "bep-nho/bo-dao-inox-5-mon"
+        },
+        {
+          "sku_code": "BNT-DB28-DEGO",
+          "name": "Bộ 5 dao cán đen kèm đế cắm gỗ tự nhiên",
+          "attributes": {
+            "Phiên bản": "Bộ 5 dao cán đen",
+            "Phụ kiện kèm": "Đế cắm gỗ nghiêng"
+          },
+          "price_vnd": 695000,
+          "stock": 14,
+          "weight_grams": 2150,
+          "image": "bep-nho/bo-dao-de-go"
+        },
+        {
+          "sku_code": "BNT-DB28-MAI",
+          "name": "Dao đầu bếp 20 cm kèm thanh mài liếc thép 25 cm",
+          "attributes": {
+            "Phiên bản": "Dao đầu bếp 20 cm",
+            "Phụ kiện kèm": "Thanh mài liếc thép"
+          },
+          "price_vnd": 345000,
+          "stock": 28,
+          "weight_grams": 680,
+          "image": "bep-nho/dao-bep-thanh-mai"
+        }
+      ]
+    },
+    {
+      "key": "cay-lan-bot-go-va-khuon-cat-banh-quy",
+      "name": "Cây lăn bột gỗ tự nhiên trục xoay êm kèm khuôn cắt bánh quy inox",
+      "category_slug": "dung-cu-so-che-lam-banh",
+      "description": "Cây lăn bột làm bánh gia công từ gỗ dẻ gai tự nhiên nguyên khối đã sấy khô và chà nhám mịn bề mặt, giúp cán bột bánh mì, đế pizza, vỏ bánh tart và bánh quy mỏng đều mà không bám dính. Thiết kế trục xoay bằng thép không gỉ bên trong với hai tay cầm bo tròn giúp thao tác lăn nhẹ lực, kiểm soát độ dày tấm bột chính xác từ 2 mm đến 10 mm. Sản phẩm có ba kích cỡ dài 35 cm, 43 cm tiện thao tác trên bàn bếp gia đình, đi kèm lựa chọn bộ khuôn cắt bánh quy hình ngôi sao bằng thép không gỉ cho buổi làm bánh cuối tuần cùng cả nhà. Bề mặt gỗ giữ màu tự nhiên không phủ sơn hóa chất, an toàn tuyệt đối khi tiếp xúc bột ướt. Chỉ lau sạch bằng khăn ẩm rồi để khô ráo nơi thoáng mát, tránh ngâm nước lâu làm nứt gỗ; đổi trả 7 ngày nếu cong vênh.",
+      "images": [
+        "bep-nho/cay-lan-bot-go-1",
+        "bep-nho/cay-lan-bot-go-2",
+        "bep-nho/cay-lan-bot-can-tron"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-LB29-35CM",
+          "name": "Cây lăn bột gỗ trục xoay — Dài 35 cm",
+          "attributes": {
+            "Chiều dài": "35 cm",
+            "Bộ sản phẩm": "Chỉ cây lăn bột"
+          },
+          "price_vnd": 135000,
+          "stock": 38,
+          "weight_grams": 380,
+          "image": "bep-nho/cay-lan-bot-can-tron"
+        },
+        {
+          "sku_code": "BNT-LB29-43CM",
+          "name": "Cây lăn bột gỗ trục xoay — Dài 43 cm",
+          "attributes": {
+            "Chiều dài": "43 cm",
+            "Bộ sản phẩm": "Chỉ cây lăn bột"
+          },
+          "price_vnd": 165000,
+          "stock": 26,
+          "weight_grams": 490,
+          "image": "bep-nho/cay-lan-bot-go-1"
+        },
+        {
+          "sku_code": "BNT-LB29-SET",
+          "name": "Cây lăn 43 cm + Bộ 5 khuôn cắt bánh quy inox",
+          "attributes": {
+            "Chiều dài": "43 cm",
+            "Bộ sản phẩm": "Cây lăn + 5 khuôn inox"
+          },
+          "price_vnd": 225000,
+          "stock": 19,
+          "weight_grams": 620,
+          "image": "bep-nho/cay-lan-bot-go-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-ray-loc-bot-va-ro-inox-304-so-che",
+      "name": "Bộ rây lọc bột lưới mịn và rổ rửa rau inox 304 sơ chế nhà bếp",
+      "category_slug": "dung-cu-so-che-lam-banh",
+      "description": "Bộ rây lọc bột và rổ rửa thực phẩm làm từ thép không gỉ 304 dày dặn, chống gỉ sét và dễ vệ sinh cho cả việc làm bánh lẫn sơ chế rau củ hằng ngày. Rây lọc thiết kế lưới đan siêu mịn 30 mesh giúp rây tơi bột mì, lọc cặn nước dùng, cháo rây cho bé hay rắc bột cacao mịn đều mà không vón cục; hai móc tai gác chắc chắn ngang miệng tô đường kính 14–22 cm. Rổ rửa rau sâu lòng đường kính 24 cm dập lỗ thoát nước đều khắp thành và đáy, đi kèm hai quai cầm bo viền không sắc cạnh giúp rửa sạch rau xanh, trái cây và xả ráo mì sợi nhanh chóng. Toàn bộ sản phẩm dùng an toàn với nước nóng và máy rửa chén, có móc treo tiết kiệm diện tích tủ bếp. Rửa sạch ngay sau khi rây bột ướt để lưới luôn thông thoáng; hỗ trợ đổi mới 7 ngày nếu bung mối hàn.",
+      "images": [
+        "bep-nho/ray-loc-bot-inox-1",
+        "bep-nho/ray-loc-bot-inox-2",
+        "bep-nho/ro-rua-rau-inox"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-RL30-RAY2",
+          "name": "Bộ 2 rây lọc bột lưới mịn inox (Ø 12 cm + Ø 18 cm)",
+          "attributes": {
+            "Phiên bản": "Bộ 2 rây lọc bột",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 155000,
+          "stock": 44,
+          "weight_grams": 320,
+          "image": "bep-nho/ray-loc-bot-inox-1"
+        },
+        {
+          "sku_code": "BNT-RL30-RO24",
+          "name": "Rổ rửa rau sâu lòng inox Ø 24 cm có hai quai",
+          "attributes": {
+            "Phiên bản": "Rổ inox Ø 24 cm",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 185000,
+          "stock": 30,
+          "weight_grams": 460,
+          "image": "bep-nho/ro-rua-rau-inox"
+        },
+        {
+          "sku_code": "BNT-RL30-COMBO",
+          "name": "Combo đầy đủ (2 rây lọc bột + 1 rổ inox Ø 24 cm)",
+          "attributes": {
+            "Phiên bản": "Combo 2 rây + 1 rổ",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 315000,
+          "stock": 17,
+          "weight_grams": 780,
+          "image": "bep-nho/ray-loc-bot-inox-2"
+        }
+      ]
+    },
+    {
+      "key": "may-can-bot-va-cat-mi-tuoi-inox",
+      "name": "Máy cán bột và cắt sợi mì tươi inox 304 chỉnh 7 nấc độ dày",
+      "category_slug": "may-tron-bot-danh-trung",
+      "description": "Máy cán bột và cắt mì sợi quay tay chế tạo hoàn toàn từ thép không gỉ sáng bóng, đi kèm kẹp cố định chắc chắn vào cạnh bàn bếp dày tới 5 cm giúp tự làm mì trứng tươi, vỏ hoành thánh, vỏ há cảo và mì Ý tại nhà. Con lăn cán bột rộng 150 mm tích hợp núm xoay chỉnh 7 mức độ dày từ 0,5 mm đến 3 mm cho lá bột dai mịn đồng đều mà không tốn nhiều sức tay. Bộ dao cắt kép đi kèm cho phép cắt nhanh hai cỡ sợi gồm sợi mảnh 2 mm và sợi dẹt 6,5 mm bằng thao tác gắn tay quay sang trục tương ứng. Thân máy nặng 2,4 kg vận hành đầm tay, trục thép cứng cáp chịu lực ép lớn khi cán bột mì nguyên cám. Sau khi sử dụng chỉ cần dùng chổi khô hoặc tăm tre quét sạch vụn bột bám trên con lăn, tuyệt đối không rửa ngâm nước để bảo vệ ổ trục bên trong; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/may-can-mi-inox-1",
+        "bep-nho/may-can-mi-inox-2",
+        "bep-nho/may-can-mi-inox-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CM31-2LOAI",
+          "name": "Bản tiêu chuẩn — Cán bột + 2 cỡ cắt sợi (2 mm & 6,5 mm)",
+          "attributes": {
+            "Phiên bản": "Tiêu chuẩn 2 cỡ sợi",
+            "Độ rộng con lăn": "150 mm"
+          },
+          "price_vnd": 545000,
+          "stock": 20,
+          "weight_grams": 2650,
+          "image": "bep-nho/may-can-mi-inox-1"
+        },
+        {
+          "sku_code": "BNT-CM31-3LOAI",
+          "name": "Bản mở rộng — Kèm đầu cắt ravioli & thanh phơi mì",
+          "attributes": {
+            "Phiên bản": "Mở rộng kèm phụ kiện",
+            "Độ rộng con lăn": "150 mm"
+          },
+          "price_vnd": 725000,
+          "stock": 11,
+          "weight_grams": 3150,
+          "image": "bep-nho/may-can-mi-inox-3"
+        }
+      ]
+    },
+    {
+      "key": "bep-nuong-dien-khong-khoi-2-tang-chao-mini",
+      "name": "Bếp nướng điện không khói 2 tầng mặt vân rãnh kèm chảo mini",
+      "category_slug": "may-nuong-lo-nuong-noi-chien",
+      "description": "Bếp nướng điện để bàn thiết kế hai tầng tiện lợi với vỉ nướng hợp kim phủ chống dính vân rãnh phía trên giúp ráo mỡ thừa khi nướng thịt, hải sản, rau củ và ngăn nướng dưới đi kèm 6 đến 8 chảo mini chuyên nấu phô mai chảy, trứng ốp la hoặc giữ ấm đồ ăn. Công suất mạnh 1200 W đến 1500 W dùng nguồn điện 220 V / 50 Hz giúp làm nóng đều mặt vỉ chỉ sau 3 phút, hạn chế tối đa khói mùi khi tổ chức tiệc nướng ngay trong phòng ăn căn hộ. Núm xoay điều chỉnh nhiệt độ vô cấp từ 80 °C đến 230 °C tích hợp đèn báo gia nhiệt và rơ-le tự ngắt khi đạt ngưỡng an toàn. Vỉ nướng phía trên tháo rời dễ dàng để rửa sạch bằng mút mềm, mỗi chảo mini đều có tay cầm cách nhiệt và xẻng gỗ nhỏ chống trầy đi kèm. Không dùng vật sắc nhọn cạo mặt vỉ và lau sạch thân bếp khi đã nguội hẳn; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/bep-nuong-dien-ban-1",
+        "bep-nho/bep-nuong-dien-ban-2",
+        "bep-nho/bep-nuong-dien-vi"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-BN32-6CHAO",
+          "name": "Cỡ gia đình 1200 W — Kèm 6 chảo mini chống dính",
+          "attributes": {
+            "Công suất": "1200 W",
+            "Bộ chảo kèm": "6 chảo mini"
+          },
+          "price_vnd": 845000,
+          "stock": 19,
+          "weight_grams": 2850,
+          "image": "bep-nho/bep-nuong-dien-ban-1"
+        },
+        {
+          "sku_code": "BNT-BN32-8CHAO",
+          "name": "Cỡ tiệc lớn 1500 W — Kèm 8 chảo mini chống dính",
+          "attributes": {
+            "Công suất": "1500 W",
+            "Bộ chảo kèm": "8 chảo mini"
+          },
+          "price_vnd": 1090000,
+          "stock": 9,
+          "weight_grams": 3450,
+          "image": "bep-nho/bep-nuong-dien-ban-2"
+        }
+      ]
+    },
+    {
+      "key": "bep-hong-ngoai-mat-kinh-chiu-nhiet-2000w",
+      "name": "Bếp điện hồng ngoại đơn mặt kính chịu nhiệt 2000 W không kén nồi",
+      "category_slug": "noi-dien-bep-dien-mini",
+      "description": "Bếp điện hồng ngoại đơn thiết kế mỏng gọn kích thước 28 × 36 × 6,5 cm sử dụng mâm nhiệt sợi halogen công suất 1800 W đến 2000 W làm nóng trực tiếp qua mặt kính gốm chịu sốc nhiệt 650 °C. Ưu điểm lớn nhất của bếp là không kén chất liệu đáy nồi, nấu tốt trên cả nồi thủy tinh, nồi đất nung, nồi sứ, chảo nhôm lẫn nồi inox thông thường và hỗ trợ nướng trực tiếp trên vỉ đặt cách mặt kính. Bảng điều khiển cho phép tùy chỉnh 8 mức công suất, hẹn giờ tắt tối đa 180 phút cùng đèn cảnh báo mặt bếp còn nóng sau khi tắt nguồn. Quạt tản nhiệt chạy êm giúp hạ nhiệt nhanh cho bo mạch điện tử, vỏ bếp phủ sơn cách điện dễ lau chùi vết dầu mỡ bắn ra khi xào nấu. Chờ quạt tản nhiệt ngừng quay hoàn toàn mới rút phích cắm và không đặt tay lên vòng đỏ khi đang hiển thị cảnh báo nóng; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/bep-hong-ngoai-do",
+        "bep-nho/bep-hong-ngoai-chao",
+        "bep-nho/bep-hong-ngoai-noi"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-HN33-1800",
+          "name": "Bếp hồng ngoại đơn 1800 W — Phím cơ xoay nhiệt",
+          "attributes": {
+            "Công suất": "1800 W",
+            "Điều khiển": "Núm xoay cơ"
+          },
+          "price_vnd": 690000,
+          "stock": 24,
+          "weight_grams": 2350,
+          "image": "bep-nho/bep-hong-ngoai-do"
+        },
+        {
+          "sku_code": "BNT-HN33-2000",
+          "name": "Bếp hồng ngoại đơn 2000 W — Cảm ứng hẹn giờ",
+          "attributes": {
+            "Công suất": "2000 W",
+            "Điều khiển": "Cảm ứng + Hẹn giờ"
+          },
+          "price_vnd": 895000,
+          "stock": 14,
+          "weight_grams": 2580,
+          "image": "bep-nho/bep-hong-ngoai-noi"
+        }
+      ]
+    },
+    {
+      "key": "dung-cu-ep-cam-chanh-kep-tay-va-gom-su",
+      "name": "Dụng cụ ép kẹp chanh hợp kim và ép cam gốm sứ vòi rót tiện lợi",
+      "category_slug": "may-xay-may-ep-trai-cay",
+      "description": "Bộ dụng cụ ép nước trái cây họ cam quýt không dùng điện, thiết kế nhỏ gọn giúp vắt nhanh nước cam, chanh tươi pha nước uống và nước chấm mỗi ngày mà không tốn diện tích mặt bếp. Phiên bản kẹp ép cầm tay đúc hợp kim nhôm phủ sơn đen nhám chịu lực ép lớn, lỗ lọc đáy giữ hạt sạch sẽ cho chanh ta, chanh không hạt và tắc. Phiên bản tô ép gốm sứ tráng men trắng có miệng rót gọn và bản thủy tinh ép đúc dày chịu lực giữ nguyên hương vị tươi tự nhiên, không ám mùi và dễ vệ sinh dưới vòi nước. Toàn bộ bề mặt nhẵn mịn, chịu được axit tự nhiên từ trái cây lâu dài mà không ăn mòn hay đổi màu. Rửa sạch ngay sau khi vắt để tránh tinh dầu vỏ cam chanh bám khô và bảo quản nơi khô ráo; hỗ trợ đổi mới 7 ngày nếu có lỗi nứt vỡ do vận chuyển.",
+      "images": [
+        "bep-nho/ep-cam-gom-su",
+        "bep-nho/ep-cam-thuy-tinh",
+        "bep-nho/ep-chanh-kep-tay"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-EC34-KEP",
+          "name": "Kẹp ép chanh hợp kim nhôm đen — Dài 22 cm",
+          "attributes": {
+            "Kiểu ép": "Kẹp ép cầm tay",
+            "Chất liệu": "Hợp kim nhôm sơn nhám"
+          },
+          "price_vnd": 125000,
+          "stock": 42,
+          "weight_grams": 320,
+          "image": "bep-nho/ep-chanh-kep-tay"
+        },
+        {
+          "sku_code": "BNT-EC34-GOM",
+          "name": "Tô ép cam gốm sứ trắng có vòi rót — 350 ml",
+          "attributes": {
+            "Kiểu ép": "Tô xoay có vòi rót",
+            "Chất liệu": "Gốm sứ tráng men"
+          },
+          "price_vnd": 165000,
+          "stock": 28,
+          "weight_grams": 540,
+          "image": "bep-nho/ep-cam-gom-su"
+        },
+        {
+          "sku_code": "BNT-EC34-TT",
+          "name": "Đĩa ép cam chanh thủy tinh dày — Đường kính 15 cm",
+          "attributes": {
+            "Kiểu ép": "Đĩa xoay cổ điển",
+            "Chất liệu": "Thủy tinh dày"
+          },
+          "price_vnd": 115000,
+          "stock": 33,
+          "weight_grams": 480,
+          "image": "bep-nho/ep-cam-thuy-tinh"
+        }
+      ]
+    },
+    {
+      "key": "binh-pha-ca-phe-ep-phap-french-press-thuy-tinh",
+      "name": "Bình pha cà phê ép kiểu Pháp French Press thủy tinh lưới inox",
+      "category_slug": "may-pha-ca-phe-do-uong",
+      "description": "Bình pha cà phê ép kiểu Pháp dung tích 600 ml và 1000 ml sử dụng thân thủy tinh borosilicate chịu sốc nhiệt đến 150 °C kết hợp khung viền và tay cầm cách nhiệt cầm chắc tay khi rót. Piston ép trang bị màng lọc lưới thép không gỉ 304 hai tầng mắt mịn giúp tách bã cà phê gọn sạch trong khi vẫn giữ lại trọn vẹn lớp tinh dầu thơm béo tự nhiên của hạt rang xay thô. Ngoài pha cà phê nóng trong 4 phút, bình còn dùng linh hoạt để hãm trà lá nguyên cánh, pha trà hoa thảo mộc hoặc tạo bọt sữa nhanh cho đồ uống tại nhà. Miệng rót hình chữ V không nhỏ giọt, toàn bộ cụm lưới lọc tháo vặn rời từng lớp để vệ sinh dễ dàng dưới vòi nước ấm. Không đặt bình thủy tinh trực tiếp lên bếp lửa và rửa bằng mút mềm để giữ độ trong suốt; đổi trả 7 ngày nếu lỗi hoàn thiện.",
+      "images": [
+        "bep-nho/binh-french-press-go",
+        "bep-nho/binh-pha-ca-phe-thuy-tinh"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-FP35-600",
+          "name": "Bình French Press 600 ml — Khung đen nhám (3–4 tách)",
+          "attributes": {
+            "Dung tích": "600 ml",
+            "Phiên bản": "Bình ép tiêu chuẩn"
+          },
+          "price_vnd": 265000,
+          "stock": 26,
+          "weight_grams": 560,
+          "image": "bep-nho/binh-french-press-go"
+        },
+        {
+          "sku_code": "BNT-FP35-1000",
+          "name": "Bình French Press 1000 ml + Bình rót giữ ấm đi kèm",
+          "attributes": {
+            "Dung tích": "1000 ml",
+            "Phiên bản": "Bộ bình ép + bình rót"
+          },
+          "price_vnd": 395000,
+          "stock": 15,
+          "weight_grams": 920,
+          "image": "bep-nho/binh-pha-ca-phe-thuy-tinh"
+        }
+      ]
+    },
+    {
+      "key": "chao-nuong-kep-hai-mat-van-ranh-chong-dinh",
+      "name": "Chảo nướng kẹp hai mặt áp suất nhẹ và chảo nướng vân rãnh chống dính",
+      "category_slug": "may-nuong-lo-nuong-noi-chien",
+      "description": "Dòng chảo nướng chuyên dụng cho gian bếp căn hộ giúp áp chảo bít tết, cá hồi, thịt xiên và rau củ lên vân nướng đẹp mắt mà hạn chế khói dầu lan khắp phòng. Phiên bản chảo nướng kẹp hai mặt kích thước 32 × 24 cm tích hợp khớp khóa nam châm trên tay cầm và gioăng silicon viền mép tạo áp suất kín hơi nhẹ, làm chín thực phẩm nhanh đều cả hai phía chỉ bằng một thao tác lật chảo gọn gàng. Phiên bản chảo nướng vuông 26 × 26 cm phủ lớp chống dính chịu nhiệt cao, mặt đáy có rãnh sâu tách dầu mỡ thừa khỏi miếng thịt, tay cầm gấp gọn tiết kiệm không gian cất tủ. Đáy chảo dẫn nhiệt nhanh tương thích bếp gas và bếp hồng ngoại, riêng bản vuông dùng tốt cả trên bếp từ. Chỉ dùng kẹp gỗ hoặc silicon khi trở thịt và chờ chảo nguội hẳn trước khi rửa để bảo vệ lớp chống dính; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/chao-nuong-kep-hai-mat",
+        "bep-nho/chao-nuong-vuong-ranh",
+        "bep-nho/chao-nuong-ap-chao"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CK36-VUONG26",
+          "name": "Chảo nướng vuông vân rãnh 26 × 26 cm — Đáy từ tay gập",
+          "attributes": {
+            "Kiểu chảo": "Chảo nướng vuông 1 mặt",
+            "Kích thước": "26 × 26 cm"
+          },
+          "price_vnd": 385000,
+          "stock": 25,
+          "weight_grams": 1240,
+          "image": "bep-nho/chao-nuong-vuong-ranh"
+        },
+        {
+          "sku_code": "BNT-CK36-KEP32",
+          "name": "Chảo nướng kẹp hai mặt 32 × 24 cm — Vỏ đỏ gioăng kín",
+          "attributes": {
+            "Kiểu chảo": "Chảo nướng kẹp 2 mặt",
+            "Kích thước": "32 × 24 cm"
+          },
+          "price_vnd": 545000,
+          "stock": 3,
+          "weight_grams": 1950,
+          "image": "bep-nho/chao-nuong-kep-hai-mat"
+        },
+        {
+          "sku_code": "BNT-CK36-GANG28",
+          "name": "Chảo nướng vuông đế dày 28 × 28 cm — Chuyên bít tết",
+          "attributes": {
+            "Kiểu chảo": "Chảo nướng đế dày",
+            "Kích thước": "28 × 28 cm"
+          },
+          "price_vnd": 465000,
+          "stock": 16,
+          "weight_grams": 1680,
+          "image": "bep-nho/chao-nuong-ap-chao"
+        }
+      ]
+    },
+    {
+      "key": "bep-tu-don-sieu-mong-mat-kinh-2000w",
+      "name": "Bếp từ đơn cảm ứng mặt kính chịu lực 2000 W mỏng gọn cho căn hộ",
+      "category_slug": "noi-dien-bep-dien-mini",
+      "description": "Bếp từ đơn để bàn thiết kế siêu mỏng dày 5,8 cm sử dụng mâm từ dây đồng nguyên chất công suất mạnh 2000 W trên nguồn điện 220 V / 50 Hz giúp đun sôi 1 lít nước chỉ trong 3 phút, phù hợp nấu ăn hằng ngày tại phòng trọ, căn hộ nhỏ hoặc ăn lẩu gia đình. Mặt kính pha lê chịu nhiệt lên đến 600 °C chống trầy xước nhẹ và dễ lau sạch vết thức ăn tràn chỉ bằng một đường khăn ẩm. Bảng điều khiển cảm ứng LED tích hợp sẵn 6 chế độ nấu gồm lẩu, xào, chiên, hầm, đun nước và giữ ấm cùng bộ hẹn giờ tắt tự động tới 180 phút và nút khóa trẻ em an toàn. Cảm biến nhận diện đáy nồi tự ngắt điện khi nhấc nồi khỏi vùng nấu hoặc khi điện áp dao động bất thường. Chỉ dùng nồi chảo có đáy nhiễm từ đường kính 12–26 cm và để quạt làm mát chạy hết chu trình trước khi rút phích cắm; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/bep-tu-don-chao",
+        "bep-nho/bep-tu-don-noi-1",
+        "bep-nho/bep-tu-don-noi-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-BT37-LE",
+          "name": "Bếp từ đơn 2000 W — Mặt kính đen (Không kèm nồi)",
+          "attributes": {
+            "Phiên bản": "Bếp từ đơn lẻ",
+            "Công suất": "2000 W"
+          },
+          "price_vnd": 790000,
+          "stock": 23,
+          "weight_grams": 2450,
+          "image": "bep-nho/bep-tu-don-noi-1"
+        },
+        {
+          "sku_code": "BNT-BT37-CHAO",
+          "name": "Bếp từ đơn 2000 W + Chảo xào chống dính đáy từ Ø 28 cm",
+          "attributes": {
+            "Phiên bản": "Bếp + Chảo đáy từ",
+            "Công suất": "2000 W"
+          },
+          "price_vnd": 1050000,
+          "stock": 12,
+          "weight_grams": 3650,
+          "image": "bep-nho/bep-tu-don-chao"
+        },
+        {
+          "sku_code": "BNT-BT37-NOI",
+          "name": "Bếp từ đơn 2000 W + Nồi lẩu inox đáy từ Ø 24 cm",
+          "attributes": {
+            "Phiên bản": "Bếp + Nồi inox từ",
+            "Công suất": "2000 W"
+          },
+          "price_vnd": 990000,
+          "stock": 0,
+          "weight_grams": 3400,
+          "image": "bep-nho/bep-tu-don-noi-2"
+        }
+      ]
+    },
+    {
+      "key": "noi-com-dien-mini-chong-dinh-12l",
+      "name": "Nồi cơm điện mini lòng chống dính dày 1,2 lít kèm muỗng xới cơm",
+      "category_slug": "noi-dien-bep-dien-mini",
+      "description": "Nồi cơm điện mini dung tích 0,8 lít và 1,2 lít thiết kế gọn gàng cho người độc thân, sinh viên hoặc gia đình nhỏ 1–3 người với công suất 400 W đến 500 W tiết kiệm điện năng. Lòng nồi hợp kim nhôm dày 2 mm phủ lớp chống dính bền chắc giúp hạt cơm trắng, cơm gạo lứt hay cháo chín tơi dẻo đều từ đáy lên mặt mà không tạo cháy khét dính đáy. Cơ chế mâm nhiệt cong ôm sát lòng nồi kết hợp van thoát hơi thông minh giữ trọn mùi thơm và độ ẩm tự nhiên của gạo, tự động chuyển sang chế độ giữ ấm 65 °C ngay khi cơm chín. Bộ sản phẩm đi kèm cốc đong gạo 160 ml, muỗng xới cơm nhựa chịu nhiệt và dây nguồn tháo rời dễ cất gọn. Không vo gạo trực tiếp bằng vật cứng trong lòng nồi và lau khô bên ngoài đáy lòng nồi trước khi đặt lên mâm nhiệt; bảo hành kỹ thuật 12 tháng.",
+      "images": [
+        "bep-nho/noi-com-dien-long-1",
+        "bep-nho/noi-com-dien-long-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-RC38-08L",
+          "name": "Dung tích 0,8 lít (1–2 người) — Công suất 400 W",
+          "attributes": {
+            "Dung tích": "0,8 lít",
+            "Công suất": "400 W"
+          },
+          "price_vnd": 465000,
+          "stock": 29,
+          "weight_grams": 1850,
+          "image": "bep-nho/noi-com-dien-long-1"
+        },
+        {
+          "sku_code": "BNT-RC38-12L",
+          "name": "Dung tích 1,2 lít (2–3 người) — Công suất 500 W",
+          "attributes": {
+            "Dung tích": "1,2 lít",
+            "Công suất": "500 W"
+          },
+          "price_vnd": 545000,
+          "stock": 17,
+          "weight_grams": 2250,
+          "image": "bep-nho/noi-com-dien-long-2"
+        }
+      ]
+    },
+    {
+      "key": "noi-lau-dien-hai-ngan-uyen-uong-da-nang",
+      "name": "Nồi lẩu điện đa năng hai ngăn uyên ương dung tích 4 lít kèm muôi",
+      "category_slug": "noi-dien-bep-dien-mini",
+      "description": "Nồi lẩu đa năng dành cho bữa tiệc sum họp 4–6 người với thiết kế vách ngăn chữ S hàn kín nguyên khối chia lòng nồi thành hai ngăn riêng biệt, giúp nấu song song một bên nước lẩu cay tê và một bên nước dùng thanh ngọt trong cùng một nồi. Phiên bản nồi lẩu điện tích hợp công suất 1500 W với 5 mức điều chỉnh nhiệt độ từ giữ ấm 80 °C đến sôi mạnh 220 °C, gia nhiệt nhanh chóng và ổn định suốt bữa ăn. Phiên bản nồi lẩu inox 304 đáy từ 3 lớp đường kính 28 cm và 30 cm sử dụng linh hoạt trên bếp từ đơn, bếp hồng ngoại lẫn bếp gas, đi kèm muôi múc nước dùng sâu lòng tiện lợi. Tay cầm hai bên tán đinh chắc chắn bọc đệm chống nóng, vách ngăn cao hạn chế trào lẫn nước dùng giữa hai ngăn. Rửa sạch bằng mút mềm sau khi nồi nguội và không nhúng bộ cắm nguồn điện vào nước; bảo hành 12 tháng.",
+      "images": [
+        "bep-nho/noi-lau-hai-ngan-1",
+        "bep-nho/noi-lau-hai-ngan-2",
+        "bep-nho/noi-lau-inox-bep"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-NL39-UYEN28",
+          "name": "Nồi lẩu hai ngăn inox đáy từ Ø 28 cm (3,5 lít)",
+          "attributes": {
+            "Loại nồi": "2 ngăn đáy từ Ø 28 cm",
+            "Dung tích": "3,5 lít"
+          },
+          "price_vnd": 395000,
+          "stock": 24,
+          "weight_grams": 1520,
+          "image": "bep-nho/noi-lau-hai-ngan-1"
+        },
+        {
+          "sku_code": "BNT-NL39-DIEN4L",
+          "name": "Nồi lẩu điện hai ngăn 1500 W — 4,0 lít kèm dây nhiệt",
+          "attributes": {
+            "Loại nồi": "Lẩu điện 2 ngăn 1500 W",
+            "Dung tích": "4,0 lít"
+          },
+          "price_vnd": 745000,
+          "stock": 4,
+          "weight_grams": 2850,
+          "image": "bep-nho/noi-lau-hai-ngan-2"
+        },
+        {
+          "sku_code": "BNT-NL39-DON26",
+          "name": "Nồi lẩu đơn inox 304 sâu lòng Ø 26 cm (3,2 lít) + muôi",
+          "attributes": {
+            "Loại nồi": "1 ngăn sâu lòng + muôi",
+            "Dung tích": "3,2 lít"
+          },
+          "price_vnd": 345000,
+          "stock": 18,
+          "weight_grams": 1380,
+          "image": "bep-nho/noi-lau-inox-bep"
+        }
+      ]
+    },
+    {
+      "key": "bo-noi-ham-pho-mai-socola-mini-kem-bep-dun",
+      "name": "Bộ nồi gốm đun nóng chảy phô mai và sô-cô-la kèm bếp hâm mini 6 nĩa",
+      "category_slug": "noi-dien-bep-dien-mini",
+      "description": "Bộ nồi đun và hâm nóng bàn ăn mini dung tích 800 ml đến 1,2 lít gồm thố gốm sứ dày chịu nhiệt, giá đỡ khung sắt sơn tĩnh điện, bếp hâm cồn khô hoặc nến trà bên dưới và 6 cây nĩa xiên inox cán cách nhiệt. Thiết kế truyền nhiệt êm và giữ độ sánh mịn ổn định giúp đun chảy phô mai chấm bánh mì, làm tiệc nhúng sô-cô-la trái cây hoặc giữ ấm nước sốt ngay trên bàn ăn gia đình. Lòng nồi tráng men gốm nhẵn bóng hạn chế dính cháy và dễ vệ sinh bằng nước ấm sau bữa tiệc, tay cầm dài chắc chắn tiện di chuyển nồi ra khỏi giá đỡ. Kiểu dáng gọn nhẹ đường kính 18 cm dễ cất trữ trong ngăn tủ bếp nhỏ và phù hợp làm quà tặng tân gia. Đun nóng phô mai hoặc sô-cô-la từ từ với lửa nhỏ, không đặt thố gốm đang nóng xuống bề mặt ướt lạnh để tránh nứt men; đổi mới 7 ngày nếu vỡ khi vận chuyển.",
+      "images": [
+        "bep-nho/noi-fondue-be-den",
+        "bep-nho/noi-fondue-vang-nia",
+        "bep-nho/noi-fondue-de-ham"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-FD40-NAU",
+          "name": "Thố gốm nâu kèm bếp hâm mini (800 ml) + 4 nĩa inox",
+          "attributes": {
+            "Màu sắc": "Nâu gốm cổ điển",
+            "Dung tích": "800 ml"
+          },
+          "price_vnd": 445000,
+          "stock": 15,
+          "weight_grams": 1650,
+          "image": "bep-nho/noi-fondue-be-den"
+        },
+        {
+          "sku_code": "BNT-FD40-VANG",
+          "name": "Thố gốm vàng kèm chân đế bếp hâm (1,2 lít) + 6 nĩa inox",
+          "attributes": {
+            "Màu sắc": "Vàng chấm bi",
+            "Dung tích": "1,2 lít"
+          },
+          "price_vnd": 525000,
+          "stock": 0,
+          "weight_grams": 2150,
+          "image": "bep-nho/noi-fondue-vang-nia"
         }
       ]
     }
@@ -348,28 +1748,83 @@
   "collections": [
     {
       "slug": "bua-sang-va-pha-che-nhanh",
-      "title": "Bữa Sáng & Pha Chế Nhanh",
-      "description": "Ấm siêu tốc thủy tinh, máy xay sinh tố, ấm Moka, cối xay cà phê, máy nướng bánh mì và máy làm bánh waffle.",
-      "cover_image": "bep-nho/am-thuy-tinh-1",
+      "title": "Bữa sáng & pha chế nhanh",
+      "description": "Ấm siêu tốc thủy tinh và hai lớp chống bỏng, ấm cổ ngỗng, máy xay sinh tố, máy nướng bánh mì, máy làm bánh waffle và bình giữ nhiệt.",
+      "cover_image": "bep-nho/am-thuy-tinh-led",
       "product_keys": [
         "am-sieu-toc-thuy-tinh-den-led-18l",
+        "am-sieu-toc-hai-lop-chong-bong-15l",
+        "am-dun-nuoc-co-ngong-pha-tra-ca-phe",
         "may-xay-sinh-to-de-ban-coi-thuy-tinh",
-        "am-pha-ca-phe-espresso-moka-va-bo-rot",
+        "may-xay-sinh-to-mini-cam-tay-500ml",
         "may-nuong-banh-mi-2-lat-6-muc-nhiet",
         "may-nuong-banh-waffle-chong-dinh-mini",
-        "coi-xay-hat-ca-phe-co-dien-luoi-gang"
+        "binh-giu-nhiet-inox-304-chan-khong-nap-coc"
       ]
     },
     {
       "slug": "nau-nuong-va-lam-banh-tai-nha",
-      "title": "Nấu Nướng & Làm Bánh Tại Nhà",
-      "description": "Máy trộn bột đánh trứng 4,5 L, cân điện tử 5 kg, nồi áp suất inox đáy từ và dụng cụ vắt cam inox 304.",
-      "cover_image": "bep-nho/banner",
+      "title": "Nấu nướng & làm bánh tại nhà",
+      "description": "Máy trộn bột để bàn, máy đánh trứng cầm tay, phới đánh trứng quay tay, máy cán mì tươi, cân điện tử 5 kg, cây lăn bột và rây lọc inox.",
+      "cover_image": "bep-nho/may-tron-bot-kem",
       "product_keys": [
         "may-tron-bot-va-danh-trung-de-ban-45l",
-        "dung-cu-vat-cam-chanh-inox-304-co-loc-hat",
+        "may-tron-bot-lam-banh-co-dien-55l",
+        "may-danh-trung-cam-tay-5-toc-do-inox",
+        "bo-phoi-danh-trung-quay-tay-inox-lam-banh",
+        "may-can-bot-va-cat-mi-tuoi-inox",
         "can-dien-tu-nha-bep-5kg-kem-to-dong",
-        "noi-ap-suat-va-noi-ham-inox-day-tu"
+        "cay-lan-bot-go-va-khuon-cat-banh-quy",
+        "bo-ray-loc-bot-va-ro-inox-304-so-che"
+      ]
+    },
+    {
+      "slug": "goc-pha-ca-phe-tai-nha",
+      "title": "Góc pha cà phê & đồ uống tại nhà",
+      "description": "Máy pha Espresso 15 bar, ấm Moka, cối xay hạt cổ điển, bộ Pour-Over thủy tinh gốm sứ, bình French Press và dụng cụ ép cam chanh.",
+      "cover_image": "bep-nho/may-pha-espresso-inox",
+      "product_keys": [
+        "may-pha-ca-phe-espresso-ap-suat-15-bar",
+        "am-pha-ca-phe-espresso-moka-va-bo-rot",
+        "coi-xay-hat-ca-phe-co-dien-luoi-gang",
+        "bo-pheu-loc-pha-ca-phe-pour-over-thuy-tinh",
+        "binh-pha-ca-phe-ep-phap-french-press-thuy-tinh",
+        "am-dun-nuoc-co-ngong-pha-tra-ca-phe",
+        "dung-cu-vat-cam-chanh-inox-304-co-loc-hat",
+        "dung-cu-ep-cam-chanh-kep-tay-va-gom-su"
+      ]
+    },
+    {
+      "slug": "bep-dien-lau-nuong-can-ho",
+      "title": "Bếp điện, lẩu & nướng gọn cho căn hộ",
+      "description": "Bếp từ đơn 2000 W, bếp hồng ngoại không kén nồi, nồi cơm điện mini, nồi lẩu hai ngăn, bếp nướng điện 2 tầng, bếp chiên nhúng và chảo nướng kẹp.",
+      "cover_image": "bep-nho/bep-tu-don-chao",
+      "product_keys": [
+        "bep-tu-don-sieu-mong-mat-kinh-2000w",
+        "bep-hong-ngoai-mat-kinh-chiu-nhiet-2000w",
+        "noi-com-dien-mini-chong-dinh-12l",
+        "noi-lau-dien-hai-ngan-uyen-uong-da-nang",
+        "bo-noi-ham-pho-mai-socola-mini-kem-bep-dun",
+        "bep-nuong-dien-khong-khoi-2-tang-chao-mini",
+        "bep-chien-nhung-dien-inox-gio-loc-dau",
+        "chao-nuong-kep-hai-mat-van-ranh-chong-dinh"
+      ]
+    },
+    {
+      "slug": "noi-chao-va-so-che-bep-gia-dinh",
+      "title": "Nồi chảo & dụng cụ sơ chế gia đình",
+      "description": "Nồi áp suất inox đáy từ, chảo gang đúc, chảo sâu lòng chống dính, nồi hầm gang tráng men, bộ dao bếp, muôi xẻng, ấm còi inox và máy xay công suất lớn.",
+      "cover_image": "bep-nho/noi-gang-men-do",
+      "product_keys": [
+        "noi-ap-suat-va-noi-ham-inox-day-tu",
+        "chao-gang-duc-nguyen-khoi-26cm",
+        "chao-sau-long-chong-dinh-day-tu-nap-kinh",
+        "noi-ham-gang-va-su-trang-men-co-nap",
+        "bo-muoi-xeng-nau-an-inox-va-go-tu-nhien",
+        "bo-dao-bep-thep-khong-gi-kem-de-go",
+        "am-dun-nuoc-inox-coi-bao-soi-day-tu",
+        "may-xay-thit-dien-gia-dinh-da-nang",
+        "may-xay-sinh-to-cong-suat-lon-xay-da"
       ]
     }
   ],
@@ -393,6 +1848,26 @@
       "min_order_vnd": 280000,
       "quota": 200,
       "days": 365
+    },
+    {
+      "code": "BEPNHO100",
+      "name": "Giảm 100.000₫ cho đơn thiết bị bếp từ 1.200.000₫ tại Bếp Nhỏ Tiện Ích",
+      "discount_type": "FIXED",
+      "value": 100000,
+      "max_discount_vnd": 100000,
+      "min_order_vnd": 1200000,
+      "quota": 150,
+      "days": 365
+    },
+    {
+      "code": "LAMBANH12",
+      "name": "Giảm 12% tối đa 150.000₫ cho đơn làm bánh và pha chế từ 800.000₫",
+      "discount_type": "PERCENT",
+      "value": 12,
+      "max_discount_vnd": 150000,
+      "min_order_vnd": 800000,
+      "quota": 150,
+      "days": 365
     }
   ],
   "site": {
@@ -410,7 +1885,7 @@
         "logo_url": "img:bep-nho/logo",
         "banner_url": "img:bep-nho/banner",
         "brand_name": "Bếp Nhỏ Tiện Ích",
-        "tagline": "Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày",
+        "tagline": "Gia dụng điện nhỏ, dụng cụ pha chế và nồi chảo bền bỉ cho gian bếp mỗi ngày",
         "radius": "sm",
         "density": "compact"
       },
@@ -421,8 +1896,12 @@
         "container_width": "full",
         "card_style": "compact-row",
         "show_announcement": true,
-        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Tra tồn kho từng dung tích & công suất tại Đà Nẵng",
-        "slots": { "search": true, "chat": true, "assistant": true }
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · 40 sản phẩm bếp & gia dụng sẵn kho theo từng SKU tại Đà Nẵng",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
       },
       "sections": [
         {
@@ -430,11 +1909,14 @@
           "type": "hero",
           "visible": true,
           "variant": "compact-bar",
-          "settings": { "surface": "surface", "padding": "compact" },
+          "settings": {
+            "surface": "surface",
+            "padding": "compact"
+          },
           "props": {
             "eyebrow": "Cửa hàng mẫu · Hải Châu, Đà Nẵng",
-            "title": "Danh mục gia dụng bếp nhỏ gọn theo từng mức công suất",
-            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tra cứu nhanh dung tích, công suất, tồn kho từng mã SKU và đặt mua trực tiếp.",
+            "title": "Danh mục gia dụng bếp nhỏ gọn theo từng mức công suất và dung tích",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tra cứu nhanh công suất, dung tích, tồn kho từng mã SKU từ ấm siêu tốc, máy pha cà phê, bếp từ đơn đến nồi chảo đáy từ.",
             "image_url": "img:bep-nho/banner",
             "cta_label": "Mở bảng SKU sẵn kho",
             "cta_href": "/products"
@@ -445,10 +1927,14 @@
           "type": "sku_matrix",
           "visible": true,
           "variant": "compact-table",
-          "settings": { "surface": "surface", "padding": "normal", "max_items": 16 },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "max_items": 16
+          },
           "props": {
-            "title": "Bảng SKU gia dụng đặt nhanh",
-            "subtitle": "So sánh nhanh dung tích, công suất và đơn giá từng phiên bản.",
+            "title": "Bảng SKU gia dụng bếp đặt nhanh",
+            "subtitle": "So sánh nhanh dung tích, công suất, chất liệu và đơn giá từng phiên bản sẵn kho.",
             "category_slug": "",
             "limit": 16,
             "show_out_of_stock": true
@@ -459,12 +1945,25 @@
           "type": "featured_products",
           "visible": true,
           "variant": "list-sku",
-          "settings": { "surface": "bg", "padding": "compact", "columns": 4 },
+          "settings": {
+            "surface": "bg",
+            "padding": "compact",
+            "columns": 4
+          },
           "props": {
-            "title": "Thiết bị bữa sáng & làm bánh nổi bật",
-            "subtitle": "Đầy đủ ấm siêu tốc, máy xay, máy nướng bánh mì, cân điện tử và nồi áp suất.",
-            "product_ids": [],
-            "limit": 8
+            "title": "Thiết bị pha chế, làm bánh và nấu nướng nổi bật",
+            "subtitle": "Tuyển chọn 8 sản phẩm tiêu biểu trải đều từ máy pha Espresso, máy trộn bột, bếp từ đơn đến chảo gang đúc.",
+            "limit": 8,
+            "product_keys": [
+              "am-sieu-toc-thuy-tinh-den-led-18l",
+              "may-pha-ca-phe-espresso-ap-suat-15-bar",
+              "may-xay-sinh-to-cong-suat-lon-xay-da",
+              "may-tron-bot-lam-banh-co-dien-55l",
+              "bep-tu-don-sieu-mong-mat-kinh-2000w",
+              "bep-nuong-dien-khong-khoi-2-tang-chao-mini",
+              "chao-gang-duc-nguyen-khoi-26cm",
+              "bo-dao-bep-thep-khong-gi-kem-de-go"
+            ]
           }
         },
         {
@@ -472,7 +1971,10 @@
           "type": "voucher_strip",
           "visible": true,
           "variant": "compact-bar",
-          "settings": { "surface": "accent-soft", "padding": "compact" },
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "compact"
+          },
           "props": {
             "title": "Mã giảm giá Bếp Nhỏ Tiện Ích",
             "subtitle": "",
@@ -484,10 +1986,13 @@
           "type": "text",
           "visible": true,
           "variant": "split",
-          "settings": { "surface": "surface", "padding": "normal" },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
           "props": {
-            "title": "Thiết bị điện 220V kiểm tra an toàn trước khi xuất kho",
-            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Bếp Nhỏ Tiện Ích vận hành kho hàng tại phường Hải Châu, thành phố Đà Nẵng, cung cấp đồ gia dụng điện nhỏ dùng điện áp dân dụng 220V/50Hz phù hợp căn hộ và gia đình.\n\nTất cả đơn hàng đều được thử nguồn, đóng chèn xốp góc chống va đập và dán rõ mã SKU ngoài kiện hàng.\n\nẢnh minh hoạ: Pixabay.",
+            "title": "Thiết bị điện 220 V và dụng cụ bếp kiểm tra kỹ trước khi xuất kho",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Bếp Nhỏ Tiện Ích vận hành kho hàng tại phường Hải Châu, thành phố Đà Nẵng, cung cấp 40 dòng sản phẩm gia dụng điện nhỏ chuẩn 220 V / 50 Hz, dụng cụ pha cà phê, thiết bị làm bánh và nồi chảo đáy từ cho căn hộ và gia đình.\n\nTất cả đơn hàng đều được kiểm tra nguồn điện, đối chiếu phụ kiện, đóng chèn xốp góc chống va đập cho thủy tinh và dán rõ mã SKU ngoài kiện hàng.\n\nẢnh minh hoạ: Pixabay.",
             "align": "left"
           }
         },
@@ -496,7 +2001,11 @@
           "type": "policies",
           "visible": true,
           "variant": "compact-list",
-          "settings": { "surface": "bg", "padding": "compact", "columns": 3 },
+          "settings": {
+            "surface": "bg",
+            "padding": "compact",
+            "columns": 3
+          },
           "props": {
             "title": "Chính sách bảo hành & giao nhận",
             "items": [
@@ -523,8 +2032,8 @@
           "show_filters": true,
           "show_search": true,
           "show_sku_matrix": true,
-          "intro_title": "Danh mục gia dụng điện nhỏ theo SKU",
-          "intro_subtitle": "Lọc theo công suất, dung tích và tình trạng tồn kho thực tế.",
+          "intro_title": "Danh mục 40 sản phẩm gia dụng bếp theo mã SKU",
+          "intro_subtitle": "Lọc theo 8 nhóm thiết bị từ pha chế, xay ép, nướng chiên, làm bánh đến bếp điện mini và nồi chảo.",
           "sections": []
         },
         "pdp": {
@@ -552,8 +2061,8 @@
         }
       },
       "seo": {
-        "meta_title": "Bếp Nhỏ Tiện Ích — Gia dụng điện nhỏ gọn chuẩn 220V tại Đà Nẵng",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Ấm siêu tốc thủy tinh, máy xay sinh tố, máy nướng bánh mì, cân điện tử và nồi áp suất đáy từ.",
+        "meta_title": "Bếp Nhỏ Tiện Ích — Gia dụng điện nhỏ & đồ bếp chuẩn 220 V tại Đà Nẵng",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đầy đủ 40 sản phẩm gia dụng bếp: ấm siêu tốc, máy xay ép, máy pha Espresso, bếp từ đơn, máy trộn bột và nồi chảo đáy từ.",
         "og_image_url": "img:bep-nho/banner"
       }
     }

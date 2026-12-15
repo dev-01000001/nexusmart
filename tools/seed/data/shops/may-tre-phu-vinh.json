@@ -1,8 +1,8 @@
 {
   "slug": "may-tre-phu-vinh",
   "name": "Mây Tre Phú Vinh",
-  "subdomain": "may-tre-phu-vinh",
-  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sản phẩm mây tre đan và cói bện thủ công từ làng nghề Phú Vinh, xử lý chống ẩm mốc tự nhiên cho không gian sống thoáng gọn.",
+  "subdomain": "phuvinh-rattan",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sản phẩm mây tre đan và cói bện thủ công từ làng nghề Phú Vinh: giỏ khay mây, hộp cói đựng đồ, túi cói, đồ bếp tre, đèn mây, tấm lót bàn ăn và ghế mây cho không gian sống thoáng gọn.",
   "tagline": "Mây tre đan và cói bện thủ công làng nghề Phú Vinh cho không gian sống mộc mạc",
   "seller": {
     "full_name": "Nguyễn Hữu Thành",
@@ -21,42 +21,57 @@
   "products": [
     {
       "key": "gio-may-quai-xach-vuong",
-      "name": "Giỏ mây đan tay dáng vuông có quai xách",
-      "category_slug": "may-tre-dan",
-      "description": "Giỏ mây đan thủ công dáng chữ nhật bo góc, chế tác từ song mây già phơi nắng tự nhiên tại làng nghề Phú Vinh, Hà Nội. Các đường nan đan khít tay, bo miệng chắc chắn kèm hai quai xách dày dặn giúp dễ di chuyển sách báo, khăn tắm, đồ dã ngoại hoặc vật dụng phòng khách. Bề mặt phủ dầu thực vật mỏng giữ màu vàng mật ong ấm và hạn chế bám bụi. Khi cần làm sạch chỉ cần lau bằng khăn ẩm vắt kỹ rồi phơi nơi thoáng gió, tránh ngâm nước lâu.",
-      "images": ["may-tre/gio-quai-vuong", "may-tre/banner", "may-tre/logo"],
+      "name": "Giỏ mây đan tay dáng vuông có quai xách cỡ vừa và lớn",
+      "category_slug": "gio-may-khay-may",
+      "description": "Giỏ mây đan thủ công dáng chữ nhật bo góc mềm mại, chế tác từ song mây già phơi nắng tự nhiên tại làng nghề Phú Vinh, Hà Nội. Thành giỏ đan nan khít tay, bo miệng dày 1,5 cm kèm quai xách uốn chắc chắn chịu tải đến 6 kg, phù hợp đựng sách báo, khăn tắm, đồ dã ngoại hoặc vật dụng phòng khách. Hai kích cỡ 32 × 22 × 18 cm và 40 × 28 × 22 cm đáp ứng nhu cầu sắp xếp từ kệ nhỏ đến tủ lớn. Bề mặt phủ lớp dầu thực vật mỏng giữ màu vàng mật ong ấm và hạn chế bám bụi ẩm. Khi vệ sinh, lau nhẹ bằng khăn ẩm vắt kỹ rồi phơi nơi thoáng gió, tránh ngâm nước lâu hoặc để sát nguồn nhiệt cao. Sản phẩm được đóng thùng carton gia cố góc chống bẹp phom và hỗ trợ đổi trả trong 7 ngày nếu gãy nan khi vận chuyển.",
+      "images": [
+        "may-tre/gio-quai-vuong",
+        "may-tre/gio-quai-vuong-1",
+        "may-tre/gio-quai-vuong-2"
+      ],
       "skus": [
         {
           "sku_code": "MTP-GV01-M",
-          "name": "Cỡ vừa — 32 x 22 x 18 cm",
-          "attributes": { "Kích thước": "32 x 22 x 18 cm", "Màu sắc": "Vàng mây tự nhiên" },
+          "name": "Cỡ vừa — 32 × 22 × 18 cm",
+          "attributes": {
+            "Kích thước": "32 × 22 × 18 cm",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
           "price_vnd": 265000,
           "stock": 22,
           "weight_grams": 540,
-          "image": "may-tre/gio-quai-vuong"
+          "image": "may-tre/gio-quai-vuong-1"
         },
         {
           "sku_code": "MTP-GV01-L",
-          "name": "Cỡ lớn — 40 x 28 x 22 cm",
-          "attributes": { "Kích thước": "40 x 28 x 22 cm", "Màu sắc": "Vàng mây tự nhiên" },
+          "name": "Cỡ lớn — 40 × 28 × 22 cm",
+          "attributes": {
+            "Kích thước": "40 × 28 × 22 cm",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
           "price_vnd": 345000,
           "stock": 12,
           "weight_grams": 760,
-          "image": "may-tre/gio-quai-vuong"
+          "image": "may-tre/gio-quai-vuong-2"
         }
       ]
     },
     {
       "key": "gio-may-tron-dung-trai-cay",
-      "name": "Giỏ mây tròn đan nan đựng hoa quả",
-      "category_slug": "may-tre-dan",
-      "description": "Giỏ mây tròn miệng loe nhẹ thích hợp đựng trái cây tươi, bánh mì, rau củ khô trên bàn ăn hoặc kệ bếp gia đình. Nan mây cật uốn đều giúp thành giỏ thông thoáng, giữ nông sản khô ráo không bí hơi. Đáy giỏ đan chữ thập gia cố chịu lực tốt và đứng vững trên mặt bàn gỗ hay mặt đá. Sản phẩm sấy khô đạt chuẩn độ ẩm thấp, không tẩy hóa chất gây mùi hắc. Phơi nắng nhẹ định kỳ mỗi tháng giúp sợi mây luôn bền đẹp và dẻo dai.",
-      "images": ["may-tre/gio-tron-hoa-qua", "may-tre/gio-nan-thua"],
+      "name": "Giỏ mây tròn đan nan đựng hoa quả bàn ăn 24–30 cm",
+      "category_slug": "gio-may-khay-may",
+      "description": "Giỏ mây tròn miệng loe nhẹ thích hợp đựng trái cây tươi, bánh mì, rau củ khô hoặc bánh kẹo tiếp khách trên bàn ăn và kệ bếp gia đình. Nan mây cật uốn đều tay giúp thành giỏ thông thoáng bốn phía, hạn chế đọng hơi nước làm úng nông sản. Đáy giỏ đan chữ thập gia cố chịu tải 3–4 kg, đứng vững trên mặt bàn gỗ hay mặt đá với hai lựa chọn đường kính 24 cm (cao 11 cm) và 30 cm (cao 13 cm). Sợi mây sấy khô đạt độ ẩm dưới 12%, không tẩy hóa chất gây mùi hắc nên an toàn khi tiếp xúc thực phẩm khô. Sau khi dùng chỉ cần phủi vụn, lau khăn ẩm rồi hong khô nơi râm mát; phơi nắng nhẹ 20 phút mỗi tháng giúp sợi mây dẻo dai và bền màu lâu dài.",
+      "images": [
+        "may-tre/gio-tron-hoa-qua",
+        "may-tre/gio-nan-thua"
+      ],
       "skus": [
         {
           "sku_code": "MTP-GT02-24",
           "name": "Đường kính 24 cm — Bàn ăn nhỏ",
-          "attributes": { "Kích thước": "Đường kính 24 cm, cao 11 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 24 cm, cao 11 cm"
+          },
           "price_vnd": 165000,
           "stock": 28,
           "weight_grams": 320,
@@ -65,7 +80,9 @@
         {
           "sku_code": "MTP-GT02-30",
           "name": "Đường kính 30 cm — Gia đình",
-          "attributes": { "Kích thước": "Đường kính 30 cm, cao 13 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 30 cm, cao 13 cm"
+          },
           "price_vnd": 215000,
           "stock": 15,
           "weight_grams": 430,
@@ -75,42 +92,58 @@
     },
     {
       "key": "gio-coi-quai-vom-co-dien",
-      "name": "Giỏ mây quai vòm đan xoắn cổ điển",
-      "category_slug": "may-tre-dan",
-      "description": "Mẫu giỏ mây quai vòm đan xoắn dày thủ công mang dáng dấp giỏ quà và giỏ cắm hoa truyền thống của thợ Phú Vinh. Quai giỏ bện ba sợi song mây nguyên thanh chịu tải tốt mà không biến dạng, thân giỏ đan gân nổi tạo hiệu ứng thủ công mộc mạc cho tiệc trà, trang trí bàn lễ tân hoặc làm giỏ quà Tết. Toàn bộ mối nối được xử lý mịn, không xơ gai gây xước tay. Bảo quản nơi khô thoáng, tránh đặt sát nguồn nhiệt trực tiếp.",
-      "images": ["may-tre/gio-quai-vom", "may-tre/logo"],
+      "name": "Giỏ mây quai vòm đan xoắn cổ điển cắm hoa và biếu tặng",
+      "category_slug": "gio-may-khay-may",
+      "description": "Mẫu giỏ mây quai vòm đan xoắn dày thủ công mang dáng dấp giỏ quà và giỏ cắm hoa truyền thống của thợ làng nghề Phú Vinh. Quai giỏ bện ba sợi song mây nguyên thanh chịu tải đến 5 kg mà không biến dạng, thân giỏ đan gân nổi tỉ mỉ tạo điểm nhấn mộc mạc cho tiệc trà, bàn lễ tân, chụp ảnh hoặc làm giỏ quà lễ Tết. Hai kích cỡ đường kính 26 cm (cao tổng 32 cm) và 32 cm (cao tổng 38 cm) dễ bày cùng trái cây, trà bánh hay hoa tươi đặt xốp ẩm có lót chống thấm. Toàn bộ mối nối được mài mịn bằng tay, không xơ gai gây xước khi cầm nắm. Bảo quản giỏ nơi khô ráo, tránh ngâm nước và tránh đặt sát nguồn nhiệt trực tiếp để giữ phom bền đẹp nhiều năm.",
+      "images": [
+        "may-tre/gio-quai-vom",
+        "may-tre/gio-quai-vom-1",
+        "may-tre/gio-quai-vom-2"
+      ],
       "skus": [
         {
           "sku_code": "MTP-QV03-M",
           "name": "Cỡ vừa — Đường kính 26 cm",
-          "attributes": { "Kích thước": "Đường kính 26 cm, cao tổng 32 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 26 cm, cao tổng 32 cm"
+          },
           "price_vnd": 295000,
           "stock": 14,
           "weight_grams": 580,
-          "image": "may-tre/gio-quai-vom"
+          "image": "may-tre/gio-quai-vom-1"
         },
         {
           "sku_code": "MTP-QV03-L",
           "name": "Cỡ lớn — Đường kính 32 cm",
-          "attributes": { "Kích thước": "Đường kính 32 cm, cao tổng 38 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 32 cm, cao tổng 38 cm"
+          },
           "price_vnd": 375000,
           "stock": 4,
           "weight_grams": 740,
-          "image": "may-tre/gio-quai-vom"
+          "image": "may-tre/gio-quai-vom-2"
         }
       ]
     },
     {
       "key": "bo-hop-coi-vuong-quai-thung",
-      "name": "Hộp cói vuông quai thừng đựng đồ gọn tủ",
-      "category_slug": "may-tre-dan",
-      "description": "Hộp đựng đồ dáng vuông bện từ sợi cói tự nhiên nhuộm màu thực vật tươi sáng, đi kèm quai kéo dây thừng chắc chắn giúp dễ rút ra từ các ô kệ gỗ hoặc tủ quần áo. Thành hộp đứng phom nhờ lõi khung mây mảnh bên trong, lý tưởng để phân loại đồ chơi trẻ em, khăn vải, tất vớ hay phụ kiện nhỏ. Không góc cạnh sắc nhọn nên thân thiện cho phòng ngủ gia đình. Nên dùng chổi lông mềm phủi bụi và đặt ở nơi thoáng khí.",
-      "images": ["may-tre/hop-coi-doi", "may-tre/hop-coi-xanh"],
+      "name": "Hộp cói vuông quai thừng đựng đồ gọn tủ 28 × 28 × 22 cm",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Hộp đựng đồ dáng vuông kích thước 28 × 28 × 22 cm bện thủ công từ sợi cói tự nhiên nhuộm màu thực vật tươi sáng, kèm quai kéo dây thừng cotton đường kính 10 mm chắc chắn. Thành hộp dày khoảng 8 mm đứng phom vững nhờ lõi khung mây mảnh gia cố bên trong, giúp dễ dàng rút ra từ các ô kệ gỗ hoặc tủ quần áo tiêu chuẩn. Sản phẩm phù hợp phân loại đồ chơi trẻ em, khăn vải, tất vớ, mỹ phẩm hay phụ kiện nhỏ mà không có góc cạnh sắc nhọn. Quý khách có thể chọn mua lẻ hộp xanh rêu, hộp cam đất hoặc bộ 2 hộp phối màu đồng bộ cho phòng ngủ. Nên dùng chổi lông mềm hoặc máy hút bụi đầu cọ để làm sạch, đặt hộp ở nơi khô thoáng và tránh ẩm ướt kéo dài.",
+      "images": [
+        "may-tre/hop-coi-doi",
+        "may-tre/hop-coi-xanh",
+        "may-tre/hop-coi-cam"
+      ],
       "skus": [
         {
           "sku_code": "MTP-HC04-XANH",
-          "name": "Màu xanh rêu — 28 x 28 x 22 cm",
-          "attributes": { "Màu sắc": "Xanh rêu", "Kích thước": "28 x 28 x 22 cm" },
+          "name": "Màu xanh rêu — 1 hộp 28 × 28 × 22 cm",
+          "attributes": {
+            "Màu sắc": "Xanh rêu",
+            "Kích thước": "28 × 28 × 22 cm",
+            "Quy cách": "1 hộp"
+          },
           "price_vnd": 225000,
           "stock": 20,
           "weight_grams": 620,
@@ -118,26 +151,50 @@
         },
         {
           "sku_code": "MTP-HC04-BO2",
-          "name": "Bộ 2 hộp xanh rêu & cam đất",
-          "attributes": { "Màu sắc": "Xanh rêu + Cam đất", "Quy cách": "Bộ 2 hộp" },
+          "name": "Bộ 2 hộp xanh rêu & cam đất — 28 × 28 × 22 cm",
+          "attributes": {
+            "Màu sắc": "Xanh rêu + Cam đất",
+            "Kích thước": "28 × 28 × 22 cm",
+            "Quy cách": "Bộ 2 hộp"
+          },
           "price_vnd": 420000,
           "stock": 11,
           "weight_grams": 1220,
           "image": "may-tre/hop-coi-doi"
+        },
+        {
+          "sku_code": "MTP-HC04-CAM",
+          "name": "Màu cam đất — 1 hộp 28 × 28 × 22 cm",
+          "attributes": {
+            "Màu sắc": "Cam đất",
+            "Kích thước": "28 × 28 × 22 cm",
+            "Quy cách": "1 hộp"
+          },
+          "price_vnd": 225000,
+          "stock": 16,
+          "weight_grams": 620,
+          "image": "may-tre/hop-coi-cam"
         }
       ]
     },
     {
       "key": "tui-coi-dan-thu-cong-di-cho",
-      "name": "Túi cói đan thủ công quai cầm đi chợ và du lịch",
-      "category_slug": "may-tre-dan",
-      "description": "Túi cói đan tay dáng rộng đựng đồ đi chợ xanh, đi biển hoặc dạo phố cuối tuần, thay thế túi nilon dùng một lần. Thân túi phối sọc màu tươi tắn được đan dày tay giúp đứng dáng ngay cả khi để trống, phần quai bọc sợi cói bện tròn êm vai khi xách nặng. Bên trong rộng rãi để vừa khăn choàng, bình nước, sách và đồ dùng cá nhân. Lau sạch bằng khăn ẩm và để khô tự nhiên ở nơi râm mát sau mỗi chuyến đi.",
-      "images": ["may-tre/tui-coi-soc", "may-tre/tui-coi-mau", "may-tre/tui-coi-xach"],
+      "name": "Túi cói đan thủ công quai cầm đi chợ và du lịch phối sọc",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Túi cói đan tay dáng rộng chuyên dùng đi chợ xanh, đi biển hoặc dạo phố cuối tuần, góp phần thay thế túi nilon dùng một lần. Thân túi bện từ sợi cói phơi nắng phối sọc màu tươi tắn, đan dày tay giúp đứng dáng ngay cả khi để trống và chịu tải khoảng 4–5 kg. Phần quai bọc sợi cói bện tròn êm tay khi xách lâu, lòng túi rộng với hai kích cỡ 38 × 16 × 28 cm và 44 × 18 × 32 cm để vừa khăn choàng, bình nước, sách và đồ dùng cá nhân. Các mối đan được se chặt và giấu đầu sợi gọn gàng bên trong tránh xù lông. Sau mỗi chuyến đi, chỉ cần lau nhẹ bằng khăn ẩm, dựng thẳng túi ở nơi râm mát cho khô hẳn rồi nhét giấy giữ phom khi cất tủ.",
+      "images": [
+        "may-tre/tui-coi-soc",
+        "may-tre/tui-coi-mau",
+        "may-tre/tui-coi-xach"
+      ],
       "skus": [
         {
           "sku_code": "MTP-TC05-TN",
-          "name": "Phối sọc xanh lam tự nhiên — Cỡ vừa",
-          "attributes": { "Màu sắc": "Sọc xanh lam tự nhiên", "Kích thước": "38 x 16 x 28 cm" },
+          "name": "Phối sọc xanh lam tự nhiên — Cỡ vừa 38 × 16 × 28 cm",
+          "attributes": {
+            "Màu sắc": "Sọc xanh lam tự nhiên",
+            "Kích thước": "38 × 16 × 28 cm"
+          },
           "price_vnd": 280000,
           "stock": 19,
           "weight_grams": 460,
@@ -145,8 +202,11 @@
         },
         {
           "sku_code": "MTP-TC05-NT",
-          "name": "Phối sọc nhiệt đới — Cỡ lớn",
-          "attributes": { "Màu sắc": "Sọc nhiệt đới", "Kích thước": "44 x 18 x 32 cm" },
+          "name": "Phối sọc nhiệt đới — Cỡ lớn 44 × 18 × 32 cm",
+          "attributes": {
+            "Màu sắc": "Sọc nhiệt đới",
+            "Kích thước": "44 × 18 × 32 cm"
+          },
           "price_vnd": 330000,
           "stock": 9,
           "weight_grams": 540,
@@ -156,15 +216,21 @@
     },
     {
       "key": "gio-coi-hoa-van-tho-cam",
-      "name": "Giỏ cói bện họa tiết thổ cẩm đựng chăn gối",
-      "category_slug": "may-tre-dan",
-      "description": "Giỏ cói tròn bện xoắn ốc phối họa tiết hình học trang nhã, dùng đựng chăn mỏng, gối tựa, đồ giặt khô hoặc làm điểm nhấn mộc mạc góc phòng khách. Kỹ thuật bện cói kết hợp sợi chỉ cotton se chặt giúp thân giỏ dày và đàn hồi, có thể xếp lồng khi không dùng đến. Từng đường màu được phối thủ công hài hòa giữa nền cói mộc và sắc xanh chàm. Đặt nơi khô ráo, tránh khu vực sàn nhà tắm thường xuyên đọng nước.",
-      "images": ["may-tre/gio-coi-tho-cam", "may-tre/banner"],
+      "name": "Giỏ cói bện họa tiết thổ cẩm đựng chăn gối cỡ vừa và lớn",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Giỏ cói tròn bện xoắn ốc phối họa tiết hình học trang nhã, dùng đựng chăn mỏng, gối tựa, đồ giặt khô hoặc làm điểm nhấn mộc mạc góc phòng khách. Kỹ thuật bện cói kết hợp sợi chỉ cotton se chặt tạo thành giỏ dày 9 mm có độ đàn hồi tốt, dễ xếp lồng gọn khi không dùng đến. Hai kích thước đường kính 30 × cao 26 cm (dung tích khoảng 18 lít) và 38 × cao 34 cm (dung tích khoảng 36 lít) đáp ứng nhu cầu lưu trữ từ góc sofa đến phòng ngủ gia đình. Từng đường màu xanh chàm và đất nung được phối thủ công hài hòa trên nền cói mộc tự nhiên. Đặt giỏ nơi khô ráo, tránh sàn nhà tắm thường xuyên đọng nước và phủi bụi định kỳ bằng bàn chải lông mềm.",
+      "images": [
+        "may-tre/gio-coi-tho-cam",
+        "may-tre/gio-coi-tho-cam-1",
+        "may-tre/gio-coi-tho-cam-2"
+      ],
       "skus": [
         {
           "sku_code": "MTP-TC06-M",
           "name": "Cỡ vừa — Đường kính 30 cm, cao 26 cm",
-          "attributes": { "Kích thước": "30 x 26 cm" },
+          "attributes": {
+            "Kích thước": "30 × 26 cm"
+          },
           "price_vnd": 320000,
           "stock": 16,
           "weight_grams": 780,
@@ -173,25 +239,33 @@
         {
           "sku_code": "MTP-TC06-L",
           "name": "Cỡ lớn — Đường kính 38 cm, cao 34 cm",
-          "attributes": { "Kích thước": "38 x 34 cm" },
+          "attributes": {
+            "Kích thước": "38 × 34 cm"
+          },
           "price_vnd": 430000,
           "stock": 3,
           "weight_grams": 1150,
-          "image": "may-tre/gio-coi-tho-cam"
+          "image": "may-tre/gio-coi-tho-cam-1"
         }
       ]
     },
     {
       "key": "tam-lot-ban-an-coi-tron",
-      "name": "Bộ tấm lót bàn ăn cói bện tròn chống nóng",
-      "category_slug": "trang-tri-nha-cua",
-      "description": "Tấm lót đĩa và lót nồi bện tròn từ sợi cói và đay tự nhiên, cách nhiệt tốt giúp bảo vệ mặt bàn gỗ khỏi vết nóng của nồi canh, đĩa thức ăn và ly trà. Đường kính 36 cm phù hợp đặt trọn bộ đĩa ăn cá nhân, dễ kết hợp với bát đĩa gốm sứ trong bữa cơm gia đình hay quán cà phê phong cách tự nhiên. Sợi bện dày 6 mm giữ phẳng mặt bàn, không cong mép. Lau sạch vết thức ăn ngay bằng khăn ẩm rồi treo khô.",
-      "images": ["may-tre/lot-ban-coi", "may-tre/lot-binh-coi"],
+      "name": "Bộ tấm lót bàn ăn cói bện tròn chống nóng đường kính 36 cm",
+      "category_slug": "tam-lot-phu-kien-ban-an",
+      "description": "Tấm lót đĩa và lót nồi bện tròn thủ công từ sợi cói và sợi đay tự nhiên, cách nhiệt tốt giúp bảo vệ mặt bàn gỗ, mặt kính khỏi vết nóng và trầy xước của nồi canh, đĩa thức ăn hay ấm trà. Đường kính 36 cm phù hợp đặt trọn bộ bát đĩa ăn cá nhân, dễ phối cùng gốm sứ men mộc trong bữa cơm gia đình hoặc không gian quán cà phê. Sợi bện dày 6 mm khâu nối chặt tay giữ mặt tấm phẳng đều, không cong mép sau thời gian dài sử dụng. Bộ sản phẩm có hai quy cách 2 tấm và 4 tấm tiện chọn theo số lượng ghế bàn ăn. Sau bữa ăn nên lau sạch vết thức ăn ngay bằng khăn ẩm vắt khô rồi treo nơi thoáng gió, tránh chà mạnh bằng miếng cọ kim loại.",
+      "images": [
+        "may-tre/lot-ban-coi",
+        "may-tre/lot-binh-coi"
+      ],
       "skus": [
         {
           "sku_code": "MTP-LB07-B2",
           "name": "Bộ 2 tấm đường kính 36 cm",
-          "attributes": { "Kích thước": "Đường kính 36 cm", "Quy cách": "Bộ 2 tấm" },
+          "attributes": {
+            "Kích thước": "Đường kính 36 cm",
+            "Quy cách": "Bộ 2 tấm"
+          },
           "price_vnd": 145000,
           "stock": 34,
           "weight_grams": 380,
@@ -200,7 +274,10 @@
         {
           "sku_code": "MTP-LB07-B4",
           "name": "Bộ 4 tấm đường kính 36 cm",
-          "attributes": { "Kích thước": "Đường kính 36 cm", "Quy cách": "Bộ 4 tấm" },
+          "attributes": {
+            "Kích thước": "Đường kính 36 cm",
+            "Quy cách": "Bộ 4 tấm"
+          },
           "price_vnd": 265000,
           "stock": 18,
           "weight_grams": 740,
@@ -210,9 +287,9 @@
     },
     {
       "key": "chau-gio-coi-boc-cay-noi-that",
-      "name": "Chậu giỏ cói đan bọc cây xanh nội thất",
-      "category_slug": "trang-tri-nha-cua",
-      "description": "Giỏ cói đan hình trụ thuôn dùng lồng bên ngoài chậu nhựa trồng cây xanh trong phòng khách, phòng làm việc hoặc ban công có mái che. Lớp cói mộc màu rơm sáng và nâu nhạt tạo cảm giác ấm áp, che đi phần chậu trồng cơ bản mà vẫn đảm bảo nhẹ tay khi di chuyển cây đi phơi nắng. Khuyến nghị đặt thêm đĩa hứng nước dưới chậu nhựa bên trong để giữ đáy giỏ cói luôn khô ráo và bền nhiều năm.",
+      "name": "Chậu giỏ cói đan bọc cây xanh nội thất cỡ S, M, L",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Giỏ cói đan hình trụ thuôn nhẹ dùng lồng bên ngoài chậu nhựa trồng cây xanh trong phòng khách, phòng làm việc hoặc ban công có mái che. Lớp cói mộc bện dày 7 mm với hai tông màu rơm sáng và nâu mộc tạo cảm giác ấm áp, che đi phần chậu trồng cơ bản mà vẫn nhẹ tay khi cần bê cây ra phơi nắng. Các kích cỡ đường kính 22 × cao 24 cm, 28 × cao 30 cm và bộ 3 cỡ đồng bộ 16 / 22 / 28 cm phù hợp cho hầu hết cây trầu bà, lưỡi hổ hay bàng Singapore cỡ vừa. Để giỏ bền nhiều năm, khuyến nghị đặt thêm đĩa hứng nước dưới chậu nhựa bên trong và tránh tưới trực tiếp lên thành cói. Khi giỏ dính đất bụi, để khô hoàn toàn rồi dùng bàn chải mềm chải nhẹ theo chiều sợi.",
       "images": [
         "may-tre/chau-coi-cao",
         "may-tre/chau-coi-bo-ba",
@@ -222,7 +299,10 @@
         {
           "sku_code": "MTP-CC08-M",
           "name": "Cỡ vừa 22 cm — Màu rơm sáng",
-          "attributes": { "Kích thước": "Đường kính 22 cm, cao 24 cm", "Màu sắc": "Rơm sáng" },
+          "attributes": {
+            "Kích thước": "Đường kính 22 cm, cao 24 cm",
+            "Màu sắc": "Rơm sáng"
+          },
           "price_vnd": 195000,
           "stock": 24,
           "weight_grams": 460,
@@ -231,7 +311,10 @@
         {
           "sku_code": "MTP-CC08-L",
           "name": "Cỡ lớn 28 cm — Màu nâu mộc",
-          "attributes": { "Kích thước": "Đường kính 28 cm, cao 30 cm", "Màu sắc": "Nâu mộc" },
+          "attributes": {
+            "Kích thước": "Đường kính 28 cm, cao 30 cm",
+            "Màu sắc": "Nâu mộc"
+          },
           "price_vnd": 255000,
           "stock": 13,
           "weight_grams": 680,
@@ -239,8 +322,11 @@
         },
         {
           "sku_code": "MTP-CC08-B3",
-          "name": "Bộ 3 cỡ S–M–L đồng bộ",
-          "attributes": { "Quy cách": "Bộ 3 giỏ 16 / 22 / 28 cm", "Màu sắc": "Rơm sáng" },
+          "name": "Bộ 3 cỡ S–M–L đồng bộ — Màu rơm sáng",
+          "attributes": {
+            "Kích thước": "Bộ 3 cỡ 16 / 22 / 28 cm",
+            "Màu sắc": "Rơm sáng"
+          },
           "price_vnd": 520000,
           "stock": 0,
           "weight_grams": 1450,
@@ -250,15 +336,22 @@
     },
     {
       "key": "ghe-may-tua-lung-nghe-thuat",
-      "name": "Ghế mây đan tựa lưng cánh xòe thủ công",
-      "category_slug": "trang-tri-nha-cua",
-      "description": "Ghế mây đơn tựa lưng cao uốn họa tiết nan xòe thủ công từ song mây nguyên thanh chọn lọc, do nghệ nhân Phú Vinh uốn lửa và quấn dây mây từng khớp nối. Khung chân đan hình đồng hồ cát vững chãi, chịu tải lên tới 110 kg nhưng trọng lượng nhẹ giúp một người dễ dàng di chuyển giữa phòng khách, góc đọc sách và hiên nhà. Sản phẩm tặng kèm đệm ngồi bọc vải dày êm ái. Tránh phơi mưa trực tiếp ngoài trời không mái che.",
-      "images": ["may-tre/ghe-may-tua", "may-tre/logo"],
+      "name": "Ghế mây đan tựa lưng cánh xòe thủ công kèm đệm ngồi",
+      "category_slug": "ghe-don-ghe-tua-thu-cong",
+      "description": "Ghế mây đơn tựa lưng cao kích thước 78 × 68 × 118 cm uốn họa tiết nan cánh xòe thủ công từ song mây nguyên thanh chọn lọc đường kính 18–22 mm, do nghệ nhân Phú Vinh uốn lửa và quấn dây mây từng khớp nối. Khung chân đan hình đồng hồ cát phân tán lực đều, chịu tải lên tới 110 kg nhưng tổng khối lượng chỉ khoảng 7,8 kg giúp một người dễ dàng di chuyển giữa phòng khách, góc đọc sách và hiên nhà. Bề mặt song mây phủ dầu bóng mờ chống mối mọt và hạn chế bám bẩn, đi kèm đệm ngồi bọc vải cotton dày 6 cm có thể tháo vỏ giặt sạch. Nên đặt ghế trong nhà hoặc ban công có mái che, tránh mưa nắng trực tiếp kéo dài. Sản phẩm được đóng kiện xốp bảo vệ khung và bảo hành mối nối khung trong 6 tháng.",
+      "images": [
+        "may-tre/ghe-may-tua",
+        "may-tre/ghe-may-tua-1",
+        "may-tre/ghe-may-tua-2"
+      ],
       "skus": [
         {
           "sku_code": "MTP-GM09-STD",
           "name": "Ghế mây màu tự nhiên kèm đệm ngồi",
-          "attributes": { "Kích thước": "78 x 68 x 118 cm", "Phụ kiện": "Kèm đệm ngồi" },
+          "attributes": {
+            "Kích thước": "78 × 68 × 118 cm",
+            "Phụ kiện": "Kèm đệm ngồi"
+          },
           "price_vnd": 2450000,
           "stock": 6,
           "weight_grams": 7800,
@@ -268,15 +361,20 @@
     },
     {
       "key": "khay-met-tre-dan-bay-tra-banh",
-      "name": "Mẹt tre đan tròn bày trà bánh và nông sản khô",
-      "category_slug": "may-tre-dan",
-      "description": "Mẹt tre đan nan cật truyền thống viền cạp tre dày chắc chắn, phù hợp bày bộ ấm chén trà xanh, bánh truyền thống, trái cây sấy hoặc phơi thảo mộc sạch tại gia đình. Nan tre vót đều tay, sấy khói nhẹ tăng độ dai và chống mối mọt tự nhiên mà không dùng hóa chất bảo quản. Sau khi dùng lau khô hoặc rửa nhanh dưới vòi nước sạch rồi dựng nghiêng phơi thoáng cho khô hẳn trước khi cất giữ.",
-      "images": ["may-tre/khay-tra-tre", "may-tre/met-tre-phoi"],
+      "name": "Mẹt tre đan tròn bày trà bánh và nông sản khô 32–45 cm",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Mẹt tre đan nan cật truyền thống viền cạp tre dày 1,2 cm buộc mây chắc chắn, thích hợp bày bộ ấm chén trà xanh, bánh truyền thống, trái cây sấy hoặc phơi thảo mộc sạch tại gia đình. Nan tre vót mảnh đều tay dày 1,5 mm, trải qua công đoạn luộc và sấy khói nhẹ giúp tăng độ dai và chống mối mọt tự nhiên mà không dùng hóa chất bảo quản. Hai kích cỡ đường kính 32 cm (cao viền 3,5 cm) và 45 cm (cao viền 4,5 cm) linh hoạt từ bàn trà nhỏ đến mâm cỗ hoặc phơi nông sản. Trước lần dùng đầu tiên có thể tráng nước ấm rồi phơi khô hoàn toàn dưới nắng nhẹ. Sau khi sử dụng chỉ cần lau khô hoặc rửa nhanh dưới vòi nước sạch, dựng nghiêng nơi thoáng khí trước khi cất giữ.",
+      "images": [
+        "may-tre/khay-tra-tre",
+        "may-tre/met-tre-phoi"
+      ],
       "skus": [
         {
           "sku_code": "MTP-MT10-32",
           "name": "Đường kính 32 cm — Bày bàn trà",
-          "attributes": { "Kích thước": "Đường kính 32 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 32 cm, cao 3,5 cm"
+          },
           "price_vnd": 135000,
           "stock": 30,
           "weight_grams": 310,
@@ -285,11 +383,1382 @@
         {
           "sku_code": "MTP-MT10-45",
           "name": "Đường kính 45 cm — Bày mâm cỗ & phơi trà",
-          "attributes": { "Kích thước": "Đường kính 45 cm" },
+          "attributes": {
+            "Kích thước": "Đường kính 45 cm, cao 4,5 cm"
+          },
           "price_vnd": 185000,
           "stock": 16,
           "weight_grams": 520,
           "image": "may-tre/met-tre-phoi"
+        }
+      ]
+    },
+    {
+      "key": "khay-may-phuc-vu-tra-banh",
+      "name": "Khay mây đan tay có tay cầm phục vụ trà bánh và bữa sáng",
+      "category_slug": "gio-may-khay-may",
+      "description": "Khay mây đan tay mặt đáy phẳng chắc chắn, thiết kế viền thành cao 6 cm kèm hai tay cầm khoét uốn liền thân giúp bưng bê ấm chén, tách cà phê và bữa sáng an toàn. Khung đáy gia cố thanh song mây chịu lực đều tới 4 kg, bề mặt nan mây mịn phẳng hạn chế trượt cốc đĩa khi di chuyển. Sản phẩm có ba kích cỡ 30 × 20 cm, 38 × 26 cm và 44 × 30 cm cùng hai tông vàng mây tự nhiên và nâu mật ong, phù hợp sử dụng trong gia đình, quán trà hoặc homestay. Nan mây xử lý sấy ổn định độ ẩm và phủ lớp dầu thực vật mỏng dễ lau sạch vết nước trà. Sau khi dùng lau bằng khăn ẩm rồi hong khô tự nhiên, tránh ngâm nước và tránh đặt nồi đang nóng trực tiếp lên mặt khay.",
+      "images": [
+        "may-tre/khay-may-phuc-vu-1",
+        "may-tre/khay-may-phuc-vu-2",
+        "may-tre/khay-may-phuc-vu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-KM11-S",
+          "name": "Cỡ nhỏ 30 × 20 × 6 cm — Vàng mây tự nhiên",
+          "attributes": {
+            "Kích thước": "30 × 20 × 6 cm",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
+          "price_vnd": 195000,
+          "stock": 26,
+          "weight_grams": 420,
+          "image": "may-tre/khay-may-phuc-vu-3"
+        },
+        {
+          "sku_code": "MTP-KM11-M",
+          "name": "Cỡ vừa 38 × 26 × 6 cm — Nâu mật ong",
+          "attributes": {
+            "Kích thước": "38 × 26 × 6 cm",
+            "Màu sắc": "Nâu mật ong"
+          },
+          "price_vnd": 255000,
+          "stock": 18,
+          "weight_grams": 580,
+          "image": "may-tre/khay-may-phuc-vu-2"
+        },
+        {
+          "sku_code": "MTP-KM11-L",
+          "name": "Cỡ lớn 44 × 30 × 7 cm — Vàng mây tự nhiên",
+          "attributes": {
+            "Kích thước": "44 × 30 × 7 cm",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
+          "price_vnd": 315000,
+          "stock": 4,
+          "weight_grams": 740,
+          "image": "may-tre/khay-may-phuc-vu-1"
+        }
+      ]
+    },
+    {
+      "key": "gio-may-da-ngoai-co-nap",
+      "name": "Giỏ mây dã ngoại dáng vali có nắp đậy kèm khóa gài",
+      "category_slug": "gio-may-khay-may",
+      "description": "Giỏ mây dã ngoại dáng vali chữ nhật đan khít từ song mây nhuộm nâu ấm, trang bị bản lề gập mở gọn, quai xách đôi chắc chắn và khóa gài kim loại kết hợp dây da tổng hợp bền bỉ. Bên trong lót vải cotton kẻ ca rô dày dặn cùng đai giữ đĩa và tách tiện lợi, giúp sắp xếp gọn gàng đồ ăn nhẹ, bình trà và khăn trải cho buổi dã ngoại 2–4 người. Hai phiên bản cỡ vừa 36 × 26 × 16 cm (chịu tải 5 kg) và cỡ lớn 42 × 30 × 19 cm (chịu tải 7 kg) vừa vặn đặt trong cốp xe hoặc mang xách tay. Khi không đi dã ngoại, chiếc giỏ còn có thể dùng làm hộp đựng phụ kiện, đồ thủ công hoặc trang trí phòng khách. Lau sạch thân mây bằng khăn ẩm, mở hé nắp phơi thoáng sau chuyến đi và tránh để mưa ướt đẫm.",
+      "images": [
+        "may-tre/gio-da-ngoai-1",
+        "may-tre/gio-da-ngoai-2",
+        "may-tre/gio-da-ngoai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DN12-M",
+          "name": "Cỡ vừa 36 × 26 × 16 cm — Cho 2 người",
+          "attributes": {
+            "Kích thước": "36 × 26 × 16 cm",
+            "Phiên bản": "Cho 2 người"
+          },
+          "price_vnd": 580000,
+          "stock": 12,
+          "weight_grams": 1350,
+          "image": "may-tre/gio-da-ngoai-1"
+        },
+        {
+          "sku_code": "MTP-DN12-L",
+          "name": "Cỡ lớn 42 × 30 × 19 cm — Cho 4 người",
+          "attributes": {
+            "Kích thước": "42 × 30 × 19 cm",
+            "Phiên bản": "Cho 4 người"
+          },
+          "price_vnd": 740000,
+          "stock": 7,
+          "weight_grams": 1780,
+          "image": "may-tre/gio-da-ngoai-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-gio-may-long-ba-co",
+      "name": "Bộ giỏ mây tròn xếp lồng hai quai cầm đa năng 3 cỡ",
+      "category_slug": "gio-may-khay-may",
+      "description": "Bộ giỏ mây tròn đan nan dày thủ công gồm các cỡ xếp lồng gọn gàng vào nhau, thiết kế hai quai tai mây đối xứng giúp bưng nhấc thuận tiện khi đựng khăn, củi khô, tạp chí hoặc đồ dùng phòng bếp. Nan mây già đường kính 4 mm được đan chéo chặt tạo khung giỏ cứng cáp, phiên bản có lót đi kèm túi vải thô cotton tháo rời giặt máy ở chế độ nhẹ. Đường kính lần lượt 24 cm, 30 cm và 36 cm (cao 16–22 cm) cho phép bố trí đồng bộ trên kệ nhiều tầng hoặc ghép thành bộ quà tặng tân gia. Sợi mây giữ nguyên sắc nâu rơm tự nhiên, không sơn mùi nồng nên an toàn cho phòng ngủ và phòng trẻ nhỏ. Bảo quản ở nơi khô ráo, tránh đặt sát tường ẩm và phơi nắng nhẹ định kỳ để giữ độ bền sợi.",
+      "images": [
+        "may-tre/gio-xep-long-1",
+        "may-tre/gio-xep-long-2",
+        "may-tre/gio-xep-long-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-XL13-B2",
+          "name": "Bộ 2 giỏ 24 cm & 30 cm — Không lót",
+          "attributes": {
+            "Quy cách": "Bộ 2 giỏ (24 / 30 cm)",
+            "Phiên bản": "Mây mộc không lót"
+          },
+          "price_vnd": 360000,
+          "stock": 15,
+          "weight_grams": 920,
+          "image": "may-tre/gio-xep-long-3"
+        },
+        {
+          "sku_code": "MTP-XL13-B3",
+          "name": "Bộ 3 giỏ 24 / 30 / 36 cm — Không lót",
+          "attributes": {
+            "Quy cách": "Bộ 3 giỏ (24 / 30 / 36 cm)",
+            "Phiên bản": "Mây mộc không lót"
+          },
+          "price_vnd": 540000,
+          "stock": 9,
+          "weight_grams": 1480,
+          "image": "may-tre/gio-xep-long-1"
+        },
+        {
+          "sku_code": "MTP-XL13-LOT",
+          "name": "Bộ 3 giỏ 24 / 30 / 36 cm — Kèm lót vải cotton",
+          "attributes": {
+            "Quy cách": "Bộ 3 giỏ (24 / 30 / 36 cm)",
+            "Phiên bản": "Kèm lót vải cotton"
+          },
+          "price_vnd": 640000,
+          "stock": 8,
+          "weight_grams": 1680,
+          "image": "may-tre/gio-xep-long-2"
+        }
+      ]
+    },
+    {
+      "key": "sot-may-dung-do-giat-co-nap",
+      "name": "Sọt mây đứng có nắp đậy kèm lót vải đựng đồ giặt 45–65 lít",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Sọt mây dáng trụ đứng đan thủ công từ nan mây cật thoáng khí, đi kèm nắp đậy rời giúp che gọn quần áo chờ giặt và hạn chế mùi ẩm trong phòng ngủ hay phòng giặt. Bên trong trang bị túi lót vải cotton màu kem cột dây nơ miệng sọt, tháo lắp nhanh trong vài giây để giặt sạch định kỳ và tránh sợi mây làm xước vải mỏng. Hai mức dung tích 45 lít (đường kính 36 × cao 48 cm) và 65 lít (đường kính 42 × cao 58 cm) đáp ứng tốt nhu cầu của cá nhân lẫn gia đình 3–5 người. Chân đáy có khung gỗ thông thấp 1,5 cm chống ẩm từ mặt sàn. Đặt sọt tại khu vực khô ráo, không bỏ quần áo ướt sũng vào sọt qua đêm và lau định kỳ bằng khăn khô.",
+      "images": [
+        "may-tre/sot-giat-may-1",
+        "may-tre/sot-giat-may-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-SG14-45L",
+          "name": "Dung tích 45 lít — 36 × 48 cm, màu mây tự nhiên",
+          "attributes": {
+            "Dung tích": "45 lít (36 × 48 cm)",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
+          "price_vnd": 590000,
+          "stock": 14,
+          "weight_grams": 1850,
+          "image": "may-tre/sot-giat-may-1"
+        },
+        {
+          "sku_code": "MTP-SG14-65L",
+          "name": "Dung tích 65 lít — 42 × 58 cm, màu mây tự nhiên",
+          "attributes": {
+            "Dung tích": "65 lít (42 × 58 cm)",
+            "Màu sắc": "Vàng mây tự nhiên"
+          },
+          "price_vnd": 740000,
+          "stock": 8,
+          "weight_grams": 2350,
+          "image": "may-tre/sot-giat-may-1"
+        },
+        {
+          "sku_code": "MTP-SG14-XANH",
+          "name": "Dung tích 45 lít — 36 × 48 cm, màu xanh cốm",
+          "attributes": {
+            "Dung tích": "45 lít (36 × 48 cm)",
+            "Màu sắc": "Xanh cốm nhạt"
+          },
+          "price_vnd": 620000,
+          "stock": 0,
+          "weight_grams": 1850,
+          "image": "may-tre/sot-giat-may-2"
+        }
+      ]
+    },
+    {
+      "key": "ruong-may-chu-nhat-co-nap",
+      "name": "Rương mây chữ nhật có nắp bản lề đựng chăn màn và đồ gia đình",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Rương mây chữ nhật đan dày thủ công trên khung song mây chịu lực, thiết kế nắp gập bản lề chắc chắn kèm khóa gài dây mây và hai tay cầm bên hông dễ di chuyển. Không gian bên trong rộng rãi giúp cất gọn chăn bông mỏng, áo len theo mùa, đồ chơi trẻ em hoặc bộ sưu tập len sợi mà vẫn đảm bảo thoáng khí tự nhiên. Sản phẩm có ba phiên bản: cỡ vừa 50 × 32 × 28 cm, cỡ lớn 62 × 38 × 34 cm và bản cỡ vừa kèm lót vải kẻ xanh tháo giặt tiện lợi. Toàn bộ nan mây đã qua sấy chống mốc và xử lý nhẵn bề mặt, không gây xước quần áo. Đặt rương trên mặt phẳng khô ráo, tránh ngồi trực tiếp lên nắp với tải trọng lớn quá 15 kg và vệ sinh bằng chổi mềm định kỳ.",
+      "images": [
+        "may-tre/ruong-may-nap-1",
+        "may-tre/ruong-may-nap-2",
+        "may-tre/ruong-may-nap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-RM15-M",
+          "name": "Cỡ vừa 50 × 32 × 28 cm — Mây tự nhiên",
+          "attributes": {
+            "Kích thước": "50 × 32 × 28 cm",
+            "Phiên bản": "Mây mộc tự nhiên"
+          },
+          "price_vnd": 690000,
+          "stock": 10,
+          "weight_grams": 2400,
+          "image": "may-tre/ruong-may-nap-1"
+        },
+        {
+          "sku_code": "MTP-RM15-L",
+          "name": "Cỡ lớn 62 × 38 × 34 cm — Nâu trầm",
+          "attributes": {
+            "Kích thước": "62 × 38 × 34 cm",
+            "Phiên bản": "Nâu trầm cổ điển"
+          },
+          "price_vnd": 890000,
+          "stock": 7,
+          "weight_grams": 3250,
+          "image": "may-tre/ruong-may-nap-2"
+        },
+        {
+          "sku_code": "MTP-RM15-LOT",
+          "name": "Cỡ vừa 50 × 32 × 28 cm — Kèm lót vải kẻ xanh",
+          "attributes": {
+            "Kích thước": "50 × 32 × 28 cm",
+            "Phiên bản": "Kèm lót vải kẻ xanh"
+          },
+          "price_vnd": 760000,
+          "stock": 9,
+          "weight_grams": 2620,
+          "image": "may-tre/ruong-may-nap-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-luc-binh-vuong-khuyet-tay",
+      "name": "Hộp lục bình đan tay khuyết tay cầm sắp xếp kệ tủ",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Hộp đựng đồ đan thủ công từ sợi bèo tây (lục bình) phơi khô chọn lọc trên khung sắt sơn tĩnh điện chống gỉ, đảm bảo phom vuông vức bền chắc khi xếp trên kệ sách hoặc tủ quần áo. Hai bên thành hộp thiết kế tay cầm khuyết rộng 9 cm bo viền êm giúp kéo trượt hộp ra vào nhẹ nhàng ngay cả khi chứa đầy khăn, hồ sơ hoặc đồ bếp. Sợi lục bình dẹt bản 1,2 cm đan kiểu hạt gạo dày dặn, giữ nguyên sắc nâu vàng mộc mạc dễ hòa hợp với nội thất gỗ sáng và phong cách tối giản. Cửa hàng cung cấp lựa chọn hộp đơn 30 × 30 × 28 cm, hộp chữ nhật lót vải kem 34 × 24 × 16 cm và bộ 2 hộp vuông đồng bộ. Bảo quản nơi khô thoáng, hút bụi bằng đầu cọ mềm và tránh đặt gần khu vực ẩm ướt.",
+      "images": [
+        "may-tre/hop-luc-binh-1",
+        "may-tre/hop-luc-binh-2",
+        "may-tre/hop-luc-binh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-LB16-1H",
+          "name": "1 hộp vuông 30 × 30 × 28 cm — Khuyết tay cầm",
+          "attributes": {
+            "Kích thước": "30 × 30 × 28 cm",
+            "Quy cách": "1 hộp không lót"
+          },
+          "price_vnd": 245000,
+          "stock": 25,
+          "weight_grams": 780,
+          "image": "may-tre/hop-luc-binh-1"
+        },
+        {
+          "sku_code": "MTP-LB16-B2",
+          "name": "Bộ 2 hộp vuông 30 × 30 × 28 cm — Khuyết tay cầm",
+          "attributes": {
+            "Kích thước": "30 × 30 × 28 cm",
+            "Quy cách": "Bộ 2 hộp không lót"
+          },
+          "price_vnd": 460000,
+          "stock": 14,
+          "weight_grams": 1540,
+          "image": "may-tre/hop-luc-binh-1"
+        },
+        {
+          "sku_code": "MTP-LB16-LOT",
+          "name": "1 hộp chữ nhật 34 × 24 × 16 cm — Kèm lót vải kem",
+          "attributes": {
+            "Kích thước": "34 × 24 × 16 cm",
+            "Quy cách": "1 hộp kèm lót vải"
+          },
+          "price_vnd": 235000,
+          "stock": 19,
+          "weight_grams": 640,
+          "image": "may-tre/hop-luc-binh-2"
+        }
+      ]
+    },
+    {
+      "key": "hop-coi-tron-co-nap-day",
+      "name": "Hộp cói bện tròn có nắp đậy đựng đồ phòng ngủ và phòng khách",
+      "category_slug": "hop-coi-sot-dung-do",
+      "description": "Hộp cói dáng tròn bện xoắn thủ công dày 8 mm từ sợi cói biển phơi nắng, kết hợp nắp đậy khớp miệng chắc chắn giúp bảo vệ vật dụng bên trong khỏi bụi bẩn và côn trùng. Bề mặt sợi cói dẻo dai giữ màu vàng rơm tự nhiên, không phủ vecni nặng mùi nên thích hợp đặt trong phòng ngủ, phòng em bé hoặc góc bàn trang điểm. Sản phẩm có ba lựa chọn: hộp nắp tròn cỡ vừa 26 × 22 cm, hộp nắp tròn cỡ lớn 32 × 28 cm và giỏ bụng bầu có quai xách 34 × 30 cm tiện đựng khăn choàng hoặc đồ chơi. Mỗi sản phẩm được hoàn thiện kín đầu sợi, đáy phẳng đứng vững trên sàn gỗ và thảm. Nên lau sạch bằng khăn khô, phơi nắng dịu 15–20 phút sau những ngày trời nồm ẩm.",
+      "images": [
+        "may-tre/hop-coi-nap-1",
+        "may-tre/hop-coi-nap-2",
+        "may-tre/hop-coi-nap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-HN17-M",
+          "name": "Hộp có nắp cỡ vừa — Đường kính 26 cm, cao 22 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 26 cm, cao 22 cm",
+            "Kiểu dáng": "Trụ tròn có nắp"
+          },
+          "price_vnd": 275000,
+          "stock": 21,
+          "weight_grams": 690,
+          "image": "may-tre/hop-coi-nap-1"
+        },
+        {
+          "sku_code": "MTP-HN17-L",
+          "name": "Hộp có nắp cỡ lớn — Đường kính 32 cm, cao 28 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 32 cm, cao 28 cm",
+            "Kiểu dáng": "Trụ tròn có nắp"
+          },
+          "price_vnd": 355000,
+          "stock": 11,
+          "weight_grams": 960,
+          "image": "may-tre/hop-coi-nap-1"
+        },
+        {
+          "sku_code": "MTP-HN17-QUAI",
+          "name": "Giỏ bụng bầu có quai — Đường kính 34 cm, cao 30 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 34 cm, cao 30 cm",
+            "Kiểu dáng": "Bụng bầu hai quai"
+          },
+          "price_vnd": 330000,
+          "stock": 13,
+          "weight_grams": 880,
+          "image": "may-tre/hop-coi-nap-2"
+        }
+      ]
+    },
+    {
+      "key": "tui-coi-quai-tron-thu-cong",
+      "name": "Túi cói đan tay quai tròn bọc mây dáng bán nguyệt đi chơi",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Túi xách tay dáng bán nguyệt đan thủ công từ sợi cói mềm tuyển chọn, nổi bật với cặp quai vòng tròn đường kính 12 cm bọc mây uốn liền mạch cầm chắc và êm tay. Mũi đan chữ V đều khít giúp thân túi đứng dáng tự nhiên mà vẫn nhẹ chỉ khoảng 340–420 g, dễ phối cùng váy mùa hè, áo sơ mi linen khi dạo phố hay đi du lịch biển. Bên trong có lớp lót vải cotton màu kem kèm một ngăn nhỏ có khóa kéo đựng điện thoại, ví tiền, kính mát và son môi gọn gàng. Hai kích cỡ 30 × 10 × 22 cm và 36 × 12 × 26 cm đáp ứng nhu cầu mang theo đồ cá nhân hằng ngày. Khi vệ sinh chỉ dùng khăn ẩm lau nhẹ mặt ngoài, không giặt máy và nhét giấy mềm bên trong để giữ phom khi cất tủ.",
+      "images": [
+        "may-tre/tui-coi-quai-tron-1",
+        "may-tre/tui-coi-quai-tron-2",
+        "may-tre/tui-coi-quai-tron-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TQ18-M",
+          "name": "Cỡ vừa 30 × 10 × 22 cm — Màu rơm tự nhiên",
+          "attributes": {
+            "Kích thước": "30 × 10 × 22 cm",
+            "Màu sắc": "Rơm tự nhiên"
+          },
+          "price_vnd": 345000,
+          "stock": 18,
+          "weight_grams": 390,
+          "image": "may-tre/tui-coi-quai-tron-1"
+        },
+        {
+          "sku_code": "MTP-TQ18-L",
+          "name": "Cỡ lớn 36 × 12 × 26 cm — Màu rơm tự nhiên",
+          "attributes": {
+            "Kích thước": "36 × 12 × 26 cm",
+            "Màu sắc": "Rơm tự nhiên"
+          },
+          "price_vnd": 415000,
+          "stock": 9,
+          "weight_grams": 480,
+          "image": "may-tre/tui-coi-quai-tron-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-day-tote-quai-tre",
+      "name": "Túi tote sợi đay dệt mộc quai tre đứng phom 35 × 14 × 38 cm",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Túi tote dáng chữ nhật đứng dệt từ sợi đay tự nhiên mật độ cao, kết hợp quai cầm uốn từ thân tre già mài nhẵn chịu tải ổn định tới 6 kg cho nhu cầu đi làm, đi học hoặc mua sắm hằng ngày. Mặt trong phủ lớp chống thấm nhẹ thân thiện giúp giữ phom túi thẳng nếp và hạn chế bám bẩn khi đựng hộp cơm, bình nước, sổ tay hay máy tính bảng 13 inch. Đáy túi rộng 14 cm may nẹp chắc chắn giúp túi tự đứng vững trên mặt bàn. Sản phẩm có bốn phiên bản màu mộc toàn phần và viền phối xanh lam, xanh lá, vàng nghệ để khách hàng dễ chọn theo phong cách cá nhân. Lau vết bẩn bằng khăn ẩm pha xà phòng loãng, không vò xoắn hay ngâm nước lâu và phơi trong bóng râm.",
+      "images": [
+        "may-tre/tui-day-quai-tre-1",
+        "may-tre/tui-day-quai-tre-2",
+        "may-tre/tui-day-quai-tre-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TD19-MOC",
+          "name": "Màu đay mộc toàn phần — 35 × 14 × 38 cm",
+          "attributes": {
+            "Màu sắc": "Đay mộc",
+            "Kích thước": "35 × 14 × 38 cm"
+          },
+          "price_vnd": 195000,
+          "stock": 32,
+          "weight_grams": 340,
+          "image": "may-tre/tui-day-quai-tre-1"
+        },
+        {
+          "sku_code": "MTP-TD19-XANH",
+          "name": "Viền xanh lam — 35 × 14 × 38 cm",
+          "attributes": {
+            "Màu sắc": "Viền xanh lam",
+            "Kích thước": "35 × 14 × 38 cm"
+          },
+          "price_vnd": 210000,
+          "stock": 22,
+          "weight_grams": 350,
+          "image": "may-tre/tui-day-quai-tre-2"
+        },
+        {
+          "sku_code": "MTP-TD19-LA",
+          "name": "Viền xanh lá — 35 × 14 × 38 cm",
+          "attributes": {
+            "Màu sắc": "Viền xanh lá",
+            "Kích thước": "35 × 14 × 38 cm"
+          },
+          "price_vnd": 210000,
+          "stock": 15,
+          "weight_grams": 350,
+          "image": "may-tre/tui-day-quai-tre-3"
+        }
+      ]
+    },
+    {
+      "key": "gio-may-dung-banh-mi-lot-vai",
+      "name": "Giỏ mây đan đựng bánh mì lót vải cotton cho bàn ăn gia đình",
+      "category_slug": "tam-lot-phu-kien-ban-an",
+      "description": "Giỏ mây đan tay kèm lớp lót vải cotton 100% chuyên dụng đựng bánh mì mới nướng, bánh ngọt, bánh bao hoặc bánh quy trên bàn ăn gia đình và nhà hàng. Vải lót tháo rời dễ dàng để giặt sạch dầu bơ và vụn bánh sau mỗi bữa, đồng thời giữ ấm bánh lâu hơn và ngăn vụn rơi vãi ra mặt bàn. Khung giỏ đan từ nan mây cật mảnh dày 2,5 mm đã sấy khô khử mùi, đứng phom gọn đẹp với ba kiểu dáng: vuông 22 × 22 × 11 cm lót kem, bầu dục 28 × 19 × 9 cm lót sọc xanh và tròn có quai 26 × 12 cm. Đây là phụ kiện nhỏ gọn giúp bàn ăn sáng thêm ấm cúng và gọn gàng. Giặt riêng vải lót bằng nước dưới 40 độ C, thân giỏ mây chỉ cần phủi vụn và lau khăn ẩm vắt khô.",
+      "images": [
+        "may-tre/gio-banh-mi-1",
+        "may-tre/gio-banh-mi-2",
+        "may-tre/gio-banh-mi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-BM20-VUONG",
+          "name": "Dáng vuông 22 × 22 × 11 cm — Lót kem",
+          "attributes": {
+            "Kiểu dáng": "Vuông 22 × 22 × 11 cm",
+            "Màu lót": "Kem mộc"
+          },
+          "price_vnd": 165000,
+          "stock": 28,
+          "weight_grams": 320,
+          "image": "may-tre/gio-banh-mi-1"
+        },
+        {
+          "sku_code": "MTP-BM20-OVAL",
+          "name": "Dáng bầu dục 28 × 19 × 9 cm — Lót sọc xanh",
+          "attributes": {
+            "Kiểu dáng": "Bầu dục 28 × 19 × 9 cm",
+            "Màu lót": "Sọc xanh trắng"
+          },
+          "price_vnd": 175000,
+          "stock": 20,
+          "weight_grams": 340,
+          "image": "may-tre/gio-banh-mi-2"
+        },
+        {
+          "sku_code": "MTP-BM20-TRON",
+          "name": "Dáng tròn có quai 26 × 12 cm — Lót kem",
+          "attributes": {
+            "Kiểu dáng": "Tròn có quai 26 × 12 cm",
+            "Màu lót": "Kem mộc"
+          },
+          "price_vnd": 195000,
+          "stock": 9,
+          "weight_grams": 390,
+          "image": "may-tre/gio-banh-mi-3"
+        }
+      ]
+    },
+    {
+      "key": "xung-hap-tre-hai-tang",
+      "name": "Xửng hấp tre đan hai tầng kèm nắp đậy hấp bánh bao và há cảo",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Xửng hấp tre truyền thống gia công thủ công từ thân tre già cật dày, gồm hai tầng lồng khít và nắp đan nan thoáng giúp hơi nước lưu thông đều mà không đọng giọt nhỏ ngược xuống bánh bao, há cảo, xôi hay rau củ. Đáy tầng hấp đan nan tre bản 12 mm chịu nhiệt tốt, giữ trọn hương thơm tự nhiên của món hấp và có thể bày trực tiếp lên bàn ăn. Bộ sản phẩm có ba đường kính phổ biến 18 cm, 22 cm và 26 cm (tổng chiều cao 2 tầng khoảng 16 cm), đặt vừa hầu hết chảo sâu lòng hoặc nồi inox trong bếp gia đình. Trước lần sử dụng đầu tiên, nên tráng nước ấm và hấp hơi không thực phẩm trong 10 phút để làm sạch bụi tre. Sau khi dùng rửa ngay bằng nước ấm không dùng dầu rửa chén nồng mùi, dựng nơi thoáng gió cho khô hẳn trước khi cất.",
+      "images": [
+        "may-tre/xung-hap-tre-1",
+        "may-tre/xung-hap-tre-2",
+        "may-tre/xung-hap-tre-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-XH21-18",
+          "name": "Đường kính 18 cm — 2 tầng kèm nắp",
+          "attributes": {
+            "Kích thước": "Đường kính 18 cm, cao 15 cm",
+            "Quy cách": "2 tầng + 1 nắp"
+          },
+          "price_vnd": 155000,
+          "stock": 26,
+          "weight_grams": 460,
+          "image": "may-tre/xung-hap-tre-1"
+        },
+        {
+          "sku_code": "MTP-XH21-22",
+          "name": "Đường kính 22 cm — 2 tầng kèm nắp",
+          "attributes": {
+            "Kích thước": "Đường kính 22 cm, cao 16 cm",
+            "Quy cách": "2 tầng + 1 nắp"
+          },
+          "price_vnd": 195000,
+          "stock": 19,
+          "weight_grams": 620,
+          "image": "may-tre/xung-hap-tre-2"
+        },
+        {
+          "sku_code": "MTP-XH21-26",
+          "name": "Đường kính 26 cm — 2 tầng kèm nắp",
+          "attributes": {
+            "Kích thước": "Đường kính 26 cm, cao 17 cm",
+            "Quy cách": "2 tầng + 1 nắp"
+          },
+          "price_vnd": 245000,
+          "stock": 8,
+          "weight_grams": 810,
+          "image": "may-tre/xung-hap-tre-3"
+        }
+      ]
+    },
+    {
+      "key": "khay-tra-tre-thoat-nuoc",
+      "name": "Khay trà tre tự nhiên có khe thoát nước kèm khay hứng bàn trà",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Khay trà đạo chế tác từ tre ép nguyên khối xử lý carbon hóa ổn định vân, thiết kế mặt nan xẻ khe thoát nước đều giúp tráng ấm chén sạch gọn mà không làm ướt mặt bàn gỗ. Phần hộp hứng nước bên dưới làm từ nhựa PP chịu nhiệt dung tích 450 ml hoặc 700 ml, dễ nhấc mặt khay ra đổ nước và vệ sinh sau mỗi buổi thưởng trà. Bề mặt tre chà nhám mịn và phủ lớp sơn thực vật an toàn chống thấm nước trà ố màu, phù hợp bộ ấm chén từ 4 đến 6 chén. Hai kích thước 36 × 23 × 5 cm và 44 × 28 × 5,5 cm thích hợp cho bàn trà phòng khách, văn phòng làm việc hay góc thiền nhỏ. Sau khi dùng lau khô bằng khăn mềm, không phơi trực tiếp dưới nắng gắt để tránh cong vênh khớp ghép.",
+      "images": [
+        "may-tre/khay-tra-tre-ranh-1",
+        "may-tre/khay-tra-tre-ranh-2",
+        "may-tre/khay-tra-tre-ranh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-KT22-M",
+          "name": "Cỡ vừa 36 × 23 × 5 cm — Màu tre sáng",
+          "attributes": {
+            "Kích thước": "36 × 23 × 5 cm",
+            "Màu sắc": "Tre sáng tự nhiên"
+          },
+          "price_vnd": 340000,
+          "stock": 18,
+          "weight_grams": 1150,
+          "image": "may-tre/khay-tra-tre-ranh-1"
+        },
+        {
+          "sku_code": "MTP-KT22-L",
+          "name": "Cỡ lớn 44 × 28 × 5,5 cm — Màu tre sáng",
+          "attributes": {
+            "Kích thước": "44 × 28 × 5,5 cm",
+            "Màu sắc": "Tre sáng tự nhiên"
+          },
+          "price_vnd": 460000,
+          "stock": 11,
+          "weight_grams": 1580,
+          "image": "may-tre/khay-tra-tre-ranh-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-choi-tre-danh-tra-matcha",
+      "name": "Bộ chổi tre đánh trà Matcha 80–100 nan kèm muỗng xúc trà",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Bộ dụng cụ pha trà Matcha thủ công gồm chổi đánh trà Chasen chẻ tay từ một ống tre già duy nhất dài 10,5 cm và muỗng xúc trà cong dài 18 cm. Các nan tre mảnh được uốn cong đầu đều nhau giúp đánh tan bột trà xanh nhanh chóng, tạo lớp bọt mịn dày mà không làm trầy lòng bát gốm. Sản phẩm hoàn toàn từ tre tự nhiên sấy khô, không phủ sơn hay chất tẩy trắng nên không làm biến đổi hương vị trà. Khách hàng có thể chọn phiên bản 80 nan phù hợp pha trà đậm sánh hoặc bản 100 nan đánh bọt siêu mịn hằng ngày. Trước khi đánh trà nên ngâm đầu chổi trong nước ấm 60 độ C khoảng 30 giây để nan mềm dẻo; sau khi dùng tráng sạch dưới vòi nước và dựng ngược cho khô thoáng.",
+      "images": [
+        "may-tre/choi-tra-matcha-1",
+        "may-tre/choi-tra-matcha-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-CT23-80",
+          "name": "Chổi 80 nan kèm muỗng xúc trà",
+          "attributes": {
+            "Phiên bản": "80 nan (pha trà đậm)",
+            "Quy cách": "Chổi + Muỗng tre"
+          },
+          "price_vnd": 195000,
+          "stock": 24,
+          "weight_grams": 140,
+          "image": "may-tre/choi-tra-matcha-1"
+        },
+        {
+          "sku_code": "MTP-CT23-100",
+          "name": "Chổi 100 nan kèm muỗng xúc trà",
+          "attributes": {
+            "Phiên bản": "100 nan (đánh bọt mịn)",
+            "Quy cách": "Chổi + Muỗng tre"
+          },
+          "price_vnd": 235000,
+          "stock": 14,
+          "weight_grams": 150,
+          "image": "may-tre/choi-tra-matcha-2"
+        }
+      ]
+    },
+    {
+      "key": "to-tre-tron-salad-kem-muong",
+      "name": "Tô tre ghép tròn trộn salad kèm cặp thìa nĩa tre tự nhiên",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Tô tròn tiện từ tre ghép thanh tự nhiên bền nhẹ, thành dày 9 mm bo miệng mềm mại, dùng trộn salad rau củ, đựng trái cây tươi hoặc bày mì nguội đẹp mắt trên bàn ăn. Bề mặt tô phủ dầu khoáng thực phẩm mịn mượt giúp hạn chế thấm nước sốt, dễ rửa sạch và không để lại mùi thực phẩm sau khi sử dụng. Bộ sản phẩm đi kèm cặp thìa và nĩa trộn salad bằng tre dài 28 cm vừa tay, không làm xước lòng tô khi đảo thức ăn. Hai kích cỡ đường kính 22 cm (dung tích 1,8 lít) và 28 cm (dung tích 3,2 lít) đáp ứng nhu cầu từ bữa ăn hai người đến tiệc gia đình cuối tuần. Rửa nhanh bằng nước ấm và miếng bọt biển mềm rồi lau khô ngay, không dùng trong lò vi sóng hoặc máy rửa bát.",
+      "images": [
+        "may-tre/to-tre-salad-1",
+        "may-tre/to-tre-salad-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TS24-22",
+          "name": "Đường kính 22 cm (1,8 lít) — Kèm cặp thìa nĩa",
+          "attributes": {
+            "Kích thước": "Đường kính 22 cm, cao 10 cm",
+            "Dung tích": "1,8 lít"
+          },
+          "price_vnd": 245000,
+          "stock": 20,
+          "weight_grams": 540,
+          "image": "may-tre/to-tre-salad-1"
+        },
+        {
+          "sku_code": "MTP-TS24-28",
+          "name": "Đường kính 28 cm (3,2 lít) — Kèm cặp thìa nĩa",
+          "attributes": {
+            "Kích thước": "Đường kính 28 cm, cao 12 cm",
+            "Dung tích": "3,2 lít"
+          },
+          "price_vnd": 325000,
+          "stock": 9,
+          "weight_grams": 780,
+          "image": "may-tre/to-tre-salad-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-dua-tre-tu-nhien-kem-gac",
+      "name": "Bộ đũa tre già tự nhiên phủ sáp ong dài 24 cm kèm gác đũa",
+      "category_slug": "met-tre-do-bep-may-tre",
+      "description": "Bộ đũa ăn gia đình vót từ tre già trên 4 năm tuổi chọn lọc, chiều dài tiêu chuẩn 24 cm, thân vuông nhẹ chống lăn và đầu đũa tiện rãnh nhỏ chống trơn trượt khi gắp thức ăn. Thay vì sơn bóng công nghiệp, toàn bộ đũa được luộc kỹ, sấy khô dưới 10% độ ẩm rồi đánh bóng bằng sáp ong thực phẩm tự nhiên an toàn cho cả trẻ nhỏ. Ba lựa chọn quy cách gồm vỉ 5 đôi màu tre mộc, bộ 10 đôi màu tre mộc và hộp 5 đôi màu hun khói kèm 5 gác đũa tre gọn gàng. Đũa nhẹ tay, ít cong vênh và bền hơn đũa tre thường nhờ chọn phần cật tre cứng chắc. Sau bữa ăn nên rửa sạch ngay, cắm dựng trong ống thoáng khí và tránh ngâm lâu trong nước rửa bát.",
+      "images": [
+        "may-tre/dua-tre-gac-1",
+        "may-tre/dua-tre-gac-2",
+        "may-tre/dua-tre-gac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DT25-5D",
+          "name": "Bộ 5 đôi đũa tre mộc — Dài 24 cm",
+          "attributes": {
+            "Quy cách": "5 đôi đũa",
+            "Màu sắc": "Tre mộc tự nhiên"
+          },
+          "price_vnd": 85000,
+          "stock": 65,
+          "weight_grams": 160,
+          "image": "may-tre/dua-tre-gac-2"
+        },
+        {
+          "sku_code": "MTP-DT25-10D",
+          "name": "Bộ 10 đôi đũa tre mộc — Dài 24 cm",
+          "attributes": {
+            "Quy cách": "10 đôi đũa",
+            "Màu sắc": "Tre mộc tự nhiên"
+          },
+          "price_vnd": 155000,
+          "stock": 42,
+          "weight_grams": 290,
+          "image": "may-tre/dua-tre-gac-2"
+        },
+        {
+          "sku_code": "MTP-DT25-G5",
+          "name": "Bộ 5 đôi đũa hun khói kèm 5 gác đũa",
+          "attributes": {
+            "Quy cách": "5 đôi + 5 gác đũa",
+            "Màu sắc": "Nâu hun khói"
+          },
+          "price_vnd": 145000,
+          "stock": 23,
+          "weight_grams": 230,
+          "image": "may-tre/dua-tre-gac-1"
+        }
+      ]
+    },
+    {
+      "key": "den-tha-tran-may-dan-chuong",
+      "name": "Đèn thả trần chao mây đan dáng chuông kèm dây đui E27",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Đèn thả trần chao mây đan thủ công dáng chuông và dáng vòm mềm mại, tạo hiệu ứng ánh sáng xuyên nan ấm cúng cho bàn ăn gia đình, quầy bar, quán cà phê hoặc phòng nghỉ dưỡng. Khung chao uốn từ song mây dẻo kết hợp đan nan thưa thoáng nhiệt, tương thích đui đèn E27 phổ thông (khuyến nghị dùng bóng LED ánh sáng vàng 2700K–3000K công suất 5W–9W). Mỗi bộ sản phẩm gồm chao đèn, dây thả bọc vải dài 100 cm điều chỉnh được độ cao, đế ốp trần sơn tĩnh điện đen và chưa bao gồm bóng đèn. Ba kích thước đường kính 30 cm, 40 cm và 50 cm giúp dễ phối đơn lẻ hoặc treo thành cụm ba đèn trên bàn ăn dài. Lau bụi định kỳ bằng chổi lông gà hoặc khăn khô và chỉ lắp đặt tại không gian trong nhà khô ráo.",
+      "images": [
+        "may-tre/den-tha-may-1",
+        "may-tre/den-tha-may-2",
+        "may-tre/den-tha-may-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DT26-30",
+          "name": "Đường kính 30 cm, cao 34 cm — Dáng chuông đan thưa",
+          "attributes": {
+            "Kích thước": "Đường kính 30 cm, cao 34 cm",
+            "Kiểu dáng": "Chuông đan thưa"
+          },
+          "price_vnd": 390000,
+          "stock": 17,
+          "weight_grams": 850,
+          "image": "may-tre/den-tha-may-2"
+        },
+        {
+          "sku_code": "MTP-DT26-40",
+          "name": "Đường kính 40 cm, cao 38 cm — Dáng vòm đan khít",
+          "attributes": {
+            "Kích thước": "Đường kính 40 cm, cao 38 cm",
+            "Kiểu dáng": "Vòm đan khít"
+          },
+          "price_vnd": 520000,
+          "stock": 12,
+          "weight_grams": 1120,
+          "image": "may-tre/den-tha-may-3"
+        },
+        {
+          "sku_code": "MTP-DT26-50",
+          "name": "Đường kính 50 cm, cao 45 cm — Dáng lồng cổ điển",
+          "attributes": {
+            "Kích thước": "Đường kính 50 cm, cao 45 cm",
+            "Kiểu dáng": "Lồng cổ điển"
+          },
+          "price_vnd": 680000,
+          "stock": 3,
+          "weight_grams": 1450,
+          "image": "may-tre/den-tha-may-1"
+        }
+      ]
+    },
+    {
+      "key": "den-ban-tre-dan-nan-am-ap",
+      "name": "Đèn bàn tre đan nan hình nón ánh sáng dịu phòng ngủ 22 × 36 cm",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Đèn bàn và đèn đặt sàn chế tác từ nan tre hun khói đan đan xen tỉ mỉ, mang lại vầng sáng vàng dịu mắt không gây chói cho góc đọc sách, đầu giường phòng ngủ hoặc phòng trà thiền. Thân đèn hình nón thuôn gọn đường kính đáy 22 cm, cao 36 cm (hoặc bản cao 48 cm), đế gỗ thông tự nhiên gắn sẵn đui E27, dây nguồn dài 1,5 m có công tắc bật tắt tiện lợi. Ánh sáng hắt qua các lớp nan tre tạo hoa văn bóng đổ mộc mạc lên mặt bàn và tường xung quanh. Khuyến nghị sử dụng bóng LED đui xoáy 4W–7W tỏa nhiệt thấp để bảo vệ nan tre lâu dài và tiết kiệm điện năng. Vệ sinh đèn bằng chổi mềm sau khi rút phích cắm, tránh đặt nơi ẩm ướt và bảo hành phần dây đui điện trong 6 tháng.",
+      "images": [
+        "may-tre/den-ban-tre-1",
+        "may-tre/den-ban-tre-2",
+        "may-tre/den-ban-tre-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DB27-36",
+          "name": "Cỡ bàn 22 × 36 cm — Tre hun khói",
+          "attributes": {
+            "Kích thước": "Đường kính 22 cm, cao 36 cm",
+            "Màu sắc": "Tre hun khói"
+          },
+          "price_vnd": 365000,
+          "stock": 15,
+          "weight_grams": 780,
+          "image": "may-tre/den-ban-tre-1"
+        },
+        {
+          "sku_code": "MTP-DB27-48",
+          "name": "Cỡ lớn 28 × 48 cm — Tre vàng ấm",
+          "attributes": {
+            "Kích thước": "Đường kính 28 cm, cao 48 cm",
+            "Màu sắc": "Tre vàng ấm"
+          },
+          "price_vnd": 485000,
+          "stock": 8,
+          "weight_grams": 1120,
+          "image": "may-tre/den-ban-tre-2"
+        }
+      ]
+    },
+    {
+      "key": "den-long-may-cam-nen-trang-tri",
+      "name": "Đèn lồng mây đan thưa quai thừng đựng nến trang trí hiên nhà",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Đèn lồng trang trí đan từ song mây nguyên sợi uốn vòng đồng tâm, kèm quai xách dây thừng bện dày và cốc thủy tinh chịu nhiệt bên trong để đặt nến trụ, nến tealight hoặc dây đèn LED dùng pin. Kiểu dáng bầu dục mềm mại giúp ánh nến lung linh xuyên qua khe mây, thích hợp đặt trên bàn tiệc tối, bậc thềm phòng khách, ban công có mái che hay không gian spa thư giãn. Sản phẩm có ba biến thể: đèn lồng mây cỡ vừa cao 32 cm, cỡ lớn cao 44 cm và mẫu chân nến ống tre tiện tay đường kính 8 cm cho bàn trà. Phom đèn nhẹ dễ di chuyển nhưng đứng chắc trên mặt phẳng nhờ đáy đan phẳng gia cố. Lưu ý luôn đặt nến vào cốc thủy tinh đi kèm, không để lửa chạm trực tiếp vào sợi mây và cất vào nhà khi trời mưa.",
+      "images": [
+        "may-tre/den-long-may-1",
+        "may-tre/den-long-may-2",
+        "may-tre/den-long-may-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DL28-M",
+          "name": "Đèn lồng mây cỡ vừa — Đường kính 24 cm, cao 32 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 24 cm, cao 32 cm",
+            "Kiểu dáng": "Lồng mây quai thừng"
+          },
+          "price_vnd": 320000,
+          "stock": 16,
+          "weight_grams": 740,
+          "image": "may-tre/den-long-may-1"
+        },
+        {
+          "sku_code": "MTP-DL28-L",
+          "name": "Đèn lồng mây cỡ lớn — Đường kính 30 cm, cao 44 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 30 cm, cao 44 cm",
+            "Kiểu dáng": "Lồng mây quai thừng"
+          },
+          "price_vnd": 430000,
+          "stock": 7,
+          "weight_grams": 1080,
+          "image": "may-tre/den-long-may-2"
+        },
+        {
+          "sku_code": "MTP-DL28-TRE",
+          "name": "Cốc đựng nến ống tre — Đường kính 8 cm, cao 11 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 8 cm, cao 11 cm",
+            "Kiểu dáng": "Ống tre để bàn"
+          },
+          "price_vnd": 125000,
+          "stock": 28,
+          "weight_grams": 240,
+          "image": "may-tre/den-long-may-3"
+        }
+      ]
+    },
+    {
+      "key": "gio-coi-trong-hoa-ban-cong",
+      "name": "Giỏ cói bện miệng rộng bọc chậu hoa tươi và thảo mộc ban công",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Giỏ cói đan thủ công dáng thấp miệng rộng chuyên dùng bọc chậu hoa mùa hè, chậu thảo mộc gia vị như hương thảo, húng bạc hà hoặc cây bụi nhỏ tại ban công có mái che và bậu cửa sổ. Bên trong lòng giỏ lót sẵn màng chống thấm trong suốt giúp giữ sạch sàn gỗ khi tưới cây nhẹ tay và kéo dài tuổi thọ sợi cói. Sợi cói bện chắc kèm quai xách hai bên hoặc quai vòm tiện xách di chuyển cây đón nắng sáng. Cửa hàng cung cấp ba lựa chọn gồm giỏ đơn quai vòm 20 × 12 cm, giỏ miệng rộng 26 × 18 cm và bộ 4 giỏ bọc chậu đồng bộ cho bậu cửa sổ. Để giỏ không bị ẩm mục, nên tháo khay nước thừa dưới đáy chậu cây sau khi tưới và lau khô mặt ngoài bằng khăn mềm.",
+      "images": [
+        "may-tre/gio-hoa-coi-1",
+        "may-tre/gio-hoa-coi-2",
+        "may-tre/gio-hoa-coi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-GH29-QUAI",
+          "name": "Giỏ cói quai vòm để bàn — 20 × 12 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 20 cm, cao 12 cm",
+            "Quy cách": "1 giỏ có lót chống thấm"
+          },
+          "price_vnd": 155000,
+          "stock": 27,
+          "weight_grams": 340,
+          "image": "may-tre/gio-hoa-coi-2"
+        },
+        {
+          "sku_code": "MTP-GH29-LON",
+          "name": "Giỏ cói miệng rộng ban công — 26 × 18 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 26 cm, cao 18 cm",
+            "Quy cách": "1 giỏ có lót chống thấm"
+          },
+          "price_vnd": 195000,
+          "stock": 19,
+          "weight_grams": 480,
+          "image": "may-tre/gio-hoa-coi-3"
+        },
+        {
+          "sku_code": "MTP-GH29-B4",
+          "name": "Bộ 4 giỏ bọc chậu hoa đồng bộ — 22 × 18 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 22 cm, cao 18 cm",
+            "Quy cách": "Bộ 4 giỏ đồng bộ"
+          },
+          "price_vnd": 590000,
+          "stock": 0,
+          "weight_grams": 1520,
+          "image": "may-tre/gio-hoa-coi-1"
+        }
+      ]
+    },
+    {
+      "key": "tam-lot-dia-may-dan-tron",
+      "name": "Tấm lót đĩa mây cật đan tròn chống nóng và chống trầy bàn ăn",
+      "category_slug": "tam-lot-phu-kien-ban-an",
+      "description": "Tấm lót bàn ăn đan tay từ nan mây cật già và sợi cói xoắn chặt, có khả năng cách nhiệt ổn định giúp bảo vệ mặt bàn gỗ, mặt đá khỏi đáy đĩa nóng, vết nước ngưng và trầy xước hằng ngày. Từng vòng nan được đan đều khít, bo viền chắc chắn không bung sợi, độ dày 5 mm vừa phẳng đẹp vừa tạo chiều sâu mộc mạc cho bữa cơm gia đình hay nhà hàng phong cách Á Đông. Sản phẩm có ba kích cỡ đường kính 30 cm, 34 cm và 38 cm với hai tông vàng mây sáng và nâu mật ong truyền thống. Tấm lót không thấm dầu mỡ nhanh, dễ vệ sinh chỉ bằng khăn ẩm vắt kỹ hoặc xả nhanh dưới vòi nước lạnh. Phơi phẳng nơi thoáng gió cho khô hẳn trước khi xếp chồng cất gọn trong ngăn kéo.",
+      "images": [
+        "may-tre/tam-lot-may-1",
+        "may-tre/tam-lot-may-2",
+        "may-tre/tam-lot-may-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TL30-30",
+          "name": "Đường kính 30 cm — Bộ 2 tấm màu vàng rơm",
+          "attributes": {
+            "Kích thước": "Đường kính 30 cm",
+            "Màu sắc": "Vàng rơm sáng"
+          },
+          "price_vnd": 135000,
+          "stock": 36,
+          "weight_grams": 310,
+          "image": "may-tre/tam-lot-may-2"
+        },
+        {
+          "sku_code": "MTP-TL30-34",
+          "name": "Đường kính 34 cm — Bộ 2 tấm màu nâu mật ong",
+          "attributes": {
+            "Kích thước": "Đường kính 34 cm",
+            "Màu sắc": "Nâu mật ong"
+          },
+          "price_vnd": 165000,
+          "stock": 25,
+          "weight_grams": 390,
+          "image": "may-tre/tam-lot-may-1"
+        },
+        {
+          "sku_code": "MTP-TL30-38",
+          "name": "Đường kính 38 cm — Bộ 4 tấm màu nâu mộc",
+          "attributes": {
+            "Kích thước": "Đường kính 38 cm",
+            "Màu sắc": "Nâu mộc tự nhiên"
+          },
+          "price_vnd": 310000,
+          "stock": 14,
+          "weight_grams": 820,
+          "image": "may-tre/tam-lot-may-3"
+        }
+      ]
+    },
+    {
+      "key": "manh-tre-cuon-sushi-lot-ban",
+      "name": "Mành tre thanh mảnh cuộn cơm và lót đĩa bàn ăn 24 × 24 cm",
+      "category_slug": "tam-lot-phu-kien-ban-an",
+      "description": "Mành tre đan từ các nan tre cật vót tròn đều đường kính 3 mm liên kết bằng sợi chỉ cotton trắng chắc chắn, đa năng cho cả việc cuộn cơm sushi, cuộn kimbap lẫn trải lót bát đĩa gọn gàng trên bàn ăn. Nan tre nhẵn mịn không dăm xước, giữ nguyên màu vàng sáng tự nhiên và không tẩm chất tẩy mùi lạ nên an toàn khi tiếp xúc thực phẩm. Cửa hàng có ba lựa chọn gồm bộ 2 mành cuộn cơm 24 × 24 cm, bộ 2 mành lót bàn chữ nhật 42 × 30 cm và bộ 4 mành lót bàn ăn cho gia đình. Khi dùng cuộn cơm nên bọc thêm lớp màng thực phẩm bên ngoài để dễ vệ sinh và giữ mành sạch bền lâu. Sau sử dụng rửa nhanh bằng bàn chải mềm với nước ấm, phơi ngang nơi thoáng gió cho khô hẳn trước khi cuộn cất.",
+      "images": [
+        "may-tre/manh-tre-sushi-1",
+        "may-tre/manh-tre-sushi-2",
+        "may-tre/manh-tre-sushi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-MT31-CUON",
+          "name": "Bộ 2 mành cuộn cơm 24 × 24 cm",
+          "attributes": {
+            "Kích thước": "24 × 24 cm",
+            "Quy cách": "Bộ 2 tấm"
+          },
+          "price_vnd": 75000,
+          "stock": 52,
+          "weight_grams": 190,
+          "image": "may-tre/manh-tre-sushi-1"
+        },
+        {
+          "sku_code": "MTP-MT31-B2",
+          "name": "Bộ 2 mành lót bàn chữ nhật 42 × 30 cm",
+          "attributes": {
+            "Kích thước": "42 × 30 cm",
+            "Quy cách": "Bộ 2 tấm"
+          },
+          "price_vnd": 125000,
+          "stock": 34,
+          "weight_grams": 340,
+          "image": "may-tre/manh-tre-sushi-3"
+        },
+        {
+          "sku_code": "MTP-MT31-B4",
+          "name": "Bộ 4 mành lót bàn chữ nhật 42 × 30 cm",
+          "attributes": {
+            "Kích thước": "42 × 30 cm",
+            "Quy cách": "Bộ 4 tấm"
+          },
+          "price_vnd": 230000,
+          "stock": 19,
+          "weight_grams": 660,
+          "image": "may-tre/manh-tre-sushi-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-lot-ly-coi-ben-chong-nong",
+      "name": "Bộ 6 miếng lót ly và lót ấm trà bằng cói tre bện dày thủ công",
+      "category_slug": "tam-lot-phu-kien-ban-an",
+      "description": "Bộ miếng lót ly và lót ấm trà chế tác thủ công từ sợi cói bện dày và nan tre đan ô vuông, thấm hút tốt nước đọng thành ly đá đồng thời cách nhiệt hiệu quả cho tách trà nóng, cà phê phin. Mỗi miếng lót có độ dày 6–8 mm cầm đầm tay, bề mặt nhẵn phẳng không làm nghiêng đổ ly thủy tinh hay tách gốm nhỏ. Ba lựa chọn quy cách gồm bộ 6 miếng lót ly tròn cói bện đường kính 10 cm, bộ 6 miếng lót ly vuông nan tre 10 × 10 cm và bộ 4 miếng lót ấm trà đường kính 16 cm kèm hộp cói đựng gọn. Sản phẩm phù hợp cho bàn làm việc, phòng khách gia đình hoặc quán cà phê yêu thích chất liệu mộc. Khi dính nước trà hay cà phê chỉ cần tráng nhanh nước sạch, thấm khô bằng khăn và phơi râm.",
+      "images": [
+        "may-tre/lot-ly-coi-1",
+        "may-tre/lot-ly-coi-2",
+        "may-tre/lot-ly-coi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-LL32-TRON6",
+          "name": "Bộ 6 miếng lót ly cói tròn — Đường kính 10 cm",
+          "attributes": {
+            "Kiểu dáng": "Tròn cói bện 10 cm",
+            "Quy cách": "Bộ 6 miếng"
+          },
+          "price_vnd": 95000,
+          "stock": 48,
+          "weight_grams": 210,
+          "image": "may-tre/lot-ly-coi-1"
+        },
+        {
+          "sku_code": "MTP-LL32-VUONG6",
+          "name": "Bộ 6 miếng lót ly nan tre vuông — 10 × 10 cm",
+          "attributes": {
+            "Kiểu dáng": "Vuông nan tre 10 × 10 cm",
+            "Quy cách": "Bộ 6 miếng"
+          },
+          "price_vnd": 105000,
+          "stock": 32,
+          "weight_grams": 230,
+          "image": "may-tre/lot-ly-coi-2"
+        },
+        {
+          "sku_code": "MTP-LL32-AM4",
+          "name": "Bộ 4 miếng lót ấm trà 16 cm kèm hộp đựng cói",
+          "attributes": {
+            "Kiểu dáng": "Tròn lót ấm 16 cm",
+            "Quy cách": "Bộ 4 miếng + hộp"
+          },
+          "price_vnd": 165000,
+          "stock": 21,
+          "weight_grams": 340,
+          "image": "may-tre/lot-ly-coi-3"
+        }
+      ]
+    },
+    {
+      "key": "ghe-xich-du-may-trung-treo",
+      "name": "Ghế xích đu trứng mây đan khung thép sơn tĩnh điện kèm đệm ngồi",
+      "category_slug": "ghe-don-ghe-tua-thu-cong",
+      "description": "Ghế xích đu dáng tổ trứng đan nan mây dày dặn kết hợp khung treo thép ống đường kính 42 mm sơn tĩnh điện chống gỉ, mang lại góc thư giãn đọc sách và ngắm cảnh êm ái cho ban công, hiên nhà hoặc phòng khách. Lồng ghế kích thước 95 × 72 × 118 cm ôm trọn lưng ngồi, chiều cao tổng chân đế 195 cm với lò xo giảm chấn và xích treo thép chịu tải an toàn tới 130 kg. Bộ sản phẩm đi kèm đệm ngồi bông ép dày 12 cm và gối tựa đầu bọc vải canvas trượt nước nhẹ, có khóa kéo tháo vỏ giặt sạch. Khách hàng có thể chọn lồng mây nâu kèm đệm trắng kem, đệm vàng nắng hoặc đệm xanh ô liu. Khung chân lắp ráp đơn giản bằng bộ bu lông đi kèm; bảo hành khung và mối hàn trong 12 tháng, nên cất đệm vào nhà khi mưa lớn.",
+      "images": [
+        "may-tre/ghe-xich-du-1",
+        "may-tre/ghe-xich-du-2",
+        "may-tre/ghe-xich-du-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-XD33-OLIU",
+          "name": "Khung đen — Đệm xanh ô liu, kèm chân đế treo",
+          "attributes": {
+            "Màu đệm": "Xanh ô liu",
+            "Kích thước": "Lồng 95 × 72 × 118 cm, cao tổng 195 cm"
+          },
+          "price_vnd": 3450000,
+          "stock": 5,
+          "weight_grams": 24500,
+          "image": "may-tre/ghe-xich-du-1"
+        },
+        {
+          "sku_code": "MTP-XD33-VANG",
+          "name": "Khung nâu mộc — Đệm vàng nắng, kèm chân đế treo",
+          "attributes": {
+            "Màu đệm": "Vàng nắng",
+            "Kích thước": "Lồng 95 × 72 × 118 cm, cao tổng 195 cm"
+          },
+          "price_vnd": 3550000,
+          "stock": 4,
+          "weight_grams": 24800,
+          "image": "may-tre/ghe-xich-du-2"
+        },
+        {
+          "sku_code": "MTP-XD33-KEM",
+          "name": "Khung nâu đậm — Đệm trắng kem, kèm chân đế treo",
+          "attributes": {
+            "Màu đệm": "Trắng kem",
+            "Kích thước": "Lồng 95 × 72 × 118 cm, cao tổng 195 cm"
+          },
+          "price_vnd": 3490000,
+          "stock": 0,
+          "weight_grams": 24500,
+          "image": "may-tre/ghe-xich-du-3"
+        }
+      ]
+    },
+    {
+      "key": "ghe-banh-may-tua-cao-san-vuon",
+      "name": "Ghế bành mây đan tay tựa lưng cao kèm đệm gối cho hiên nhà",
+      "category_slug": "ghe-don-ghe-tua-thu-cong",
+      "description": "Ghế bành mây thư giãn chế tác thủ công với phần tựa lưng cao ngả nhẹ 105 độ và tay vịn uốn cong ôm theo dáng tay, giúp nâng đỡ cột sống thoải mái khi đọc sách hay thưởng trà chiều. Toàn bộ khung chân và mặt ngồi đan kín từ song mây tự nhiên xử lý chống mối mọt, kích thước 74 × 82 × 102 cm chịu tải ổn định 120 kg nhưng trọng lượng chỉ 8,5 kg dễ di chuyển bố trí. Sản phẩm có lựa chọn ghế đơn màu vàng mật ong, ghế đơn kèm bộ hai gối tựa cotton trắng và bộ đôi hai ghế kèm đôn trà tròn đồng bộ. Bề mặt phủ lớp dầu bóng mờ giữ vân mây tự nhiên và hạn chế bám bụi. Đặt ghế trong phòng khách, phòng đọc hoặc sân hiên có mái che, lau sạch bằng khăn ẩm mềm và bảo hành kết cấu khung 6 tháng.",
+      "images": [
+        "may-tre/ghe-banh-may-1",
+        "may-tre/ghe-banh-may-2",
+        "may-tre/ghe-banh-may-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-GB34-DON",
+          "name": "1 ghế đơn màu vàng mật ong — Không gối",
+          "attributes": {
+            "Quy cách": "1 ghế đơn (74 × 82 × 102 cm)",
+            "Màu sắc": "Vàng mật ong"
+          },
+          "price_vnd": 1850000,
+          "stock": 8,
+          "weight_grams": 8500,
+          "image": "may-tre/ghe-banh-may-3"
+        },
+        {
+          "sku_code": "MTP-GB34-GOI",
+          "name": "1 ghế đơn màu mây tự nhiên — Kèm 2 gối tựa trắng",
+          "attributes": {
+            "Quy cách": "1 ghế + 2 gối tựa (74 × 82 × 102 cm)",
+            "Màu sắc": "Mây tự nhiên"
+          },
+          "price_vnd": 2150000,
+          "stock": 6,
+          "weight_grams": 9200,
+          "image": "may-tre/ghe-banh-may-1"
+        },
+        {
+          "sku_code": "MTP-GB34-DOI",
+          "name": "Bộ 2 ghế bành kèm 4 gối tựa và đôn trà",
+          "attributes": {
+            "Quy cách": "Bộ 2 ghế + 4 gối + 1 đôn trà",
+            "Màu sắc": "Mây tự nhiên"
+          },
+          "price_vnd": 4650000,
+          "stock": 2,
+          "weight_grams": 21500,
+          "image": "may-tre/ghe-banh-may-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-ghe-may-tre-thu-cong-hien-nha",
+      "name": "Ghế tựa tay mây tre đan nan truyền thống phòng khách và sân hiên",
+      "category_slug": "ghe-don-ghe-tua-thu-cong",
+      "description": "Ghế tựa có tay vịn đan nan mây tre truyền thống do thợ làng nghề Phú Vinh uốn khung thủ công, mang dáng ngồi thoáng mát đặc biệt phù hợp khí hậu nhiệt đới Việt Nam. Khung ghế ghép từ thanh tre già đường kính 28 mm và song mây quấn mộng chắc chắn, kích thước 62 × 64 × 84 cm với chiều cao mặt ngồi 43 cm tiêu chuẩn cho bàn trà hoặc bàn uống nước ngoài hiên. Cửa hàng cung cấp lựa chọn 1 ghế đơn tre mộc, bộ 2 ghế tựa mảnh kèm bàn tròn 60 cm và ghế nằm thư giãn khung uốn kèm gối tựa trắng. Bề mặt được sấy khô, mài mịn không xơ gai và phủ lớp dầu thực vật bảo vệ chống ẩm mốc. Lau bụi bằng khăn khô định kỳ, tránh phơi mưa nắng trực tiếp ngoài trời không mái che để duy trì độ bền trên 5 năm.",
+      "images": [
+        "may-tre/ghe-hien-may-1",
+        "may-tre/ghe-hien-may-2",
+        "may-tre/ghe-hien-may-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-GH35-1G",
+          "name": "1 ghế tựa tay tre mây truyền thống — 62 × 64 × 84 cm",
+          "attributes": {
+            "Quy cách": "1 ghế đơn (62 × 64 × 84 cm)",
+            "Kiểu dáng": "Ghế tựa tay cổ điển"
+          },
+          "price_vnd": 1290000,
+          "stock": 11,
+          "weight_grams": 6400,
+          "image": "may-tre/ghe-hien-may-1"
+        },
+        {
+          "sku_code": "MTP-GH35-B2",
+          "name": "Bộ 2 ghế mây thanh mảnh kèm bàn trà tròn 60 cm",
+          "attributes": {
+            "Quy cách": "Bộ 2 ghế + 1 bàn tròn 60 cm",
+            "Kiểu dáng": "Bộ trà hiên nhà"
+          },
+          "price_vnd": 2890000,
+          "stock": 4,
+          "weight_grams": 14500,
+          "image": "may-tre/ghe-hien-may-2"
+        },
+        {
+          "sku_code": "MTP-GH35-NAM",
+          "name": "Ghế nằm thư giãn khung uốn kèm gối trắng",
+          "attributes": {
+            "Quy cách": "1 ghế nằm + 1 gối (155 × 64 × 82 cm)",
+            "Kiểu dáng": "Ghế nằm thư giãn"
+          },
+          "price_vnd": 2350000,
+          "stock": 3,
+          "weight_grams": 11200,
+          "image": "may-tre/ghe-hien-may-3"
+        }
+      ]
+    },
+    {
+      "key": "dia-coi-treo-tuong-trang-tri",
+      "name": "Bộ đĩa cói và giỏ treo tường bện tay trang trí phòng khách",
+      "category_slug": "chau-coi-den-may-trang-tri",
+      "description": "Bộ đĩa cói bện xoắn thủ công gắn móc treo sợi tự nhiên phía sau, tạo mảng tường điểm nhấn ấm cúng cho phòng khách, đầu giường phòng ngủ, sảnh homestay hoặc quán cà phê phong cách mộc. Sản phẩm được bện chắc tay từ sợi cói biển và sợi cỏ tự nhiên phơi nắng, có hai phong cách: tông mộc nguyên bản tối giản và phối họa tiết màu đất nổi bật. Cửa hàng cung cấp lựa chọn bộ 3 đĩa đường kính 25 / 30 / 35 cm, bộ 5 đĩa phối họa tiết nhiều cỡ từ 20 đến 38 cm và cặp giỏ cói treo tường cắm hoa khô kích thước 22 × 28 cm. Mặt sau khâu vòng dây bền chắc dễ treo bằng đinh nhỏ hoặc móc dán chịu lực mà không làm hư hại tường. Nên phủi bụi định kỳ bằng chổi mềm và tránh treo ở bức tường bị thấm ẩm.",
+      "images": [
+        "may-tre/dia-coi-tuong-1",
+        "may-tre/dia-coi-tuong-2",
+        "may-tre/dia-coi-tuong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-DC36-B3",
+          "name": "Bộ 3 đĩa cói mộc treo tường — 25 / 30 / 35 cm",
+          "attributes": {
+            "Quy cách": "Bộ 3 đĩa (25 / 30 / 35 cm)",
+            "Màu sắc": "Cói mộc tự nhiên"
+          },
+          "price_vnd": 285000,
+          "stock": 22,
+          "weight_grams": 640,
+          "image": "may-tre/dia-coi-tuong-1"
+        },
+        {
+          "sku_code": "MTP-DC36-B5",
+          "name": "Bộ 5 đĩa cói phối màu thủ công — 20 đến 38 cm",
+          "attributes": {
+            "Quy cách": "Bộ 5 đĩa (20–38 cm)",
+            "Màu sắc": "Phối họa tiết màu"
+          },
+          "price_vnd": 495000,
+          "stock": 13,
+          "weight_grams": 1120,
+          "image": "may-tre/dia-coi-tuong-3"
+        },
+        {
+          "sku_code": "MTP-DC36-TREO",
+          "name": "Bộ 2 giỏ cói treo tường cắm hoa khô — 22 × 28 cm",
+          "attributes": {
+            "Quy cách": "Bộ 2 giỏ treo tường",
+            "Màu sắc": "Cói mộc tự nhiên"
+          },
+          "price_vnd": 265000,
+          "stock": 16,
+          "weight_grams": 560,
+          "image": "may-tre/dia-coi-tuong-2"
+        }
+      ]
+    },
+    {
+      "key": "ghe-may-tua-cong-quan-ca-phe",
+      "name": "Ghế mây đan tựa cong tay vịn bo tròn kèm đệm cho bàn ăn và quán trà",
+      "category_slug": "ghe-don-ghe-tua-thu-cong",
+      "description": "Ghế mây tựa lưng uốn vòng cung ôm lưng kết hợp tay vịn bo tròn liền mạch, được nghệ nhân Phú Vinh đan khít từ sợi mây cật trên khung song mây chắc chắn đường kính 24 mm. Kích thước gọn gàng 58 × 60 × 78 cm với chiều cao mặt ngồi 45 cm phù hợp kê quanh bàn ăn gia đình, bàn làm việc tại nhà hoặc không gian quán cà phê sân vườn có mái che. Khung chân gia cố thanh giằng chữ thập chịu tải tới 115 kg và có nút nhựa chống trượt bảo vệ sàn gỗ. Khách hàng có thể chọn ghế đơn không đệm màu mây tự nhiên, ghế đơn kèm đệm ngồi vải bố xanh than dày 5 cm hoặc bộ 2 ghế đồng bộ tiết kiệm hơn. Vệ sinh bằng khăn ẩm vắt khô, tránh đặt ngoài trời mưa nắng trực tiếp và bảo hành khung kết cấu trong 6 tháng.",
+      "images": [
+        "may-tre/ghe-may-cong-1",
+        "may-tre/ghe-may-cong-2",
+        "may-tre/ghe-may-cong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-GC37-1G",
+          "name": "1 ghế đơn màu mây tự nhiên — Không đệm",
+          "attributes": {
+            "Quy cách": "1 ghế đơn (58 × 60 × 78 cm)",
+            "Phụ kiện": "Không kèm đệm"
+          },
+          "price_vnd": 1150000,
+          "stock": 14,
+          "weight_grams": 5600,
+          "image": "may-tre/ghe-may-cong-1"
+        },
+        {
+          "sku_code": "MTP-GC37-DEM",
+          "name": "1 ghế đơn kèm đệm vải bố xanh than dày 5 cm",
+          "attributes": {
+            "Quy cách": "1 ghế đơn (58 × 60 × 78 cm)",
+            "Phụ kiện": "Kèm đệm xanh than"
+          },
+          "price_vnd": 1320000,
+          "stock": 9,
+          "weight_grams": 6200,
+          "image": "may-tre/ghe-may-cong-2"
+        },
+        {
+          "sku_code": "MTP-GC37-B2",
+          "name": "Bộ 2 ghế mây tựa cong — Không đệm",
+          "attributes": {
+            "Quy cách": "Bộ 2 ghế (58 × 60 × 78 cm)",
+            "Phụ kiện": "Không kèm đệm"
+          },
+          "price_vnd": 2190000,
+          "stock": 4,
+          "weight_grams": 11200,
+          "image": "may-tre/ghe-may-cong-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-coi-di-bien-quai-da",
+      "name": "Túi cói đan tay dáng rộng quai da và quai mây đi biển du lịch",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Túi cói du lịch miệng loe dáng rộng đan thủ công từ sợi cói phơi nắng dẻo dai, thiết kế khoang chứa lớn để vừa khăn tắm biển, mũ rộng vành, kem chống nắng, sách và chai nước 1 lít. Thân túi đan đều tay có độ mềm vừa phải nhưng vẫn giữ dáng gọn khi đặt trên cát hay ghế nghỉ, trọng lượng chỉ khoảng 420–490 g dễ mang theo cả ngày. Ba phiên bản gồm quai bọc da tổng hợp nâu cổ điển, quai bọc khăn vải họa tiết nổi bật và mẫu túi đay phẳng quai tròn mây uốn thanh lịch cho buổi dạo phố. Bên trong có dây rút vải cotton giúp che kín vật dụng cá nhân tránh rơi rớt khi di chuyển. Sau chuyến đi chỉ cần giũ sạch cát, lau nhẹ bằng khăn ẩm vắt khô và phơi nơi thoáng gió.",
+      "images": [
+        "may-tre/tui-di-bien-1",
+        "may-tre/tui-di-bien-2",
+        "may-tre/tui-di-bien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TB38-DA",
+          "name": "Quai bọc da nâu — Cỡ lớn 46 × 18 × 30 cm",
+          "attributes": {
+            "Kiểu quai": "Quai bọc da nâu",
+            "Kích thước": "46 × 18 × 30 cm"
+          },
+          "price_vnd": 385000,
+          "stock": 16,
+          "weight_grams": 490,
+          "image": "may-tre/tui-di-bien-1"
+        },
+        {
+          "sku_code": "MTP-TB38-KHAN",
+          "name": "Quai quấn khăn họa tiết — Cỡ vừa 42 × 16 × 28 cm",
+          "attributes": {
+            "Kiểu quai": "Quai quấn khăn vải",
+            "Kích thước": "42 × 16 × 28 cm"
+          },
+          "price_vnd": 355000,
+          "stock": 12,
+          "weight_grams": 450,
+          "image": "may-tre/tui-di-bien-2"
+        },
+        {
+          "sku_code": "MTP-TB38-TRON",
+          "name": "Quai tròn mây uốn — Túi đay phẳng 36 × 10 × 32 cm",
+          "attributes": {
+            "Kiểu quai": "Quai tròn mây uốn",
+            "Kích thước": "36 × 10 × 32 cm"
+          },
+          "price_vnd": 295000,
+          "stock": 0,
+          "weight_grams": 410,
+          "image": "may-tre/tui-di-bien-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-coi-cam-tay-hoa-tiet-tua-rua",
+      "name": "Túi cói thời trang đan hoa văn phối tua rua thủ công dự tiệc nhẹ",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Dòng túi cói xách tay thủ công mang phong cách nghệ thuật riêng biệt, kết hợp nền cói đan mịn cùng điểm nhấn hoa văn hình học dệt nổi hoặc tua rua sợi len thủ công bắt mắt. Phiên bản hoa văn đen trắng có quai cầm hình tròn sơn đen bóng đường kính 13 cm, kích thước 32 × 10 × 24 cm tạo vẻ thanh lịch khi phối cùng trang phục dạo phố hoặc tiệc trà. Phiên bản tua rua đỏ rượu kích thước 40 × 15 × 29 cm đi kèm quai da mảnh êm vai, thích hợp chụp ảnh du lịch và dạo phố cuối tuần. Cả hai mẫu đều có lớp lót vải cotton may chắc kèm ngăn phụ đựng thẻ và khóa nam châm tiện đóng mở. Nên bảo quản túi trong túi vải chống bụi đi kèm, tránh cọ xát mạnh vào bề mặt nhám và không giặt nước trực tiếp.",
+      "images": [
+        "may-tre/tui-hoa-van-1",
+        "may-tre/tui-hoa-van-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-TH39-HV",
+          "name": "Phiên bản đan hoa văn đen trắng — Quai tròn 32 × 10 × 24 cm",
+          "attributes": {
+            "Phiên bản": "Hoa văn đen trắng",
+            "Kích thước": "32 × 10 × 24 cm"
+          },
+          "price_vnd": 445000,
+          "stock": 9,
+          "weight_grams": 430,
+          "image": "may-tre/tui-hoa-van-1"
+        },
+        {
+          "sku_code": "MTP-TH39-TR",
+          "name": "Phiên bản phối tua rua đỏ rượu — Quai da 40 × 15 × 29 cm",
+          "attributes": {
+            "Phiên bản": "Tua rua đỏ rượu",
+            "Kích thước": "40 × 15 × 29 cm"
+          },
+          "price_vnd": 485000,
+          "stock": 3,
+          "weight_grams": 560,
+          "image": "may-tre/tui-hoa-van-2"
+        }
+      ]
+    },
+    {
+      "key": "tui-lan-dan-nan-di-cho-ben-dep",
+      "name": "Giỏ làn đan nan ô vuông đi chợ chống nước gọn nhẹ nhiều màu",
+      "category_slug": "tui-coi-tui-may-dan",
+      "description": "Giỏ làn đi chợ đan thủ công kiểu ô vuông ca rô bền chắc, được thợ làng nghề Phú Vinh thực hiện theo kỹ thuật đan nan truyền thống kết hợp dây đan chống thấm dễ rửa sạch sau khi đi chợ mua thực phẩm tươi sống. Khung đáy đan đôi chịu lực lên tới 8 kg mà trọng lượng giỏ chỉ khoảng 380–460 g, quai cầm bọc ống dẻo êm tay ngay cả khi xách nặng. Sản phẩm có hai lựa chọn kích cỡ gồm làn ô vuông xanh trắng cỡ vừa 34 × 15 × 26 cm và làn đan phối màu truyền thống cỡ lớn 40 × 17 × 30 cm cho gia đình mua sắm cuối tuần. Thân làn thoáng khí không giữ mùi thực phẩm, xếp lồng vào nhau gọn gàng trong cốp xe hoặc góc bếp. Chỉ cần xịt rửa dưới vòi nước sạch với xà phòng nhẹ rồi úp ráo nước nơi râm mát để sử dụng bền nhiều năm.",
+      "images": [
+        "may-tre/tui-lan-cho-1",
+        "may-tre/tui-lan-cho-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "MTP-LC40-XANH",
+          "name": "Làn ô vuông xanh trắng — Cỡ vừa 34 × 15 × 26 cm",
+          "attributes": {
+            "Màu sắc": "Ca rô xanh trắng",
+            "Kích thước": "34 × 15 × 26 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 38,
+          "weight_grams": 380,
+          "image": "may-tre/tui-lan-cho-1"
+        },
+        {
+          "sku_code": "MTP-LC40-MAU",
+          "name": "Làn đan phối màu truyền thống — Cỡ lớn 40 × 17 × 30 cm",
+          "attributes": {
+            "Màu sắc": "Phối màu truyền thống",
+            "Kích thước": "40 × 17 × 30 cm"
+          },
+          "price_vnd": 195000,
+          "stock": 26,
+          "weight_grams": 460,
+          "image": "may-tre/tui-lan-cho-2"
         }
       ]
     }
@@ -298,27 +1767,88 @@
     {
       "slug": "gio-va-tui-may-coi-phu-vinh",
       "title": "Giỏ & Túi Mây Cói Đan Tay",
-      "description": "Các mẫu giỏ mây quai xách, hộp cói đựng đồ, túi cói đi chợ và mẹt tre truyền thống làng nghề Phú Vinh.",
+      "description": "Các mẫu giỏ mây quai xách, giỏ dã ngoại có nắp, khay mây phục vụ trà bánh và túi cói đan thủ công làng nghề Phú Vinh.",
       "cover_image": "may-tre/banner",
       "product_keys": [
         "gio-may-quai-xach-vuong",
         "gio-may-tron-dung-trai-cay",
         "gio-coi-quai-vom-co-dien",
-        "bo-hop-coi-vuong-quai-thung",
+        "khay-may-phuc-vu-tra-banh",
+        "gio-may-da-ngoai-co-nap",
+        "bo-gio-may-long-ba-co",
         "tui-coi-dan-thu-cong-di-cho",
-        "khay-met-tre-dan-bay-tra-banh"
+        "tui-coi-quai-tron-thu-cong",
+        "tui-day-tote-quai-tre",
+        "tui-coi-di-bien-quai-da"
       ]
     },
     {
       "slug": "trang-tri-nha-cua-tu-nhien",
       "title": "Trang Trí Nhà Cửa Chất Liệu Tự Nhiên",
-      "description": "Chậu giỏ cói bọc cây nội thất, tấm lót bàn ăn cói tròn, giỏ cói thổ cẩm và ghế mây tựa lưng nghệ thuật.",
+      "description": "Chậu giỏ cói bọc cây nội thất, đèn thả trần chao mây, đèn bàn tre, đĩa cói treo tường và ghế mây thủ công ấm cúng.",
       "cover_image": "may-tre/chau-coi-cao",
       "product_keys": [
-        "gio-coi-hoa-van-tho-cam",
-        "tam-lot-ban-an-coi-tron",
         "chau-gio-coi-boc-cay-noi-that",
-        "ghe-may-tua-lung-nghe-thuat"
+        "den-tha-tran-may-dan-chuong",
+        "den-ban-tre-dan-nan-am-ap",
+        "den-long-may-cam-nen-trang-tri",
+        "gio-coi-trong-hoa-ban-cong",
+        "dia-coi-treo-tuong-trang-tri",
+        "ghe-may-tua-lung-nghe-thuat",
+        "ghe-xich-du-may-trung-treo",
+        "ghe-banh-may-tua-cao-san-vuon"
+      ]
+    },
+    {
+      "slug": "luu-tru-gon-nha-hop-coi-sot-may",
+      "title": "Lưu Trữ Gọn Nhà — Hộp Cói & Sọt Mây",
+      "description": "Hộp cói vuông quai thừng, hộp lục bình xếp tủ, sọt đựng đồ giặt có nắp và rương mây đựng chăn màn thoáng khí.",
+      "cover_image": "may-tre/ruong-may-nap-1",
+      "product_keys": [
+        "bo-hop-coi-vuong-quai-thung",
+        "gio-coi-hoa-van-tho-cam",
+        "sot-may-dung-do-giat-co-nap",
+        "ruong-may-chu-nhat-co-nap",
+        "hop-luc-binh-vuong-khuyet-tay",
+        "hop-coi-tron-co-nap-day",
+        "bo-gio-may-long-ba-co",
+        "gio-may-quai-xach-vuong"
+      ]
+    },
+    {
+      "slug": "ban-an-va-bep-moc-may-tre",
+      "title": "Bàn Ăn & Bếp Mộc Mây Tre",
+      "description": "Mẹt tre, xửng hấp tre hai tầng, khay trà thoát nước, tô salad tre, đũa tre già, tấm lót đĩa và giỏ bánh mì lót vải.",
+      "cover_image": "may-tre/khay-tra-tre-ranh-1",
+      "product_keys": [
+        "khay-met-tre-dan-bay-tra-banh",
+        "xung-hap-tre-hai-tang",
+        "khay-tra-tre-thoat-nuoc",
+        "bo-choi-tre-danh-tra-matcha",
+        "to-tre-tron-salad-kem-muong",
+        "bo-dua-tre-tu-nhien-kem-gac",
+        "tam-lot-ban-an-coi-tron",
+        "gio-may-dung-banh-mi-lot-vai",
+        "tam-lot-dia-may-dan-tron",
+        "manh-tre-cuon-sushi-lot-ban",
+        "bo-lot-ly-coi-ben-chong-nong"
+      ]
+    },
+    {
+      "slug": "noi-that-may-va-tui-thu-cong",
+      "title": "Ghế Mây Thủ Công & Túi Cói Dạo Phố",
+      "description": "Bộ sưu tập ghế mây tựa lưng, ghế xích đu trứng, ghế quán trà cùng các mẫu túi cói thời trang và làn đi chợ đan tay.",
+      "cover_image": "may-tre/ghe-xich-du-1",
+      "product_keys": [
+        "ghe-may-tua-lung-nghe-thuat",
+        "ghe-xich-du-may-trung-treo",
+        "ghe-banh-may-tua-cao-san-vuon",
+        "bo-ghe-may-tre-thu-cong-hien-nha",
+        "ghe-may-tua-cong-quan-ca-phe",
+        "tui-coi-quai-tron-thu-cong",
+        "tui-coi-di-bien-quai-da",
+        "tui-coi-cam-tay-hoa-tiet-tua-rua",
+        "tui-lan-dan-nan-di-cho-ben-dep"
       ]
     }
   ],
@@ -341,6 +1871,26 @@
       "max_discount_vnd": 25000,
       "min_order_vnd": 200000,
       "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "DANLAT12",
+      "name": "Giảm 12% tối đa 120.000₫ cho đơn từ 600.000₫ tại Mây Tre Phú Vinh",
+      "discount_type": "PERCENT",
+      "value": 12,
+      "max_discount_vnd": 120000,
+      "min_order_vnd": 600000,
+      "quota": 150,
+      "days": 365
+    },
+    {
+      "code": "PHUVINH80",
+      "name": "Giảm 80.000₫ cho đơn nội thất và đồ trang trí mây tre từ 1.000.000₫",
+      "discount_type": "FIXED",
+      "value": 80000,
+      "max_discount_vnd": 80000,
+      "min_order_vnd": 1000000,
+      "quota": 100,
       "days": 365
     }
   ],
@@ -371,7 +1921,11 @@
         "card_style": "minimal",
         "show_announcement": false,
         "announcement_text": "",
-        "slots": { "search": true, "chat": true, "assistant": true }
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
       },
       "sections": [
         {
@@ -379,11 +1933,15 @@
           "type": "hero",
           "visible": true,
           "variant": "centered",
-          "settings": { "surface": "bg", "padding": "generous", "align": "center" },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
           "props": {
             "eyebrow": "Cửa hàng mẫu · Làng nghề Phú Vinh",
             "title": "Đan lát mây tre mộc mạc cho nhà gọn thoáng",
-            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giỏ mây, hộp cói, chậu bọc cây và nội thất đan tay từ song mây tự nhiên.",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đủ 40 sản phẩm giỏ khay mây, hộp cói lưu trữ, túi cói, đồ bếp tre, đèn mây trang trí và ghế mây đan tay từ song mây tự nhiên.",
             "image_url": "img:may-tre/banner",
             "cta_label": "Xem bộ sưu tập",
             "cta_href": "/products"
@@ -392,7 +1950,10 @@
             {
               "id": "mt-hero-b1",
               "type": "badge",
-              "props": { "label": "Đan tay Phú Vinh", "tone": "neutral" }
+              "props": {
+                "label": "Đan tay Phú Vinh",
+                "tone": "neutral"
+              }
             }
           ]
         },
@@ -401,12 +1962,23 @@
           "type": "featured_products",
           "visible": true,
           "variant": "grid-3",
-          "settings": { "surface": "surface", "padding": "generous", "columns": 3 },
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "columns": 3
+          },
           "props": {
-            "title": "Sản phẩm mây cói tuyển chọn",
-            "subtitle": "Sợi mây tre và cói phơi nắng tự nhiên, xử lý khô chống mốc, đan chắc từng mối nối.",
-            "product_ids": [],
-            "limit": 6
+            "title": "Sản phẩm mây tre và cói tuyển chọn",
+            "subtitle": "Tuyển chọn giỏ khay mây, đồ bếp tre, đèn mây, túi cói và ghế mây đan chắc từng mối nối từ làng nghề Phú Vinh.",
+            "limit": 6,
+            "product_keys": [
+              "gio-may-quai-xach-vuong",
+              "khay-may-phuc-vu-tra-banh",
+              "den-tha-tran-may-dan-chuong",
+              "tui-coi-quai-tron-thu-cong",
+              "xung-hap-tre-hai-tang",
+              "ghe-xich-du-may-trung-treo"
+            ]
           }
         },
         {
@@ -414,7 +1986,10 @@
           "type": "voucher_strip",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "bg", "padding": "normal" },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal"
+          },
           "props": {
             "title": "Mã giảm giá Mây Tre Phú Vinh",
             "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp trong giỏ hàng.",
@@ -426,10 +2001,14 @@
           "type": "text",
           "visible": true,
           "variant": "centered",
-          "settings": { "surface": "surface", "padding": "generous", "align": "center" },
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "align": "center"
+          },
           "props": {
             "title": "Giữ nhịp nghề đan mây tre truyền thống",
-            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Mây Tre Phú Vinh hợp tác cùng các hộ thợ tại xã Phú Nghĩa, Thành phố Hà Nội để chọn lọc song mây già, tre cật và sợi cói phơi nắng tự nhiên, tạo ra giỏ đựng đồ, chậu bọc cây và phụ kiện bàn ăn bền đẹp.\n\nMỗi sản phẩm được sấy ổn định độ ẩm, kiểm tra bề mặt nhẵn mịn không xơ gai trước khi đóng thùng carton chắc chắn gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Mây Tre Phú Vinh hợp tác cùng các hộ thợ tại xã Phú Nghĩa, Thành phố Hà Nội để chọn lọc song mây già, tre cật, lục bình và sợi cói phơi nắng tự nhiên, tạo ra giỏ khay, hộp lưu trữ, túi cói, đồ bếp tre, đèn trang trí và ghế mây bền đẹp.\n\nMỗi sản phẩm được sấy ổn định độ ẩm, kiểm tra bề mặt nhẵn mịn không xơ gai trước khi đóng thùng carton chắc chắn gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
             "align": "center"
           }
         },
@@ -438,7 +2017,11 @@
           "type": "policies",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "bg", "padding": "normal", "columns": 3 },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
           "props": {
             "title": "Cam kết giao nhận và bảo quản",
             "items": [
@@ -466,7 +2049,7 @@
           "show_search": true,
           "show_sku_matrix": false,
           "intro_title": "Danh mục mây tre đan Phú Vinh",
-          "intro_subtitle": "Giỏ mây, hộp cói đựng đồ, tấm lót bàn ăn và đồ trang trí chất liệu tự nhiên.",
+          "intro_subtitle": "Giỏ khay mây, hộp cói lưu trữ, túi cói, đồ bếp tre, đèn mây trang trí, tấm lót bàn ăn và ghế mây thủ công.",
           "sections": []
         },
         "pdp": {
@@ -495,7 +2078,7 @@
       },
       "seo": {
         "meta_title": "Mây Tre Phú Vinh — Giỏ mây và đồ cói đan tay tự nhiên",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giỏ mây đan, hộp cói, chậu bọc cây và ghế mây thủ công từ làng nghề Phú Vinh, Hà Nội.",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giỏ khay mây đan, hộp cói, túi cói, đồ bếp tre, đèn mây và ghế mây thủ công từ làng nghề Phú Vinh, Hà Nội.",
         "og_image_url": "img:may-tre/banner"
       }
     }

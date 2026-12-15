@@ -1,0 +1,2112 @@
+{
+  "slug": "vuon-uom-da-lat",
+  "name": "Vườn Ươm Đà Lạt",
+  "subdomain": "dalat-garden",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nhà vườn ươm giống tại cao nguyên Đà Lạt chuyên cung cấp cây cảnh nội thất, sen đá, xương rồng, chậu trồng cây, hạt giống, giá thể đất trồng, phân bón hữu cơ và dụng cụ chăm sóc vườn ban công.",
+  "tagline": "Cây cảnh nội thất, sen đá, chậu gốm, hạt giống và dụng cụ làm vườn từ Đà Lạt",
+  "seller": {
+    "full_name": "Phạm Thị Minh Châu",
+    "phone": "0394816257",
+    "email_local": "vuon-uom-da-lat"
+  },
+  "pickup_address": {
+    "recipient_name": "Nhà Vườn Vườn Ươm Đà Lạt",
+    "phone": "0394816257",
+    "province": "Tỉnh Lâm Đồng",
+    "ward": "Phường Lâm Viên - Đà Lạt",
+    "street": "Số 48 đường Thái Phiên"
+  },
+  "logo_image": "vuon-uom/logo",
+  "banner_image": "vuon-uom/banner",
+  "products": [
+    {
+      "key": "cay-trau-ba-la-xe-monstera-noi-that",
+      "name": "Cây trầu bà lá xẻ Monstera trồng chậu nội thất",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây trầu bà lá xẻ Monstera Deliciosa được ươm thuần khí hậu tại nhà lưới Đà Lạt từ 10 đến 18 tháng, nổi bật với bản lá xanh đậm bóng mượt và đường xẻ thùy tự nhiên sâu nét. Cây trồng sẵn trong giá thể thoáng rễ gồm vỏ thông, đá perlite và mụn dừa đã xả chát, chiều cao tổng thể từ 35 cm đến 75 cm tùy kích cỡ chậu đường kính 16 cm, 22 cm hoặc 28 cm. Sản phẩm thích hợp đặt cạnh cửa sổ phòng khách, góc đọc sách hay sảnh văn phòng có ánh sáng gián tiếp dịu nhẹ. Nên tưới khoảng 200–350 ml nước mỗi 4–5 ngày khi lớp đất mặt khô 2–3 cm, đồng thời lau bụi trên mặt lá bằng khăn ẩm mỗi tuần một lần. Trước khi giao, nhà vườn bọc giữ ẩm bầu rễ và chèn nẹp chống gãy cuống lá; tránh để cây dưới nắng gắt buổi trưa hoặc luồng gió điều hòa thổi trực tiếp.",
+      "images": [
+        "vuon-uom/monstera-1",
+        "vuon-uom/monstera-2",
+        "vuon-uom/monstera-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN01-C16",
+          "name": "Chậu 16 cm — Cây cao 35–45 cm",
+          "attributes": {
+            "Đường kính chậu": "16 cm",
+            "Chiều cao cây": "35–45 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 42,
+          "weight_grams": 1250,
+          "image": "vuon-uom/monstera-2"
+        },
+        {
+          "sku_code": "VUD-CN01-C22",
+          "name": "Chậu 22 cm — Cây cao 50–65 cm",
+          "attributes": {
+            "Đường kính chậu": "22 cm",
+            "Chiều cao cây": "50–65 cm"
+          },
+          "price_vnd": 295000,
+          "stock": 24,
+          "weight_grams": 2400,
+          "image": "vuon-uom/monstera-1"
+        },
+        {
+          "sku_code": "VUD-CN01-C28",
+          "name": "Chậu 28 cm — Cây trưởng thành cao 65–80 cm",
+          "attributes": {
+            "Đường kính chậu": "28 cm",
+            "Chiều cao cây": "65–80 cm"
+          },
+          "price_vnd": 485000,
+          "stock": 4,
+          "weight_grams": 3900,
+          "image": "vuon-uom/monstera-3"
+        }
+      ]
+    },
+    {
+      "key": "cay-luoi-ho-thai-vien-vang-de-ban",
+      "name": "Cây lưỡi hổ viền vàng trồng chậu để bàn và đặt sàn",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây lưỡi hổ viền vàng Sansevieria trồng thuần chậu tại vườn Đà Lạt với bộ lá mọc thẳng đứng cứng cáp, bản lá xanh đậm vằn ngang chạy dọc viền vàng sắc nét. Cây có sức sống bền bỉ, chịu bóng râm và môi trường máy lạnh tốt, gồm hai phân loại chậu để bàn đường kính 12 cm cao 25–32 cm và chậu đặt sàn đường kính 18 cm cao 55–70 cm. Bạn chỉ cần đặt cây nơi có ánh sáng tán xạ nhẹ trong phòng ngủ, bàn làm việc hoặc hành lang và tưới khoảng 100–200 ml nước mỗi 7–10 ngày khi giá thể đã khô ráo hoàn toàn. Không tưới đọng nước vào kẽ lá để tránh úng gốc, định kỳ 2 tháng bổ sung một lượng nhỏ phân hữu cơ tan chậm. Nhà vườn đóng hộp carton có vách ngăn cố định thân lá và bảo hành tình trạng tươi khỏe trong 7 ngày sau khi nhận hàng.",
+      "images": [
+        "vuon-uom/luoi-ho-1",
+        "vuon-uom/luoi-ho-2",
+        "vuon-uom/luoi-ho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN02-C12",
+          "name": "Chậu 12 cm — Để bàn cao 25–32 cm",
+          "attributes": {
+            "Đường kính chậu": "12 cm",
+            "Chiều cao cây": "25–32 cm"
+          },
+          "price_vnd": 95000,
+          "stock": 58,
+          "weight_grams": 850,
+          "image": "vuon-uom/luoi-ho-2"
+        },
+        {
+          "sku_code": "VUD-CN02-C18",
+          "name": "Chậu 18 cm — Đặt sàn cao 55–70 cm",
+          "attributes": {
+            "Đường kính chậu": "18 cm",
+            "Chiều cao cây": "55–70 cm"
+          },
+          "price_vnd": 215000,
+          "stock": 19,
+          "weight_grams": 2150,
+          "image": "vuon-uom/luoi-ho-3"
+        }
+      ]
+    },
+    {
+      "key": "cay-si-nhan-sam-ficus-ginseng-de-ban",
+      "name": "Cây si nhân sâm Ficus Ginseng dáng bonsai trồng chậu để bàn",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây si nhân sâm Ficus Ginseng gây ấn tượng với phần gốc rễ phình to uốn lượn khỏe khoắn cùng tán lá nhỏ xanh bóng dày mượt được cắt tỉa gọn gàng tại vườn ươm. Mỗi cây có độ tuổi từ 2 đến 3 năm, trồng sẵn trong giá thể tơi xốp thoát nước nhanh gồm đất thịt pha cát, đá perlite và trấu hun, chiều cao từ 28 cm đến 45 cm tùy kích cỡ chậu 14 cm hoặc 20 cm. Cây rất hợp trưng bày trên bàn làm việc, kệ tivi hoặc bàn tiếp khách gần cửa sổ đón sáng nhẹ 2–3 giờ mỗi ngày. Tưới nước đều vào gốc mỗi 3–4 ngày khi mặt đất se khô, tránh thay đổi vị trí đột ngột nhiều lần để hạn chế hiện tượng rụng lá sinh lý. Nên tỉa nhẹ các cành vượt 1–2 tháng một lần để giữ dáng tán cân đối và bảo quản cây nơi thoáng gió.",
+      "images": [
+        "vuon-uom/si-ginseng-1",
+        "vuon-uom/si-ginseng-2",
+        "vuon-uom/si-ginseng-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN03-C14",
+          "name": "Chậu 14 cm — Dáng mini cao 28–34 cm",
+          "attributes": {
+            "Đường kính chậu": "14 cm",
+            "Chiều cao cây": "28–34 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 28,
+          "weight_grams": 1450,
+          "image": "vuon-uom/si-ginseng-1"
+        },
+        {
+          "sku_code": "VUD-CN03-C20",
+          "name": "Chậu 20 cm — Dáng trung cao 38–45 cm",
+          "attributes": {
+            "Đường kính chậu": "20 cm",
+            "Chiều cao cây": "38–45 cm"
+          },
+          "price_vnd": 420000,
+          "stock": 11,
+          "weight_grams": 2750,
+          "image": "vuon-uom/si-ginseng-3"
+        }
+      ]
+    },
+    {
+      "key": "cay-thuong-xuan-leo-ru-chau-treo",
+      "name": "Cây thường xuân xanh lá xẻ rủ trồng chậu treo ban công",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây thường xuân xanh Hedera ươm từ giống ưa mát tại Đà Lạt, sở hữu chuỗi dây mềm dẻo dài 40–70 cm phủ kín lá xanh hình chân vịt có gân trắng thanh mảnh. Bầu cây đã bén rễ chắc trong giá thể mụn dừa trộn đá perlite giàu dinh dưỡng, cung cấp hai lựa chọn chậu để kệ đường kính 14 cm và chậu treo ban công đường kính 18 cm có móc treo chịu lực. Cây dễ uốn rủ trên giá sách, bệ cửa sổ hay hiên nhà nhiều ánh sáng tán xạ, giúp không gian sống thêm dịu mắt và mát lành. Giữ ẩm nhẹ bằng cách tưới 150–250 ml nước mỗi 2–3 ngày và phun sương mát lên tán lá vào sáng sớm những hôm thời tiết hanh khô. Tránh đặt cây ngoài nắng gay gắt trực tiếp trên 33 độ C và nhớ rửa tay sạch nếu cắt tỉa nhựa lá.",
+      "images": [
+        "vuon-uom/thuong-xuan-1",
+        "vuon-uom/thuong-xuan-2",
+        "vuon-uom/thuong-xuan-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN04-K14",
+          "name": "Chậu để kệ 14 cm — Dây rủ 35–45 cm",
+          "attributes": {
+            "Kiểu chậu": "Chậu để kệ 14 cm",
+            "Độ dài dây": "35–45 cm"
+          },
+          "price_vnd": 110000,
+          "stock": 36,
+          "weight_grams": 950,
+          "image": "vuon-uom/thuong-xuan-2"
+        },
+        {
+          "sku_code": "VUD-CN04-T18",
+          "name": "Chậu treo 18 cm — Dây rủ 55–70 cm",
+          "attributes": {
+            "Kiểu chậu": "Chậu treo 18 cm",
+            "Độ dài dây": "55–70 cm"
+          },
+          "price_vnd": 175000,
+          "stock": 22,
+          "weight_grams": 1550,
+          "image": "vuon-uom/thuong-xuan-1"
+        }
+      ]
+    },
+    {
+      "key": "cay-duong-xi-xanh-tan-ru-trang-tri",
+      "name": "Cây dương xỉ xanh tán rủ trồng chậu treo và đặt kệ",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây dương xỉ Boston ươm tại vườn Đà Lạt có bộ lá kép hình lông chim xòe tròn đều, sắc xanh tươi mát và mọc dày bụi ngay từ khi xuất vườn. Cây trồng trong giá thể giữ ẩm tốt pha trộn mụn dừa, phân trùn quế và vỏ trấu hun, đường kính tán đạt 30–50 cm với hai phiên bản chậu đặt kệ 14 cm và chậu treo 20 cm có dây treo sẵn. Dương xỉ ưa độ ẩm không khí cao nên đặc biệt thích hợp bố trí ở ban công có mái che, phòng khách thoáng sáng hoặc góc phòng tắm có cửa sổ. Tưới giữ ẩm đều mỗi 2 ngày và phun sương nhẹ lên tán lá vào buổi sáng; không để bầu đất khô cạn hoàn toàn gây vàng rụng lá non. Sau khi nhận hàng, tháo lớp giấy bọc cẩn thận và để cây nghỉ nơi râm mát 24 giờ trước khi tưới đẫm.",
+      "images": [
+        "vuon-uom/duong-xi-1",
+        "vuon-uom/duong-xi-2",
+        "vuon-uom/duong-xi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN05-K14",
+          "name": "Chậu đặt kệ 14 cm — Tán rộng 30–35 cm",
+          "attributes": {
+            "Kiểu chậu": "Chậu đặt kệ 14 cm",
+            "Độ rộng tán": "30–35 cm"
+          },
+          "price_vnd": 105000,
+          "stock": 47,
+          "weight_grams": 1050,
+          "image": "vuon-uom/duong-xi-3"
+        },
+        {
+          "sku_code": "VUD-CN05-T20",
+          "name": "Chậu treo 20 cm — Tán rộng 45–55 cm",
+          "attributes": {
+            "Kiểu chậu": "Chậu treo 20 cm",
+            "Độ rộng tán": "45–55 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 0,
+          "weight_grams": 1750,
+          "image": "vuon-uom/duong-xi-1"
+        }
+      ]
+    },
+    {
+      "key": "cay-lan-ho-diep-da-lat-trong-chau-su",
+      "name": "Cây lan hồ điệp Đà Lạt sẵn nụ hoa trồng chậu sứ",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây lan hồ điệp Phalaenopsis nuôi cấy mô và kích hoa tự nhiên tại nhà kính Đà Lạt ở nền nhiệt mát 18–24 độ C, cho cành hoa cao 35–48 cm mang từ 6 đến 10 bông và nụ tròn đều. Bộ lá dày xanh bóng khỏe mạnh, trồng cố định trong bầu dớn mềm kèm chậu sứ trắng men trơn đường kính 12 cm hoặc chậu ghép 2 cành đường kính 18 cm. Hoa nở bền từ 6 đến 10 tuần trong không gian phòng khách, bàn lễ tân hoặc bàn ăn có ánh sáng dịu nhẹ. Chỉ tưới 40–60 ml nước trực tiếp vào gốc dớn mỗi 6–7 ngày khi rễ chuyển màu bạc, tránh phun nước lên cánh hoa để hạn chế đốm nấm. Trước khi vận chuyển, từng cành hoa được cố định bằng que đỡ và bọc giấy nến êm ái nhằm bảo vệ trọn vẹn cánh và nụ hoa.",
+      "images": [
+        "vuon-uom/lan-ho-diep-1",
+        "vuon-uom/lan-ho-diep-2",
+        "vuon-uom/lan-ho-diep-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN06-TH1",
+          "name": "1 cành hoa trắng hồng — Chậu sứ 12 cm",
+          "attributes": {
+            "Màu hoa": "Trắng viền hồng",
+            "Quy cách": "1 cành kèm chậu sứ"
+          },
+          "price_vnd": 265000,
+          "stock": 28,
+          "weight_grams": 1200,
+          "image": "vuon-uom/lan-ho-diep-2"
+        },
+        {
+          "sku_code": "VUD-CN06-TM1",
+          "name": "1 cành hoa tím đậm — Chậu sứ 12 cm",
+          "attributes": {
+            "Màu hoa": "Tím đậm",
+            "Quy cách": "1 cành kèm chậu sứ"
+          },
+          "price_vnd": 275000,
+          "stock": 19,
+          "weight_grams": 1200,
+          "image": "vuon-uom/lan-ho-diep-3"
+        },
+        {
+          "sku_code": "VUD-CN06-B2C",
+          "name": "Chậu ghép 2 cành phối màu — Chậu sứ 18 cm",
+          "attributes": {
+            "Màu hoa": "Phối trắng và tím",
+            "Quy cách": "2 cành kèm chậu sứ"
+          },
+          "price_vnd": 495000,
+          "stock": 5,
+          "weight_grams": 2300,
+          "image": "vuon-uom/lan-ho-diep-1"
+        }
+      ]
+    },
+    {
+      "key": "cay-lan-chi-day-nhen-chau-treo",
+      "name": "Cây lan chi dây nhện lá sọc trắng trồng chậu nội thất",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây lan chi dây nhện Chlorophytum nổi bật với bụi lá dài uốn cong mềm mại, chạy sọc trắng kem tinh tế dọc mép lá xanh mướt và dễ ra nhánh con treo rủ tự nhiên. Cây được ươm khỏe mạnh tại nhà vườn Đà Lạt với bộ rễ củ mọng nước dự trữ ẩm tốt, sẵn hai quy cách chậu để bàn đường kính 13 cm và chậu lớn đường kính 18 cm tán xòe 35–45 cm. Sản phẩm phù hợp trang trí bàn làm việc, kệ cửa sổ, giá treo tường hoặc hành lang có ánh sáng vừa phải, rất thân thiện với người mới bắt đầu trồng cây trong nhà. Tưới khoảng 150 ml nước mỗi 3–4 ngày khi mặt đất khô nhẹ và hạn chế dùng nước máy nhiều clo chưa phơi để giữ đầu lá xanh đẹp. Định kỳ 4–6 tuần bón bổ sung phân hữu cơ loãng giúp bụi cây đẻ nhánh đều và khỏe.",
+      "images": [
+        "vuon-uom/lan-chi-1",
+        "vuon-uom/lan-chi-2",
+        "vuon-uom/lan-chi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN07-C13",
+          "name": "Chậu 13 cm — Bụi để bàn tán 25–30 cm",
+          "attributes": {
+            "Đường kính chậu": "13 cm",
+            "Độ rộng tán": "25–30 cm"
+          },
+          "price_vnd": 85000,
+          "stock": 52,
+          "weight_grams": 800,
+          "image": "vuon-uom/lan-chi-3"
+        },
+        {
+          "sku_code": "VUD-CN07-C18",
+          "name": "Chậu 18 cm — Bụi lớn tán 35–45 cm",
+          "attributes": {
+            "Đường kính chậu": "18 cm",
+            "Độ rộng tán": "35–45 cm"
+          },
+          "price_vnd": 145000,
+          "stock": 31,
+          "weight_grams": 1400,
+          "image": "vuon-uom/lan-chi-1"
+        }
+      ]
+    },
+    {
+      "key": "cay-bonsai-tung-xanh-mini-dang-co-thu",
+      "name": "Cây bonsai tùng xanh mini uốn dáng cổ thụ kèm chậu gốm",
+      "category_slug": "cay-canh-noi-that",
+      "description": "Cây bonsai tùng xanh mini được nghệ nhân nhà vườn Đà Lạt nuôi dưỡng và tạo tán thủ công từ 3 đến 5 năm, thân gỗ già uốn lượn tự nhiên kết hợp bộ lá kim xanh dày đều tầng. Cây trồng cố định trong chậu gốm nung dáng cạn có lỗ thoát nước lớn và phủ rêu giữ ẩm bề mặt, cung cấp ba phân loại chiều cao 22–26 cm, 30–36 cm và bộ ba cây bonsai mini đồng bộ. Sản phẩm tạo điểm nhấn tĩnh tại cho bàn trà, kệ phòng khách hoặc góc ban công có nắng sáng 3–4 giờ mỗi ngày. Tưới đẫm gốc khi mặt rêu vừa se khô mỗi 1–2 ngày, không để chậu ngập úng lâu và tránh đặt trong phòng kín thiếu sáng dài ngày. Nhà vườn cố định chắc bầu chậu bằng khung gỗ mềm khi đóng gói và gửi kèm tờ hướng dẫn cắt tỉa duy trì phom tán.",
+      "images": [
+        "vuon-uom/bonsai-tung-1",
+        "vuon-uom/bonsai-tung-2",
+        "vuon-uom/bonsai-tung-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CN08-M25",
+          "name": "Chậu gốm 16 cm — Dáng nghiêng cao 22–26 cm",
+          "attributes": {
+            "Phân loại": "Dáng nghiêng mini",
+            "Chiều cao tổng thể": "22–26 cm"
+          },
+          "price_vnd": 450000,
+          "stock": 14,
+          "weight_grams": 1850,
+          "image": "vuon-uom/bonsai-tung-1"
+        },
+        {
+          "sku_code": "VUD-CN08-L35",
+          "name": "Chậu gốm 22 cm — Dáng trực cao 30–36 cm",
+          "attributes": {
+            "Phân loại": "Dáng trực trung",
+            "Chiều cao tổng thể": "30–36 cm"
+          },
+          "price_vnd": 780000,
+          "stock": 3,
+          "weight_grams": 3200,
+          "image": "vuon-uom/bonsai-tung-2"
+        },
+        {
+          "sku_code": "VUD-CN08-B3",
+          "name": "Bộ 3 cây bonsai mini chậu 10 cm đồng bộ",
+          "attributes": {
+            "Phân loại": "Bộ 3 cây mini",
+            "Chiều cao tổng thể": "15–20 cm"
+          },
+          "price_vnd": 690000,
+          "stock": 8,
+          "weight_grams": 2600,
+          "image": "vuon-uom/bonsai-tung-3"
+        }
+      ]
+    },
+    {
+      "key": "sen-da-hoa-hong-echeveria-da-lat",
+      "name": "Sen đá hoa hồng Echeveria vườn Đà Lạt cánh dày",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Sen đá hoa hồng Echeveria thuần nắng sương cao nguyên Đà Lạt có đài lá xếp xoáy tròn cân đối như cánh hoa nở, đầu lá lên ánh hồng nhẹ đẹp mắt và phủ lớp phấn mịn tự nhiên bảo vệ cây. Tán cây đạt đường kính từ 7 cm đến 12 cm tùy quy cách bầu ươm, rễ chùm khỏe bám chắc trong giá thể trộn đá pumice và perlite thoát nước tức thì. Sản phẩm phù hợp trang trí bệ cửa sổ nhiều sáng, góc bàn làm việc thoáng gió hoặc phối ghép vào chậu tiểu cảnh ban công. Nên cho cây đón nắng sáng 2–4 giờ mỗi ngày và chỉ tưới quanh mép chậu mỗi 5–7 ngày khi giá thể đã khô hẳn, tránh tưới trực tiếp lên tâm lá gây đọng nước. Nhà vườn để khô ráo bầu đất trước khi bọc giấy mềm từng cây giúp vận chuyển đường xa an toàn không dập lá.",
+      "images": [
+        "vuon-uom/sen-da-echeveria-1",
+        "vuon-uom/sen-da-echeveria-2",
+        "vuon-uom/sen-da-echeveria-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD09-C07",
+          "name": "Chậu 7 cm — Tán lá 7–8 cm",
+          "attributes": {
+            "Kích cỡ": "Chậu 7 cm",
+            "Số lượng": "1 cây"
+          },
+          "price_vnd": 35000,
+          "stock": 120,
+          "weight_grams": 260,
+          "image": "vuon-uom/sen-da-echeveria-1"
+        },
+        {
+          "sku_code": "VUD-SD09-C10",
+          "name": "Chậu 10 cm — Cây trưởng thành tán 10–12 cm",
+          "attributes": {
+            "Kích cỡ": "Chậu 10 cm",
+            "Số lượng": "1 cây"
+          },
+          "price_vnd": 65000,
+          "stock": 64,
+          "weight_grams": 450,
+          "image": "vuon-uom/sen-da-echeveria-2"
+        },
+        {
+          "sku_code": "VUD-SD09-B3",
+          "name": "Bộ 3 cây chậu 7 cm phối sắc xanh và viền đỏ",
+          "attributes": {
+            "Kích cỡ": "Chậu 7 cm",
+            "Số lượng": "Bộ 3 cây"
+          },
+          "price_vnd": 95000,
+          "stock": 38,
+          "weight_grams": 750,
+          "image": "vuon-uom/sen-da-echeveria-3"
+        }
+      ]
+    },
+    {
+      "key": "sen-da-mong-rong-haworthia-soc-trang",
+      "name": "Sen đá móng rồng Haworthia sọc trắng trồng chậu để bàn",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Sen đá móng rồng Haworthia nổi bật với những chiếc lá nhọn mọng nước mọc hình hoa thị và dải vân trắng nổi chạy ngang mặt lá sắc nét. Khác với nhiều dòng sen đá ưa nắng gắt, Haworthia chịu bóng bán phần rất tốt nên có thể đặt lâu dài trên bàn học, bàn làm việc văn phòng hoặc kệ sách gần cửa sổ có ánh sáng gián tiếp. Cây đạt đường kính tán 7–11 cm, trồng sẵn chậu sứ trắng men lì tối giản đường kính 8 cm hoặc bộ 3 chậu đồng bộ giúp trang trí ngay khi mở hộp. Chỉ cần tưới 20–30 ml nước vào gốc mỗi 7–10 ngày khi đất khô ráo hoàn toàn, tránh ánh nắng trưa chiếu trực tiếp làm cháy đầu lá. Cây có sức đề kháng tốt, ít sâu bệnh và giữ dáng gọn đẹp suốt nhiều năm.",
+      "images": [
+        "vuon-uom/sen-da-mong-rong-1",
+        "vuon-uom/sen-da-mong-rong-2",
+        "vuon-uom/sen-da-mong-rong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD10-C08",
+          "name": "1 cây kèm chậu sứ trắng 8 cm",
+          "attributes": {
+            "Quy cách": "1 cây kèm chậu sứ 8 cm",
+            "Đường kính tán": "7–9 cm"
+          },
+          "price_vnd": 69000,
+          "stock": 72,
+          "weight_grams": 420,
+          "image": "vuon-uom/sen-da-mong-rong-2"
+        },
+        {
+          "sku_code": "VUD-SD10-B3",
+          "name": "Bộ 3 cây kèm 3 chậu sứ trắng 8 cm",
+          "attributes": {
+            "Quy cách": "Bộ 3 cây kèm chậu sứ 8 cm",
+            "Đường kính tán": "7–10 cm"
+          },
+          "price_vnd": 185000,
+          "stock": 25,
+          "weight_grams": 1200,
+          "image": "vuon-uom/sen-da-mong-rong-1"
+        }
+      ]
+    },
+    {
+      "key": "sen-da-ngoc-bich-than-go-mini",
+      "name": "Sen đá ngọc bích lá mọng thân gỗ dáng mini",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Sen đá ngọc bích Crassula Ovata được ươm thành thân gỗ nhỏ cứng cáp tại nhà vườn Đà Lạt, phân nhánh đều với tán lá tròn dày màu xanh ngọc bóng mượt và viền đỏ nhẹ khi đủ nắng sáng. Chiều cao cây từ 14 cm đến 26 cm tùy kích cỡ chậu đường kính 9 cm hoặc 14 cm, thích hợp bày bàn làm việc, quầy thu ngân hay bệ cửa sổ ban công nhiều sáng. Cây ưa đất thoát nước nhanh gồm đá pumice, trấu hun và phân trùn quế, cần ánh nắng dịu 2–3 giờ mỗi sáng để thân đứng thẳng và lá dày cứng. Tưới khoảng 50–100 ml nước mỗi 6–8 ngày khi mặt đất khô ráo, không tưới liên tục nhiều ngày để tránh rụng lá và mềm gốc. Mỗi đơn hàng được nhà vườn bọc chống sốc bầu rễ kỹ lưỡng trước khi bàn giao đơn vị vận chuyển.",
+      "images": [
+        "vuon-uom/sen-da-ngoc-bich-1",
+        "vuon-uom/sen-da-ngoc-bich-2",
+        "vuon-uom/sen-da-ngoc-bich-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD11-C09",
+          "name": "Chậu 9 cm — Cây cao 14–18 cm",
+          "attributes": {
+            "Đường kính chậu": "9 cm",
+            "Chiều cao cây": "14–18 cm"
+          },
+          "price_vnd": 59000,
+          "stock": 68,
+          "weight_grams": 380,
+          "image": "vuon-uom/sen-da-ngoc-bich-1"
+        },
+        {
+          "sku_code": "VUD-SD11-C14",
+          "name": "Chậu 14 cm — Thân gỗ lớn cao 22–26 cm",
+          "attributes": {
+            "Đường kính chậu": "14 cm",
+            "Chiều cao cây": "22–26 cm"
+          },
+          "price_vnd": 125000,
+          "stock": 27,
+          "weight_grams": 920,
+          "image": "vuon-uom/sen-da-ngoc-bich-2"
+        }
+      ]
+    },
+    {
+      "key": "cay-nha-dam-mini-trong-chau-de-ban",
+      "name": "Cây nha đam lô hội mini trồng chậu sứ và đất nung để bàn",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Cây nha đam mini Aloe Vera ươm từ giống lá nhỏ gọn tại vườn Đà Lạt có bẹ lá mọng nước mọc xòe đều màu xanh tươi lốm đốm trắng tự nhiên. Cây trồng sẵn trong giá thể thoát nước pha đá perlite, chiều cao tổng thể 18–30 cm với hai lựa chọn chậu nhựa ươm 10 cm dễ thay chậu và chậu sứ trắng 13 cm trưng bày ngay. Nha đam chịu khô hạn rất tốt, phát triển khỏe ở bệ cửa sổ phòng bếp, bàn làm việc có ánh sáng tự nhiên hoặc ban công có mái che. Tưới khoảng 50–80 ml nước vào mép chậu mỗi 7–10 ngày khi đất đã khô hẳn, tránh để nước đọng sâu trong bẹ lá giữa gốc. Cây đẻ nhánh con nhanh sau 3–4 tháng nuôi trồng, dễ dàng tách chiết nhân giống tại nhà.",
+      "images": [
+        "vuon-uom/nha-dam-mini-1",
+        "vuon-uom/nha-dam-mini-2",
+        "vuon-uom/nha-dam-mini-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD12-N10",
+          "name": "Chậu ươm 10 cm — Cây cao 18–22 cm",
+          "attributes": {
+            "Loại chậu": "Chậu ươm 10 cm",
+            "Chiều cao cây": "18–22 cm"
+          },
+          "price_vnd": 45000,
+          "stock": 84,
+          "weight_grams": 450,
+          "image": "vuon-uom/nha-dam-mini-2"
+        },
+        {
+          "sku_code": "VUD-SD12-S13",
+          "name": "Chậu sứ trắng 13 cm — Cây cao 24–30 cm",
+          "attributes": {
+            "Loại chậu": "Chậu sứ trắng 13 cm",
+            "Chiều cao cây": "24–30 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 32,
+          "weight_grams": 1050,
+          "image": "vuon-uom/nha-dam-mini-1"
+        }
+      ]
+    },
+    {
+      "key": "xuong-rong-tai-tho-chau-dat-nung",
+      "name": "Xương rồng tai thỏ và xương rồng trụ trồng chậu để bàn",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Xương rồng tai thỏ Opuntia và xương rồng trụ xanh trồng thuần nắng trong nhà kính Đà Lạt sở hữu dáng thân ngộ nghĩnh khỏe khoắn, ít tốn công chăm sóc. Cây trồng trong giá thể khoáng gồm đá pumice, cát thô và xỉ than giúp bộ rễ luôn khô thoáng, chiều cao 12–20 cm kèm chậu đất nung 9 cm hoặc chậu bọc sợi đan 11 cm hài hòa với bàn gỗ và bệ cửa sổ. Nên đặt cây ở vị trí nhiều ánh sáng tự nhiên từ 3 giờ trở lên mỗi ngày và chỉ tưới lượng nhỏ mỗi 10–14 ngày vào mùa nắng hoặc 15–20 ngày vào mùa mưa. Lưu ý đeo găng tay dày hoặc dùng nhíp khi cầm chạm vào thân cây vì lớp gai tơ mảnh dễ bám da tay, đồng thời đặt xa tầm với của trẻ nhỏ và thú cưng.",
+      "images": [
+        "vuon-uom/xuong-rong-tai-tho-1",
+        "vuon-uom/xuong-rong-tai-tho-2",
+        "vuon-uom/xuong-rong-tai-tho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD13-TT09",
+          "name": "Xương rồng tai thỏ — Chậu đất nung 9 cm",
+          "attributes": {
+            "Dáng cây": "Xương rồng tai thỏ",
+            "Đường kính chậu": "9 cm"
+          },
+          "price_vnd": 65000,
+          "stock": 46,
+          "weight_grams": 480,
+          "image": "vuon-uom/xuong-rong-tai-tho-1"
+        },
+        {
+          "sku_code": "VUD-SD13-TR11",
+          "name": "Xương rồng trụ nhiều nhánh — Chậu 11 cm",
+          "attributes": {
+            "Dáng cây": "Xương rồng trụ nhánh",
+            "Đường kính chậu": "11 cm"
+          },
+          "price_vnd": 89000,
+          "stock": 3,
+          "weight_grams": 620,
+          "image": "vuon-uom/xuong-rong-tai-tho-2"
+        },
+        {
+          "sku_code": "VUD-SD13-TD08",
+          "name": "Xương rồng trụ đơn xanh lam — Chậu 8 cm",
+          "attributes": {
+            "Dáng cây": "Xương rồng trụ đơn",
+            "Đường kính chậu": "8 cm"
+          },
+          "price_vnd": 55000,
+          "stock": 54,
+          "weight_grams": 390,
+          "image": "vuon-uom/xuong-rong-tai-tho-3"
+        }
+      ]
+    },
+    {
+      "key": "xuong-rong-bong-tron-gai-vang-de-ban",
+      "name": "Xương rồng bóng tròn gai vàng dáng cân đối trồng chậu",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Xương rồng bóng tròn Kim Hổ Echinocactus được nuôi dưỡng từ 2 đến 3 năm tại vườn Đà Lạt, có thân cầu xanh đậm chia múi đều đặn cùng lớp gai vàng sáng ôm gọn quanh đỉnh thân. Sản phẩm cung cấp lựa chọn cây đơn đường kính thân 7–9 cm trồng chậu sứ trắng 10 cm, bộ 3 cây chậu sứ trắng tối giản hoặc bộ 3 cây chậu gốm màu trang trí bệ cửa sổ. Cây cực kỳ dễ sống, chịu hạn cao và giữ dáng tròn đẹp lâu năm khi được đặt nơi đón nắng sáng trực tiếp hoặc ban công nhiều sáng. Tưới khoảng 30–50 ml nước quanh mép chậu mỗi 10–14 ngày, tuyệt đối không tưới lên đỉnh thân vào buổi tối để tránh đọng ẩm. Nhà vườn quấn nhiều lớp giấy xốp bảo vệ gai và cố định đáy chậu chắc chắn khi gửi đi toàn quốc.",
+      "images": [
+        "vuon-uom/xuong-rong-tron-1",
+        "vuon-uom/xuong-rong-tron-2",
+        "vuon-uom/xuong-rong-tron-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD14-D10",
+          "name": "1 cây bóng tròn — Chậu sứ trắng 10 cm",
+          "attributes": {
+            "Quy cách": "1 cây chậu sứ trắng",
+            "Đường kính chậu": "10 cm"
+          },
+          "price_vnd": 79000,
+          "stock": 61,
+          "weight_grams": 520,
+          "image": "vuon-uom/xuong-rong-tron-1"
+        },
+        {
+          "sku_code": "VUD-SD14-B3T",
+          "name": "Bộ 3 cây xương rồng mini — Chậu sứ trắng 8 cm",
+          "attributes": {
+            "Quy cách": "Bộ 3 cây chậu sứ trắng",
+            "Đường kính chậu": "8 cm"
+          },
+          "price_vnd": 175000,
+          "stock": 22,
+          "weight_grams": 1150,
+          "image": "vuon-uom/xuong-rong-tron-2"
+        },
+        {
+          "sku_code": "VUD-SD14-B3M",
+          "name": "Bộ 3 cây xương rồng — Chậu đất nung & men xanh 8 cm",
+          "attributes": {
+            "Quy cách": "Bộ 3 cây chậu gốm phối màu",
+            "Đường kính chậu": "8 cm"
+          },
+          "price_vnd": 185000,
+          "stock": 0,
+          "weight_grams": 1200,
+          "image": "vuon-uom/xuong-rong-tron-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-tieu-canh-sen-da-phoi-nhieu-giong",
+      "name": "Bộ tiểu cảnh sen đá phối nhiều giống vườn Đà Lạt trồng chậu",
+      "category_slug": "sen-da-xuong-rong",
+      "description": "Bộ tiểu cảnh sen đá kết hợp hài hòa từ 4 đến 8 giống sen đá đài hoa, sen đá chuỗi và sen đá lá dày nhiều sắc xanh, hồng, nâu tím được tuyển chọn trực tiếp từ vườn ươm Đà Lạt. Bạn có thể chọn bộ 4 chậu trắng nhỏ tách rời linh hoạt hoặc chậu bát đất nung đường kính 18 cm trồng ghép sẵn hoàn chỉnh kèm sỏi rải mặt và lớp giá thể khoáng thoáng rễ. Sản phẩm thích hợp làm quà tặng khai trương, tân gia hoặc điểm nhấn xanh mát cho bàn trà và bệ cửa sổ ban công. Đặt chậu ở nơi thông thoáng có nắng sáng 2–3 giờ mỗi ngày và tưới nhẹ bằng bình đầu nhỏ quanh chân cây mỗi 5–7 ngày khi đất khô ráo. Đối với vận chuyển xa, nhà vườn đóng riêng cây bọc giấy mềm kèm chậu, giá thể và tờ hướng dẫn ghép trong 5 phút để cây không bị xô lệch.",
+      "images": [
+        "vuon-uom/tieu-canh-sen-da-1",
+        "vuon-uom/tieu-canh-sen-da-2",
+        "vuon-uom/tieu-canh-sen-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-SD15-B4",
+          "name": "Bộ 4 chậu sen đá mini đường kính 7 cm",
+          "attributes": {
+            "Quy cách": "Bộ 4 chậu rời 7 cm",
+            "Số lượng cây": "4 cây phối giống"
+          },
+          "price_vnd": 135000,
+          "stock": 34,
+          "weight_grams": 1050,
+          "image": "vuon-uom/tieu-canh-sen-da-1"
+        },
+        {
+          "sku_code": "VUD-SD15-TC18",
+          "name": "Chậu đất nung 18 cm ghép tiểu cảnh 6 cây kèm sỏi",
+          "attributes": {
+            "Quy cách": "Chậu bát đất nung 18 cm",
+            "Số lượng cây": "6 cây phối giống"
+          },
+          "price_vnd": 245000,
+          "stock": 16,
+          "weight_grams": 1950,
+          "image": "vuon-uom/tieu-canh-sen-da-2"
+        },
+        {
+          "sku_code": "VUD-SD15-TC24",
+          "name": "Khay tiểu cảnh lớn 24 cm ghép 8 giống sen đá",
+          "attributes": {
+            "Quy cách": "Khay chậu lớn 24 cm",
+            "Số lượng cây": "8 cây phối giống"
+          },
+          "price_vnd": 365000,
+          "stock": 4,
+          "weight_grams": 2800,
+          "image": "vuon-uom/tieu-canh-sen-da-3"
+        }
+      ]
+    },
+    {
+      "key": "chau-dat-nung-thoang-khi-co-dia-hung",
+      "name": "Chậu đất nung đỏ thoáng khí kèm đĩa hứng nước trồng cây cảnh",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Chậu đất nung đỏ mộc chế tác từ đất sét mịn nung lò truyền thống không tráng men, sở hữu kết cấu thành gốm xốp giúp thoát hơi ẩm nhanh qua thành chậu và điều hòa nhiệt độ bầu rễ hiệu quả. Thiết kế miệng loe cổ điển kèm lỗ thoát nước lớn ở đáy cùng đĩa hứng đất nung đồng bộ, cực kỳ lý tưởng cho sen đá, xương rồng, hương thảo, oải hương và các loài cây kỵ úng nước. Sản phẩm có ba kích cỡ đường kính miệng 12 cm, 18 cm và 24 cm, đáp ứng từ cây để bàn cửa sổ đến chậu hoa đặt ban công sân vườn. Trước khi trồng lần đầu nên ngâm chậu trong nước sạch khoảng 20 phút để thành gốm no nước, tránh hút ngược ẩm từ rễ non. Đóng thùng carton lót vách chống va đập riêng từng chiếc khi vận chuyển xa.",
+      "images": [
+        "vuon-uom/chau-dat-nung-1",
+        "vuon-uom/chau-dat-nung-2",
+        "vuon-uom/chau-dat-nung-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC16-12",
+          "name": "Bộ 2 chậu nhỏ 12 × 11 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "12 × 11 cm",
+            "Quy cách": "Bộ 2 chậu kèm đĩa"
+          },
+          "price_vnd": 68000,
+          "stock": 86,
+          "weight_grams": 1150,
+          "image": "vuon-uom/chau-dat-nung-3"
+        },
+        {
+          "sku_code": "VUD-CC16-18",
+          "name": "1 chậu trung 18 × 16 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "18 × 16 cm",
+            "Quy cách": "1 chậu kèm đĩa"
+          },
+          "price_vnd": 75000,
+          "stock": 64,
+          "weight_grams": 1450,
+          "image": "vuon-uom/chau-dat-nung-2"
+        },
+        {
+          "sku_code": "VUD-CC16-24",
+          "name": "1 chậu lớn 24 × 21 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "24 × 21 cm",
+            "Quy cách": "1 chậu kèm đĩa"
+          },
+          "price_vnd": 129000,
+          "stock": 21,
+          "weight_grams": 2650,
+          "image": "vuon-uom/chau-dat-nung-1"
+        }
+      ]
+    },
+    {
+      "key": "chau-su-trang-toi-gian-trong-cay-noi-that",
+      "name": "Chậu sứ trắng men lì tối giản kèm đĩa hứng nước trồng cây để bàn",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Chậu sứ trắng dáng trụ thanh lịch nung nhiệt độ cao 1.220 độ C giúp xương sứ cứng chắc, lớp men lì mịn ít bám ố và dễ lau sạch bụi đất sau thời gian dài sử dụng. Đáy chậu khoan sẵn lỗ thoát nước đường kính 12 mm kèm đĩa hứng sứ đồng bộ giúp giữ khô ráo mặt bàn gỗ, kệ sách hoặc bệ cửa sổ. Sản phẩm có ba kích cỡ đường kính miệng 10 cm, 14 cm và 20 cm, tương thích hầu hết các dòng sen đá, xương rồng, lưỡi hổ mini và cây cảnh để bàn. Trước khi trồng, nên lót thêm một lớp lưới nhỏ và 2 cm đá sỏi ở đáy chậu để tăng tốc độ thoát nước cho bộ rễ. Nhà vườn bọc xốp khí hai lớp quanh thân và đĩa chậu, hỗ trợ đổi mới nhanh nếu xảy ra sứt mẻ trong quá trình vận chuyển.",
+      "images": [
+        "vuon-uom/chau-su-trang-1",
+        "vuon-uom/chau-su-trang-2",
+        "vuon-uom/chau-su-trang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC17-S10",
+          "name": "Cỡ nhỏ 10 × 10 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "10 × 10 cm",
+            "Kiểu dáng": "Trụ tròn men trắng"
+          },
+          "price_vnd": 55000,
+          "stock": 96,
+          "weight_grams": 460,
+          "image": "vuon-uom/chau-su-trang-3"
+        },
+        {
+          "sku_code": "VUD-CC17-M14",
+          "name": "Cỡ vừa 14 × 14 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "14 × 14 cm",
+            "Kiểu dáng": "Trụ tròn men trắng"
+          },
+          "price_vnd": 95000,
+          "stock": 54,
+          "weight_grams": 880,
+          "image": "vuon-uom/chau-su-trang-2"
+        },
+        {
+          "sku_code": "VUD-CC17-L20",
+          "name": "Cỡ lớn 20 × 19 cm — Kèm đĩa hứng",
+          "attributes": {
+            "Kích cỡ": "20 × 19 cm",
+            "Kiểu dáng": "Trụ tròn men trắng"
+          },
+          "price_vnd": 165000,
+          "stock": 23,
+          "weight_grams": 1750,
+          "image": "vuon-uom/chau-su-trang-1"
+        }
+      ]
+    },
+    {
+      "key": "binh-thuy-tinh-terrarium-tieu-canh-sen-da",
+      "name": "Bình thủy tinh terrarium miệng vát trồng tiểu cảnh sen đá và rêu",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Bình thủy tinh borosilicate trong suốt dày 3 mm thổi thủ công tỉ mỉ, thiết kế miệng rộng thoáng khí giúp dễ dàng sắp đặt nhiều tầng sỏi trắng, than hoạt tính, giá thể và cây tiểu cảnh mini. Dòng bình mở phù hợp trồng sen đá, cây không khí Tillandsia, dương xỉ mini hoặc rêu nhung trang trí bàn làm việc, quầy pha chế và kệ trưng bày nội thất. Sản phẩm có ba kiểu dáng phổ biến: bộ 3 lọ thủy tinh quấn dây đay cao 10 cm, bình cầu vát đường kính 16 cm và bình tròn thấp đường kính 18 cm. Lưu ý không đổ quá nhiều nước do bình không có lỗ thoát đáy; chỉ dùng bình phun sương hoặc ống nhỏ giọt cấp ẩm vừa đủ và lau bề mặt kính bằng khăn sợi mềm để giữ độ trong sáng.",
+      "images": [
+        "vuon-uom/binh-terrarium-1",
+        "vuon-uom/binh-terrarium-2",
+        "vuon-uom/binh-terrarium-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC18-B3L",
+          "name": "Bộ 3 lọ thủy tinh mini cao 10 cm quấn dây đay",
+          "attributes": {
+            "Kiểu bình": "Bộ 3 lọ trụ 10 cm",
+            "Chất liệu": "Thủy tinh trong suốt"
+          },
+          "price_vnd": 115000,
+          "stock": 44,
+          "weight_grams": 780,
+          "image": "vuon-uom/binh-terrarium-2"
+        },
+        {
+          "sku_code": "VUD-CC18-C16",
+          "name": "Bình cầu miệng vát đường kính 16 cm",
+          "attributes": {
+            "Kiểu bình": "Bình cầu vát 16 cm",
+            "Chất liệu": "Thủy tinh trong suốt"
+          },
+          "price_vnd": 165000,
+          "stock": 29,
+          "weight_grams": 950,
+          "image": "vuon-uom/binh-terrarium-1"
+        },
+        {
+          "sku_code": "VUD-CC18-T18",
+          "name": "Bình bát tròn thấp đường kính 18 cm",
+          "attributes": {
+            "Kiểu bình": "Bình bát tròn 18 cm",
+            "Chất liệu": "Thủy tinh trong suốt"
+          },
+          "price_vnd": 145000,
+          "stock": 4,
+          "weight_grams": 900,
+          "image": "vuon-uom/binh-terrarium-3"
+        }
+      ]
+    },
+    {
+      "key": "chau-treo-ban-cong-trong-hoa-ru",
+      "name": "Chậu treo ban công nhựa PP dày chịu nắng kèm dây treo trồng hoa rủ",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Chậu treo ban công sản xuất từ nhựa PP nguyên sinh dày dặn bổ sung phụ gia kháng tia UV, bền màu khi treo ngoài trời nắng mưa liên tục nhiều mùa. Thiết kế lòng chậu sâu thoáng kết hợp đáy có khoang dự trữ ẩm và lỗ tràn chống úng, đi kèm bộ 3 dây treo khóa móc chắc chắn chịu tải đến 6 kg. Chậu phù hợp trồng các loại hoa rủ như dạ yên thảo, dừa cạn, phong lữ, mười giờ hoặc dương xỉ và thường xuân làm mát mái hiên, sân thượng. Đường kính miệng chậu gồm hai cỡ tiêu chuẩn 20 cm và 25 cm với hai tông màu nâu đất nung ấm áp và trắng kem thanh nhã. Dễ dàng tháo rời móc treo để vệ sinh chậu hoặc thay đất định kỳ cuối mùa hoa.",
+      "images": [
+        "vuon-uom/chau-treo-hoa-1",
+        "vuon-uom/chau-treo-hoa-2",
+        "vuon-uom/chau-treo-hoa-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC19-N20",
+          "name": "Bộ 2 chậu 20 cm — Màu nâu đất nung",
+          "attributes": {
+            "Màu sắc": "Nâu đất nung",
+            "Kích cỡ": "Bộ 2 chậu 20 cm"
+          },
+          "price_vnd": 75000,
+          "stock": 78,
+          "weight_grams": 680,
+          "image": "vuon-uom/chau-treo-hoa-1"
+        },
+        {
+          "sku_code": "VUD-CC19-T20",
+          "name": "Bộ 2 chậu 20 cm — Màu trắng kem",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Kích cỡ": "Bộ 2 chậu 20 cm"
+          },
+          "price_vnd": 75000,
+          "stock": 52,
+          "weight_grams": 680,
+          "image": "vuon-uom/chau-treo-hoa-2"
+        },
+        {
+          "sku_code": "VUD-CC19-N25",
+          "name": "Bộ 2 chậu lớn 25 cm — Màu nâu đất nung",
+          "attributes": {
+            "Màu sắc": "Nâu đất nung",
+            "Kích cỡ": "Bộ 2 chậu 25 cm"
+          },
+          "price_vnd": 105000,
+          "stock": 31,
+          "weight_grams": 960,
+          "image": "vuon-uom/chau-treo-hoa-3"
+        }
+      ]
+    },
+    {
+      "key": "khay-uom-hat-giong-nhieu-lo-co-khay-hung",
+      "name": "Khay ươm hạt giống nhiều lỗ nhựa dẻo bền kèm khay hứng ẩm",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Khay ươm hạt giống tiêu chuẩn nhà vườn Đà Lạt có kích thước tiêu chuẩn 54 × 28 cm, chế tạo từ nhựa PET dẻo dày 0,9 mm chịu lực tốt và tái sử dụng được nhiều vụ gieo trồng. Mỗi ô ươm có rãnh dẫn rễ đứng và lỗ thoát nước tròn dưới đáy giúp cây con phát triển rễ cọc thẳng, không bị xoắn rễ và dễ nhấc nguyên bầu khi chuyển ra chậu lớn. Bộ sản phẩm gồm hai lựa chọn khay 50 lỗ sâu 5,5 cm dành cho hạt rau củ quả lớn và khay 72 lỗ dành cho hoa, rau gia vị và cây giống thân mảnh, có thêm phân loại kèm khay đáy giữ ẩm tiện lợi. Sau khi thu hoạch cây con, chỉ cần rửa sạch bằng nước thường, phơi ráo nơi râm mát và xếp chồng gọn gàng cho vụ tiếp theo.",
+      "images": [
+        "vuon-uom/khay-uom-hat-1",
+        "vuon-uom/khay-uom-hat-2",
+        "vuon-uom/khay-uom-hat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC20-50L",
+          "name": "Bộ 3 khay 50 lỗ — 54 × 28 cm",
+          "attributes": {
+            "Số lỗ mỗi khay": "50 lỗ",
+            "Quy cách": "Bộ 3 khay ươm"
+          },
+          "price_vnd": 48000,
+          "stock": 135,
+          "weight_grams": 540,
+          "image": "vuon-uom/khay-uom-hat-2"
+        },
+        {
+          "sku_code": "VUD-CC20-72L",
+          "name": "Bộ 3 khay 72 lỗ — 54 × 28 cm",
+          "attributes": {
+            "Số lỗ mỗi khay": "72 lỗ",
+            "Quy cách": "Bộ 3 khay ươm"
+          },
+          "price_vnd": 48000,
+          "stock": 92,
+          "weight_grams": 540,
+          "image": "vuon-uom/khay-uom-hat-3"
+        },
+        {
+          "sku_code": "VUD-CC20-COM",
+          "name": "Bộ 2 khay 50 lỗ kèm 2 khay đáy hứng nước",
+          "attributes": {
+            "Số lỗ mỗi khay": "50 lỗ",
+            "Quy cách": "2 khay ươm + 2 khay đáy"
+          },
+          "price_vnd": 85000,
+          "stock": 41,
+          "weight_grams": 860,
+          "image": "vuon-uom/khay-uom-hat-1"
+        }
+      ]
+    },
+    {
+      "key": "chau-go-chu-nhat-trong-rau-ban-cong",
+      "name": "Chậu gỗ thông chữ nhật lót chống thấm trồng rau và hoa ban công",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Chậu gỗ chữ nhật đóng thủ công từ nan gỗ thông tự nhiên dày 15 mm đã sấy khô và phủ lớp dầu lau bảo vệ bề mặt chống ẩm mốc ngoài trời. Bên trong chậu lót sẵn màng địa kỹ thuật thấm nước tốt nhưng giữ chặt đất trồng không trôi ra ngoài, cùng khe thoát nước đều dọc đáy chậu giúp rễ rau và hoa luôn thông thoáng. Kiểu dáng chữ nhật gọn gàng tối ưu diện tích dọc lan can ban công chung cư, sân thượng hoặc bệ cửa sổ, sẵn hai kích cỡ dài 40 cm và 60 cm. Bạn có thể trồng trực tiếp các loại rau ăn lá, rau gia vị, dâu tây hoặc xếp gọn 3–4 chậu hoa nhỏ bên trong để làm khay trưng bày. Nên đặt chậu trên chân kê cao 2–3 cm để đáy gỗ luôn khô thoáng và kéo dài tuổi thọ nhiều năm.",
+      "images": [
+        "vuon-uom/chau-go-ban-cong-1",
+        "vuon-uom/chau-go-ban-cong-2",
+        "vuon-uom/chau-go-ban-cong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC21-40",
+          "name": "Cỡ vừa 40 × 20 × 18 cm — Gỗ thông tự nhiên",
+          "attributes": {
+            "Kích thước": "40 × 20 × 18 cm",
+            "Chất liệu": "Gỗ thông lót chống thấm"
+          },
+          "price_vnd": 195000,
+          "stock": 34,
+          "weight_grams": 1850,
+          "image": "vuon-uom/chau-go-ban-cong-1"
+        },
+        {
+          "sku_code": "VUD-CC21-60",
+          "name": "Cỡ lớn 60 × 25 × 22 cm — Gỗ thông tự nhiên",
+          "attributes": {
+            "Kích thước": "60 × 25 × 22 cm",
+            "Chất liệu": "Gỗ thông lót chống thấm"
+          },
+          "price_vnd": 295000,
+          "stock": 18,
+          "weight_grams": 2950,
+          "image": "vuon-uom/chau-go-ban-cong-3"
+        }
+      ]
+    },
+    {
+      "key": "chau-gom-su-men-ngoc-trong-bonsai-sen-da",
+      "name": "Chậu gốm sứ men ngọc và men vân nổi trồng bonsai, sen đá để bàn",
+      "category_slug": "chau-cay-khay-trong",
+      "description": "Chậu gốm sứ tráng lớp men ngọc dịu mắt nung khử ở nhiệt độ trên 1.200 độ C, mang lại bề mặt men sáng trong bền màu và chiều sâu mộc mạc cho không gian bàn trà hay kệ cửa sổ. Bộ sưu tập gồm ba phom dáng thông dụng: chậu bát tròn thấp kèm đĩa đường kính 14 cm, chậu trụ vân nổi đường kính 13 cm trồng sen đá và chậu bầu dục cạn kích thước 20 × 15 × 6 cm chuyên dùng cho bonsai mini. Đáy chậu có lỗ thoát nước 15 mm kết hợp chân đế gờ nổi giúp không khí lưu thông dưới đáy bầu cây. Rất dễ vệ sinh bằng khăn ẩm sau mỗi lần thay giá thể và giữ độ bóng men lâu dài dù đặt trong nhà hay hiên có mái che. Nhà vườn kiểm tra kỹ độ phẳng chân đế và bọc xốp chống sốc hai lớp trước khi xuất kho.",
+      "images": [
+        "vuon-uom/chau-gom-men-1",
+        "vuon-uom/chau-gom-men-2",
+        "vuon-uom/chau-gom-men-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-CC22-BT14",
+          "name": "Chậu bát tròn men ngọc 14 × 8 cm kèm đĩa",
+          "attributes": {
+            "Kiểu dáng": "Bát tròn kèm đĩa 14 cm",
+            "Màu men": "Xanh ngọc dịu"
+          },
+          "price_vnd": 115000,
+          "stock": 38,
+          "weight_grams": 820,
+          "image": "vuon-uom/chau-gom-men-1"
+        },
+        {
+          "sku_code": "VUD-CC22-VN13",
+          "name": "Chậu trụ vân nổi 13 × 13 cm trồng sen đá",
+          "attributes": {
+            "Kiểu dáng": "Trụ vân nổi 13 cm",
+            "Màu men": "Xanh ngọc dịu"
+          },
+          "price_vnd": 125000,
+          "stock": 29,
+          "weight_grams": 910,
+          "image": "vuon-uom/chau-gom-men-2"
+        },
+        {
+          "sku_code": "VUD-CC22-BS20",
+          "name": "Chậu bonsai bầu dục cạn 20 × 15 × 6 cm",
+          "attributes": {
+            "Kiểu dáng": "Bầu dục cạn 20 cm",
+            "Màu men": "Xanh ngọc dịu"
+          },
+          "price_vnd": 155000,
+          "stock": 4,
+          "weight_grams": 1250,
+          "image": "vuon-uom/chau-gom-men-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-giong-hoa-huong-duong-lun-da-lat",
+      "name": "Hạt giống hoa hướng dương lùn trồng chậu ban công dễ nảy mầm",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Hạt giống hoa hướng dương lùn tuyển chọn vụ mới tại nhà vườn Đà Lạt đạt tỷ lệ nảy mầm trên 85%, cho dáng cây gọn cao 35–50 cm với đường kính bông 10–14 cm màu vàng rực rỡ. Giống hướng dương lùn có thân mập vững vàng không cần làm giàn chống, ra hoa đồng loạt sau 55–65 ngày kể từ khi gieo hạt, rất thích hợp trồng chậu đường kính 18–25 cm ngoài ban công có nắng từ 4 giờ mỗi ngày. Cách gieo đơn giản: ngâm hạt trong nước ấm 30–35 độ C khoảng 4 giờ, gieo sâu 1,5 cm vào giá thể tơi xốp và giữ ẩm nhẹ hằng ngày để hạt nứt nanh sau 4–6 ngày. Bao bì túi nhôm tráng bạc chống ẩm có khóa kéo kín kèm tờ hướng dẫn chăm bón chi tiết từng giai đoạn. Bảo quản gói hạt chưa dùng hết ở nơi khô mát dưới 25 độ C.",
+      "images": [
+        "vuon-uom/hat-huong-duong-1",
+        "vuon-uom/hat-huong-duong-2",
+        "vuon-uom/hat-huong-duong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG23-30H",
+          "name": "Gói 30 hạt — Giống hướng dương lùn vàng",
+          "attributes": {
+            "Quy cách": "Gói 30 hạt",
+            "Thời gian ra hoa": "55–65 ngày"
+          },
+          "price_vnd": 25000,
+          "stock": 180,
+          "weight_grams": 45,
+          "image": "vuon-uom/hat-huong-duong-1"
+        },
+        {
+          "sku_code": "VUD-HG23-100H",
+          "name": "Gói lớn 100 hạt — Tiết kiệm cho sân vườn",
+          "attributes": {
+            "Quy cách": "Gói 100 hạt",
+            "Thời gian ra hoa": "55–65 ngày"
+          },
+          "price_vnd": 68000,
+          "stock": 74,
+          "weight_grams": 80,
+          "image": "vuon-uom/hat-huong-duong-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-giong-hoa-oai-huong-lavender-cao-nguyen",
+      "name": "Hạt giống hoa oải hương tím thơm trồng chậu ban công",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Hạt giống hoa oải hương tím Lavandula tuyển chọn thích nghi tốt với khí hậu mát và ban công nhiều nắng sáng, cho bụi cây cao 30–45 cm với lá bạc mảnh và chùm hoa tím ngát hương thảo mộc. Hạt đã qua sàng lọc sạch tạp chất, độ thuần cao và đóng kín trong gói màng nhôm cản ẩm giữ trọn sức nảy mầm trong 12 tháng. Trước khi gieo nên ủ lạnh hạt trong giấy ẩm ở ngăn mát tủ lạnh 5–7 ngày để kích thích phá ngủ, sau đó rải đều trên mặt giá thể mịn, phủ lớp đất mỏng 3 mm và phun sương giữ ẩm đều cho đến khi hạt nảy mầm sau 12–20 ngày. Cây trưởng thành ưa đất thoát nước nhanh, hạn chế tưới quá đẫm vào buổi tối để giữ bộ rễ khỏe mạnh. Kèm hướng dẫn gieo trồng từng bước phù hợp cho người chơi hoa tại nhà.",
+      "images": [
+        "vuon-uom/hat-oai-huong-1",
+        "vuon-uom/hat-oai-huong-2",
+        "vuon-uom/hat-oai-huong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG24-50H",
+          "name": "Gói 50 hạt — Hoa oải hương tím",
+          "attributes": {
+            "Quy cách": "Gói 50 hạt",
+            "Độ nảy mầm": "Từ 75–85%"
+          },
+          "price_vnd": 32000,
+          "stock": 145,
+          "weight_grams": 40,
+          "image": "vuon-uom/hat-oai-huong-1"
+        },
+        {
+          "sku_code": "VUD-HG24-150H",
+          "name": "Gói 150 hạt — Kèm viên nén ươm thử 5 viên",
+          "attributes": {
+            "Quy cách": "Gói 150 hạt",
+            "Độ nảy mầm": "Từ 75–85%"
+          },
+          "price_vnd": 79000,
+          "stock": 48,
+          "weight_grams": 130,
+          "image": "vuon-uom/hat-oai-huong-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-giong-ca-chua-bi-do-sai-qua",
+      "name": "Hạt giống cà chua bi đỏ trái chùm ngọt vỏ mỏng trồng thùng ban công",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Hạt giống cà chua bi đỏ trái chùm chọn lọc tại Đà Lạt có đặc tính sinh trưởng khỏe, kháng bệnh tốt và sai trái với mỗi chùm từ 12 đến 18 quả tròn mọng đường kính 2–2,5 cm vị ngọt dịu. Cây bắt đầu thu hoạch sau khoảng 70–75 ngày gieo trồng và cho trái liên tục nhiều đợt trong 3–4 tháng nếu được bón phân hữu cơ đều đặn và đón đủ nắng 5 giờ mỗi ngày. Bạn có thể gieo hạt trong khay ươm 50 lỗ, khi cây cao 12–15 cm có 4–5 lá thật thì đánh sang chậu sâu từ 30 cm kèm cọc tre đỡ thân. Gói hạt đóng kín hút ẩm giúp giữ tỷ lệ nảy mầm trên 85%, có hai lựa chọn gói 40 hạt cho ban công nhỏ và gói 120 hạt cho sân thượng rộng. Bảo quản nơi khô ráo, tránh ánh nắng trực tiếp sau khi mở mép túi.",
+      "images": [
+        "vuon-uom/hat-ca-chua-bi-1",
+        "vuon-uom/hat-ca-chua-bi-2",
+        "vuon-uom/hat-ca-chua-bi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG25-40H",
+          "name": "Gói 40 hạt — Cà chua bi đỏ trái chùm",
+          "attributes": {
+            "Quy cách": "Gói 40 hạt",
+            "Thời gian thu hoạch": "70–75 ngày"
+          },
+          "price_vnd": 22000,
+          "stock": 195,
+          "weight_grams": 40,
+          "image": "vuon-uom/hat-ca-chua-bi-1"
+        },
+        {
+          "sku_code": "VUD-HG25-120H",
+          "name": "Gói 120 hạt — Cà chua bi đỏ sân vườn",
+          "attributes": {
+            "Quy cách": "Gói 120 hạt",
+            "Thời gian thu hoạch": "70–75 ngày"
+          },
+          "price_vnd": 55000,
+          "stock": 82,
+          "weight_grams": 65,
+          "image": "vuon-uom/hat-ca-chua-bi-2"
+        }
+      ]
+    },
+    {
+      "key": "hat-giong-rau-hung-que-va-bac-ha-gia-vi",
+      "name": "Bộ hạt giống rau gia vị húng quế, bạc hà và mùi tây trồng chậu bếp",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Bộ hạt giống rau gia vị thiết yếu gồm húng quế lá to thơm đậm, bạc hà mát lá và mùi tây lá xoăn, đóng từng gói riêng biệt có nhãn phân loại rõ ràng giúp bạn tự trồng vườn rau sạch ngay trên bệ cửa sổ nhà bếp hoặc ban công. Hạt giống thu hoạch vụ mới đạt tỷ lệ nảy mầm trên 85%, dễ nảy mầm sau 5–8 ngày gieo trên đất sạch tơi xốp và có thể thu hái lá tươi ăn dần chỉ sau 30–40 ngày. Nên bấm ngọn thường xuyên khi cây đạt chiều cao 15 cm để bụi rau phân nhiều nhánh và kéo dài thời gian thu hoạch nhiều tháng. Có hai quy cách bộ 3 gói cơ bản (mỗi gói 100–200 hạt) và bộ 6 gói đầy đủ bổ sung thêm tía tô, kinh giới và hẹ lá nhỏ. Cất giữ phần hạt còn dư trong túi kéo kín ở nơi thoáng mát, tránh ẩm ướt.",
+      "images": [
+        "vuon-uom/hat-rau-gia-vi-1",
+        "vuon-uom/hat-rau-gia-vi-2",
+        "vuon-uom/hat-rau-gia-vi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG26-B3G",
+          "name": "Bộ 3 gói — Húng quế, bạc hà, mùi tây",
+          "attributes": {
+            "Quy cách": "Bộ 3 gói giống",
+            "Thời gian thu hoạch": "30–40 ngày"
+          },
+          "price_vnd": 45000,
+          "stock": 132,
+          "weight_grams": 95,
+          "image": "vuon-uom/hat-rau-gia-vi-1"
+        },
+        {
+          "sku_code": "VUD-HG26-B6G",
+          "name": "Bộ 6 gói — Vườn gia vị đầy đủ tại nhà",
+          "attributes": {
+            "Quy cách": "Bộ 6 gói giống",
+            "Thời gian thu hoạch": "30–40 ngày"
+          },
+          "price_vnd": 82000,
+          "stock": 64,
+          "weight_grams": 165,
+          "image": "vuon-uom/hat-rau-gia-vi-2"
+        }
+      ]
+    },
+    {
+      "key": "cay-giong-dau-tay-da-lat-bau-re-khoe",
+      "name": "Cây giống dâu tây Đà Lạt bầu rễ khỏe sẵn lá thật trồng chậu",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Cây giống dâu tây nhân giống từ ngó F1 tại nhà vườn Đà Lạt với bộ rễ trắng phát triển mạnh, cổ thân mập khỏe và đã ra 4–6 lá thật xanh dày, giúp tỷ lệ sống cao khi chuyển sang chậu trồng ở nhiều vùng khí hậu khác nhau. Giống dâu cho trái đỏ mọng thơm ngọt sau 45–60 ngày trồng, trọng lượng quả đạt 15–25 g, phù hợp trồng trong chậu treo, thùng xốp hoặc chậu gỗ ngoài ban công có nắng sáng 4–5 giờ mỗi ngày. Khi trồng lưu ý giữ phần cổ thân ngang bằng mặt giá thể, không lấp đất phủ ngọn non và tưới trực tiếp vào gốc thay vì xịt ướt lá vào chiều tối. Mỗi cây được trồng sẵn trong bầu ươm đường kính 10 cm, đóng vỉ cố định thoáng khí khi vận chuyển để tránh gãy dập cuống lá.",
+      "images": [
+        "vuon-uom/cay-dau-tay-1",
+        "vuon-uom/cay-dau-tay-2",
+        "vuon-uom/cay-dau-tay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG27-1C",
+          "name": "1 cây giống bầu 10 cm — Đã thuần rễ khỏe",
+          "attributes": {
+            "Số lượng": "1 cây giống",
+            "Kích cỡ bầu": "Bầu 10 cm"
+          },
+          "price_vnd": 42000,
+          "stock": 94,
+          "weight_grams": 350,
+          "image": "vuon-uom/cay-dau-tay-1"
+        },
+        {
+          "sku_code": "VUD-HG27-3C",
+          "name": "Bộ 3 cây giống bầu 10 cm — Tặng hướng dẫn chăm trái",
+          "attributes": {
+            "Số lượng": "Bộ 3 cây giống",
+            "Kích cỡ bầu": "Bầu 10 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 46,
+          "weight_grams": 980,
+          "image": "vuon-uom/cay-dau-tay-2"
+        },
+        {
+          "sku_code": "VUD-HG27-5C",
+          "name": "Bộ 5 cây giống bầu 10 cm — Trồng giàn ban công",
+          "attributes": {
+            "Số lượng": "Bộ 5 cây giống",
+            "Kích cỡ bầu": "Bầu 10 cm"
+          },
+          "price_vnd": 180000,
+          "stock": 5,
+          "weight_grams": 1580,
+          "image": "vuon-uom/cay-dau-tay-3"
+        }
+      ]
+    },
+    {
+      "key": "cay-giong-huong-thao-rosemary-thom-la",
+      "name": "Cây giống hương thảo Rosemary lá kim thơm trồng chậu bếp",
+      "category_slug": "hat-giong-cay-giong",
+      "description": "Cây giống hương thảo Rosemary ươm từ cành giâm thuần khỏe tại Đà Lạt sở hữu những nhánh lá kim xanh mướt tỏa mùi thơm thảo mộc dễ chịu ngay khi chạm nhẹ tay. Cây vừa dùng trang trí bệ cửa sổ nhiều nắng, vừa thu hái cành tươi làm gia vị cho các món nướng, súp và trà ấm tại gia đình. Sản phẩm có hai kích cỡ chậu đường kính 12 cm cao 20–25 cm và chậu lớn đường kính 16 cm bụi xum xuê cao 32–40 cm, trồng sẵn trong giá thể thoát nước nhanh pha đá perlite. Hương thảo ưa thoáng gió và nắng trực tiếp 3–5 giờ mỗi ngày; tưới đẫm vào gốc mỗi 2–3 ngày khi mặt đất se khô, tránh để đất sũng nước kéo dài gây thối rễ. Cắt tỉa ngọn dài hơn 5 cm thường xuyên sẽ kích thích cây đâm nhiều chồi non khỏe.",
+      "images": [
+        "vuon-uom/cay-huong-thao-1",
+        "vuon-uom/cay-huong-thao-2",
+        "vuon-uom/cay-huong-thao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-HG28-C12",
+          "name": "Chậu 12 cm — Cây cao 20–25 cm",
+          "attributes": {
+            "Đường kính chậu": "12 cm",
+            "Chiều cao cây": "20–25 cm"
+          },
+          "price_vnd": 75000,
+          "stock": 66,
+          "weight_grams": 650,
+          "image": "vuon-uom/cay-huong-thao-1"
+        },
+        {
+          "sku_code": "VUD-HG28-C16",
+          "name": "Chậu 16 cm — Bụi trưởng thành cao 32–40 cm",
+          "attributes": {
+            "Đường kính chậu": "16 cm",
+            "Chiều cao cây": "32–40 cm"
+          },
+          "price_vnd": 145000,
+          "stock": 28,
+          "weight_grams": 1350,
+          "image": "vuon-uom/cay-huong-thao-3"
+        }
+      ]
+    },
+    {
+      "key": "dat-sach-huu-co-da-xu-ly-trong-rau-hoa",
+      "name": "Đất sạch hữu cơ trộn sẵn giàu mùn trồng rau và hoa chậu",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Đất sạch hữu cơ phối trộn sẵn theo công thức nhà vườn Đà Lạt từ đất thịt tơi đã xử lý mầm bệnh, mụn dừa xả chát, vỏ trấu hun và phân hữu cơ ủ hoai, đạt độ pH cân bằng 6,0–6,8 thích hợp cho hầu hết rau ăn lá, rau củ và hoa chậu. Kết cấu đất tơi xốp giữ ẩm tốt nhưng không bết dính sau nhiều lần tưới, giúp rễ con bám nhanh và cây bật chồi khỏe ngay sau khi chuyển chậu. Bạn chỉ cần đổ trực tiếp vào chậu hoặc thùng xốp, tưới ẩm đều là có thể gieo hạt hoặc trồng cây giống mà không cần phối trộn thêm ở giai đoạn đầu. Sản phẩm đóng bao dày kín hơi với ba mức khối lượng 5 kg, 10 kg và 20 kg tiện lợi cho ban công chung cư lẫn vườn sân thượng. Buộc kín miệng bao sau khi sử dụng và để nơi khô ráo tránh mưa dột.",
+      "images": [
+        "vuon-uom/dat-sach-1",
+        "vuon-uom/dat-sach-2",
+        "vuon-uom/dat-sach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP29-5KG",
+          "name": "Bao 5 kg — Tiện cho 3–5 chậu cây nhỏ",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Thành phần": "Đất mùn hữu cơ trộn sẵn"
+          },
+          "price_vnd": 42000,
+          "stock": 112,
+          "weight_grams": 5150,
+          "image": "vuon-uom/dat-sach-1"
+        },
+        {
+          "sku_code": "VUD-DP29-10KG",
+          "name": "Bao 10 kg — Phù hợp vườn rau ban công",
+          "attributes": {
+            "Khối lượng": "10 kg",
+            "Thành phần": "Đất mùn hữu cơ trộn sẵn"
+          },
+          "price_vnd": 78000,
+          "stock": 68,
+          "weight_grams": 10250,
+          "image": "vuon-uom/dat-sach-2"
+        },
+        {
+          "sku_code": "VUD-DP29-20KG",
+          "name": "Bao 20 kg — Tiết kiệm cho sân thượng",
+          "attributes": {
+            "Khối lượng": "20 kg",
+            "Thành phần": "Đất mùn hữu cơ trộn sẵn"
+          },
+          "price_vnd": 145000,
+          "stock": 0,
+          "weight_grams": 20400,
+          "image": "vuon-uom/dat-sach-3"
+        }
+      ]
+    },
+    {
+      "key": "gia-the-trong-sen-da-da-pumice-perlite",
+      "name": "Giá thể trồng sen đá và xương rồng phối đá pumice, perlite thoát nước nhanh",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Giá thể chuyên dụng trồng sen đá, xương rồng và cây mọng nước được phối trộn sẵn tại nhà vườn Đà Lạt với tỷ lệ 65% đá khoáng (đá pumice cỡ 3–6 mm, đá perlite, xỉ than đã rửa bụi) kết hợp 35% mùn hữu cơ hoai mục và phân trùn quế sàng mịn. Hỗn hợp đạt độ thoáng khí cao giúp nước tưới thoát qua đáy chậu trong vài giây, hạn chế tối đa tình trạng úng rễ vào mùa mưa hay môi trường ban công ít gió. Phù hợp sử dụng trực tiếp để thay chậu cho Echeveria, Haworthia, ngọc bích, xương rồng và các chậu tiểu cảnh bàn làm việc. Đóng túi khóa kéo chắc chắn với ba quy cách 1 kg, 3 kg và 5 kg, gọn sạch không rơi vãi bụi đá khi thao tác trong căn hộ. Bảo quản túi nơi khô thoáng và trộn nhẹ lại bằng tay trước khi đổ vào chậu.",
+      "images": [
+        "vuon-uom/gia-the-sen-da-1",
+        "vuon-uom/gia-the-sen-da-2",
+        "vuon-uom/gia-the-sen-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP30-1KG",
+          "name": "Túi 1 kg — Trồng được 4–6 chậu sen đá 8 cm",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Cỡ hạt đá": "3–6 mm"
+          },
+          "price_vnd": 35000,
+          "stock": 138,
+          "weight_grams": 1080,
+          "image": "vuon-uom/gia-the-sen-da-1"
+        },
+        {
+          "sku_code": "VUD-DP30-3KG",
+          "name": "Túi 3 kg — Tiết kiệm cho bộ tiểu cảnh",
+          "attributes": {
+            "Khối lượng": "3 kg",
+            "Cỡ hạt đá": "3–6 mm"
+          },
+          "price_vnd": 92000,
+          "stock": 61,
+          "weight_grams": 3150,
+          "image": "vuon-uom/gia-the-sen-da-2"
+        },
+        {
+          "sku_code": "VUD-DP30-5KG",
+          "name": "Bao 5 kg — Dành cho người sưu tầm sen đá",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Cỡ hạt đá": "3–6 mm"
+          },
+          "price_vnd": 145000,
+          "stock": 24,
+          "weight_grams": 5200,
+          "image": "vuon-uom/gia-the-sen-da-3"
+        }
+      ]
+    },
+    {
+      "key": "vien-nen-xo-dua-va-reu-giu-am-uom-cay",
+      "name": "Viên nén xơ dừa ươm hạt và rêu giữ ẩm xử lý sạch cho cây giống",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Dòng vật tư giữ ẩm hữu cơ đã xả sạch chất chát tannin và mặn EC thấp, hỗ trợ hạt giống nảy mầm nhanh cũng như giữ ẩm ổn định cho rễ lan, kiểng lá và cây giâm cành. Viên nén xơ dừa đường kính 36 mm bọc lưới tự hủy sinh học khi ngâm nước sạch 3 phút sẽ nở cao gấp 4 lần thành bầu ươm hoàn chỉnh, cho phép đặt thẳng cả bầu xuống đất trồng mà không làm đứt rễ non. Bên cạnh đó, phân loại bánh mụn dừa ép 650 g nở ra khoảng 7–8 lít giá thể tơi mịn và túi rêu rừng giữ ẩm 200 g giúp phủ mặt chậu hoặc bó chiết cành rất tiện lợi. Sản phẩm nhẹ gọn, không mùi hôi và dễ cất trữ lâu dài trong điều kiện khô ráo. Ngâm nước sạch cho nở hoàn toàn rồi bóp ráo nhẹ trước khi gieo hạt hoặc ghép chậu.",
+      "images": [
+        "vuon-uom/xo-dua-uom-cay-1",
+        "vuon-uom/xo-dua-uom-cay-2",
+        "vuon-uom/xo-dua-uom-cay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP31-V30",
+          "name": "Gói 30 viên nén xơ dừa ươm hạt 36 mm",
+          "attributes": {
+            "Phân loại": "Viên nén ươm hạt 36 mm",
+            "Quy cách": "Gói 30 viên"
+          },
+          "price_vnd": 45000,
+          "stock": 118,
+          "weight_grams": 420,
+          "image": "vuon-uom/xo-dua-uom-cay-1"
+        },
+        {
+          "sku_code": "VUD-DP31-B650",
+          "name": "Bánh mụn dừa ép xả chát 650 g (nở 7–8 lít)",
+          "attributes": {
+            "Phân loại": "Bánh mụn dừa ép",
+            "Quy cách": "1 bánh 650 g"
+          },
+          "price_vnd": 38000,
+          "stock": 89,
+          "weight_grams": 710,
+          "image": "vuon-uom/xo-dua-uom-cay-2"
+        },
+        {
+          "sku_code": "VUD-DP31-R200",
+          "name": "Túi rêu giữ ẩm sạch 200 g cho lan và kiểng lá",
+          "attributes": {
+            "Phân loại": "Rêu giữ ẩm tự nhiên",
+            "Quy cách": "Túi 200 g"
+          },
+          "price_vnd": 62000,
+          "stock": 5,
+          "weight_grams": 260,
+          "image": "vuon-uom/xo-dua-uom-cay-3"
+        }
+      ]
+    },
+    {
+      "key": "phan-huu-co-vien-nen-tan-cham-cho-hoa-rau",
+      "name": "Phân hữu cơ viên nén tan chậm giảm mùi bổ sung dinh dưỡng cho hoa và rau",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Phân hữu cơ viên nén ủ hoai mục và ép định hình đường kính 4–5 mm giàu chất hữu cơ, acid humic và vi lượng cân đối giúp cải tạo đất trồng chậu lâu ngày, kích thích ra rễ khỏe và dưỡng nụ hoa bền màu. Nhờ kết cấu viên nén khô ráo giảm mùi khó chịu, sản phẩm rất sạch sẽ khi bón cho cây cảnh trong nhà, rau ăn lá ngoài ban công và các chậu hoa hồng, dâu tây. Liều dùng khuyến nghị từ 15–30 g cho mỗi chậu đường kính 20 cm, rải đều quanh mép chậu cách gốc 3 cm hoặc vùi nhẹ dưới lớp đất mặt rồi tưới ẩm định kỳ 3–4 tuần một lần. Có cả bản viên nén hữu cơ và phân khoáng tan chậm dạng hạt trắng tiện chọn theo loại cây. Đóng túi khóa kéo dày chống ẩm; để nơi khô thoáng và xa tầm tay trẻ em.",
+      "images": [
+        "vuon-uom/phan-vien-nen-1",
+        "vuon-uom/phan-vien-nen-2",
+        "vuon-uom/phan-vien-nen-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP32-H1K",
+          "name": "Túi 1 kg — Phân hữu cơ viên nén 4–5 mm",
+          "attributes": {
+            "Loại phân": "Hữu cơ viên nén",
+            "Khối lượng": "1 kg"
+          },
+          "price_vnd": 48000,
+          "stock": 105,
+          "weight_grams": 1080,
+          "image": "vuon-uom/phan-vien-nen-1"
+        },
+        {
+          "sku_code": "VUD-DP32-H3K",
+          "name": "Bao 3 kg — Phân hữu cơ viên nén tiết kiệm",
+          "attributes": {
+            "Loại phân": "Hữu cơ viên nén",
+            "Khối lượng": "3 kg"
+          },
+          "price_vnd": 125000,
+          "stock": 44,
+          "weight_grams": 3150,
+          "image": "vuon-uom/phan-vien-nen-2"
+        },
+        {
+          "sku_code": "VUD-DP32-T500",
+          "name": "Hũ 500 g — Phân hạt tan chậm dưỡng hoa 90 ngày",
+          "attributes": {
+            "Loại phân": "Hạt tan chậm dưỡng hoa",
+            "Khối lượng": "500 g"
+          },
+          "price_vnd": 69000,
+          "stock": 52,
+          "weight_grams": 580,
+          "image": "vuon-uom/phan-vien-nen-3"
+        }
+      ]
+    },
+    {
+      "key": "da-soi-trang-tri-mat-chau-sen-da-cay-canh",
+      "name": "Sỏi tự nhiên rửa sạch rải mặt chậu sen đá, bonsai và cây cảnh",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Sỏi đá tự nhiên tuyển chọn kích thước đồng đều 5–12 mm, đã được rửa sạch bụi mịn và sấy ráo để rải trực tiếp lên bề mặt chậu sen đá, xương rồng, bonsai hoặc bình thủy tinh terrarium. Lớp sỏi dày 1–2 cm vừa giúp cố định cổ rễ không lung lay, hạn chế bắn đất bẩn lên lá khi tưới nước, vừa giữ độ thoáng ráo bề mặt và tôn lên màu xanh nổi bật của tán cây. Sản phẩm cung cấp ba phân loại phổ biến gồm sỏi trắng sáng góc mịn, sỏi suối ngũ sắc bo tròn tự nhiên và gói tiết kiệm 3 kg cho chậu lớn đặt sàn. Sỏi bền màu tự nhiên không phủ sơn hóa chất nên an toàn với môi trường đất trồng và có thể rửa sạch để tái sử dụng nhiều lần mỗi khi thay chậu.",
+      "images": [
+        "vuon-uom/soi-trang-tri-1",
+        "vuon-uom/soi-trang-tri-2",
+        "vuon-uom/soi-trang-tri-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP33-T1K",
+          "name": "Túi 1 kg — Sỏi trắng tự nhiên cỡ 6–10 mm",
+          "attributes": {
+            "Màu sỏi": "Sỏi trắng tự nhiên",
+            "Khối lượng": "1 kg"
+          },
+          "price_vnd": 28000,
+          "stock": 154,
+          "weight_grams": 1060,
+          "image": "vuon-uom/soi-trang-tri-1"
+        },
+        {
+          "sku_code": "VUD-DP33-N1K",
+          "name": "Túi 1 kg — Sỏi suối ngũ sắc bo tròn 6–12 mm",
+          "attributes": {
+            "Màu sỏi": "Sỏi suối ngũ sắc",
+            "Khối lượng": "1 kg"
+          },
+          "price_vnd": 32000,
+          "stock": 96,
+          "weight_grams": 1060,
+          "image": "vuon-uom/soi-trang-tri-2"
+        },
+        {
+          "sku_code": "VUD-DP33-N3K",
+          "name": "Bao 3 kg — Sỏi suối ngũ sắc cho chậu lớn",
+          "attributes": {
+            "Màu sỏi": "Sỏi suối ngũ sắc",
+            "Khối lượng": "3 kg"
+          },
+          "price_vnd": 85000,
+          "stock": 39,
+          "weight_grams": 3120,
+          "image": "vuon-uom/soi-trang-tri-3"
+        }
+      ]
+    },
+    {
+      "key": "vo-thong-da-xu-ly-trong-hoa-lan-kieng-la",
+      "name": "Vỏ thông Đà Lạt cắt cỡ đều đã xử lý sạch trồng hoa lan và kiểng lá",
+      "category_slug": "dat-trong-phan-bon",
+      "description": "Vỏ thông già khai thác chọn lọc tại vùng rừng trồng Lâm Đồng, được cắt sàng phân cỡ đồng đều, mài gọn cạnh sắc và ngâm luộc xử lý nhựa cùng nấm mốc trước khi sấy khô đóng bao. Chất vỏ thông cứng chắc ít mục rã trong 2–3 năm, tạo độ thông thoáng lý tưởng cho bộ rễ gió của hoa lan hồ điệp, lan rừng cũng như làm thành phần trộn giá thể cho Monstera, Philodendron và trầu bà. Nhà vườn phân sẵn hai kích cỡ thông dụng: cỡ nhỏ 1–2 cm chuyên trộn giá thể kiểng lá hoặc trồng lan giống, và cỡ vừa 2–3 cm trồng chậu lan trưởng thành và phủ gốc giữ ẩm. Trước khi trồng nên ngâm vỏ thông trong nước sạch 6–12 giờ cho no ẩm rồi để ráo nhẹ để rễ cây bám dính nhanh hơn.",
+      "images": [
+        "vuon-uom/vo-thong-lan-1",
+        "vuon-uom/vo-thong-lan-2",
+        "vuon-uom/vo-thong-lan-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DP34-S2K",
+          "name": "Túi 2 kg — Cỡ nhỏ 1–2 cm trộn kiểng lá",
+          "attributes": {
+            "Kích cỡ mảnh": "1–2 cm (Cỡ nhỏ)",
+            "Khối lượng": "2 kg"
+          },
+          "price_vnd": 58000,
+          "stock": 76,
+          "weight_grams": 2100,
+          "image": "vuon-uom/vo-thong-lan-3"
+        },
+        {
+          "sku_code": "VUD-DP34-M2K",
+          "name": "Túi 2 kg — Cỡ vừa 2–3 cm trồng hoa lan",
+          "attributes": {
+            "Kích cỡ mảnh": "2–3 cm (Cỡ vừa)",
+            "Khối lượng": "2 kg"
+          },
+          "price_vnd": 58000,
+          "stock": 62,
+          "weight_grams": 2100,
+          "image": "vuon-uom/vo-thong-lan-1"
+        },
+        {
+          "sku_code": "VUD-DP34-M5K",
+          "name": "Bao 5 kg — Cỡ vừa 2–3 cm tiết kiệm",
+          "attributes": {
+            "Kích cỡ mảnh": "2–3 cm (Cỡ vừa)",
+            "Khối lượng": "5 kg"
+          },
+          "price_vnd": 132000,
+          "stock": 25,
+          "weight_grams": 5200,
+          "image": "vuon-uom/vo-thong-lan-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-dung-cu-lam-vuon-mini-3-mon-can-go",
+      "name": "Bộ dụng cụ làm vườn 3 món xẻng bay cào thép sơn tĩnh điện cán gỗ",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Bộ dụng cụ làm vườn cầm tay gồm 3 món thiết yếu: xẻng xúc đất bản rộng, cào 3 răng xới đất và bay nhỏ tỉa rễ, chế tạo từ thép cacbon dày 1,5 mm phủ sơn tĩnh điện chống gỉ kết hợp tay cầm gỗ tự nhiên tiện tròn mịn không dằm tay. Thiết kế vừa vặn giúp thao tác xới tơi đất mặt, xúc giá thể, nhổ cỏ dại và chuyển bầu cây trong chậu ban công hoặc chậu sen đá gọn gàng mà không làm tổn thương bộ rễ xung quanh. Sản phẩm có hai phiên bản: bộ mini dài 22 cm chuyên chăm sóc sen đá và cây để bàn, cùng bộ tiêu chuẩn dài 32 cm có lỗ treo dây ở chuôi cầm dành cho chậu lớn và luống rau sân thượng. Sau khi sử dụng chỉ cần rửa sạch đất bám, lau khô lưỡi thép và treo nơi khô ráo để dùng bền lâu nhiều năm.",
+      "images": [
+        "vuon-uom/bo-dung-cu-3-mon-1",
+        "vuon-uom/bo-dung-cu-3-mon-2",
+        "vuon-uom/bo-dung-cu-3-mon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC35-M22",
+          "name": "Bộ 3 món mini dài 22 cm — Cho sen đá & chậu bàn",
+          "attributes": {
+            "Kích cỡ": "Bộ mini dài 22 cm",
+            "Chất liệu": "Thép sơn tĩnh điện & cán gỗ"
+          },
+          "price_vnd": 89000,
+          "stock": 74,
+          "weight_grams": 340,
+          "image": "vuon-uom/bo-dung-cu-3-mon-1"
+        },
+        {
+          "sku_code": "VUD-DC35-S32",
+          "name": "Bộ 3 món tiêu chuẩn dài 32 cm — Cho ban công & sân vườn",
+          "attributes": {
+            "Kích cỡ": "Bộ tiêu chuẩn dài 32 cm",
+            "Chất liệu": "Thép sơn tĩnh điện & cán gỗ"
+          },
+          "price_vnd": 149000,
+          "stock": 41,
+          "weight_grams": 680,
+          "image": "vuon-uom/bo-dung-cu-3-mon-2"
+        }
+      ]
+    },
+    {
+      "key": "keo-cat-tia-canh-la-thep-cacbon-co-khoa",
+      "name": "Kéo cắt tỉa cành lá lưỡi thép sắc bén có chốt khóa an toàn",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Kéo cắt tỉa cành lá thiết kế chuyên dụng cho việc chăm sóc bonsai, hoa hồng, cây cảnh nội thất và thu hoạch rau quả ban công với phần lưỡi thép cacbon tôi cứng sắc bén cho vết cắt ngọt phẳng không làm dập mô vỏ cây. Tay cầm bọc nhựa nhám chống trơn trượt tích hợp lò xo trợ lực nhẹ tay và chốt gài khóa an toàn khi không sử dụng. Nhà vườn cung cấp hai dòng lưỡi đáp ứng đúng nhu cầu: kéo mũi thẳng dài 18 cm tỉa lá úa, cắt cành hoa mềm và thu hái rau gia vị, cùng kéo lưỡi cong dài 21 cm cắt khỏe các cành gỗ đường kính đến 18 mm. Lau sạch nhựa cây bằng khăn ẩm hoặc cồn nhẹ và nhỏ vài giọt dầu máy vào trục khớp định kỳ để lưỡi luôn trơn mượt, đồng thời giữ xa tầm tay trẻ em.",
+      "images": [
+        "vuon-uom/keo-tia-canh-1",
+        "vuon-uom/keo-tia-canh-2",
+        "vuon-uom/keo-tia-canh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC36-T18",
+          "name": "Kéo mũi thẳng 18 cm — Tỉa lá & cắt hoa mềm",
+          "attributes": {
+            "Kiểu lưỡi": "Lưỡi thẳng 18 cm",
+            "Khả năng cắt": "Cành mềm dưới 8 mm"
+          },
+          "price_vnd": 85000,
+          "stock": 82,
+          "weight_grams": 190,
+          "image": "vuon-uom/keo-tia-canh-2"
+        },
+        {
+          "sku_code": "VUD-DC36-C21",
+          "name": "Kéo lưỡi cong 21 cm — Cắt cành gỗ đến 18 mm",
+          "attributes": {
+            "Kiểu lưỡi": "Lưỡi cong 21 cm",
+            "Khả năng cắt": "Cành gỗ đến 18 mm"
+          },
+          "price_vnd": 135000,
+          "stock": 46,
+          "weight_grams": 290,
+          "image": "vuon-uom/keo-tia-canh-1"
+        },
+        {
+          "sku_code": "VUD-DC36-COM",
+          "name": "Bộ 2 kéo tỉa lá 18 cm + cắt cành 21 cm",
+          "attributes": {
+            "Kiểu lưỡi": "Bộ đôi thẳng 18 cm & cong 21 cm",
+            "Khả năng cắt": "Đa dụng lá và cành gỗ"
+          },
+          "price_vnd": 205000,
+          "stock": 4,
+          "weight_grams": 460,
+          "image": "vuon-uom/keo-tia-canh-3"
+        }
+      ]
+    },
+    {
+      "key": "binh-tuoi-cay-voi-sen-kim-loai-ma-kem",
+      "name": "Bình tưới cây vòi sen kim loại mạ kẽm cổ điển chống gỉ",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Bình tưới cây kim loại mạ kẽm phong cách vườn châu Âu cổ điển được gia công từ tôn mạ kẽm dày 0,6 mm ép mí kín nước chắc chắn, chống gỉ sét và chịu nắng mưa tốt khi để ngoài ban công hay sân vườn. Vòi tưới nối dài có thể gắn đầu hoa sen đục lỗ đều giúp dòng nước tỏa mịn êm dịu, không làm xói trôi hạt giống mới gieo hoặc dập nát lá hoa mỏng. Bình thiết kế hai quai cầm công thái học gồm quai xách phía trên và tay nghiêng phía sau hỗ trợ rót nước nhẹ nhàng kể cả khi châm đầy bình, sẵn ba dung tích 2 lít, 5 lít và 8 lít. Ngoài công năng tưới cây hằng ngày, phom dáng mộc mạc của bình còn tạo điểm nhấn trang trí đẹp mắt cho góc kệ làm vườn. Đổ cạn nước dư và úp ráo bình sau mỗi lần sử dụng.",
+      "images": [
+        "vuon-uom/binh-tuoi-kem-1",
+        "vuon-uom/binh-tuoi-kem-2",
+        "vuon-uom/binh-tuoi-kem-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC37-2L",
+          "name": "Bình 2 lít — Nhỏ gọn tưới cây bàn & ban công",
+          "attributes": {
+            "Dung tích": "2 lít",
+            "Chất liệu": "Kim loại mạ kẽm"
+          },
+          "price_vnd": 165000,
+          "stock": 36,
+          "weight_grams": 580,
+          "image": "vuon-uom/binh-tuoi-kem-2"
+        },
+        {
+          "sku_code": "VUD-DC37-5L",
+          "name": "Bình 5 lít — Kèm đầu vòi sen tháo rời",
+          "attributes": {
+            "Dung tích": "5 lít",
+            "Chất liệu": "Kim loại mạ kẽm"
+          },
+          "price_vnd": 245000,
+          "stock": 22,
+          "weight_grams": 980,
+          "image": "vuon-uom/binh-tuoi-kem-1"
+        },
+        {
+          "sku_code": "VUD-DC37-8L",
+          "name": "Bình 8 lít — Sân vườn rộng kèm đầu sen",
+          "attributes": {
+            "Dung tích": "8 lít",
+            "Chất liệu": "Kim loại mạ kẽm"
+          },
+          "price_vnd": 315000,
+          "stock": 0,
+          "weight_grams": 1350,
+          "image": "vuon-uom/binh-tuoi-kem-3"
+        }
+      ]
+    },
+    {
+      "key": "voi-xit-va-cuon-day-tuoi-vuon-da-che-do",
+      "name": "Bộ dây tưới vườn PVC chống gập kèm đầu vòi xịt đa chế độ",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Bộ dây tưới vườn ba lớp nhựa PVC dẻo gia cường lưới sợi polyester đường kính trong 12 mm giúp hạn chế xoắn gập, chịu áp lực nước sinh hoạt ổn định và bền dẻo dưới nắng ngoài trời. Đi kèm là đầu vòi xịt xoay chỉnh 7 chế độ phun linh hoạt từ phun sương dịu tưới hoa lan, phun mưa đều tưới rau củ đến tia mạnh rửa sạch sân ban công và chậu cây, cùng khớp nối nhanh tương thích vòi nước phi 21 mm. Bạn có thể chọn mua lẻ bộ đầu vòi xịt kèm khớp nối nhanh, cuộn dây dài 10 m gọn nhẹ cho ban công hoặc bộ cuộn dây 15 m có khung cuốn cất gọn sau mỗi lần dùng. Sau khi tưới nên khóa van nguồn và xả hết áp nước trong dây, cuộn tròn đặt nơi có bóng râm để tăng độ bền nhựa.",
+      "images": [
+        "vuon-uom/voi-tuoi-vuon-1",
+        "vuon-uom/voi-tuoi-vuon-2",
+        "vuon-uom/voi-tuoi-vuon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC38-VX",
+          "name": "Đầu vòi xịt 7 chế độ + 2 khớp nối nhanh",
+          "attributes": {
+            "Phân loại": "Đầu vòi xịt + khớp nối",
+            "Chiều dài dây": "Không kèm dây"
+          },
+          "price_vnd": 115000,
+          "stock": 54,
+          "weight_grams": 320,
+          "image": "vuon-uom/voi-tuoi-vuon-2"
+        },
+        {
+          "sku_code": "VUD-DC38-10M",
+          "name": "Cuộn dây 10 m + đầu vòi xịt 7 chế độ",
+          "attributes": {
+            "Phân loại": "Bộ dây + vòi xịt",
+            "Chiều dài dây": "10 m"
+          },
+          "price_vnd": 245000,
+          "stock": 31,
+          "weight_grams": 1650,
+          "image": "vuon-uom/voi-tuoi-vuon-3"
+        },
+        {
+          "sku_code": "VUD-DC38-15M",
+          "name": "Bộ khung cuốn dây 15 m + đầu vòi xịt 7 chế độ",
+          "attributes": {
+            "Phân loại": "Bộ dây + khung cuốn + vòi xịt",
+            "Chiều dài dây": "15 m"
+          },
+          "price_vnd": 435000,
+          "stock": 12,
+          "weight_grams": 3100,
+          "image": "vuon-uom/voi-tuoi-vuon-1"
+        }
+      ]
+    },
+    {
+      "key": "gang-tay-lam-vuon-phu-cao-su-chong-gai",
+      "name": "Găng tay làm vườn vải dệt thoáng khí phủ cao su bám tay chống trầy",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Găng tay làm vườn dệt từ sợi polyester pha cotton thoáng khí phần mu bàn tay kết hợp lớp phủ cao su nhám dày ở lòng bàn tay và đầu ngón, bảo vệ đôi tay khỏi bụi đất, mảnh sỏi sắc và gai nhẹ khi chăm sóc hoa hồng hay xương rồng. Thiết kế ôm gọn ngón tay với cổ tay bo chun đàn hồi giữ đất không lọt vào bên trong mà vẫn đảm bảo độ linh hoạt khi cầm kéo tỉa cành, nhổ cỏ hoặc tách bầu cây giống nhỏ. Sản phẩm có hai kích cỡ tiêu chuẩn M (lòng bàn tay 7,5–8,5 cm) và L (lòng bàn tay 8,5–10 cm), cùng phân loại bộ 2 đôi tiết kiệm tiện luân phiên giặt phơi. Sau mỗi buổi làm vườn chỉ cần giũ sạch đất, giặt nhẹ với nước xà phòng loãng và phơi khô nơi thoáng gió tránh nắng gắt làm chai lớp cao su.",
+      "images": [
+        "vuon-uom/gang-tay-vuon-1",
+        "vuon-uom/gang-tay-vuon-2",
+        "vuon-uom/gang-tay-vuon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC39-M1",
+          "name": "1 đôi kích cỡ M — Phủ cao su chống trơn",
+          "attributes": {
+            "Kích cỡ": "Cỡ M",
+            "Số lượng": "1 đôi"
+          },
+          "price_vnd": 39000,
+          "stock": 98,
+          "weight_grams": 95,
+          "image": "vuon-uom/gang-tay-vuon-1"
+        },
+        {
+          "sku_code": "VUD-DC39-L1",
+          "name": "1 đôi kích cỡ L — Phủ cao su chống trơn",
+          "attributes": {
+            "Kích cỡ": "Cỡ L",
+            "Số lượng": "1 đôi"
+          },
+          "price_vnd": 39000,
+          "stock": 86,
+          "weight_grams": 105,
+          "image": "vuon-uom/gang-tay-vuon-2"
+        },
+        {
+          "sku_code": "VUD-DC39-B2",
+          "name": "Bộ 2 đôi (1 cỡ M + 1 cỡ L) cho gia đình",
+          "attributes": {
+            "Kích cỡ": "1 Cỡ M + 1 Cỡ L",
+            "Số lượng": "Bộ 2 đôi"
+          },
+          "price_vnd": 72000,
+          "stock": 44,
+          "weight_grams": 195,
+          "image": "vuon-uom/gang-tay-vuon-3"
+        }
+      ]
+    },
+    {
+      "key": "cuon-day-thung-day-buoc-cay-co-dinh-canh",
+      "name": "Cuộn dây thừng đay tự nhiên 3 sợi buộc cây và cố định cành leo",
+      "category_slug": "dung-cu-lam-vuon",
+      "description": "Dây thừng đay xe chặt từ 3 tao sợi đay tự nhiên đường kính 2 mm hoặc 3 mm, bề mặt mềm êm không cứa vỏ thân non khi buộc cố định cành cà chua, hoa hồng leo, lan rừng hay tạo giàn leo trên ban công. Sợi đay sinh học thân thiện môi trường, có độ bám nút thắt tốt không tự tuột khi gặp gió và tự phân hủy tự nhiên theo thời gian nên không để lại rác nhựa trong đất trồng. Ngoài buộc cây và ghép giá thể, cuộn dây còn thích hợp quấn trang trí chậu gốm, lọ thủy tinh terrarium hoặc bó hoa khô tặng bạn bè. Sản phẩm quấn gọn theo cuộn 30 m đường kính 2 mm, cuộn 50 m đường kính 3 mm và cuộn lớn 100 m tiết kiệm cho vườn sân thượng. Bảo quản cuộn dây ở nơi khô thoáng, tránh ngâm ẩm kéo dài khi chưa sử dụng.",
+      "images": [
+        "vuon-uom/day-buoc-cay-1",
+        "vuon-uom/day-buoc-cay-2",
+        "vuon-uom/day-buoc-cay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "VUD-DC40-30M",
+          "name": "Cuộn 30 m — Sợi đay 2 mm buộc cành mảnh",
+          "attributes": {
+            "Chiều dài": "30 m",
+            "Đường kính sợi": "2 mm"
+          },
+          "price_vnd": 29000,
+          "stock": 142,
+          "weight_grams": 120,
+          "image": "vuon-uom/day-buoc-cay-1"
+        },
+        {
+          "sku_code": "VUD-DC40-50M",
+          "name": "Cuộn 50 m — Sợi đay 3 mm cố định giàn leo",
+          "attributes": {
+            "Chiều dài": "50 m",
+            "Đường kính sợi": "3 mm"
+          },
+          "price_vnd": 49000,
+          "stock": 78,
+          "weight_grams": 260,
+          "image": "vuon-uom/day-buoc-cay-2"
+        },
+        {
+          "sku_code": "VUD-DC40-100M",
+          "name": "Cuộn lớn 100 m — Sợi đay 3 mm tiết kiệm",
+          "attributes": {
+            "Chiều dài": "100 m",
+            "Đường kính sợi": "3 mm"
+          },
+          "price_vnd": 89000,
+          "stock": 0,
+          "weight_grams": 490,
+          "image": "vuon-uom/day-buoc-cay-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "cay-canh-noi-that-va-bonsai",
+      "title": "Cây Cảnh Nội Thất & Bonsai Để Bàn",
+      "description": "Monstera lá xẻ, lưỡi hổ viền vàng, si nhân sâm, thường xuân rủ, dương xỉ, lan hồ điệp, lan chi và bonsai tùng xanh thuần dưỡng tại Đà Lạt.",
+      "cover_image": "vuon-uom/monstera-1",
+      "product_keys": [
+        "cay-trau-ba-la-xe-monstera-noi-that",
+        "cay-luoi-ho-thai-vien-vang-de-ban",
+        "cay-si-nhan-sam-ficus-ginseng-de-ban",
+        "cay-thuong-xuan-leo-ru-chau-treo",
+        "cay-duong-xi-xanh-tan-ru-trang-tri",
+        "cay-lan-ho-diep-da-lat-trong-chau-su",
+        "cay-lan-chi-day-nhen-chau-treo",
+        "cay-bonsai-tung-xanh-mini-dang-co-thu"
+      ]
+    },
+    {
+      "slug": "sen-da-va-xuong-rong-da-lat",
+      "title": "Sen Đá & Xương Rồng Cao Nguyên Đà Lạt",
+      "description": "Sen đá hoa hồng Echeveria, móng rồng Haworthia, ngọc bích thân gỗ, nha đam mini, xương rồng tai thỏ, bóng tròn gai vàng và chậu tiểu cảnh phối giống.",
+      "cover_image": "vuon-uom/tieu-canh-sen-da-1",
+      "product_keys": [
+        "sen-da-hoa-hong-echeveria-da-lat",
+        "sen-da-mong-rong-haworthia-soc-trang",
+        "sen-da-ngoc-bich-than-go-mini",
+        "cay-nha-dam-mini-trong-chau-de-ban",
+        "xuong-rong-tai-tho-chau-dat-nung",
+        "xuong-rong-bong-tron-gai-vang-de-ban",
+        "bo-tieu-canh-sen-da-phoi-nhieu-giong"
+      ]
+    },
+    {
+      "slug": "chau-cay-khay-uom-va-terrarium",
+      "title": "Chậu Cây, Khay Ươm & Bình Terrarium",
+      "description": "Chậu đất nung đỏ thoáng khí, chậu sứ trắng tối giản, bình thủy tinh terrarium, chậu treo ban công, khay ươm nhiều lỗ, chậu gỗ và chậu gốm men ngọc.",
+      "cover_image": "vuon-uom/chau-dat-nung-1",
+      "product_keys": [
+        "chau-dat-nung-thoang-khi-co-dia-hung",
+        "chau-su-trang-toi-gian-trong-cay-noi-that",
+        "binh-thuy-tinh-terrarium-tieu-canh-sen-da",
+        "chau-treo-ban-cong-trong-hoa-ru",
+        "khay-uom-hat-giong-nhieu-lo-co-khay-hung",
+        "chau-go-chu-nhat-trong-rau-ban-cong",
+        "chau-gom-su-men-ngoc-trong-bonsai-sen-da"
+      ]
+    },
+    {
+      "slug": "vuon-rau-hoa-ban-cong-tai-nha",
+      "title": "Hạt Giống, Cây Giống & Vườn Ban Công",
+      "description": "Hạt giống hướng dương lùn, oải hương tím, cà chua bi đỏ, rau gia vị cùng cây giống dâu tây Đà Lạt, hương thảo, khay ươm, chậu gỗ và đất sạch hữu cơ.",
+      "cover_image": "vuon-uom/cay-dau-tay-2",
+      "product_keys": [
+        "hat-giong-hoa-huong-duong-lun-da-lat",
+        "hat-giong-hoa-oai-huong-lavender-cao-nguyen",
+        "hat-giong-ca-chua-bi-do-sai-qua",
+        "hat-giong-rau-hung-que-va-bac-ha-gia-vi",
+        "cay-giong-dau-tay-da-lat-bau-re-khoe",
+        "cay-giong-huong-thao-rosemary-thom-la",
+        "khay-uom-hat-giong-nhieu-lo-co-khay-hung",
+        "chau-go-chu-nhat-trong-rau-ban-cong",
+        "dat-sach-huu-co-da-xu-ly-trong-rau-hoa"
+      ]
+    },
+    {
+      "slug": "gia-the-dinh-duong-va-dung-cu-cham-vuon",
+      "title": "Giá Thể, Phân Hữu Cơ & Dụng Cụ Làm Vườn",
+      "description": "Đất sạch, giá thể sen đá pumice perlite, viên nén xơ dừa, phân hữu cơ viên nén, sỏi rải mặt, vỏ thông cùng bộ xẻng kéo, bình tưới, dây tưới và găng tay.",
+      "cover_image": "vuon-uom/bo-dung-cu-3-mon-1",
+      "product_keys": [
+        "dat-sach-huu-co-da-xu-ly-trong-rau-hoa",
+        "gia-the-trong-sen-da-da-pumice-perlite",
+        "vien-nen-xo-dua-va-reu-giu-am-uom-cay",
+        "phan-huu-co-vien-nen-tan-cham-cho-hoa-rau",
+        "da-soi-trang-tri-mat-chau-sen-da-cay-canh",
+        "vo-thong-da-xu-ly-trong-hoa-lan-kieng-la",
+        "bo-dung-cu-lam-vuon-mini-3-mon-can-go",
+        "keo-cat-tia-canh-la-thep-cacbon-co-khoa",
+        "binh-tuoi-cay-voi-sen-kim-loai-ma-kem",
+        "voi-xit-va-cuon-day-tuoi-vuon-da-che-do",
+        "gang-tay-lam-vuon-phu-cao-su-chong-gai",
+        "cuon-day-thung-day-buoc-cay-co-dinh-canh"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "VUONUOM10",
+      "name": "Giảm 10% tối đa 40.000₫ cho đơn cây cảnh và vật tư từ 180.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 40000,
+      "min_order_vnd": 180000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "SENDA25",
+      "name": "Giảm 25.000₫ cho đơn sen đá, chậu gốm và phụ kiện từ 160.000₫",
+      "discount_type": "FIXED",
+      "value": 25000,
+      "max_discount_vnd": 25000,
+      "min_order_vnd": 160000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "LAMVUON50",
+      "name": "Giảm 50.000₫ cho đơn trọn bộ làm vườn từ 400.000₫",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 400000,
+      "quota": 120,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "minimal-fashion",
+    "config": {
+      "schema_version": 2,
+      "template_id": "minimal-fashion",
+      "theme": {
+        "bg_color": "#F5F7F2",
+        "surface_color": "#FFFFFF",
+        "text_color": "#18241C",
+        "accent_color": "#1F5B3B",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:vuon-uom/logo",
+        "banner_url": "img:vuon-uom/banner",
+        "brand_name": "Vườn Ươm Đà Lạt",
+        "tagline": "Cây cảnh nội thất, sen đá, chậu gốm, hạt giống và dụng cụ làm vườn từ Đà Lạt",
+        "radius": "sm",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "minimal-fashion",
+        "header_style": "minimal-split",
+        "footer_style": "minimal-row",
+        "container_width": "standard",
+        "card_style": "minimal",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Đóng hộp giữ ẩm bầu rễ và chèn chống sốc gửi đi từ Đà Lạt",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "vud-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "centered",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Phường Lâm Viên - Đà Lạt",
+            "title": "Mang sắc xanh cao nguyên vào từng góc sống",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Khám phá 40 sản phẩm cây cảnh nội thất, sen đá, xương rồng, chậu gốm, hạt giống, giá thể và dụng cụ làm vườn.",
+            "image_url": "img:vuon-uom/banner",
+            "cta_label": "Xem danh mục cây và vật tư",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "vud-hero-b1",
+              "type": "badge",
+              "props": {
+                "label": "Thuần dưỡng tại nhà lưới Đà Lạt",
+                "tone": "neutral"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vud-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-3",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "columns": 3
+          },
+          "props": {
+            "title": "Cây xanh và vật tư làm vườn tuyển chọn",
+            "subtitle": "Tuyển chọn từ nhà lưới Thái Phiên với bầu rễ khỏe, giá thể thoáng khí và dụng cụ bền bỉ cho ban công lẫn phòng khách.",
+            "product_ids": [
+              "cay-trau-ba-la-xe-monstera-noi-that",
+              "cay-lan-ho-diep-da-lat-trong-chau-su",
+              "cay-bonsai-tung-xanh-mini-dang-co-thu",
+              "sen-da-hoa-hong-echeveria-da-lat",
+              "bo-tieu-canh-sen-da-phoi-nhieu-giong",
+              "chau-dat-nung-thoang-khi-co-dia-hung",
+              "cay-giong-dau-tay-da-lat-bau-re-khoe",
+              "gia-the-trong-sen-da-da-pumice-perlite",
+              "bo-dung-cu-lam-vuon-mini-3-mon-can-go"
+            ],
+            "limit": 9
+          }
+        },
+        {
+          "id": "vud-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Vườn Ươm Đà Lạt",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "vud-story",
+          "type": "text",
+          "visible": true,
+          "variant": "centered",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "title": "Từ nhà lưới Thái Phiên đến khu vườn nhỏ tại nhà",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Vườn Ươm Đà Lạt đặt nhà lưới tại đường Thái Phiên, phường Lâm Viên - Đà Lạt, Tỉnh Lâm Đồng, trực tiếp thuần dưỡng các dòng cây cảnh nội thất, sen đá, xương rồng, cây giống dâu tây và thảo mộc, đi kèm chậu đất nung, chậu sứ, giá thể trộn sẵn và bộ dụng cụ làm vườn bền bỉ.\n\nTrước mỗi chuyến hàng, cây được hong khô bầu rễ vừa đủ, quấn giấy mềm bảo vệ tán lá và cố định trong thùng carton thoáng khí; các mẫu chậu gốm và bình thủy tinh đều bọc xốp khí hai lớp chống va đập.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "vud-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Cam kết đóng gói cây xanh và giao nhận",
+            "items": [
+              {
+                "heading": "Bọc giữ ẩm và chống gãy tán",
+                "detail": "Từng bầu cây được cố định gốc, chèn giấy mềm bảo vệ lá và đóng thùng thoáng khí khi bàn giao đơn vị vận chuyển."
+              },
+              {
+                "heading": "Đồng kiểm khi nhận hàng",
+                "detail": "Hỗ trợ mở hộp kiểm tra tình trạng tươi khỏe của cây, kích cỡ chậu và đủ số lượng trước khi thanh toán COD."
+              },
+              {
+                "heading": "Đổi trả minh bạch 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nhanh nếu cây gãy dập nặng, chậu sứt mẻ hoặc giao sai phân loại."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "minimal-gallery",
+          "columns": 3,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục Vườn Ươm Đà Lạt",
+          "intro_subtitle": "40 sản phẩm cây cảnh nội thất, sen đá, xương rồng, chậu trồng, hạt giống, giá thể và dụng cụ làm vườn.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "classic-split",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "split-summary",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng hộp chống sốc giữ ẩm bầu rễ, hỗ trợ đồng kiểm COD toàn quốc.",
+          "sections": []
+        },
+        "info": {
+          "layout": "split-hero",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Vườn Ươm Đà Lạt — Cây cảnh, sen đá, chậu và dụng cụ làm vườn",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cây cảnh nội thất, sen đá, xương rồng, chậu trồng, hạt giống, giá thể và dụng cụ làm vườn từ Đà Lạt.",
+        "og_image_url": "img:vuon-uom/banner"
+      }
+    }
+  }
+}

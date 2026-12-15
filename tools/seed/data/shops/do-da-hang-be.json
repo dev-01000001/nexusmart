@@ -1,0 +1,2268 @@
+{
+  "slug": "do-da-hang-be",
+  "name": "Đồ Da Hàng Bè",
+  "subdomain": "hangbe-leather",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng chế tác đồ da thật thủ công tại phố Hàng Bè, Hà Nội chuyên túi xách, túi tote, túi đeo chéo, ba lô da, ví da, thắt lưng và phụ kiện da bò thuộc thảo mộc khâu tay tỉ mỉ.",
+  "tagline": "Túi xách, ví da, thắt lưng và phụ kiện da bò thủ công hoàn thiện tỉ mỉ tại Hàng Bè, Hà Nội",
+  "seller": {
+    "full_name": "Vũ Mạnh Hùng",
+    "phone": "0912846537",
+    "email_local": "do-da-hang-be"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Đồ Da Hàng Bè",
+    "phone": "0912846537",
+    "province": "Thành phố Hà Nội",
+    "ward": "Phường Hoàn Kiếm",
+    "street": "Số 36 phố Hàng Bè"
+  },
+  "logo_image": "do-da/logo",
+  "banner_image": "do-da/banner",
+  "products": [
+    {
+      "key": "cap-xach-cong-so-da-bo-sap-hang-be",
+      "name": "Cặp xách công sở da bò sáp đứng dáng vừa máy 14 inch",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Cặp xách công sở chế tác từ da bò sáp nguyên tấm dày 1,8 mm, giữ phom đứng gọn gàng khi đặt trên bàn họp và hạn chế nhăn gãy góc đáy trong quá trình sử dụng dài ngày. Kích thước 38 × 28 × 9 cm tích hợp ngăn chống sốc vừa máy tính xách tay 14 inch, ngăn hồ sơ khổ A4 và ba ngăn phụ đựng sổ tay, bút ký cùng điện thoại. Tay cầm bọc da gân tròn khâu chỉ sáp hai kim đều mũi, kết nối thân cặp qua khoen đồng thau đúc chịu tải tới 8 kg và kèm dây đeo vai tháo rời dài 125 cm. Viền cạnh da được mài nhẵn và sơn cạnh bốn lớp thủ công giúp chống thấm ẩm ở mép túi. Sau khi dùng nên lau sạch bụi bằng khăn cotton khô, bảo quản trong túi vải thoáng khí kèm gói hút ẩm và dưỡng sáp định kỳ mỗi ba tháng. Sản phẩm bảo hành đường chỉ khâu và phụ kiện kim loại 24 tháng tại xưởng Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/cap-cong-so-sap-1",
+        "do-da/cap-cong-so-sap-2",
+        "do-da/cap-cong-so-sap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX01-NAUBO",
+          "name": "Nâu da bò — Ngăn máy 14 inch",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Kích thước": "38 × 28 × 9 cm"
+          },
+          "price_vnd": 2450000,
+          "stock": 18,
+          "weight_grams": 1150,
+          "image": "do-da/cap-cong-so-sap-1"
+        },
+        {
+          "sku_code": "DHB-TX01-NAUDAM",
+          "name": "Nâu cà phê — Ngăn máy 14 inch",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Kích thước": "38 × 28 × 9 cm"
+          },
+          "price_vnd": 2550000,
+          "stock": 12,
+          "weight_grams": 1150,
+          "image": "do-da/cap-cong-so-sap-2"
+        },
+        {
+          "sku_code": "DHB-TX01-15IN",
+          "name": "Nâu da bò — Bản rộng ngăn máy 15,6 inch",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Kích thước": "41 × 30 × 10 cm"
+          },
+          "price_vnd": 2750000,
+          "stock": 4,
+          "weight_grams": 1280,
+          "image": "do-da/cap-cong-so-sap-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-tote-da-bo-tron-quai-vai-cong-so",
+      "name": "Túi tote da bò trơn dáng đứng quai vai công sở cỡ lớn",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Túi tote da bò trơn thuộc mịn độ dày 1,6 mm mang phom dáng thanh lịch, phù hợp đi làm hằng ngày, gặp gỡ đối tác hay di chuyển ngắn trong ngày. Thân túi kích thước 35 × 29 × 13 cm mở miệng rộng có khóa kéo hợp kim đồng chạy êm, lót vải bố cotton dệt dày chống xù kèm hai ngăn phụ có khóa cho ví và chìa khóa. Đôi quai xách gân tròn chiều cao 24 cm ôm gọn vai áo khoác mà không gây cấn, chân quai gia cố đường may chữ X chắc chắn chịu lực tốt khi đựng máy tính bảng 11 inch và tài liệu khổ A4. Đáy túi lót tấm tăng cứng nhẹ kèm bốn đinh chân kim loại hạn chế trầy xước khi đặt trên mặt bàn. Vệ sinh bằng khăn ẩm vắt kiệt nước, tránh ngâm mưa lâu và không phơi trực tiếp dưới nắng gắt. Bảo hành đường may 18 tháng, hỗ trợ đổi trả trong 7 ngày nếu phát sinh lỗi gia công.",
+      "images": [
+        "do-da/tui-tote-tron-1",
+        "do-da/tui-tote-tron-2",
+        "do-da/tui-tote-tron-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX02-DOTUOI",
+          "name": "Đỏ son — Cỡ lớn 35 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ son",
+            "Kích thước": "35 × 29 × 13 cm"
+          },
+          "price_vnd": 1650000,
+          "stock": 24,
+          "weight_grams": 820,
+          "image": "do-da/tui-tote-tron-1"
+        },
+        {
+          "sku_code": "DHB-TX02-CAMDAT",
+          "name": "Cam san hô — Cỡ lớn 35 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Cam san hô",
+            "Kích thước": "35 × 29 × 13 cm"
+          },
+          "price_vnd": 1650000,
+          "stock": 15,
+          "weight_grams": 820,
+          "image": "do-da/tui-tote-tron-2"
+        },
+        {
+          "sku_code": "DHB-TX02-DORUOU",
+          "name": "Đỏ rượu vang — Cỡ lớn 35 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu vang",
+            "Kích thước": "35 × 29 × 13 cm"
+          },
+          "price_vnd": 1720000,
+          "stock": 3,
+          "weight_grams": 840,
+          "image": "do-da/tui-tote-tron-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-xach-da-bo-van-hat-co-dien-den",
+      "name": "Túi xách tay da bò vân hạt dáng thang công sở màu đen",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Túi xách tay dáng thang cổ điển may từ da bò vân hạt tự nhiên dày 1,7 mm, nổi bật với bề mặt chống trầy xước nhẹ và giữ độ bóng mờ trang nhã suốt nhiều năm sử dụng. Phom túi chia ba khoang khoa học gồm khoang chính có khóa kéo kín đáo và hai ngăn hông cài nam châm tiện lấy điện thoại, kính mát hay hộp phấn nhỏ. Phiên bản cỡ trung 30 × 22 × 12 cm thích hợp mang hằng ngày, còn cỡ lớn 34 × 25 × 13 cm chứa gọn sổ tay A5, ô gấp và máy tính bảng 11 inch. Quai xách đôi uốn cong ôm tay đi kèm dây đeo vai bản 2 cm điều chỉnh năm nấc chiều dài từ 95 đến 115 cm. Khi không sử dụng nên nhồi giấy mềm giữ phom, đặt túi thẳng đứng trong túi vải đi kèm ở nơi khô thoáng. Xưởng Đồ Da Hàng Bè bảo hành đường chỉ và khóa kéo 24 tháng.",
+      "images": [
+        "do-da/tui-xach-den-1",
+        "do-da/tui-xach-den-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX03-TRUNG",
+          "name": "Đen vân hạt — Cỡ trung 30 × 22 cm",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích thước": "30 × 22 × 12 cm"
+          },
+          "price_vnd": 1890000,
+          "stock": 27,
+          "weight_grams": 760,
+          "image": "do-da/tui-xach-den-1"
+        },
+        {
+          "sku_code": "DHB-TX03-LON",
+          "name": "Đen trơn mịn — Cỡ lớn 34 × 25 cm",
+          "attributes": {
+            "Màu sắc": "Đen mờ",
+            "Kích thước": "34 × 25 × 13 cm"
+          },
+          "price_vnd": 2150000,
+          "stock": 14,
+          "weight_grams": 890,
+          "image": "do-da/tui-xach-den-2"
+        }
+      ]
+    },
+    {
+      "key": "tui-tote-da-bo-mem-vai-rong-hang-ngay",
+      "name": "Túi tote da bò mềm dáng ngang đựng tài liệu A4 kèm túi lót",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Túi tote dáng ngang chế tác từ da bò nguyên lớp thuộc mềm dày 1,5 mm cho cảm giác nhẹ tay, rủ tự nhiên theo thân người nhưng vẫn đủ cứng cáp ở phần đáy túi. Kích thước rộng rãi 39 × 29 × 14 cm chứa vừa máy tính xách tay 14 inch, tài liệu A4, bình nước giữ nhiệt và vật dụng cá nhân cho cả ngày làm việc. Bên trong tặng kèm một túi vải bố có khóa kéo tháo rời giúp phân chia đồ đạc gọn gàng và dễ vệ sinh khi cần. Dây quai da đôi dày 3 mm ép hai lớp da cùng màu, độ dài vừa vặn đeo vai êm ái suốt chặng đường di chuyển. Hạn chế đặt vật sắc nhọn trực tiếp lên bề mặt da và lau dưỡng bằng kem chuyên dụng mỗi 4–6 tháng để giữ độ mềm mượt. Sản phẩm đi kèm túi vải chống bụi và hưởng chính sách bảo hành đường may 18 tháng.",
+      "images": [
+        "do-da/tui-tote-mem-1",
+        "do-da/tui-tote-mem-2",
+        "do-da/tui-tote-mem-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX04-COGNAC",
+          "name": "Nâu cognac — Cỡ ngang 39 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Nâu cognac",
+            "Kích thước": "39 × 29 × 14 cm"
+          },
+          "price_vnd": 1520000,
+          "stock": 31,
+          "weight_grams": 740,
+          "image": "do-da/tui-tote-mem-1"
+        },
+        {
+          "sku_code": "DHB-TX04-NAUBO",
+          "name": "Nâu bò sáng — Cỡ ngang 39 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Nâu bò sáng",
+            "Kích thước": "39 × 29 × 14 cm"
+          },
+          "price_vnd": 1480000,
+          "stock": 19,
+          "weight_grams": 740,
+          "image": "do-da/tui-tote-mem-2"
+        },
+        {
+          "sku_code": "DHB-TX04-DEN",
+          "name": "Đen mờ — Cỡ ngang 39 × 29 cm",
+          "attributes": {
+            "Màu sắc": "Đen mờ",
+            "Kích thước": "39 × 29 × 14 cm"
+          },
+          "price_vnd": 1550000,
+          "stock": 0,
+          "weight_grams": 740,
+          "image": "do-da/tui-tote-mem-3"
+        }
+      ]
+    },
+    {
+      "key": "cap-da-bo-thao-moc-nap-gap-15-inch",
+      "name": "Cặp da bò thuộc thảo mộc nắp gập công sở vừa máy 15 inch",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Cặp da nắp gập cổ điển cắt từ da bò thuộc thảo mộc nguyên tấm dày 2,0 mm, càng dùng lâu bề mặt càng lên màu hổ phách trầm bóng tự nhiên. Thân cặp kích thước 40 × 30 × 10 cm có đệm mút mật độ cao bảo vệ máy tính xách tay 15 inch, hai ngăn phụ mặt trước cho bộ sạc cùng sổ ghi chép và ngăn khóa kéo phía sau cho giấy tờ cá nhân. Nắp gập cố định bằng khóa gài kim loại giấu gọn dưới dây đai, đi kèm dây đeo vai bản rộng 3,8 cm có miếng đệm vai chống trượt khi mang nặng. Toàn bộ góc cạnh chịu lực đều gia cố đường chỉ sáp dày 0,8 mm và đánh bóng mép cạnh bằng sáp ong. Tránh đặt cặp tiếp xúc trực tiếp với nguồn nhiệt cao và nên thoa dưỡng dầu chồn định kỳ mỗi sáu tháng. Xưởng Đồ Da Hàng Bè bảo hành đường khâu cùng khoen khóa trong 24 tháng.",
+      "images": [
+        "do-da/cap-thao-moc-nap-gap-1",
+        "do-da/cap-thao-moc-nap-gap-2",
+        "do-da/cap-thao-moc-nap-gap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX05-VANG",
+          "name": "Nâu vàng mật ong — Ngăn máy 14 inch",
+          "attributes": {
+            "Màu sắc": "Nâu vàng mật ong",
+            "Kích thước": "38 × 28 × 9 cm"
+          },
+          "price_vnd": 2850000,
+          "stock": 14,
+          "weight_grams": 1240,
+          "image": "do-da/cap-thao-moc-nap-gap-1"
+        },
+        {
+          "sku_code": "DHB-TX05-VANG15",
+          "name": "Nâu vàng mật ong — Ngăn máy 15 inch",
+          "attributes": {
+            "Màu sắc": "Nâu vàng mật ong",
+            "Kích thước": "40 × 30 × 10 cm"
+          },
+          "price_vnd": 3150000,
+          "stock": 9,
+          "weight_grams": 1360,
+          "image": "do-da/cap-thao-moc-nap-gap-2"
+        },
+        {
+          "sku_code": "DHB-TX05-HATDE15",
+          "name": "Nâu hạt dẻ — Ngăn máy 15 inch",
+          "attributes": {
+            "Màu sắc": "Nâu hạt dẻ",
+            "Kích thước": "40 × 30 × 10 cm"
+          },
+          "price_vnd": 3150000,
+          "stock": 2,
+          "weight_grams": 1360,
+          "image": "do-da/cap-thao-moc-nap-gap-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-xach-da-bo-xanh-than-kem-vi-cam-tay",
+      "name": "Túi xách da bò xanh than kèm ví cầm tay thanh lịch 32 cm",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Bộ túi xách da bò kết hợp ví cầm tay đồng tông, chế tác từ da bò nhuộm xuyên tâm dày 1,6 mm giúp bề mặt đều màu và bền bỉ khi sử dụng thường xuyên. Túi chính kích thước 32 × 23 × 12 cm có đường chần gân dọc tinh tế, khoang chứa lót vải lanh thoáng khí dễ vệ sinh và ngăn khóa kéo giữa phân tách giấy tờ, ví tiền cùng mỹ phẩm cá nhân. Ví cầm tay đi kèm kích thước 20 × 11 cm cài khóa khung kim loại chắc chắn, có thể cất gọn trong túi chính hoặc dùng riêng khi dự tiệc tối. Phiên bản xanh cổ vịt dáng mềm phối tua rua da thích hợp với phong cách dạo phố trẻ trung. Bảo quản sản phẩm ở nơi khô thoáng, lau sạch vết bẩn bằng khăn mềm ẩm và không dùng dung môi chứa cồn. Sản phẩm được đóng hộp cứng kèm túi vải bảo quản và bảo hành 18 tháng.",
+      "images": [
+        "do-da/tui-xach-xanh-1",
+        "do-da/tui-xach-xanh-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX06-XANHTHAN",
+          "name": "Xanh than sọc nổi — Bộ túi kèm ví cầm tay",
+          "attributes": {
+            "Màu sắc": "Xanh than",
+            "Phiên bản": "Bộ túi kèm ví"
+          },
+          "price_vnd": 2290000,
+          "stock": 16,
+          "weight_grams": 980,
+          "image": "do-da/tui-xach-xanh-1"
+        },
+        {
+          "sku_code": "DHB-TX06-XANHNGOC",
+          "name": "Xanh cổ vịt dáng mềm — Túi đơn có dây đeo",
+          "attributes": {
+            "Màu sắc": "Xanh cổ vịt",
+            "Phiên bản": "Túi đơn dáng mềm"
+          },
+          "price_vnd": 1950000,
+          "stock": 11,
+          "weight_grams": 810,
+          "image": "do-da/tui-xach-xanh-2"
+        }
+      ]
+    },
+    {
+      "key": "tui-xach-da-bo-mini-vom-tron-nhieu-mau",
+      "name": "Túi xách tay da bò mini dáng vòm tròn quai mảnh đa màu",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Túi xách tay mini dáng vòm tròn gọn nhẹ, làm từ da bò vân nhỏ dày 1,5 mm ép cốt định hình giúp túi luôn căng tròn ngay cả khi mang ít đồ. Kích thước 22 × 17 × 9 cm vừa vặn điện thoại màn hình 6,7 inch, ví gập gọn, hộp phấn, thỏi son và chùm chìa khóa cho các buổi dạo phố hay hẹn cà phê cuối tuần. Miệng túi khóa bấm kim loại mạ sáng kết hợp quai cầm uốn cong mềm mại và dây đeo chéo tháo rời dài 115 cm. Bốn bảng màu dễ phối trang phục gồm xanh rêu, đỏ mận, đen tuyền và phiên bản nâu dập vân cổ điển có nắp gập. Khi cất giữ nên để túi trong túi vải chống bụi và tránh đè vật nặng làm biến dạng vòm nắp. Đổi trả linh hoạt trong 7 ngày và bảo hành đường may 12 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/tui-mini-vom-1",
+        "do-da/tui-mini-vom-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX07-REU",
+          "name": "Xanh rêu — Dáng vòm 22 × 17 cm",
+          "attributes": {
+            "Màu sắc": "Xanh rêu",
+            "Chất liệu": "Da bò vân nhỏ"
+          },
+          "price_vnd": 1250000,
+          "stock": 22,
+          "weight_grams": 480,
+          "image": "do-da/tui-mini-vom-1"
+        },
+        {
+          "sku_code": "DHB-TX07-DOMAN",
+          "name": "Đỏ mận — Dáng vòm 22 × 17 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ mận",
+            "Chất liệu": "Da bò vân nhỏ"
+          },
+          "price_vnd": 1250000,
+          "stock": 18,
+          "weight_grams": 480,
+          "image": "do-da/tui-mini-vom-1"
+        },
+        {
+          "sku_code": "DHB-TX07-DEN",
+          "name": "Đen tuyền — Dáng vòm 22 × 17 cm",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chất liệu": "Da bò vân nhỏ"
+          },
+          "price_vnd": 1250000,
+          "stock": 5,
+          "weight_grams": 480,
+          "image": "do-da/tui-mini-vom-1"
+        },
+        {
+          "sku_code": "DHB-TX07-NAUVAN",
+          "name": "Nâu cổ điển — Da bò dập vân nổi",
+          "attributes": {
+            "Màu sắc": "Nâu cổ điển",
+            "Chất liệu": "Da bò dập vân nổi"
+          },
+          "price_vnd": 1420000,
+          "stock": 10,
+          "weight_grams": 530,
+          "image": "do-da/tui-mini-vom-2"
+        }
+      ]
+    },
+    {
+      "key": "cap-valy-xach-tay-da-bo-cung-co-dien",
+      "name": "Cặp công tác da bò phom cứng khóa số kim loại cổ điển",
+      "category_slug": "tui-xach-tui-tote-da",
+      "description": "Cặp xách phom hộp cứng cổ điển bọc ngoài hoàn toàn bằng da bò nguyên tấm dày 2,2 mm trên khung gỗ mỏng nhẹ gia cố góc kim loại chống va đập. Bên trong lót da lộn mềm cùng vách ngăn xếp tầng giữ phẳng hợp đồng khổ A4, máy tính xách tay 14–15 inch, bút ký và danh thiếp gọn gàng trong các chuyến công tác. Hai cụm khóa số cơ học hợp kim kẽm đóng mở dứt khoát kèm quai xách bọc da khâu tay bốn lớp êm lòng bàn tay. Bề mặt da mộc màu vàng bò xử lý phủ sáp nhẹ chống bám bụi và tạo nét cổ điển càng dùng càng đằm màu. Lau khô sau khi đi mưa, hạn chế đặt cặp ở nơi ẩm thấp kéo dài và dùng sáp dưỡng da định kỳ bốn tháng một lần. Bảo hành khung khóa và đường chỉ khâu 24 tháng, hỗ trợ đồng kiểm khi giao hàng.",
+      "images": [
+        "do-da/cap-cung-co-dien-1",
+        "do-da/cap-cung-co-dien-2",
+        "do-da/cap-cung-co-dien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TX08-40CM",
+          "name": "Bản tiêu chuẩn 40 × 28 × 10 cm — Nâu vàng mộc",
+          "attributes": {
+            "Kích thước": "40 × 28 × 10 cm",
+            "Màu sắc": "Nâu vàng mộc"
+          },
+          "price_vnd": 3450000,
+          "stock": 8,
+          "weight_grams": 1850,
+          "image": "do-da/cap-cung-co-dien-1"
+        },
+        {
+          "sku_code": "DHB-TX08-42CM",
+          "name": "Bản công tác rộng 42 × 30 × 12 cm — Nâu vàng mộc",
+          "attributes": {
+            "Kích thước": "42 × 30 × 12 cm",
+            "Màu sắc": "Nâu vàng mộc"
+          },
+          "price_vnd": 3890000,
+          "stock": 4,
+          "weight_grams": 2120,
+          "image": "do-da/cap-cung-co-dien-3"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-da-bo-nap-gap-khoa-cai-dong-co-dien",
+      "name": "Ba lô da bò nắp gập khóa cài đồng cổ điển đựng vừa 14 inch",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Ba lô da bò nguyên tấm thuộc thảo mộc dày 2,0 mm thiết kế nắp gập cổ điển kết hợp cặp dây đai khóa cài đồng đúc nguyên khối bền chắc. Khoang chính kích thước 30 × 40 × 13 cm lót vải bố cotton màu kem, tích hợp ngăn chống sốc cho máy tính xách tay 14 inch cùng hai túi hộp mặt trước chứa ví, sổ tay và cáp sạc. Quai đeo vai bản rộng 4 cm lót đệm da mềm ôm vai êm ái, có khóa chỉnh độ dài linh hoạt cho vóc dáng nam và nữ. Các điểm chịu lực ở quai đeo và chân khóa đều đóng đinh tán đồng gia cố bên cạnh đường chỉ sáp khâu dày. Sau chuyến đi mưa cần thấm khô nước bằng khăn mềm để khô tự nhiên trong bóng râm, định kỳ dưỡng sáp ong mỗi 4 tháng để da luôn dẻo mịn. Bảo hành đường may và phụ kiện kim loại 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/ba-lo-da-bo-co-dien-1",
+        "do-da/ba-lo-da-bo-co-dien-2",
+        "do-da/ba-lo-da-bo-co-dien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-BL09-NAUBO",
+          "name": "Nâu da bò — Dung tích 16 lít (vừa máy 14 inch)",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Dung tích": "16 lít"
+          },
+          "price_vnd": 2950000,
+          "stock": 14,
+          "weight_grams": 1350,
+          "image": "do-da/ba-lo-da-bo-co-dien-1"
+        },
+        {
+          "sku_code": "DHB-BL09-NAUDAM",
+          "name": "Nâu hạt dẻ — Dung tích 16 lít (vừa máy 14 inch)",
+          "attributes": {
+            "Màu sắc": "Nâu hạt dẻ",
+            "Dung tích": "16 lít"
+          },
+          "price_vnd": 2950000,
+          "stock": 8,
+          "weight_grams": 1350,
+          "image": "do-da/ba-lo-da-bo-co-dien-2"
+        },
+        {
+          "sku_code": "DHB-BL09-LON20L",
+          "name": "Nâu da bò — Bản du lịch 20 lít (vừa máy 15,6 inch)",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Dung tích": "20 lít"
+          },
+          "price_vnd": 3350000,
+          "stock": 3,
+          "weight_grams": 1520,
+          "image": "do-da/ba-lo-da-bo-co-dien-3"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-vai-bo-phoi-da-bo-sap-da-ngoai",
+      "name": "Ba lô vải bố tráng sáp phối đai da bò đi làm và du lịch 18 lít",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Ba lô phối giữa thân vải bố cotton định lượng 450 gsm phủ sáp trượt nước nhẹ và hệ dây đai, nắp túi phụ, quai xách bằng da bò sáp dày 2,2 mm tạo phong cách bụi bặm bền bỉ. Kích thước 31 × 44 × 15 cm cho dung tích thực 18 lít, dễ dàng mang theo máy tính xách tay 15 inch, máy ảnh cỡ nhỏ và hai bộ quần áo gọn nhẹ cho chuyến đi cuối tuần. Miệng túi rút dây kèm nắp gập khóa cài nam châm ẩn dưới móc đồng giúp thao tác đóng mở nhanh bằng một tay. Lưng ba lô chần lớp mút thoáng khí hạn chế hầm bí khi đeo lâu ngoài trời. Khi vệ sinh nên dùng bàn chải lông mềm chải bụi khô trên phần vải bố, không giặt máy và không ngâm xà phòng mạnh để giữ nguyên lớp sáp chống thấm. Bảo hành đường may và phụ kiện 18 tháng.",
+      "images": [
+        "do-da/ba-lo-vai-phoi-da-1",
+        "do-da/ba-lo-vai-phoi-da-2",
+        "do-da/ba-lo-vai-phoi-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-BL10-XANHREU",
+          "name": "Xanh rêu phối da nâu — 18 lít",
+          "attributes": {
+            "Màu sắc": "Xanh rêu phối da nâu",
+            "Dung tích": "18 lít"
+          },
+          "price_vnd": 1680000,
+          "stock": 22,
+          "weight_grams": 1120,
+          "image": "do-da/ba-lo-vai-phoi-da-1"
+        },
+        {
+          "sku_code": "DHB-BL10-OLIU",
+          "name": "Xanh ô liu phối da bò — 18 lít",
+          "attributes": {
+            "Màu sắc": "Xanh ô liu phối da bò",
+            "Dung tích": "18 lít"
+          },
+          "price_vnd": 1680000,
+          "stock": 16,
+          "weight_grams": 1120,
+          "image": "do-da/ba-lo-vai-phoi-da-2"
+        },
+        {
+          "sku_code": "DHB-BL10-DENTHAN",
+          "name": "Đen than phối da nâu — 18 lít",
+          "attributes": {
+            "Màu sắc": "Đen than phối da nâu",
+            "Dung tích": "18 lít"
+          },
+          "price_vnd": 1750000,
+          "stock": 11,
+          "weight_grams": 1140,
+          "image": "do-da/ba-lo-vai-phoi-da-3"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-da-bo-tron-dang-gon-di-lam",
+      "name": "Ba lô da bò trơn dáng gọn đi làm hằng ngày vừa máy 13 inch",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Ba lô da bò trơn thiết kế tối giản nhỏ gọn dành cho nhân viên văn phòng và người thường xuyên di chuyển trong phố, trọng lượng nhẹ chỉ khoảng 880 g. Kích thước 27 × 35 × 12 cm vừa vặn máy tính xách tay 13 inch, sổ ghi chép A5, ví tiền, bình nước 500 ml và kính mát mà không tạo cảm giác cồng kềnh trên lưng. Khóa kéo kim loại răng mịn mở vòng cung rộng dễ quan sát đồ bên trong, phía lưng bố trí thêm một ngăn khóa kín áp sát thân để cất điện thoại và thẻ đi xe an toàn. Ba lựa chọn màu gồm đen mờ lịch lãm, nâu đậm trầm ấm và đỏ đô phối dây da bò nổi bật. Vệ sinh định kỳ bằng khăn ẩm mềm, bảo quản nơi thoáng mát và nhồi giấy mềm giữ dáng khi ít dùng. Sản phẩm bảo hành 18 tháng tại xưởng Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/ba-lo-da-gon-1",
+        "do-da/ba-lo-da-gon-2",
+        "do-da/ba-lo-da-gon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-BL11-DEN",
+          "name": "Đen mờ — Dáng gọn 27 × 35 cm",
+          "attributes": {
+            "Màu sắc": "Đen mờ",
+            "Kích thước": "27 × 35 × 12 cm"
+          },
+          "price_vnd": 2190000,
+          "stock": 20,
+          "weight_grams": 960,
+          "image": "do-da/ba-lo-da-gon-1"
+        },
+        {
+          "sku_code": "DHB-BL11-NAU",
+          "name": "Nâu sẫm — Dáng gọn 27 × 35 cm",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm",
+            "Kích thước": "27 × 35 × 12 cm"
+          },
+          "price_vnd": 2290000,
+          "stock": 13,
+          "weight_grams": 980,
+          "image": "do-da/ba-lo-da-gon-2"
+        },
+        {
+          "sku_code": "DHB-BL11-DODO",
+          "name": "Đỏ đô phối dây nâu — Dáng gọn 27 × 35 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ đô",
+            "Kích thước": "27 × 35 × 12 cm"
+          },
+          "price_vnd": 1850000,
+          "stock": 0,
+          "weight_grams": 920,
+          "image": "do-da/ba-lo-da-gon-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-deo-cheo-da-bo-khoa-tron-nho-gon",
+      "name": "Túi đeo chéo da bò nắp tròn khóa nam châm nhỏ gọn 20 cm",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Túi đeo chéo nữ dáng hộp bo góc mềm mại, gia công từ da bò vân nhỏ dày 1,5 mm với chi tiết mặt tròn ốp da đồng màu tối giản ở chính giữa nắp túi. Kích thước 20 × 15 × 7 cm gọn nhẹ để mang theo điện thoại, ví ngắn, son môi, khăn giấy và chìa khóa trong những buổi dạo phố hay dự tiệc nhẹ. Bên trong lót vải nhung mịn chống trầy màn hình điện thoại, chia hai ngăn tách biệt cùng một ngăn khóa nhỏ cho thẻ ngân hàng. Dây đeo kết hợp đoạn xích kim loại mạ vàng nhạt và bản da đeo vai êm ái, có thể đeo chéo dài 115 cm hoặc gập đôi đeo kẹp nách. Lau sạch bề mặt bằng khăn mềm khô sau khi sử dụng, tránh cọ xát với trang phục dễ phai màu đậm. Bảo hành đường may và phụ kiện 12 tháng, hỗ trợ đổi trả trong 7 ngày.",
+      "images": [
+        "do-da/tui-cheo-khoa-tron-1",
+        "do-da/tui-cheo-khoa-tron-2",
+        "do-da/tui-cheo-khoa-tron-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-DC12-VANG",
+          "name": "Vàng mù tạt — 20 × 15 cm",
+          "attributes": {
+            "Màu sắc": "Vàng mù tạt",
+            "Kích thước": "20 × 15 × 7 cm"
+          },
+          "price_vnd": 1150000,
+          "stock": 28,
+          "weight_grams": 460,
+          "image": "do-da/tui-cheo-khoa-tron-1"
+        },
+        {
+          "sku_code": "DHB-DC12-BE",
+          "name": "Be kem — 20 × 15 cm",
+          "attributes": {
+            "Màu sắc": "Be kem",
+            "Kích thước": "20 × 15 × 7 cm"
+          },
+          "price_vnd": 1150000,
+          "stock": 19,
+          "weight_grams": 460,
+          "image": "do-da/tui-cheo-khoa-tron-2"
+        },
+        {
+          "sku_code": "DHB-DC12-HONGDAO",
+          "name": "Hồng đào — 20 × 15 cm",
+          "attributes": {
+            "Màu sắc": "Hồng đào",
+            "Kích thước": "20 × 15 × 7 cm"
+          },
+          "price_vnd": 1190000,
+          "stock": 5,
+          "weight_grams": 460,
+          "image": "do-da/tui-cheo-khoa-tron-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-deo-cheo-da-bo-nap-gap-hai-tong-mau",
+      "name": "Túi đeo chéo da bò nắp gập khóa cài đồng dáng hộp 23 cm",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Túi đeo chéo dáng hộp đứng phom chế tác từ da bò trơn dày 1,6 mm kết hợp khóa cài đồng thau sáng nổi bật ở mặt trước. Kích thước 23 × 18 × 8 cm rộng rãi hơn mẫu túi mini thông thường, đựng gọn ví dài 19 cm, điện thoại, hộp kính và sổ tay bỏ túi. Bên trên có tay cầm nhỏ tiện xách tay đi tiệc cùng dây đeo chéo bản 1,8 cm tháo lắp nhanh bằng móc càng cua kim loại. Ba phiên bản màu gồm trắng kem thanh lịch, đỏ phối trắng kem nổi bật và đỏ chần trám cổ điển phù hợp nhiều dịp từ công sở đến dạo phố. Nên cất túi trong túi vải riêng để tránh vết mực hay ma sát với vật sắc nhọn, lau sạch bằng khăn ẩm mềm rồi để khô tự nhiên. Sản phẩm bảo hành đường may và khóa cài 18 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/tui-cheo-nap-hop-1",
+        "do-da/tui-cheo-nap-hop-2",
+        "do-da/tui-cheo-nap-hop-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-DC13-KEM",
+          "name": "Trắng kem — 23 × 18 cm",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Bề mặt": "Da bò trơn"
+          },
+          "price_vnd": 1350000,
+          "stock": 25,
+          "weight_grams": 540,
+          "image": "do-da/tui-cheo-nap-hop-1"
+        },
+        {
+          "sku_code": "DHB-DC13-DOKEM",
+          "name": "Đỏ phối trắng kem — 23 × 18 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ phối kem",
+            "Bề mặt": "Da bò trơn"
+          },
+          "price_vnd": 1390000,
+          "stock": 17,
+          "weight_grams": 540,
+          "image": "do-da/tui-cheo-nap-hop-2"
+        },
+        {
+          "sku_code": "DHB-DC13-DOTRAM",
+          "name": "Đỏ chần trám — 23 × 18 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ son",
+            "Bề mặt": "Da bò chần trám"
+          },
+          "price_vnd": 1450000,
+          "stock": 12,
+          "weight_grams": 560,
+          "image": "do-da/tui-cheo-nap-hop-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-deo-cheo-messenger-da-bo-sap-hai-ngan-truoc",
+      "name": "Túi đeo chéo messenger da bò sáp hai ngăn hộp cổ điển 35 cm",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Túi messenger cổ điển làm từ da bò sáp nguyên miếng dày 2,0 mm mang hiệu ứng chuyển sắc đậm nhạt tự nhiên theo nếp gấp, càng sử dụng bề mặt càng bóng mịn. Dáng ngang 35 × 26 × 11 cm trang bị hai ngăn hộp mặt trước cài khóa đồng và một khoang chính rộng đựng vừa máy tính xách tay 14 inch, máy ảnh không gương lật cùng tài liệu làm việc. Nắp túi cố định bằng khóa bấm nhanh giấu phía dưới dây đai đồng thau vừa giữ nét hoài cổ vừa tiện thao tác hằng ngày. Dây đeo chéo da nguyên bản rộng 3,5 cm có miếng đệm vai trượt điều chỉnh thoải mái cho người di chuyển bằng xe máy. Khi xuất hiện vết xước nhẹ trên da sáp chỉ cần xoa nhẹ đầu ngón tay hoặc thoa chút sáp dưỡng là bề mặt mờ dần đều màu. Xưởng bảo hành đường may và phụ kiện 24 tháng.",
+      "images": [
+        "do-da/tui-messenger-sap-1",
+        "do-da/tui-messenger-sap-2",
+        "do-da/tui-messenger-sap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-DC14-NGANG35",
+          "name": "Dáng ngang hai ngăn hộp — 35 × 26 cm",
+          "attributes": {
+            "Kiểu dáng": "Dáng ngang hai ngăn",
+            "Kích thước": "35 × 26 × 11 cm"
+          },
+          "price_vnd": 2380000,
+          "stock": 15,
+          "weight_grams": 1180,
+          "image": "do-da/tui-messenger-sap-1"
+        },
+        {
+          "sku_code": "DHB-DC14-NGANG38",
+          "name": "Dáng ngang cỡ lớn — 38 × 28 cm",
+          "attributes": {
+            "Kiểu dáng": "Dáng ngang hai ngăn",
+            "Kích thước": "38 × 28 × 12 cm"
+          },
+          "price_vnd": 2620000,
+          "stock": 4,
+          "weight_grams": 1320,
+          "image": "do-da/tui-messenger-sap-2"
+        },
+        {
+          "sku_code": "DHB-DC14-DOC28",
+          "name": "Dáng đứng nhỏ gọn — 26 × 31 cm",
+          "attributes": {
+            "Kiểu dáng": "Dáng đứng",
+            "Kích thước": "26 × 31 × 9 cm"
+          },
+          "price_vnd": 1980000,
+          "stock": 18,
+          "weight_grams": 940,
+          "image": "do-da/tui-messenger-sap-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-deo-cheo-da-bo-thao-moc-nap-khoa-cai",
+      "name": "Túi đeo chéo da bò thuộc thảo mộc nắp khóa đồng đậm màu",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Túi đeo chéo thủ công cắt từ da bò thuộc thảo mộc dày 2,2 mm nhuộm màu nâu trầm thủ công bằng thuốc nhuộm gốc nước, giữ nguyên vẻ mộc mạc của thớ da tự nhiên. Thân túi khâu hoàn toàn bằng chỉ sáp bện dày 1,0 mm cùng khóa cài thép không gỉ đánh xước bền bỉ qua nhiều năm di chuyển. Phiên bản cỡ vừa 29 × 22 × 9 cm chứa gọn máy tính bảng 11 inch, bình giữ nhiệt nhỏ và sổ tay, còn bản nhỏ 22 × 17 × 7 cm nhẹ nhàng cho những buổi dạo chơi cuối tuần. Dây đeo bản 2,8 cm đục sẵn 7 lỗ điều chỉnh độ dài từ 100 đến 130 cm linh hoạt đeo chéo ngực hoặc đeo vai. Tránh ngâm nước mưa quá lâu, lau khô bằng khăn mềm và dưỡng sáp ong định kỳ 4 tháng một lần để chống khô nứt. Bảo hành đường chỉ khâu 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/tui-cheo-thao-moc-1",
+        "do-da/tui-cheo-thao-moc-2",
+        "do-da/tui-cheo-thao-moc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-DC15-VUA",
+          "name": "Nâu đậm — Cỡ vừa 29 × 22 cm",
+          "attributes": {
+            "Màu sắc": "Nâu đậm cổ điển",
+            "Kích thước": "29 × 22 × 9 cm"
+          },
+          "price_vnd": 1890000,
+          "stock": 21,
+          "weight_grams": 860,
+          "image": "do-da/tui-cheo-thao-moc-1"
+        },
+        {
+          "sku_code": "DHB-DC15-NHO",
+          "name": "Nâu bò cổ điển — Cỡ nhỏ 22 × 17 cm",
+          "attributes": {
+            "Màu sắc": "Nâu bò cổ điển",
+            "Kích thước": "22 × 17 × 7 cm"
+          },
+          "price_vnd": 1390000,
+          "stock": 14,
+          "weight_grams": 620,
+          "image": "do-da/tui-cheo-thao-moc-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-deo-cheo-cong-so-da-bo-mem-nap-lat",
+      "name": "Túi đeo chéo công sở da bò mềm nắp lật vừa máy 13 inch",
+      "category_slug": "tui-deo-cheo-ba-lo-da",
+      "description": "Túi đeo chéo dáng mỏng hiện đại thiết kế nắp lật mở rộng, kết hợp da bò thuộc mềm dày 1,5 mm với lớp vải lót màu tương phản nổi bật giúp dễ tìm vật dụng nhỏ bên trong. Kích thước 34 × 25 × 8 cm ôm sát thân người khi đeo, chứa gọn máy tính xách tay 13 inch, tập tài liệu mỏng, sạc dự phòng và ví cầm tay mà không làm phồng dáng túi. Ngăn chính kéo khóa kín đáo phía dưới nắp lật, đi kèm dây đeo dệt dày phối đầu da chịu lực tốt và giảm trượt vai khi mặc áo sơ mi hay áo khoác. Ba lựa chọn màu gồm đỏ rượu phối lót tím than, đen tuyền lịch lãm và xanh than phối dây da bò trẻ trung. Bảo quản nơi khô thoáng, lau sạch vết bụi bằng khăn ẩm mềm rồi để khô tự nhiên. Hỗ trợ đổi trả trong 7 ngày và bảo hành đường may 18 tháng.",
+      "images": [
+        "do-da/tui-cheo-nap-lat-1",
+        "do-da/tui-cheo-nap-lat-2",
+        "do-da/tui-cheo-nap-lat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-DC16-DODO",
+          "name": "Đỏ rượu phối lót tím — 34 × 25 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu",
+            "Chất liệu": "Da bò mềm"
+          },
+          "price_vnd": 1590000,
+          "stock": 19,
+          "weight_grams": 740,
+          "image": "do-da/tui-cheo-nap-lat-1"
+        },
+        {
+          "sku_code": "DHB-DC16-DEN",
+          "name": "Đen tuyền phối lót tím — 34 × 25 cm",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chất liệu": "Da bò mềm"
+          },
+          "price_vnd": 1590000,
+          "stock": 23,
+          "weight_grams": 740,
+          "image": "do-da/tui-cheo-nap-lat-2"
+        },
+        {
+          "sku_code": "DHB-DC16-XANH",
+          "name": "Xanh than vải bố phối dây da — 34 × 25 cm",
+          "attributes": {
+            "Màu sắc": "Xanh than",
+            "Chất liệu": "Vải bố phối da bò"
+          },
+          "price_vnd": 1290000,
+          "stock": 27,
+          "weight_grams": 680,
+          "image": "do-da/tui-cheo-nap-lat-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-ngang-da-bo-tron-toi-gian-hang-be",
+      "name": "Ví ngang da bò trơn tối giản 8 khe thẻ khâu viền tỉ mỉ",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví ngang dáng truyền thống chế tác từ da bò trơn nguyên tấm lạng mỏng đều 1,1 mm giúp thân ví mảnh gọn nhưng vẫn giữ độ đầm tay khi cầm. Kích thước 11,5 × 9,2 × 1,5 cm khi gập đôi gồm hai ngăn tiền giấy dài lót vải lụa chống ẩm, 6 khe thẻ chính, 2 ngăn ẩn giấy tờ và ngăn phụ tùy chọn có nắp bấm. Mọi cạnh da đều được vê tròn, mài mịn ba bước và đánh sáp nhiệt thủ công nên không bị tách lớp hay xơ chỉ khi bỏ túi quần mỗi ngày. Ba tông màu dễ phối gồm nâu bò trầm, đen tuyền và xám nâu tối giản phù hợp cho cả đi làm và quà tặng doanh nhân. Hạn chế nhồi quá 10 thẻ nhựa để tránh giãn phom ví, lau nhẹ bằng khăn khô mềm khi dính mồ hôi. Sản phẩm đóng hộp quà cứng và bảo hành đường chỉ khâu 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/vi-ngang-toi-gian-1",
+        "do-da/vi-ngang-toi-gian-2",
+        "do-da/vi-ngang-toi-gian-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI17-NAU",
+          "name": "Nâu da bò — 11,5 × 9,2 cm",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Kích thước": "11,5 × 9,2 cm"
+          },
+          "price_vnd": 490000,
+          "stock": 48,
+          "weight_grams": 160,
+          "image": "do-da/vi-ngang-toi-gian-1"
+        },
+        {
+          "sku_code": "DHB-VI17-DEN",
+          "name": "Đen tuyền — 11,5 × 9,2 cm",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích thước": "11,5 × 9,2 cm"
+          },
+          "price_vnd": 490000,
+          "stock": 56,
+          "weight_grams": 160,
+          "image": "do-da/vi-ngang-toi-gian-2"
+        },
+        {
+          "sku_code": "DHB-VI17-XAMNAU",
+          "name": "Xám nâu — 11,5 × 9,2 cm",
+          "attributes": {
+            "Màu sắc": "Xám nâu",
+            "Kích thước": "11,5 × 9,2 cm"
+          },
+          "price_vnd": 520000,
+          "stock": 21,
+          "weight_grams": 160,
+          "image": "do-da/vi-ngang-toi-gian-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-dung-the-da-bo-sap-sieu-mong-nhieu-ngan",
+      "name": "Ví đựng thẻ da bò sáp siêu mỏng bỏ túi trước 6 khe thẻ",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví đựng thẻ dáng phẳng siêu mỏng thiết kế chuyên biệt để bỏ gọn túi trước quần âu hay túi áo sơ mi mà không làm cộm dáng trang phục. Sản phẩm cắt từ da bò sáp nguyên miếng dày 1,3 mm, khâu chỉ sáp polyester đồng tông quanh viền với kích thước 10,2 × 7,5 × 0,6 cm và trọng lượng chỉ 42 g. Cấu trúc gồm 4 khe thẻ xếp tầng hai mặt ngoài cùng 1 khe giữa đựng tiền giấy gấp đôi hoặc hóa đơn tiện lợi cho người ưa thanh toán không tiền mặt. Bề mặt da sáp mộc càng dùng lâu càng lên lớp bóng tự nhiên theo vân tay mà không bị bong tróc. Giữ ví nơi khô ráo, tránh để chung với chùm chìa khóa sắc cạnh và lau nhẹ bằng khăn mềm để làm đều màu sáp. Bảo hành đường chỉ khâu 18 tháng, hỗ trợ đổi trả trong 7 ngày.",
+      "images": [
+        "do-da/vi-the-sap-mong-1",
+        "do-da/vi-the-sap-mong-2",
+        "do-da/vi-the-sap-mong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI18-NAUSAP",
+          "name": "Nâu sáp cổ điển — Bản 6 khe thẻ",
+          "attributes": {
+            "Màu sắc": "Nâu sáp cổ điển",
+            "Số khe thẻ": "6 khe thẻ"
+          },
+          "price_vnd": 260000,
+          "stock": 85,
+          "weight_grams": 110,
+          "image": "do-da/vi-the-sap-mong-1"
+        },
+        {
+          "sku_code": "DHB-VI18-NAUDAM",
+          "name": "Nâu cà phê sáp — Bản 6 khe thẻ",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê sáp",
+            "Số khe thẻ": "6 khe thẻ"
+          },
+          "price_vnd": 260000,
+          "stock": 64,
+          "weight_grams": 110,
+          "image": "do-da/vi-the-sap-mong-2"
+        },
+        {
+          "sku_code": "DHB-VI18-8KHE",
+          "name": "Nâu sáp cổ điển — Bản rộng 8 khe thẻ",
+          "attributes": {
+            "Màu sắc": "Nâu sáp cổ điển",
+            "Số khe thẻ": "8 khe thẻ"
+          },
+          "price_vnd": 310000,
+          "stock": 5,
+          "weight_grams": 130,
+          "image": "do-da/vi-the-sap-mong-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-dung-the-da-bo-co-ngan-can-cuoc-mong",
+      "name": "Ví đựng thẻ da bò có ngăn kính căn cước và ngăn tiền gọn",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví đựng thẻ kết hợp ngăn cửa sổ trong suốt phía sau giúp xuất trình thẻ căn cước, thẻ nhân viên hoặc bằng lái xe nhanh chóng mà không cần rút thẻ ra khỏi ví. Chế tác từ da bò thật dày 1,2 mm với đường chỉ khâu viền đều tay, kích thước 10,8 × 8,0 × 0,8 cm vừa gọn lòng bàn tay. Mặt trước bố trí 3 khe thẻ vát cong dễ trượt ngón cái lấy thẻ, ngăn giữa mở hông chữ L giúp kẹp gọn 8 đến 12 tờ tiền giấy gấp đôi. Hai lựa chọn chất liệu gồm da bò sáp màu nâu mộc có hiệu ứng cổ điển và da bò trơn màu đen tuyền lịch lãm. Nên vệ sinh mặt kính nhựa mềm bằng khăn lau kính khô để giữ độ trong, không để ví trong môi trường ẩm ướt kéo dài. Sản phẩm đóng hộp giấy kraft cứng kèm thẻ bảo hành 18 tháng.",
+      "images": [
+        "do-da/vi-the-can-cuoc-1",
+        "do-da/vi-the-can-cuoc-2",
+        "do-da/vi-the-can-cuoc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI19-NAUMOC",
+          "name": "Nâu sáp mộc — Có ngăn kính căn cước",
+          "attributes": {
+            "Màu sắc": "Nâu sáp mộc",
+            "Chất liệu": "Da bò sáp"
+          },
+          "price_vnd": 320000,
+          "stock": 72,
+          "weight_grams": 120,
+          "image": "do-da/vi-the-can-cuoc-1"
+        },
+        {
+          "sku_code": "DHB-VI19-DEN",
+          "name": "Đen tuyền — Có ngăn kính căn cước",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chất liệu": "Da bò trơn"
+          },
+          "price_vnd": 340000,
+          "stock": 54,
+          "weight_grams": 120,
+          "image": "do-da/vi-the-can-cuoc-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-ngang-da-bo-co-quai-bam-khoa-an-toan",
+      "name": "Ví ngang da bò vân hạt có quai bấm giữ dáng 10 ngăn thẻ",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví ngang da bò vân hạt thiết kế thêm quai bấm nút đồng chắc chắn ở mép ngoài giúp cố định miệng ví luôn khép phẳng ngay cả khi chứa nhiều thẻ và giấy tờ. Kích thước 12,0 × 9,5 × 2,0 cm trang bị 10 khe đựng thẻ ngân hàng, 2 ngăn tiền giấy sâu lòng rộng rãi cùng 1 ngăn khóa kéo ẩn bên trong cho giấy tờ quan trọng. Da bò vân hạt dày 1,4 mm được xử lý chống trầy xước nhẹ, ít bám dấu vân tay và dễ lau sạch bằng khăn mềm. Đường may đôi quanh viền bằng chỉ nylon cường lực giữ kết cấu bền bỉ qua nhiều năm bỏ túi quần hay cặp xách. Tránh ngồi đè lên ví khi đựng quá dày để bảo vệ cả thẻ ngân hàng lẫn nút bấm kim loại. Xưởng Đồ Da Hàng Bè bảo hành đường may và nút bấm trong 24 tháng.",
+      "images": [
+        "do-da/vi-ngang-quai-bam-1",
+        "do-da/vi-ngang-quai-bam-2",
+        "do-da/vi-ngang-quai-bam-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI20-DEN",
+          "name": "Đen tuyền vân hạt — 10 khe thẻ",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Số khe thẻ": "10 khe thẻ"
+          },
+          "price_vnd": 580000,
+          "stock": 42,
+          "weight_grams": 190,
+          "image": "do-da/vi-ngang-quai-bam-1"
+        },
+        {
+          "sku_code": "DHB-VI20-DENNHIEU",
+          "name": "Đen tuyền vân hạt — Bản 12 khe thẻ có ngăn khóa",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Số khe thẻ": "12 khe thẻ"
+          },
+          "price_vnd": 640000,
+          "stock": 18,
+          "weight_grams": 210,
+          "image": "do-da/vi-ngang-quai-bam-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-ngang-da-bo-sap-co-dien-bo-tui",
+      "name": "Ví ngang da bò sáp cổ điển hai ngăn tiền giấy và ngăn phụ",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví ngang phong cách cổ điển gia công từ da bò sáp nguyên miếng dày 1,5 mm, nổi bật với bề mặt trầm ấm và đường vân tự nhiên khác biệt trên từng sản phẩm. Kích thước 11,8 × 9,4 × 1,8 cm chứa vừa tất cả mệnh giá tiền giấy Việt Nam thẳng mép, kèm 6 khe thẻ tiêu chuẩn và 1 ngăn phụ có nút bấm đựng tiền lẻ hoặc thẻ gửi xe. Đường chỉ sáp màu nâu mật ong khâu viền chắc chắn, mép cạnh đánh bóng mộc giữ trọn nét thủ công của xưởng phố cổ. Nhờ lớp sáp dầu thẩm thấu sâu trong thớ da, ví càng dùng lâu càng mềm dẻo và chuyển tông màu sẫm bóng tự nhiên. Lau bụi định kỳ bằng khăn khô mềm, tránh giặt nước và bảo quản nơi thoáng mát. Đóng hộp quà kèm túi vải và bảo hành đường chỉ khâu 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/vi-ngang-sap-co-dien-1",
+        "do-da/vi-ngang-sap-co-dien-2",
+        "do-da/vi-ngang-sap-co-dien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI21-NAUSAP",
+          "name": "Nâu sáp trầm — Bản dáng ngang",
+          "attributes": {
+            "Màu sắc": "Nâu sáp trầm",
+            "Kiểu dáng": "Dáng ngang"
+          },
+          "price_vnd": 540000,
+          "stock": 39,
+          "weight_grams": 175,
+          "image": "do-da/vi-ngang-sap-co-dien-1"
+        },
+        {
+          "sku_code": "DHB-VI21-NAUDOC",
+          "name": "Nâu cà phê — Bản dáng đứng",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Kiểu dáng": "Dáng đứng"
+          },
+          "price_vnd": 560000,
+          "stock": 24,
+          "weight_grams": 180,
+          "image": "do-da/vi-ngang-sap-co-dien-2"
+        },
+        {
+          "sku_code": "DHB-VI21-NAUBO",
+          "name": "Nâu da bò bóng — Bản dáng ngang",
+          "attributes": {
+            "Màu sắc": "Nâu da bò bóng",
+            "Kiểu dáng": "Dáng ngang"
+          },
+          "price_vnd": 580000,
+          "stock": 0,
+          "weight_grams": 175,
+          "image": "do-da/vi-ngang-sap-co-dien-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-dai-cam-tay-da-bo-nap-phong-bi-khoa-xoay",
+      "name": "Ví dài cầm tay da bò nắp phong bì khóa cài thanh lịch 19 cm",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví dài cầm tay dáng phong bì tinh tế chế tác từ da bò thật dày 1,5 mm, thiết kế nắp gập chữ V phối khóa cài kim loại thanh mảnh thích hợp dùng hằng ngày và dự tiệc tối. Kích thước 19,5 × 10,0 × 2,8 cm cho phép để thẳng tiền giấy, điện thoại màn hình 6,5 inch, 12 thẻ ngân hàng cùng 1 ngăn khóa kéo giữ đồ nhỏ gọn gàng. Ba phiên bản gồm da bò trơn màu nâu bò cài nút sáng, da dập vân màu đỏ rượu khóa xoay đồng và da mịn màu kem ánh rêu nhẹ nhàng. Mép ví được sơn cạnh nhiều lớp mịn tay, bên trong lót vải cotton dệt chéo chống xước bề mặt thẻ. Nên đặt ví thẳng trên kệ hoặc trong túi vải đi kèm, tránh để gần mỹ phẩm dạng lỏng hay nước hoa có cồn. Bảo hành đường may và khóa cài 18 tháng tại xưởng.",
+      "images": [
+        "do-da/vi-dai-phong-bi-1",
+        "do-da/vi-dai-phong-bi-2",
+        "do-da/vi-dai-phong-bi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI22-NAUBO",
+          "name": "Nâu da bò trơn — 19,5 × 10 cm",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Bề mặt": "Da bò trơn"
+          },
+          "price_vnd": 790000,
+          "stock": 31,
+          "weight_grams": 260,
+          "image": "do-da/vi-dai-phong-bi-1"
+        },
+        {
+          "sku_code": "DHB-VI22-DOVAN",
+          "name": "Đỏ rượu dập vân — 19,5 × 10 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu",
+            "Bề mặt": "Da bò dập vân"
+          },
+          "price_vnd": 850000,
+          "stock": 17,
+          "weight_grams": 270,
+          "image": "do-da/vi-dai-phong-bi-2"
+        },
+        {
+          "sku_code": "DHB-VI22-KEMREU",
+          "name": "Kem ánh rêu mịn — 19,5 × 10 cm",
+          "attributes": {
+            "Màu sắc": "Kem ánh rêu",
+            "Bề mặt": "Da bò mịn"
+          },
+          "price_vnd": 820000,
+          "stock": 4,
+          "weight_grams": 260,
+          "image": "do-da/vi-dai-phong-bi-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-dai-cam-tay-da-bo-van-hat-co-day-deo-tay",
+      "name": "Ví dài cầm tay da bò vân hạt nhiều ngăn thẻ kèm dây đeo cổ tay",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví dài cầm tay đa năng may từ da bò vân hạt tự nhiên dày 1,6 mm, thiết kế dung lượng lớn dành cho người mang theo nhiều thẻ, tiền mặt và giấy tờ xe trong cùng một chiếc ví gọn gàng. Kích thước 20,5 × 11,0 × 2,5 cm mở ra 14 khe thẻ, 1 ngăn cửa sổ trong suốt, 3 ngăn tiền dài và 1 ngăn khóa kéo ngoài mặt sau tiện cất biên lai. Quai đeo cổ tay bằng da cùng màu gắn móc xoay kim loại tháo rời dễ dàng khi chuyển sang cầm tay dự sự kiện. Hai phiên bản đen vân hạt nắp bấm cổ điển và nâu đậm khóa kéo vòng quanh chắc chắn phù hợp cả nam và nữ. Lau sạch bề mặt bằng khăn ẩm mềm, tránh để ví tiếp xúc lâu với ánh nắng trực tiếp hay nguồn nhiệt cao. Đóng hộp quà sang trọng kèm thẻ bảo hành 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/vi-dai-day-deo-1",
+        "do-da/vi-dai-day-deo-2",
+        "do-da/vi-dai-day-deo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI23-DEN",
+          "name": "Đen vân hạt — Kiểu nắp bấm kèm dây đeo tay",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kiểu khóa": "Nắp bấm kết hợp khóa kéo"
+          },
+          "price_vnd": 890000,
+          "stock": 26,
+          "weight_grams": 290,
+          "image": "do-da/vi-dai-day-deo-1"
+        },
+        {
+          "sku_code": "DHB-VI23-NAUDAM",
+          "name": "Nâu đậm — Kiểu khóa kéo vòng kèm dây đeo tay",
+          "attributes": {
+            "Màu sắc": "Nâu đậm",
+            "Kiểu khóa": "Khóa kéo vòng quanh"
+          },
+          "price_vnd": 940000,
+          "stock": 19,
+          "weight_grams": 310,
+          "image": "do-da/vi-dai-day-deo-3"
+        }
+      ]
+    },
+    {
+      "key": "vi-khoa-keo-mini-da-bo-dung-xu-va-the",
+      "name": "Ví mini da bò đựng tiền lẻ, thẻ và chìa khóa gọn nhẹ 11 cm",
+      "category_slug": "vi-da-vi-dung-the",
+      "description": "Ví mini đa năng chế tác từ da bò thật mềm mịn dày 1,3 mm giúp gom gọn thẻ gửi xe, tiền lẻ, tai nghe có dây hoặc chìa khóa nhà mà không làm trầy điện thoại trong túi xách. Kích thước 11,0 × 8,5 × 1,8 cm nhẹ tay, dễ bỏ túi áo khoác hoặc cầm gọn khi đi chợ, chạy bộ và uống cà phê gần nhà. Ba kiểu hoàn thiện linh hoạt gồm bản xám than nắp bấm đồng tối giản, bản đen mở miệng rộng tiện lấy tiền lẻ và bản vàng mù tạt có khóa kéo răng đồng chạy mượt. Đường chỉ khâu kín chắc chắn quanh viền kết hợp mép cạnh đánh mịn hạn chế bung chỉ khi đóng mở hàng trăm lần mỗi tháng. Lau khô nhẹ nhàng khi dính ẩm và không để ví gần chất tẩy rửa mạnh. Sản phẩm bảo hành 12 tháng và hỗ trợ đổi trả trong 7 ngày.",
+      "images": [
+        "do-da/vi-mini-da-bo-1",
+        "do-da/vi-mini-da-bo-2",
+        "do-da/vi-mini-da-bo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-VI24-XAMTHAN",
+          "name": "Xám than — Kiểu nắp bấm nút đồng",
+          "attributes": {
+            "Màu sắc": "Xám than",
+            "Kiểu khóa": "Nắp bấm nút đồng"
+          },
+          "price_vnd": 240000,
+          "stock": 65,
+          "weight_grams": 110,
+          "image": "do-da/vi-mini-da-bo-1"
+        },
+        {
+          "sku_code": "DHB-VI24-DEN",
+          "name": "Đen mềm — Kiểu ngăn miệng rộng",
+          "attributes": {
+            "Màu sắc": "Đen mềm",
+            "Kiểu khóa": "Nắp gập miệng rộng"
+          },
+          "price_vnd": 250000,
+          "stock": 52,
+          "weight_grams": 115,
+          "image": "do-da/vi-mini-da-bo-2"
+        },
+        {
+          "sku_code": "DHB-VI24-VANG",
+          "name": "Vàng mù tạt — Kiểu khóa kéo răng đồng",
+          "attributes": {
+            "Màu sắc": "Vàng mù tạt",
+            "Kiểu khóa": "Khóa kéo kim loại"
+          },
+          "price_vnd": 290000,
+          "stock": 38,
+          "weight_grams": 130,
+          "image": "do-da/vi-mini-da-bo-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-cong-so-da-bo-tron-nau-khoa-kim",
+      "name": "Thắt lưng công sở da bò trơn màu nâu khóa kim xước bản 3,2 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng công sở chế tác từ hai lớp da bò nguyên tấm ép chặt và may viền kín, tổng độ dày 3,6 mm tạo độ cứng cáp vừa phải mà vẫn ôm gọn vòng eo khi mặc quần âu. Bản dây rộng 3,2 cm chuẩn mực phối hợp ăn ý với quần tây và giày da công sở tông nâu hạt dẻ hoặc nâu cognac. Đầu khóa kim hợp kim kẽm đúc phủ satin mờ chống trầy xước và hạn chế bám dấu vân tay, có chốt vít giúp dễ dàng cắt ngắn dây tại nhà trong ba phút. Dây đục sẵn năm lỗ tiêu chuẩn cách nhau 2,5 cm với ba chiều dài 105 cm, 115 cm và 125 cm phù hợp vòng bụng từ 72 đến 108 cm. Sau khi sử dụng nên treo thẳng dây theo móc thay vì cuộn chặt kéo dài để tránh gãy nếp da ở vị trí cài khóa. Sản phẩm đóng hộp quà cứng kèm đột đục lỗ nhỏ và bảo hành 24 tháng.",
+      "images": [
+        "do-da/that-lung-nau-cong-so-1",
+        "do-da/that-lung-nau-cong-so-2",
+        "do-da/that-lung-nau-cong-so-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL25-105",
+          "name": "Nâu hạt dẻ — Dài 105 cm (vòng eo 72–86 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hạt dẻ",
+            "Chiều dài": "105 cm"
+          },
+          "price_vnd": 620000,
+          "stock": 44,
+          "weight_grams": 280,
+          "image": "do-da/that-lung-nau-cong-so-1"
+        },
+        {
+          "sku_code": "DHB-TL25-115",
+          "name": "Nâu hạt dẻ — Dài 115 cm (vòng eo 84–98 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hạt dẻ",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 620000,
+          "stock": 37,
+          "weight_grams": 300,
+          "image": "do-da/that-lung-nau-cong-so-2"
+        },
+        {
+          "sku_code": "DHB-TL25-125",
+          "name": "Nâu hạt dẻ — Dài 125 cm (vòng eo 96–108 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hạt dẻ",
+            "Chiều dài": "125 cm"
+          },
+          "price_vnd": 650000,
+          "stock": 14,
+          "weight_grams": 320,
+          "image": "do-da/that-lung-nau-cong-so-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-cong-so-da-bo-den-khoa-thep-toi-gian",
+      "name": "Thắt lưng công sở da bò đen mịn khóa thép sáng bản 3,0 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng da bò màu đen tuyền thiết kế tối giản dành riêng cho trang phục vest, quần âu công sở và sự kiện trang trọng. Bề mặt ngoài dùng da bò trơn nhuộm đen sâu, mặt trong lót da bò mộc mềm màu kem giúp thấm hút mồ hôi nhẹ và không phai màu sang lưng quần sáng. Bản dây 3,0 cm dày 3,5 mm kết hợp đầu khóa kim thép không gỉ đánh bóng gương, phần con đỉa đôi giữ gọn đuôi dây không bị vểnh ra ngoài khi di chuyển. Ba kích cỡ chiều dài 105 cm, 115 cm và 125 cm đều trang bị ốc vặn tháo rời tiện điều chỉnh vừa vặn mọi vóc dáng. Nên lau nhẹ dây bằng khăn mềm khô sau khi đi mưa và tránh phơi dưới ánh nắng trực tiếp. Bảo hành bong tách lớp và phụ kiện đầu khóa 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/that-lung-den-cong-so-1",
+        "do-da/that-lung-den-cong-so-2",
+        "do-da/that-lung-den-cong-so-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL26-105",
+          "name": "Đen tuyền — Dài 105 cm (bản 3,0 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chiều dài": "105 cm"
+          },
+          "price_vnd": 590000,
+          "stock": 52,
+          "weight_grams": 270,
+          "image": "do-da/that-lung-den-cong-so-1"
+        },
+        {
+          "sku_code": "DHB-TL26-115",
+          "name": "Đen tuyền — Dài 115 cm (bản 3,0 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 590000,
+          "stock": 61,
+          "weight_grams": 290,
+          "image": "do-da/that-lung-den-cong-so-2"
+        },
+        {
+          "sku_code": "DHB-TL26-125",
+          "name": "Đen tuyền — Dài 125 cm (bản 3,0 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Chiều dài": "125 cm"
+          },
+          "price_vnd": 620000,
+          "stock": 4,
+          "weight_grams": 310,
+          "image": "do-da/that-lung-den-cong-so-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-dan-tet-thu-cong-khong-lo",
+      "name": "Thắt lưng da bò đan tết thủ công không đục lỗ bản 3,2 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng đan tết thủ công từ các sợi da bò thuộc thảo mộc cắt đều bản 6 mm, cho phép xỏ chốt khóa vào bất kỳ khe đan nào dọc theo thân dây mà không cần đục thêm lỗ. Thiết kế linh hoạt này đặc biệt phù hợp khi vòng eo thay đổi nhẹ giữa các mùa hoặc khi phối cùng quần kaki, quần vải lanh và quần jeans dáng suông. Bản dây rộng 3,2 cm, độ dày mắt đan khoảng 5,0 mm tạo độ co giãn nhẹ giúp ngồi làm việc thoải mái suốt cả ngày. Ba tông màu ấm áp gồm nâu cognac sáng, vàng bò mộc và nâu cà phê trầm đều phối đầu khóa đồng đúc bo tròn góc mượt tay. Nên chải bụi bám trong khe đan bằng bàn chải lông mềm khô và tránh ngâm nước xà phòng. Sản phẩm bảo hành đầu khóa và phần nối đầu dây 18 tháng.",
+      "images": [
+        "do-da/that-lung-dan-tet-1",
+        "do-da/that-lung-dan-tet-2",
+        "do-da/that-lung-dan-tet-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL27-COGNAC",
+          "name": "Nâu cognac — Dài 110 cm (không giới hạn nấc cài)",
+          "attributes": {
+            "Màu sắc": "Nâu cognac",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 33,
+          "weight_grams": 295,
+          "image": "do-da/that-lung-dan-tet-1"
+        },
+        {
+          "sku_code": "DHB-TL27-VANGBO",
+          "name": "Vàng bò mộc — Dài 110 cm (không giới hạn nấc cài)",
+          "attributes": {
+            "Màu sắc": "Vàng bò mộc",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 26,
+          "weight_grams": 295,
+          "image": "do-da/that-lung-dan-tet-2"
+        },
+        {
+          "sku_code": "DHB-TL27-NAUCAPHE",
+          "name": "Nâu cà phê — Dài 115 cm (không giới hạn nấc cài)",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 710000,
+          "stock": 18,
+          "weight_grams": 310,
+          "image": "do-da/that-lung-dan-tet-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-nguyen-mieng-day-4mm-quan-jean",
+      "name": "Thắt lưng da bò nguyên miếng dày 4 mm khóa đúc cho quần jeans",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng cắt từ phần lưng da bò nguyên miếng dày 4,0 mm không ghép lớp, đảm bảo độ bền vượt trội và không bao giờ xảy ra tình trạng tách mép dù dùng liên tục nhiều năm. Bản dây rộng 3,8 cm khỏe khoắn vừa khít con đỉa quần jeans và quần kaki dày, kết hợp đầu khóa thép đúc bản lớn gắn chặt bằng hai đinh tán kim loại nguyên khối. Hai cạnh dây được vát mép thủ công và đánh bóng bằng sáp ong tự nhiên giúp xỏ qua con đỉa quần trơn mượt không cấn tay. Hai phiên bản màu gồm nâu vàng bò mộc sáng và nâu đất cổ điển với kích thước chiều dài 110 cm và 120 cm. Định kỳ mỗi sáu tháng nên lau một lớp mỏng dầu dưỡng da để bề mặt thêm dẻo bóng và chống ẩm mốc mùa nồm. Bảo hành trọn đời lỗi tách lớp da và 24 tháng đầu khóa.",
+      "images": [
+        "do-da/that-lung-nguyen-mieng-1",
+        "do-da/that-lung-nguyen-mieng-2",
+        "do-da/that-lung-nguyen-mieng-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL28-VANG110",
+          "name": "Vàng bò mộc — Dài 110 cm (dày 4 mm)",
+          "attributes": {
+            "Màu sắc": "Vàng bò mộc",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 750000,
+          "stock": 29,
+          "weight_grams": 340,
+          "image": "do-da/that-lung-nguyen-mieng-1"
+        },
+        {
+          "sku_code": "DHB-TL28-NAUDAT110",
+          "name": "Nâu đất cổ điển — Dài 110 cm (dày 4 mm)",
+          "attributes": {
+            "Màu sắc": "Nâu đất cổ điển",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 750000,
+          "stock": 21,
+          "weight_grams": 340,
+          "image": "do-da/that-lung-nguyen-mieng-2"
+        },
+        {
+          "sku_code": "DHB-TL28-NAUDAT120",
+          "name": "Nâu đất cổ điển — Dài 120 cm (dày 4 mm)",
+          "attributes": {
+            "Màu sắc": "Nâu đất cổ điển",
+            "Chiều dài": "120 cm"
+          },
+          "price_vnd": 790000,
+          "stock": 0,
+          "weight_grams": 365,
+          "image": "do-da/that-lung-nguyen-mieng-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-sap-quan-jean-khoa-co-dien",
+      "name": "Thắt lưng da bò sáp mài bạc khóa thép cổ điển bản 3,8 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng phong cách thường ngày chế tác từ da bò sáp dày 3,8 mm xử lý đánh bóng nhẹ bề mặt tạo hiệu ứng vân mài trầm mạnh mẽ khi kết hợp cùng quần jeans xanh hoặc đen. Bản dây rộng 3,8 cm gắn đầu khóa thép không gỉ đánh xước mờ không lo bong lớp mạ dù sử dụng nhiều năm ngoài trời. Hai ốc vít đồng nối đầu khóa giúp người dùng dễ dàng rút ngắn dây đúng số đo vòng bụng chỉ bằng tua vít nhỏ. Dây đục sẵn bảy lỗ hình bầu dục giảm hiện tượng rách lỗ cài theo thời gian, phù hợp vòng eo từ 76 đến 104 cm. Lau sạch bụi bằng khăn khô mềm sau khi dùng, không ngâm nước và cất treo thẳng ở nơi thoáng khí. Xưởng Đồ Da Hàng Bè bảo hành phụ kiện kim loại và kết cấu dây 24 tháng.",
+      "images": [
+        "do-da/that-lung-sap-jean-1",
+        "do-da/that-lung-sap-jean-2",
+        "do-da/that-lung-sap-jean-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL29-XAM110",
+          "name": "Xám đen mài cổ điển — Dài 110 cm",
+          "attributes": {
+            "Màu sắc": "Xám đen mài",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 560000,
+          "stock": 41,
+          "weight_grams": 325,
+          "image": "do-da/that-lung-sap-jean-1"
+        },
+        {
+          "sku_code": "DHB-TL29-DEN115",
+          "name": "Đen tuyền sáp — Dài 115 cm",
+          "attributes": {
+            "Màu sắc": "Đen tuyền sáp",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 560000,
+          "stock": 35,
+          "weight_grams": 335,
+          "image": "do-da/that-lung-sap-jean-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-khau-vien-khoa-dong-duc-thu-cong",
+      "name": "Thắt lưng da bò thuộc thảo mộc khâu viền khóa đồng đúc 3,5 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng thủ công hoàn thiện tỉ mỉ từ da bò thuộc thảo mộc dày 3,8 mm, nổi bật với đường chỉ sáp khâu viền nổi hai bên dọc suốt chiều dài dây. Đầu khóa đúc nguyên khối từ đồng thau đặc màu vàng ấm áp, cầm chắc tay và càng dùng lâu càng lên lớp màu cổ điển không gỉ sét. Bản dây 3,5 cm cân đối giữa lịch sự và trẻ trung, dễ phối quần kaki, quần âu dáng rộng lẫn quần jeans hằng ngày. Ba tùy chọn màu nhuộm thủ công gồm xanh than viền nâu, đỏ gạch trầm và nâu cognac đậm đều được phủ lớp sáp bảo vệ chống lem màu sang trang phục. Khi bảo quản nên treo thẳng nơi khô thoáng và thoa dầu dưỡng mỏng mỗi nửa năm một lần. Đóng hộp quà tặng và bảo hành đường chỉ khâu 24 tháng tại xưởng.",
+      "images": [
+        "do-da/that-lung-khoa-dong-1",
+        "do-da/that-lung-khoa-dong-2",
+        "do-da/that-lung-khoa-dong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL30-XANHNAU",
+          "name": "Xanh than viền nâu — Khóa đồng đúc 110 cm",
+          "attributes": {
+            "Màu sắc": "Xanh than viền nâu",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 890000,
+          "stock": 18,
+          "weight_grams": 330,
+          "image": "do-da/that-lung-khoa-dong-1"
+        },
+        {
+          "sku_code": "DHB-TL30-DOGACH",
+          "name": "Đỏ gạch trầm — Khóa đồng đúc 110 cm",
+          "attributes": {
+            "Màu sắc": "Đỏ gạch trầm",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 890000,
+          "stock": 14,
+          "weight_grams": 330,
+          "image": "do-da/that-lung-khoa-dong-2"
+        },
+        {
+          "sku_code": "DHB-TL30-COGNAC",
+          "name": "Nâu cognac đậm — Khóa đồng đúc 115 cm",
+          "attributes": {
+            "Màu sắc": "Nâu cognac đậm",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 920000,
+          "stock": 3,
+          "weight_grams": 345,
+          "image": "do-da/that-lung-khoa-dong-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-dap-hoa-van-co-dien-ban-38mm",
+      "name": "Thắt lưng da bò dập hoa văn cổ điển khóa hợp kim đúc 3,8 cm",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng da bò thuộc thảo mộc dày 4,0 mm được dập nổi hoa văn hình học và dây lá cổ điển bằng khuôn ép nhiệt áp lực cao, tạo họa tiết sắc nét và có chiều sâu. Đường viền hai bên dập rãnh mảnh đều tay, kết hợp xử lý lau màu thủ công hai lớp giúp phần họa tiết chìm nổi rõ khối khi có ánh sáng chiếu nghiêng. Bản dây rộng 3,8 cm đi kèm khóa hợp kim đúc cổ điển bền chắc, tạo điểm nhấn cá tính khi phối cùng quần jeans, áo sơ mi vải thô hoặc áo khoác da. Ba sắc độ lựa chọn gồm nâu vàng mật ong, nâu cháy cổ điển và nâu sẫm phối khóa bạc mờ. Giữ dây tránh ngâm nước lâu, lau sạch bụi bằng chổi lông mềm rồi dưỡng sáp không màu mỗi sáu tháng. Bảo hành đầu khóa và chất liệu da 24 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/that-lung-hoa-van-1",
+        "do-da/that-lung-hoa-van-2",
+        "do-da/that-lung-hoa-van-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL31-VANGMAT",
+          "name": "Nâu vàng mật ong — Dài 110 cm",
+          "attributes": {
+            "Màu sắc": "Nâu vàng mật ong",
+            "Chiều dài": "110 cm"
+          },
+          "price_vnd": 780000,
+          "stock": 22,
+          "weight_grams": 345,
+          "image": "do-da/that-lung-hoa-van-1"
+        },
+        {
+          "sku_code": "DHB-TL31-NAUCHAY",
+          "name": "Nâu cháy cổ điển — Dài 115 cm",
+          "attributes": {
+            "Màu sắc": "Nâu cháy cổ điển",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 780000,
+          "stock": 16,
+          "weight_grams": 355,
+          "image": "do-da/that-lung-hoa-van-2"
+        },
+        {
+          "sku_code": "DHB-TL31-NAUSAM",
+          "name": "Nâu sẫm khóa bạc mờ — Dài 115 cm",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm",
+            "Chiều dài": "115 cm"
+          },
+          "price_vnd": 820000,
+          "stock": 5,
+          "weight_grams": 360,
+          "image": "do-da/that-lung-hoa-van-3"
+        }
+      ]
+    },
+    {
+      "key": "that-lung-da-bo-ban-nho-phoi-vay-va-quan-tay",
+      "name": "Thắt lưng nữ da bò bản mảnh và bản eo phối váy công sở",
+      "category_slug": "that-lung-da",
+      "description": "Thắt lưng nữ chế tác từ da bò thuộc mềm dày 2,8 mm với đường cắt gọn gàng, nhẹ nhàng tôn dáng vòng eo khi phối cùng váy liền, chân váy chữ A hoặc quần âu ống rộng. Phiên bản bản mảnh 2,2 cm tạo điểm nhấn thanh lịch qua con đỉa quần, còn bản eo 4,0 cm có đục lỗ thoáng thích hợp thắt ngoài đầm sơ mi hoặc áo len dáng dài. Đầu khóa hợp kim nhẹ phủ màu đồng xước hoặc bạc sáng chống gỉ sét, bo tròn góc không làm xước sợi vải lụa và vải voan mỏng. Ba tông màu trung tính gồm trắng kem đục lỗ, nâu sẫm mảnh và nâu đất bản eo dễ kết hợp nhiều kiểu trang phục quanh năm. Bảo quản cuộn lỏng hoặc treo trên móc kẹp chuyên dụng ở nơi khô thoáng, lau sạch bằng khăn mềm khô. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành 12 tháng.",
+      "images": [
+        "do-da/that-lung-nu-vay-1",
+        "do-da/that-lung-nu-vay-2",
+        "do-da/that-lung-nu-vay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-TL32-KEM25",
+          "name": "Trắng kem đục lỗ — Bản 2,5 cm (dài 95 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Bản dây": "2,5 cm"
+          },
+          "price_vnd": 380000,
+          "stock": 46,
+          "weight_grams": 180,
+          "image": "do-da/that-lung-nu-vay-1"
+        },
+        {
+          "sku_code": "DHB-TL32-NAU22",
+          "name": "Nâu sẫm mảnh — Bản 2,2 cm (dài 95 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm",
+            "Bản dây": "2,2 cm"
+          },
+          "price_vnd": 360000,
+          "stock": 52,
+          "weight_grams": 165,
+          "image": "do-da/that-lung-nu-vay-2"
+        },
+        {
+          "sku_code": "DHB-TL32-NAU40",
+          "name": "Nâu đất bản eo — Bản 4,0 cm (dài 100 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu đất",
+            "Bản dây": "4,0 cm"
+          },
+          "price_vnd": 440000,
+          "stock": 28,
+          "weight_grams": 220,
+          "image": "do-da/that-lung-nu-vay-3"
+        }
+      ]
+    },
+    {
+      "key": "day-dong-ho-da-bo-khau-tay-hang-be",
+      "name": "Dây đồng hồ da bò khâu tay chỉ sáp khóa thép cỡ 18 đến 22 mm",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Dây đồng hồ thủ công cắt từ da bò thuộc thảo mộc dày 2,6 mm, lót mặt trong bằng da bò mềm thoáng mồ hôi giúp đeo cổ tay cả ngày không gây bí hay kích ứng. Mỗi sợi dây được khâu tay hai kim bằng chỉ sáp bện 0,55 mm đều mũi, sơn cạnh bốn lớp mịn mượt và đi kèm khóa kim thép không gỉ 316L đánh xước mờ. Sản phẩm tương thích hầu hết đồng hồ dây thẳng cỡ đầu càng 18 mm, 20 mm và 22 mm, tặng kèm chốt đẩy lò xo cùng cây tháo dây để khách hàng tự thay tại nhà trong hai phút. Ngoài hai bản dây truyền thống màu nâu cognac và nâu sáng, cửa hàng còn có bản lót cổ tay cổ điển cá tính. Hạn chế đeo dây khi bơi hoặc tắm nước nóng, lau khô bằng khăn mềm khi dính mồ hôi. Bảo hành đường chỉ khâu 12 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/day-dong-ho-1",
+        "do-da/day-dong-ho-2",
+        "do-da/day-dong-ho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK33-18MM",
+          "name": "Nâu cognac — Đầu càng 18 mm",
+          "attributes": {
+            "Màu sắc": "Nâu cognac",
+            "Cỡ đầu càng": "18 mm"
+          },
+          "price_vnd": 380000,
+          "stock": 42,
+          "weight_grams": 70,
+          "image": "do-da/day-dong-ho-1"
+        },
+        {
+          "sku_code": "DHB-PK33-20MM",
+          "name": "Nâu bò khâu chỉ kem — Đầu càng 20 mm",
+          "attributes": {
+            "Màu sắc": "Nâu bò sáng",
+            "Cỡ đầu càng": "20 mm"
+          },
+          "price_vnd": 390000,
+          "stock": 58,
+          "weight_grams": 75,
+          "image": "do-da/day-dong-ho-2"
+        },
+        {
+          "sku_code": "DHB-PK33-22MM",
+          "name": "Nâu cổ điển có đệm cổ tay — Đầu càng 22 mm",
+          "attributes": {
+            "Màu sắc": "Nâu cổ điển",
+            "Cỡ đầu càng": "22 mm"
+          },
+          "price_vnd": 460000,
+          "stock": 24,
+          "weight_grams": 95,
+          "image": "do-da/day-dong-ho-3"
+        }
+      ]
+    },
+    {
+      "key": "bia-so-tay-da-bo-thao-moc-co-a5-va-b6",
+      "name": "Bìa sổ tay da bò thuộc thảo mộc dây buộc cổ điển cỡ A5 và B6",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Bìa sổ tay hành trình cắt nguyên tấm từ da bò thuộc thảo mộc dày 2,0 mm, giữ nguyên mặt da lộn mộc phía trong cùng dây buộc đàn hồi gắn mặt đồng cổ điển. Thiết kế lồng ruột linh hoạt cho phép thay thế tới ba tập ruột giấy rời định lượng 100 gsm khi viết hết mà vẫn giữ nguyên lớp bìa da đã lên màu bóng đẹp theo thời gian. Hai kích thước thông dụng gồm cỡ B6 gọn nhẹ 13,5 × 18,5 cm tiện mang theo du lịch và cỡ A5 rộng rãi 16,0 × 22,0 cm phù hợp ghi chép công việc, nhật ký hoặc ký họa. Mỗi bìa sổ đã đi kèm hai tập ruột giấy kem không lem mực gồm một tập chấm bi và một tập trơn dày 160 trang. Bảo quản nơi khô thoáng, tránh để vật nhọn cào xước sâu mặt da và dưỡng sáp ong định kỳ mỗi năm. Bảo hành bìa da và dây buộc 18 tháng.",
+      "images": [
+        "do-da/bia-so-tay-da-1",
+        "do-da/bia-so-tay-da-2",
+        "do-da/bia-so-tay-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK34-VANGA5",
+          "name": "Nâu vàng mộc — Cỡ A5 (16 × 22 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu vàng mộc",
+            "Kích cỡ": "Cỡ A5"
+          },
+          "price_vnd": 520000,
+          "stock": 34,
+          "weight_grams": 420,
+          "image": "do-da/bia-so-tay-da-1"
+        },
+        {
+          "sku_code": "DHB-PK34-NAUDAMA5",
+          "name": "Nâu cà phê — Cỡ A5 (16 × 22 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Kích cỡ": "Cỡ A5"
+          },
+          "price_vnd": 520000,
+          "stock": 29,
+          "weight_grams": 420,
+          "image": "do-da/bia-so-tay-da-2"
+        },
+        {
+          "sku_code": "DHB-PK34-DOB6",
+          "name": "Đỏ son cổ điển — Cỡ B6 (13,5 × 18,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ son cổ điển",
+            "Kích cỡ": "Cỡ B6"
+          },
+          "price_vnd": 460000,
+          "stock": 22,
+          "weight_grams": 340,
+          "image": "do-da/bia-so-tay-da-3"
+        }
+      ]
+    },
+    {
+      "key": "bia-so-cong-6-lo-da-bo-tron-khoa-bam",
+      "name": "Bìa sổ còng 6 lỗ da bò trơn có quai bấm kèm ruột giấy A5",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Bìa sổ còng văn phòng chế tác từ da bò trơn dày 1,6 mm kết hợp gáy còng 6 lỗ thép mạ sáng đường kính vòng 20 mm, giúp mở phẳng 180 độ và dễ dàng thêm bớt, sắp xếp lại trang giấy. Kích thước 18,0 × 23,5 × 3,0 cm tích hợp khe cài bút bên hông, 4 khe danh thiếp và 1 ngăn lớn bên bìa trái để kẹp tài liệu rời hay hóa đơn. Quai gài nam châm hoặc nút bấm đồng giữ sổ đóng gọn gàng khi bỏ vào cặp xách công tác. Sản phẩm kèm sẵn 100 tờ giấy kem chống lóa định lượng 100 gsm kẻ ngang, phù hợp dùng làm sổ họp, sổ kế hoạch năm hoặc quà tặng đối tác lịch sự. Lau sạch bìa da bằng khăn mềm khô, không để mực bút nước dính trực tiếp lên mặt da. Bảo hành gáy còng kim loại và đường may 18 tháng.",
+      "images": [
+        "do-da/bia-so-cong-1",
+        "do-da/bia-so-cong-2",
+        "do-da/bia-so-cong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK35-NAUBO",
+          "name": "Nâu da bò — Cỡ A5 còng 6 lỗ",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Phiên bản": "Còng 6 lỗ A5"
+          },
+          "price_vnd": 690000,
+          "stock": 27,
+          "weight_grams": 540,
+          "image": "do-da/bia-so-cong-1"
+        },
+        {
+          "sku_code": "DHB-PK35-DEN",
+          "name": "Đen tuyền — Cỡ A5 còng 6 lỗ",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Phiên bản": "Còng 6 lỗ A5"
+          },
+          "price_vnd": 690000,
+          "stock": 31,
+          "weight_grams": 540,
+          "image": "do-da/bia-so-cong-2"
+        },
+        {
+          "sku_code": "DHB-PK35-NAUDAM",
+          "name": "Nâu sáp cổ điển — Bản kẹp sổ gáy liền A5",
+          "attributes": {
+            "Màu sắc": "Nâu sáp cổ điển",
+            "Phiên bản": "Bìa lồng gáy liền A5"
+          },
+          "price_vnd": 640000,
+          "stock": 0,
+          "weight_grams": 490,
+          "image": "do-da/bia-so-cong-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-dung-but-da-bo-khoa-keo-thu-cong",
+      "name": "Hộp đựng bút da bò khóa kéo thủ công bảo vệ 3 đến 4 bút ký",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Hộp đựng bút dáng dài chế tác từ da bò nguyên tấm dày 1,7 mm, lót bên trong bằng da lộn mềm mại kèm dây đai thun cố định từng cây bút riêng biệt để tránh va chạm trầy xước thân bút máy hay bút ký kim loại. Kích thước 18,0 × 6,5 × 2,8 cm nhỏ gọn, dễ dàng xếp cùng sổ tay trong cặp xách công sở hoặc bày ngăn nắp trên bàn làm việc. Khóa kéo kim loại răng nhuyễn mở phẳng 180 độ giúp thao tác lấy và cất bút thuận tiện, đầu kéo gắn tai da khâu chắc chắn. Hai lựa chọn sức chứa gồm bản gọn đựng 2 cây bút ký và bản tiêu chuẩn đựng 3 đến 4 cây bút kèm khe nhỏ đựng ống mực dự phòng. Bảo quản nơi khô thoáng, lau sạch vết mực dính ngoài mặt da ngay bằng khăn ẩm mềm. Xưởng Đồ Da Hàng Bè bảo hành đường chỉ và khóa kéo 18 tháng.",
+      "images": [
+        "do-da/hop-but-da-1",
+        "do-da/hop-but-da-2",
+        "do-da/hop-but-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK36-2BUT",
+          "name": "Nâu đen — Bản gọn 2 bút (17,5 × 5,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu đen",
+            "Sức chứa": "2 cây bút"
+          },
+          "price_vnd": 340000,
+          "stock": 45,
+          "weight_grams": 150,
+          "image": "do-da/hop-but-da-1"
+        },
+        {
+          "sku_code": "DHB-PK36-4BUT",
+          "name": "Nâu đen — Bản tiêu chuẩn 4 bút (18 × 6,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu đen",
+            "Sức chứa": "3–4 cây bút"
+          },
+          "price_vnd": 420000,
+          "stock": 32,
+          "weight_grams": 185,
+          "image": "do-da/hop-but-da-2"
+        }
+      ]
+    },
+    {
+      "key": "bao-dung-ho-chieu-da-bo-nhieu-mau-thu-cong",
+      "name": "Bao đựng hộ chiếu và thẻ lên máy bay da bò khâu tay nhiều màu",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Bao đựng hộ chiếu thủ công chế tác từ da bò thật dày 1,4 mm giúp bảo vệ sổ hộ chiếu không bị quăn góc, bám bẩn hay ẩm ướt suốt các chuyến công tác và du lịch dài ngày. Kích thước 14,2 × 10,2 × 1,0 cm khi gập đôi, trang bị ngăn cài sổ hộ chiếu bên phải cùng 3 khe thẻ ngân hàng và 1 ngăn dài bên trái kẹp vừa thẻ lên máy bay, giấy tờ nhập cảnh. Đường chỉ sáp khâu tay đều mũi dọc viền, mép cạnh vê tròn đánh bóng êm tay khi cầm làm thủ tục tại sân bay. Ngoài các tông màu trơn hiện đại như xám chì, nâu đậm, đỏ gạch, xanh lá nhạt và xanh cô ban, xưởng còn có bản nâu bò chạm khắc thủ công nổi bật. Giữ bao ở nơi khô thoáng sau mỗi chuyến đi và lau bụi bằng khăn khô mềm. Bảo hành đường chỉ khâu 18 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/bao-ho-chieu-1",
+        "do-da/bao-ho-chieu-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK37-NAU",
+          "name": "Nâu đậm trơn — 14,2 × 10,2 cm",
+          "attributes": {
+            "Màu sắc": "Nâu đậm",
+            "Hoàn thiện": "Da bò trơn"
+          },
+          "price_vnd": 350000,
+          "stock": 54,
+          "weight_grams": 120,
+          "image": "do-da/bao-ho-chieu-1"
+        },
+        {
+          "sku_code": "DHB-PK37-XANH",
+          "name": "Xanh cô ban trơn — 14,2 × 10,2 cm",
+          "attributes": {
+            "Màu sắc": "Xanh cô ban",
+            "Hoàn thiện": "Da bò trơn"
+          },
+          "price_vnd": 350000,
+          "stock": 39,
+          "weight_grams": 120,
+          "image": "do-da/bao-ho-chieu-1"
+        },
+        {
+          "sku_code": "DHB-PK37-CHAMKHAC",
+          "name": "Nâu bò — Bản chạm khắc thủ công",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Hoàn thiện": "Da chạm khắc thủ công"
+          },
+          "price_vnd": 520000,
+          "stock": 14,
+          "weight_grams": 140,
+          "image": "do-da/bao-ho-chieu-2"
+        }
+      ]
+    },
+    {
+      "key": "hop-dung-kinh-mat-da-bo-cung-lot-nhung",
+      "name": "Hộp đựng kính mát bọc da bò phom cứng lót nhung chống trầy",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Hộp đựng kính mát và kính cận bọc da bò thật dày 1,4 mm trên khung cứng chịu lực giúp bảo vệ gọng kính khỏi bị đè bẹp khi xếp chung trong ba lô hoặc túi xách. Lòng hộp kích thước 16,2 × 6,4 × 3,8 cm lót vải nhung siêu mịn chống xước tròng kính, phù hợp hầu hết kính cận, kính râm dáng cổ điển và kính gọng tròn. Bên cạnh hai phiên bản hộp cứng bản lề bật màu đen mờ và nâu cổ điển đánh bóng tay, cửa hàng cung cấp thêm bản túi dẹt khâu viền siêu gọn cho kính gọng mảnh. Bề mặt da thật cầm chắc tay, hạn chế trơn trượt khi đặt trên bàn làm việc hay bảng điều khiển ô tô. Lau sạch bề mặt bằng khăn khô mềm, tránh đặt hộp ở nơi quá nóng như kính lái xe giữa trưa nắng. Hỗ trợ đổi trả trong 7 ngày và bảo hành 12 tháng.",
+      "images": [
+        "do-da/hop-kinh-da-1",
+        "do-da/hop-kinh-da-2",
+        "do-da/hop-kinh-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK38-DENCUNG",
+          "name": "Đen mờ — Hộp cứng bản lề bật",
+          "attributes": {
+            "Màu sắc": "Đen mờ",
+            "Kiểu dáng": "Hộp phom cứng"
+          },
+          "price_vnd": 360000,
+          "stock": 47,
+          "weight_grams": 195,
+          "image": "do-da/hop-kinh-da-1"
+        },
+        {
+          "sku_code": "DHB-PK38-NAUCUNG",
+          "name": "Nâu cổ điển — Hộp cứng bản lề bật",
+          "attributes": {
+            "Màu sắc": "Nâu cổ điển",
+            "Kiểu dáng": "Hộp phom cứng"
+          },
+          "price_vnd": 390000,
+          "stock": 31,
+          "weight_grams": 200,
+          "image": "do-da/hop-kinh-da-2"
+        },
+        {
+          "sku_code": "DHB-PK38-DENDET",
+          "name": "Đen tuyền — Bao dẹt khâu viền gọn nhẹ",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kiểu dáng": "Bao dẹt mềm"
+          },
+          "price_vnd": 290000,
+          "stock": 38,
+          "weight_grams": 110,
+          "image": "do-da/hop-kinh-da-3"
+        }
+      ]
+    },
+    {
+      "key": "moc-khoa-da-bo-khoen-dong-duc-thu-cong",
+      "name": "Móc chìa khóa da bò thật khoen đồng đúc khâu tay nhỏ gọn",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Móc chìa khóa thủ công cắt từ da bò thuộc thảo mộc dày 2,4 mm kết hợp khoen tròn và móc xoay đúc bằng đồng thau đặc chịu lực tốt, giúp gom gọn chìa khóa nhà, chìa khóa xe máy và thẻ từ thang máy. Chiều dài tổng thể từ 8,5 đến 11,5 cm gọn nhẹ, dễ móc vào con đỉa quần jeans, quai túi xách hoặc bỏ gọn trong ngăn phụ ba lô mà không làm trầy màn hình điện thoại. Ba kiểu dáng tiện dụng gồm móc càng cua kẹp đỉa quần màu đen nâu, thẻ da bầu dục khâu viền màu đỏ gạch và thẻ da chữ nhật màu nâu bò tối giản. Mép da được đánh bóng sáp ong thủ công nên cầm rất mịn tay và không xơ lông theo thời gian. Giữ móc khô ráo, hạn chế tiếp xúc hóa chất tẩy rửa để khoen đồng giữ màu sáng ấm tự nhiên. Bảo hành phụ kiện kim loại 12 tháng tại Đồ Da Hàng Bè.",
+      "images": [
+        "do-da/moc-khoa-da-1",
+        "do-da/moc-khoa-da-2",
+        "do-da/moc-khoa-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK39-CANGCUA",
+          "name": "Nâu đen — Móc càng cua đồng kẹp đỉa quần",
+          "attributes": {
+            "Kiểu dáng": "Móc càng cua đồng",
+            "Màu sắc": "Nâu đen"
+          },
+          "price_vnd": 180000,
+          "stock": 92,
+          "weight_grams": 85,
+          "image": "do-da/moc-khoa-da-1"
+        },
+        {
+          "sku_code": "DHB-PK39-DOBAUDUC",
+          "name": "Đỏ gạch — Thẻ bầu dục khâu viền",
+          "attributes": {
+            "Kiểu dáng": "Thẻ bầu dục khâu viền",
+            "Màu sắc": "Đỏ gạch"
+          },
+          "price_vnd": 140000,
+          "stock": 115,
+          "weight_grams": 65,
+          "image": "do-da/moc-khoa-da-2"
+        },
+        {
+          "sku_code": "DHB-PK39-NAUBOTHE",
+          "name": "Nâu da bò — Thẻ chữ nhật tối giản",
+          "attributes": {
+            "Kiểu dáng": "Thẻ chữ nhật tối giản",
+            "Màu sắc": "Nâu da bò"
+          },
+          "price_vnd": 150000,
+          "stock": 88,
+          "weight_grams": 70,
+          "image": "do-da/moc-khoa-da-3"
+        }
+      ]
+    },
+    {
+      "key": "gang-tay-da-cuu-lai-xe-va-giu-am-mua-dong",
+      "name": "Găng tay da cừu mềm đục lỗ thoáng khí lái xe và giữ ấm mùa đông",
+      "category_slug": "phu-kien-da-thu-cong",
+      "description": "Găng tay chế tác từ da cừu thuộc mềm độ dày 0,9 mm nổi bật với độ dẻo dai tự nhiên, ôm khít từng đốt ngón tay giúp cầm vô lăng ô tô, tay lái xe máy hoặc thao tác đồ vật linh hoạt mà không bị cộm. Phiên bản lái xe màu nâu cognac đục lỗ thoáng khí trên mu bàn tay và khớp ngón, đi kèm cúc bấm cổ tay gọn gàng cho cảm giác cầm nắm chắc chắn. Phiên bản giữ ấm mùa đông màu đen tuyền và màu đỏ gạch phối xám lót vải nỉ dệt mỏng bên trong, chắn gió lạnh hiệu quả khi di chuyển ngoài trời mùa đông miền Bắc. Đường may ẩn tinh xảo giữa các khe ngón tăng độ bền kéo căng khi đeo tháo hằng ngày. Lau sạch bụi bằng khăn mềm khô, không giặt nước hay sấy nhiệt cao; khi dính mưa ẩm nên thấm khô nhẹ và đặt ở nơi thoáng gió. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành đường chỉ 12 tháng.",
+      "images": [
+        "do-da/gang-tay-da-cuu-1",
+        "do-da/gang-tay-da-cuu-2",
+        "do-da/gang-tay-da-cuu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DHB-PK40-LAIXEM",
+          "name": "Nâu cognac đục lỗ lái xe — Cỡ M (chu vi bàn tay 19–20,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cognac lái xe",
+            "Kích cỡ": "Cỡ M"
+          },
+          "price_vnd": 690000,
+          "stock": 26,
+          "weight_grams": 165,
+          "image": "do-da/gang-tay-da-cuu-1"
+        },
+        {
+          "sku_code": "DHB-PK40-DENL",
+          "name": "Đen tuyền lót nỉ mùa đông — Cỡ L (chu vi bàn tay 21–22,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền lót nỉ",
+            "Kích cỡ": "Cỡ L"
+          },
+          "price_vnd": 750000,
+          "stock": 19,
+          "weight_grams": 190,
+          "image": "do-da/gang-tay-da-cuu-2"
+        },
+        {
+          "sku_code": "DHB-PK40-DONGACHM",
+          "name": "Đỏ gạch phối xám lót nỉ — Cỡ M (chu vi bàn tay 19–20,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ gạch phối xám",
+            "Kích cỡ": "Cỡ M"
+          },
+          "price_vnd": 750000,
+          "stock": 0,
+          "weight_grams": 185,
+          "image": "do-da/gang-tay-da-cuu-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "tui-xach-va-cap-cong-so",
+      "title": "Túi Xách & Cặp Công Sở Da Bò",
+      "description": "Cặp xách công sở vừa máy tính xách tay 14–15 inch, túi tote dáng đứng, túi xách vân hạt và cặp công tác phom cứng từ da bò nguyên tấm.",
+      "cover_image": "do-da/cap-cong-so-sap-1",
+      "product_keys": [
+        "cap-xach-cong-so-da-bo-sap-hang-be",
+        "tui-tote-da-bo-tron-quai-vai-cong-so",
+        "tui-xach-da-bo-van-hat-co-dien-den",
+        "tui-tote-da-bo-mem-vai-rong-hang-ngay",
+        "cap-da-bo-thao-moc-nap-gap-15-inch",
+        "tui-xach-da-bo-xanh-than-kem-vi-cam-tay",
+        "tui-xach-da-bo-mini-vom-tron-nhieu-mau",
+        "cap-valy-xach-tay-da-bo-cung-co-dien"
+      ]
+    },
+    {
+      "slug": "ba-lo-va-tui-deo-cheo-da",
+      "title": "Ba Lô & Túi Đeo Chéo Thủ Công",
+      "description": "Ba lô nắp gập khóa đồng, ba lô vải bố phối da sáp, túi messenger cổ điển và túi đeo chéo nhỏ gọn đa tông màu cho công việc và dạo phố.",
+      "cover_image": "do-da/ba-lo-da-bo-co-dien-1",
+      "product_keys": [
+        "ba-lo-da-bo-nap-gap-khoa-cai-dong-co-dien",
+        "ba-lo-vai-bo-phoi-da-bo-sap-da-ngoai",
+        "ba-lo-da-bo-tron-dang-gon-di-lam",
+        "tui-deo-cheo-da-bo-khoa-tron-nho-gon",
+        "tui-deo-cheo-da-bo-nap-gap-hai-tong-mau",
+        "tui-deo-cheo-messenger-da-bo-sap-hai-ngan-truoc",
+        "tui-deo-cheo-da-bo-thao-moc-nap-khoa-cai",
+        "tui-deo-cheo-cong-so-da-bo-mem-nap-lat"
+      ]
+    },
+    {
+      "slug": "vi-da-va-vi-dung-the-hang-be",
+      "title": "Ví Da & Ví Đựng Thẻ Phố Cổ",
+      "description": "Ví ngang da bò tối giản, ví đựng thẻ da sáp siêu mỏng, ví dài cầm tay nắp phong bì và ví mini đựng tiền lẻ khâu viền chắc chắn.",
+      "cover_image": "do-da/vi-ngang-toi-gian-1",
+      "product_keys": [
+        "vi-ngang-da-bo-tron-toi-gian-hang-be",
+        "vi-dung-the-da-bo-sap-sieu-mong-nhieu-ngan",
+        "vi-dung-the-da-bo-co-ngan-can-cuoc-mong",
+        "vi-ngang-da-bo-co-quai-bam-khoa-an-toan",
+        "vi-ngang-da-bo-sap-co-dien-bo-tui",
+        "vi-dai-cam-tay-da-bo-nap-phong-bi-khoa-xoay",
+        "vi-dai-cam-tay-da-bo-van-hat-co-day-deo-tay",
+        "vi-khoa-keo-mini-da-bo-dung-xu-va-the"
+      ]
+    },
+    {
+      "slug": "that-lung-da-bo-nguyen-mieng",
+      "title": "Thắt Lưng Da Bò Nguyên Miếng",
+      "description": "Thắt lưng công sở bản 3,0–3,2 cm, dây đan tết thủ công không đục lỗ, dây da dày 4 mm cho quần jeans và thắt lưng nữ phối váy.",
+      "cover_image": "do-da/that-lung-nau-cong-so-1",
+      "product_keys": [
+        "that-lung-cong-so-da-bo-tron-nau-khoa-kim",
+        "that-lung-cong-so-da-bo-den-khoa-thep-toi-gian",
+        "that-lung-da-bo-dan-tet-thu-cong-khong-lo",
+        "that-lung-da-bo-nguyen-mieng-day-4mm-quan-jean",
+        "that-lung-da-bo-sap-quan-jean-khoa-co-dien",
+        "that-lung-da-bo-khau-vien-khoa-dong-duc-thu-cong",
+        "that-lung-da-bo-dap-hoa-van-co-dien-ban-38mm",
+        "that-lung-da-bo-ban-nho-phoi-vay-va-quan-tay"
+      ]
+    },
+    {
+      "slug": "phu-kien-da-va-qua-tang-xuong",
+      "title": "Phụ Kiện Da & Quà Tặng Thủ Công",
+      "description": "Dây đồng hồ khâu tay, bìa sổ tay và sổ còng da bò, hộp đựng bút, bao hộ chiếu, hộp kính lót nhung, móc khóa khoen đồng và găng tay da cừu.",
+      "cover_image": "do-da/bia-so-tay-da-1",
+      "product_keys": [
+        "day-dong-ho-da-bo-khau-tay-hang-be",
+        "bia-so-tay-da-bo-thao-moc-co-a5-va-b6",
+        "bia-so-cong-6-lo-da-bo-tron-khoa-bam",
+        "hop-dung-but-da-bo-khoa-keo-thu-cong",
+        "bao-dung-ho-chieu-da-bo-nhieu-mau-thu-cong",
+        "hop-dung-kinh-mat-da-bo-cung-lot-nhung",
+        "moc-khoa-da-bo-khoen-dong-duc-thu-cong",
+        "gang-tay-da-cuu-lai-xe-va-giu-am-mua-dong"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "HANGBE10",
+      "name": "Giảm 10% tối đa 120.000₫ cho đơn đồ da từ 500.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 120000,
+      "min_order_vnd": 500000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "DODA50",
+      "name": "Giảm 50.000₫ cho đơn từ 350.000₫ tại Đồ Da Hàng Bè",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 350000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "TUIVIDA100",
+      "name": "Giảm 100.000₫ cho đơn túi xách và cặp da từ 1.200.000₫",
+      "discount_type": "FIXED",
+      "value": 100000,
+      "max_discount_vnd": 100000,
+      "min_order_vnd": 1200000,
+      "quota": 150,
+      "days": 365
+    },
+    {
+      "code": "XUONGDA15",
+      "name": "Giảm 15% tối đa 250.000₫ cho đơn quà tặng đồ da từ 2.000.000₫",
+      "discount_type": "PERCENT",
+      "value": 15,
+      "max_discount_vnd": 250000,
+      "min_order_vnd": 2000000,
+      "quota": 100,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "craft-atelier",
+    "config": {
+      "schema_version": 2,
+      "template_id": "craft-atelier",
+      "theme": {
+        "bg_color": "#F6F2EC",
+        "surface_color": "#FFFFFF",
+        "text_color": "#1F1713",
+        "accent_color": "#7A3E1D",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:do-da/logo",
+        "banner_url": "img:do-da/banner",
+        "brand_name": "Đồ Da Hàng Bè",
+        "tagline": "Túi xách, ví da, thắt lưng và phụ kiện da bò thủ công hoàn thiện tỉ mỉ tại Hàng Bè, Hà Nội",
+        "radius": "sm",
+        "density": "balanced"
+      },
+      "layout": {
+        "archetype": "craft-atelier",
+        "header_style": "atelier-framed",
+        "footer_style": "atelier-footer",
+        "container_width": "standard",
+        "card_style": "atelier",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Chế tác da bò thật thủ công và đóng hộp bảo quản từ Hàng Bè, Hà Nội",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "hb-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "atelier",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Xưởng da phố Hàng Bè, Hà Nội",
+            "title": "Đồ da bò thủ công bền dáng qua nhiều năm sử dụng",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu túi xách, cặp công sở, ba lô, túi đeo chéo, ví da, thắt lưng nguyên miếng và phụ kiện da thuộc thảo mộc hoàn thiện thủ công tại Hà Nội.",
+            "image_url": "img:do-da/banner",
+            "cta_label": "Khám phá 40 sản phẩm",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "hb-h-b1",
+              "type": "feature",
+              "props": {
+                "tag": "Xưởng Hàng Bè",
+                "title": "Da bò nguyên tấm chọn lọc",
+                "detail": "Kiểm từng tấm da, khâu chỉ sáp đều mũi và sơn cạnh bốn lớp trước khi đóng hộp."
+              }
+            }
+          ]
+        },
+        {
+          "id": "hb-metrics",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "bar-4",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Chuẩn hoàn thiện tại Xưởng Đồ Da Hàng Bè",
+            "subtitle": ""
+          },
+          "blocks": [
+            {
+              "id": "hb-m1",
+              "type": "stat",
+              "props": {
+                "value": "100%",
+                "label": "Da thật nguyên tấm",
+                "note": "Tuyển chọn da bò thuộc thảo mộc, da sáp và da cừu mềm"
+              }
+            },
+            {
+              "id": "hb-m2",
+              "type": "stat",
+              "props": {
+                "value": "4 lớp",
+                "label": "Sơn và đánh bóng cạnh",
+                "note": "Chống tách mép, êm tay khi cầm nắm hằng ngày"
+              }
+            },
+            {
+              "id": "hb-m3",
+              "type": "stat",
+              "props": {
+                "value": "24 tháng",
+                "label": "Bảo hành đường chỉ & khóa",
+                "note": "Hỗ trợ dưỡng da và sửa đường may tại xưởng"
+              }
+            },
+            {
+              "id": "hb-m4",
+              "type": "stat",
+              "props": {
+                "value": "COD",
+                "label": "Đồng kiểm khi nhận hàng",
+                "note": "Kiểm tra đúng mẫu, màu sắc trước khi thanh toán"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hb-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-3",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Sản phẩm tiêu biểu từ xưởng",
+            "subtitle": "Tuyển chọn các mẫu cặp công sở, ba lô khóa đồng, ví da, thắt lưng nguyên miếng và phụ kiện bán chạy.",
+            "product_keys": [
+              "cap-xach-cong-so-da-bo-sap-hang-be",
+              "ba-lo-da-bo-nap-gap-khoa-cai-dong-co-dien",
+              "tui-deo-cheo-messenger-da-bo-sap-hai-ngan-truoc",
+              "vi-ngang-da-bo-tron-toi-gian-hang-be",
+              "that-lung-cong-so-da-bo-tron-nau-khoa-kim",
+              "bia-so-tay-da-bo-thao-moc-co-a5-va-b6"
+            ],
+            "limit": 6
+          }
+        },
+        {
+          "id": "hb-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Đồ Da Hàng Bè",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "hb-banner",
+          "type": "banner",
+          "visible": true,
+          "variant": "split-image",
+          "settings": {
+            "surface": "band",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Chế tác tỉ mỉ từ tấm da mộc đến thành phẩm",
+            "subtitle": "Mỗi mũi đục, đường chỉ sáp hai kim và khoen đồng đúc đều được thợ da kiểm tra kỹ lưỡng trước khi đóng hộp giao khách hàng.",
+            "image_url": "img:do-da/workshop-tools",
+            "cta_label": "Xem giới thiệu xưởng",
+            "cta_href": "/about"
+          }
+        },
+        {
+          "id": "hb-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Giữ nét nghề da thủ công giữa phố Hàng Bè, Hà Nội",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ Da Hàng Bè đặt xưởng tại phố Hàng Bè, phường Hoàn Kiếm, Thành phố Hà Nội, chuyên chế tác 40 dòng sản phẩm từ túi xách, túi tote, ba lô, túi đeo chéo đến ví da, thắt lưng nguyên miếng và phụ kiện da bò, da cừu thủ công.\n\nMỗi sản phẩm trước khi xuất xưởng đều được dưỡng sáp hoàn thiện, lót giấy giữ phom, bọc túi vải chống bụi và đóng hộp cứng bảo vệ góc cạnh khi vận chuyển toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "hb-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "timeline",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Quy trình hoàn thiện và giao nhận",
+            "items": [
+              {
+                "heading": "Chọn lọc tấm da đạt chuẩn",
+                "detail": "Kiểm tra độ dày, độ đàn hồi và thớ vân tự nhiên của da bò thảo mộc, da bò sáp và da cừu mềm."
+              },
+              {
+                "heading": "Cắt rập, khâu tay và sơn cạnh",
+                "detail": "Đục lỗ đều bước, khâu chỉ sáp hai kim, lắp khóa đồng đúc và đánh bóng cạnh nhiều lớp."
+              },
+              {
+                "heading": "Đóng hộp bảo quản chống ẩm",
+                "detail": "Nhồi giấy giữ dáng, bọc túi vải chống bụi kèm gói hút ẩm và hộp carton cứng chắc chắn."
+              },
+              {
+                "heading": "Đồng kiểm & đổi trả 7 ngày",
+                "detail": "Hỗ trợ kiểm tra sản phẩm khi nhận hàng và giải quyết yêu cầu trả hàng/hoàn tiền minh bạch."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "sidebar-left",
+          "columns": 3,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Bộ sưu tập đồ da Hàng Bè",
+          "intro_subtitle": "40 sản phẩm túi xách, túi đeo chéo, ba lô, ví da, thắt lưng và phụ kiện da bò thủ công.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "atelier-story",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "atelier-bag",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói kèm túi vải chống bụi và hộp cứng, hỗ trợ đồng kiểm khi nhận hàng.",
+          "sections": []
+        },
+        "info": {
+          "layout": "craft-timeline",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Đồ Da Hàng Bè — Túi xách, ví da và thắt lưng thủ công Hà Nội",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu túi xách, ba lô, ví da, thắt lưng và phụ kiện da bò thủ công từ Hàng Bè, Hà Nội.",
+        "og_image_url": "img:do-da/banner"
+      }
+    }
+  }
+}

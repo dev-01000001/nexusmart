@@ -1,0 +1,835 @@
+{
+  "do-da/logo": {
+    "source": "pixabay",
+    "id": 3556444,
+    "page_url": "https://pixabay.com/photos/leather-craft-needle-line-sew-3556444/",
+    "author": "HeungSoon",
+    "license": "Pixabay Content License"
+  },
+  "do-da/banner": {
+    "source": "pixabay",
+    "id": 7006894,
+    "page_url": "https://pixabay.com/photos/leather-wallet-leatherworking-7006894/",
+    "author": "lehafedor86",
+    "license": "Pixabay Content License"
+  },
+  "do-da/workshop-tools": {
+    "source": "pixabay",
+    "id": 4089700,
+    "page_url": "https://pixabay.com/photos/tools-tool-shipwright-shoemaker-4089700/",
+    "author": "danirodriguezfotografia",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cong-so-sap-1": {
+    "source": "pixabay",
+    "id": 3727997,
+    "page_url": "https://pixabay.com/photos/leather-craft-handbags-hobby-3727997/",
+    "author": "HeungSoon",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cong-so-sap-2": {
+    "source": "pixabay",
+    "id": 3727996,
+    "page_url": "https://pixabay.com/photos/leather-craft-handbags-hobby-3727996/",
+    "author": "HeungSoon",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cong-so-sap-3": {
+    "source": "pixabay",
+    "id": 3727994,
+    "page_url": "https://pixabay.com/photos/leather-craft-handbags-hobby-3727994/",
+    "author": "HeungSoon",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-tron-1": {
+    "source": "pixabay",
+    "id": 2356179,
+    "page_url": "https://pixabay.com/photos/handbag-fashion-fashionable-woman-2356179/",
+    "author": "Marlon_Delibasic",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-tron-2": {
+    "source": "pixabay",
+    "id": 5297725,
+    "page_url": "https://pixabay.com/photos/bag-ladies-fashion-handbags-women-5297725/",
+    "author": "chris24121987",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-tron-3": {
+    "source": "pixabay",
+    "id": 1410823,
+    "page_url": "https://pixabay.com/photos/bag-sunglasses-jacket-1410823/",
+    "author": "jackmac34",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-xach-den-1": {
+    "source": "pixabay",
+    "id": 1052370,
+    "page_url": "https://pixabay.com/photos/bag-purses-leather-bag-1052370/",
+    "author": "Threemountain",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-xach-den-2": {
+    "source": "pixabay",
+    "id": 600398,
+    "page_url": "https://pixabay.com/photos/handbag-black-simplicity-atelier-600398/",
+    "author": "Yummymoon",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-mem-1": {
+    "source": "pixabay",
+    "id": 8793611,
+    "page_url": "https://pixabay.com/photos/woman-model-bag-purse-accessories-8793611/",
+    "author": "muneebmalhotra",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-mem-2": {
+    "source": "pixabay",
+    "id": 2560084,
+    "page_url": "https://pixabay.com/photos/people-girl-woman-leather-brown-2560084/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-tote-mem-3": {
+    "source": "pixabay",
+    "id": 9298409,
+    "page_url": "https://pixabay.com/photos/woman-smile-fashion-outdoors-9298409/",
+    "author": "MAILAI",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-thao-moc-nap-gap-1": {
+    "source": "pixabay",
+    "id": 2778079,
+    "page_url": "https://pixabay.com/photos/leather-bag-pocket-briefcase-purse-2778079/",
+    "author": "Ralphs_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-thao-moc-nap-gap-2": {
+    "source": "pixabay",
+    "id": 2606767,
+    "page_url": "https://pixabay.com/photos/guy-man-business-newspaper-leather-2606767/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-thao-moc-nap-gap-3": {
+    "source": "pixabay",
+    "id": 1866582,
+    "page_url": "https://pixabay.com/photos/businessman-laptop-bag-chair-1866582/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-xach-xanh-1": {
+    "source": "pixabay",
+    "id": 2650383,
+    "page_url": "https://pixabay.com/photos/online-shopping-lisaswardrobe-2650383/",
+    "author": "bhaskarjoshi500",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-xach-xanh-2": {
+    "source": "pixabay",
+    "id": 4355625,
+    "page_url": "https://pixabay.com/photos/bag-green-shopping-bag-woman-4355625/",
+    "author": "marsjo",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-mini-vom-1": {
+    "source": "pixabay",
+    "id": 1175154,
+    "page_url": "https://pixabay.com/photos/leather-bag-handbag-girl-1175154/",
+    "author": "skivebysonali",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-mini-vom-2": {
+    "source": "pixabay",
+    "id": 4724370,
+    "page_url": "https://pixabay.com/photos/bag-crocodile-to-cook-animal-chic-4724370/",
+    "author": "WFlore",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cung-co-dien-1": {
+    "source": "pixabay",
+    "id": 19576,
+    "page_url": "https://pixabay.com/photos/carrying-case-bag-traveling-19576/",
+    "author": "PublicDomainPictures",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cung-co-dien-2": {
+    "source": "pixabay",
+    "id": 4109991,
+    "page_url": "https://pixabay.com/photos/pocket-leather-leather-bag-handle-4109991/",
+    "author": "Pezibear",
+    "license": "Pixabay Content License"
+  },
+  "do-da/cap-cung-co-dien-3": {
+    "source": "pixabay",
+    "id": 1578138,
+    "page_url": "https://pixabay.com/photos/briefcase-leather-goods-accessories-1578138/",
+    "author": "LUM3N",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-bo-co-dien-1": {
+    "source": "pixabay",
+    "id": 1583461,
+    "page_url": "https://pixabay.com/photos/guitar-backpack-leisure-time-1583461/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-bo-co-dien-2": {
+    "source": "pixabay",
+    "id": 1482611,
+    "page_url": "https://pixabay.com/photos/backpack-leather-brown-closure-1482611/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-bo-co-dien-3": {
+    "source": "pixabay",
+    "id": 1482612,
+    "page_url": "https://pixabay.com/photos/backpack-leather-brown-closure-1482612/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-vai-phoi-da-1": {
+    "source": "pixabay",
+    "id": 2577432,
+    "page_url": "https://pixabay.com/photos/bag-backpack-travel-outdoor-2577432/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-vai-phoi-da-2": {
+    "source": "pixabay",
+    "id": 2598940,
+    "page_url": "https://pixabay.com/photos/outdoor-bag-backpack-wood-travel-2598940/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-vai-phoi-da-3": {
+    "source": "pixabay",
+    "id": 1839705,
+    "page_url": "https://pixabay.com/photos/backpack-book-travel-bag-notebook-1839705/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-gon-1": {
+    "source": "pixabay",
+    "id": 7540834,
+    "page_url": "https://pixabay.com/photos/woman-photographing-camera-7540834/",
+    "author": "Surprising_Media",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-gon-2": {
+    "source": "pixabay",
+    "id": 2203666,
+    "page_url": "https://pixabay.com/photos/traveler-traveller-hipster-bag-man-2203666/",
+    "author": "PublicCo",
+    "license": "Pixabay Content License"
+  },
+  "do-da/ba-lo-da-gon-3": {
+    "source": "pixabay",
+    "id": 2603771,
+    "page_url": "https://pixabay.com/photos/people-girl-bag-backpack-clothing-2603771/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-khoa-tron-1": {
+    "source": "pixabay",
+    "id": 2472101,
+    "page_url": "https://pixabay.com/photos/bag-yellow-fashion-bag-shoulder-bag-2472101/",
+    "author": "catayhome",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-khoa-tron-2": {
+    "source": "pixabay",
+    "id": 2472099,
+    "page_url": "https://pixabay.com/photos/bag-brown-fashion-bag-shoulder-bag-2472099/",
+    "author": "catayhome",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-khoa-tron-3": {
+    "source": "pixabay",
+    "id": 1630854,
+    "page_url": "https://pixabay.com/photos/bag-fashion-style-1630854/",
+    "author": "akotlyachkov",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-hop-1": {
+    "source": "pixabay",
+    "id": 2472100,
+    "page_url": "https://pixabay.com/photos/handbags-white-fashion-2472100/",
+    "author": "catayhome",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-hop-2": {
+    "source": "pixabay",
+    "id": 2356157,
+    "page_url": "https://pixabay.com/photos/purse-fashion-accessory-stylish-2356157/",
+    "author": "Marlon_Delibasic",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-hop-3": {
+    "source": "pixabay",
+    "id": 2661412,
+    "page_url": "https://pixabay.com/photos/bag-clutch-bag-shopping-handbag-2661412/",
+    "author": "jaroslaw-igras",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-messenger-sap-1": {
+    "source": "pixabay",
+    "id": 1854148,
+    "page_url": "https://pixabay.com/photos/bag-leather-messenger-bag-classic-1854148/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-messenger-sap-2": {
+    "source": "pixabay",
+    "id": 2804478,
+    "page_url": "https://pixabay.com/photos/leather-bag-pocket-briefcase-purse-2804478/",
+    "author": "Ralphs_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-messenger-sap-3": {
+    "source": "pixabay",
+    "id": 2717331,
+    "page_url": "https://pixabay.com/photos/bag-leather-satchel-style-vintage-2717331/",
+    "author": "kazuwacky",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-thao-moc-1": {
+    "source": "pixabay",
+    "id": 2397763,
+    "page_url": "https://pixabay.com/photos/pocket-leather-bag-leather-2397763/",
+    "author": "ulleo",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-thao-moc-2": {
+    "source": "pixabay",
+    "id": 1509756,
+    "page_url": "https://pixabay.com/photos/pocket-leather-leather-bag-1509756/",
+    "author": "webandi",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-thao-moc-3": {
+    "source": "pixabay",
+    "id": 407176,
+    "page_url": "https://pixabay.com/photos/purse-handbag-brown-country-lane-407176/",
+    "author": "SplitShire",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-lat-1": {
+    "source": "pixabay",
+    "id": 2146904,
+    "page_url": "https://pixabay.com/photos/bag-red-leather-2146904/",
+    "author": "chansoncyril",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-lat-2": {
+    "source": "pixabay",
+    "id": 2146908,
+    "page_url": "https://pixabay.com/photos/bag-leather-black-2146908/",
+    "author": "chansoncyril",
+    "license": "Pixabay Content License"
+  },
+  "do-da/tui-cheo-nap-lat-3": {
+    "source": "pixabay",
+    "id": 2146934,
+    "page_url": "https://pixabay.com/photos/bag-fabric-blue-man-blue-canvas-2146934/",
+    "author": "chansoncyril",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-toi-gian-1": {
+    "source": "pixabay",
+    "id": 1081310,
+    "page_url": "https://pixabay.com/photos/wallet-leather-bag-bag-1081310/",
+    "author": "eak_kkk",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-toi-gian-2": {
+    "source": "pixabay",
+    "id": 4977021,
+    "page_url": "https://pixabay.com/photos/wallet-leather-mens-wallet-4977021/",
+    "author": "emkal",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-toi-gian-3": {
+    "source": "pixabay",
+    "id": 494169,
+    "page_url": "https://pixabay.com/photos/wallet-leather-money-pay-494169/",
+    "author": "blickpixel",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-sap-mong-1": {
+    "source": "pixabay",
+    "id": 2668549,
+    "page_url": "https://pixabay.com/photos/wallet-credit-card-cash-investment-2668549/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-sap-mong-2": {
+    "source": "pixabay",
+    "id": 2668463,
+    "page_url": "https://pixabay.com/photos/wallet-credit-card-cash-investment-2668463/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-sap-mong-3": {
+    "source": "pixabay",
+    "id": 2668571,
+    "page_url": "https://pixabay.com/photos/wallet-credit-card-cash-investment-2668571/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-can-cuoc-1": {
+    "source": "pixabay",
+    "id": 3181966,
+    "page_url": "https://pixabay.com/photos/leather-finance-money-background-3181966/",
+    "author": "Goumbik",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-can-cuoc-2": {
+    "source": "pixabay",
+    "id": 3181972,
+    "page_url": "https://pixabay.com/photos/leather-finance-money-background-3181972/",
+    "author": "Goumbik",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-the-can-cuoc-3": {
+    "source": "pixabay",
+    "id": 2668577,
+    "page_url": "https://pixabay.com/photos/wallet-credit-card-cash-investment-2668577/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-quai-bam-1": {
+    "source": "pixabay",
+    "id": 1934036,
+    "page_url": "https://pixabay.com/photos/money-wallet-banknotes-1934036/",
+    "author": "Andrew-Art",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-quai-bam-2": {
+    "source": "pixabay",
+    "id": 1934040,
+    "page_url": "https://pixabay.com/photos/money-wallet-banknotes-1934040/",
+    "author": "Andrew-Art",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-quai-bam-3": {
+    "source": "pixabay",
+    "id": 367975,
+    "page_url": "https://pixabay.com/photos/wallet-credit-cards-pay-credit-card-367975/",
+    "author": "e-gabi",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-sap-co-dien-1": {
+    "source": "pixabay",
+    "id": 3714605,
+    "page_url": "https://pixabay.com/photos/wallet-coins-czech-cash-currency-3714605/",
+    "author": "ClickerHappy",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-sap-co-dien-2": {
+    "source": "pixabay",
+    "id": 3548021,
+    "page_url": "https://pixabay.com/photos/wallet-empty-poverty-bankrupt-3548021/",
+    "author": "Chronomarchie",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-ngang-sap-co-dien-3": {
+    "source": "pixabay",
+    "id": 1013789,
+    "page_url": "https://pixabay.com/photos/wallet-cash-pocket-credit-card-1013789/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-phong-bi-1": {
+    "source": "pixabay",
+    "id": 5095712,
+    "page_url": "https://pixabay.com/photos/bag-skin-model-fabric-design-5095712/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-phong-bi-2": {
+    "source": "pixabay",
+    "id": 5095711,
+    "page_url": "https://pixabay.com/photos/bag-skin-model-fabric-design-5095711/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-phong-bi-3": {
+    "source": "pixabay",
+    "id": 215447,
+    "page_url": "https://pixabay.com/photos/detail-bag-fly-215447/",
+    "author": "lucias",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-day-deo-1": {
+    "source": "pixabay",
+    "id": 1273391,
+    "page_url": "https://pixabay.com/photos/black-purse-pic-leather-texture-1273391/",
+    "author": "andrearheintgen",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-day-deo-2": {
+    "source": "pixabay",
+    "id": 1273392,
+    "page_url": "https://pixabay.com/photos/black-purse-pic-leather-texture-1273392/",
+    "author": "andrearheintgen",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-dai-day-deo-3": {
+    "source": "pixabay",
+    "id": 2161282,
+    "page_url": "https://pixabay.com/photos/leather-wallet-leather-wallet-2161282/",
+    "author": "cuhiep",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-mini-da-bo-1": {
+    "source": "pixabay",
+    "id": 5182081,
+    "page_url": "https://pixabay.com/photos/wallet-handmade-leather-5182081/",
+    "author": "vabayahandmadeleather",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-mini-da-bo-2": {
+    "source": "pixabay",
+    "id": 79657,
+    "page_url": "https://pixabay.com/photos/money-currency-euro-pay-to-buy-79657/",
+    "author": "LoboStudioHamburg",
+    "license": "Pixabay Content License"
+  },
+  "do-da/vi-mini-da-bo-3": {
+    "source": "pixabay",
+    "id": 4802469,
+    "page_url": "https://pixabay.com/photos/zipper-wallet-cramp-small-teeth-4802469/",
+    "author": "Myriams-Fotos",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nau-cong-so-1": {
+    "source": "pixabay",
+    "id": 952836,
+    "page_url": "https://pixabay.com/photos/menswear-man-male-clothing-fashion-952836/",
+    "author": "insidehenderson",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nau-cong-so-2": {
+    "source": "pixabay",
+    "id": 952835,
+    "page_url": "https://pixabay.com/photos/menswear-man-male-clothing-fashion-952835/",
+    "author": "insidehenderson",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nau-cong-so-3": {
+    "source": "pixabay",
+    "id": 952834,
+    "page_url": "https://pixabay.com/photos/belt-menswear-man-male-clothing-952834/",
+    "author": "insidehenderson",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-den-cong-so-1": {
+    "source": "pixabay",
+    "id": 2146914,
+    "page_url": "https://pixabay.com/photos/belt-brown-leather-2146914/",
+    "author": "chansoncyril",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-den-cong-so-2": {
+    "source": "pixabay",
+    "id": 210449,
+    "page_url": "https://pixabay.com/photos/buckle-waistbelt-belt-clothing-210449/",
+    "author": "FULVIO_TOGNON",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-den-cong-so-3": {
+    "source": "pixabay",
+    "id": 3558931,
+    "page_url": "https://pixabay.com/photos/shirt-vintage-fabric-white-linen-3558931/",
+    "author": "Cnippato78",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-dan-tet-1": {
+    "source": "pixabay",
+    "id": 498604,
+    "page_url": "https://pixabay.com/photos/belt-leather-accessory-clothing-498604/",
+    "author": "ImageParty",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-dan-tet-2": {
+    "source": "pixabay",
+    "id": 789903,
+    "page_url": "https://pixabay.com/photos/waist-belt-belt-fashion-buckle-789903/",
+    "author": "Chillsoffear",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-dan-tet-3": {
+    "source": "pixabay",
+    "id": 210447,
+    "page_url": "https://pixabay.com/photos/belt-clothing-accessory-fashion-210447/",
+    "author": "FULVIO_TOGNON",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nguyen-mieng-1": {
+    "source": "pixabay",
+    "id": 924734,
+    "page_url": "https://pixabay.com/photos/brown-leather-belt-fashion-924734/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nguyen-mieng-2": {
+    "source": "pixabay",
+    "id": 139757,
+    "page_url": "https://pixabay.com/photos/belt-belt-buckle-metal-leather-139757/",
+    "author": "39839",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nguyen-mieng-3": {
+    "source": "pixabay",
+    "id": 1869764,
+    "page_url": "https://pixabay.com/photos/accessories-belt-fashion-leather-1869764/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-sap-jean-1": {
+    "source": "pixabay",
+    "id": 2172333,
+    "page_url": "https://pixabay.com/photos/belt-belt-buckle-buckle-metal-2172333/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-sap-jean-2": {
+    "source": "pixabay",
+    "id": 2173878,
+    "page_url": "https://pixabay.com/photos/belt-belt-buckle-buckle-metal-2173878/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-sap-jean-3": {
+    "source": "pixabay",
+    "id": 1286399,
+    "page_url": "https://pixabay.com/photos/belt-belt-buckle-denim-denim-jeans-1286399/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-khoa-dong-1": {
+    "source": "pixabay",
+    "id": 5538613,
+    "page_url": "https://pixabay.com/photos/belt-leather-belt-men-accessories-5538613/",
+    "author": "gmsjs90",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-khoa-dong-2": {
+    "source": "pixabay",
+    "id": 4691962,
+    "page_url": "https://pixabay.com/photos/leather-belts-clothing-clothes-4691962/",
+    "author": "jamstraightuk",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-khoa-dong-3": {
+    "source": "pixabay",
+    "id": 7093650,
+    "page_url": "https://pixabay.com/photos/belt-strap-snake-leather-7093650/",
+    "author": "premier56",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-hoa-van-1": {
+    "source": "pixabay",
+    "id": 93181,
+    "page_url": "https://pixabay.com/photos/belt-leather-seam-sew-clothes-93181/",
+    "author": "weinstock",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-hoa-van-2": {
+    "source": "pixabay",
+    "id": 1583543,
+    "page_url": "https://pixabay.com/photos/belt-buckle-jeans-buttons-fashion-1583543/",
+    "author": "PIRO4D",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-hoa-van-3": {
+    "source": "pixabay",
+    "id": 1688017,
+    "page_url": "https://pixabay.com/photos/belt-belt-buckle-leather-metal-1688017/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nu-vay-1": {
+    "source": "pixabay",
+    "id": 673177,
+    "page_url": "https://pixabay.com/photos/belt-fashion-leather-clothes-673177/",
+    "author": "jackmac34",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nu-vay-2": {
+    "source": "pixabay",
+    "id": 5138315,
+    "page_url": "https://pixabay.com/photos/fashion-clothes-design-style-new-5138315/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "do-da/that-lung-nu-vay-3": {
+    "source": "pixabay",
+    "id": 5138299,
+    "page_url": "https://pixabay.com/photos/fashion-clothes-design-style-new-5138299/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "do-da/day-dong-ho-1": {
+    "source": "pixabay",
+    "id": 2159351,
+    "page_url": "https://pixabay.com/photos/wrist-watch-clock-necktie-2159351/",
+    "author": "cocoparisienne",
+    "license": "Pixabay Content License"
+  },
+  "do-da/day-dong-ho-2": {
+    "source": "pixabay",
+    "id": 7433126,
+    "page_url": "https://pixabay.com/photos/watch-time-timepiece-7433126/",
+    "author": "29277261",
+    "license": "Pixabay Content License"
+  },
+  "do-da/day-dong-ho-3": {
+    "source": "pixabay",
+    "id": 2131895,
+    "page_url": "https://pixabay.com/photos/watch-wallet-leather-accessories-2131895/",
+    "author": "pixexid",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-tay-da-1": {
+    "source": "pixabay",
+    "id": 4806076,
+    "page_url": "https://pixabay.com/photos/book-pen-notebook-diary-desk-4806076/",
+    "author": "mylns65hoasphn",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-tay-da-2": {
+    "source": "pixabay",
+    "id": 2245970,
+    "page_url": "https://pixabay.com/photos/travelers-notebook-notes-calendar-2245970/",
+    "author": "AnnaBetlejewska",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-tay-da-3": {
+    "source": "pixabay",
+    "id": 2734490,
+    "page_url": "https://pixabay.com/photos/destinations-wheel-red-book-travel-2734490/",
+    "author": "littofur",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-cong-1": {
+    "source": "pixabay",
+    "id": 4128543,
+    "page_url": "https://pixabay.com/photos/leather-present-note-notebook-book-4128543/",
+    "author": "leeyup",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-cong-2": {
+    "source": "pixabay",
+    "id": 774261,
+    "page_url": "https://pixabay.com/photos/notes-notebook-business-sheet-774261/",
+    "author": "cimedia",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bia-so-cong-3": {
+    "source": "pixabay",
+    "id": 3197876,
+    "page_url": "https://pixabay.com/photos/notebook-notes-workbook-calendar-3197876/",
+    "author": "Alehandra13",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-but-da-1": {
+    "source": "pixabay",
+    "id": 505328,
+    "page_url": "https://pixabay.com/photos/pencil-cases-leather-case-505328/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-but-da-2": {
+    "source": "pixabay",
+    "id": 505330,
+    "page_url": "https://pixabay.com/photos/pencil-cases-pencils-pen-505330/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-but-da-3": {
+    "source": "pixabay",
+    "id": 505327,
+    "page_url": "https://pixabay.com/photos/pencil-cases-leather-case-505327/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bao-ho-chieu-1": {
+    "source": "pixabay",
+    "id": 1986378,
+    "page_url": "https://pixabay.com/photos/leather-case-visitenkartenetui-1986378/",
+    "author": "xxlkoffer",
+    "license": "Pixabay Content License"
+  },
+  "do-da/bao-ho-chieu-2": {
+    "source": "pixabay",
+    "id": 7006901,
+    "page_url": "https://pixabay.com/photos/leather-passport-holder-7006901/",
+    "author": "lehafedor86",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-kinh-da-1": {
+    "source": "pixabay",
+    "id": 7022673,
+    "page_url": "https://pixabay.com/photos/glasses-eyeglasses-eyewear-7022673/",
+    "author": "Irish83",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-kinh-da-2": {
+    "source": "pixabay",
+    "id": 72476,
+    "page_url": "https://pixabay.com/photos/spectacles-glasses-flannel-plaid-72476/",
+    "author": "JamesDeMers",
+    "license": "Pixabay Content License"
+  },
+  "do-da/hop-kinh-da-3": {
+    "source": "pixabay",
+    "id": 281917,
+    "page_url": "https://pixabay.com/photos/mobile-protective-case-leather-281917/",
+    "author": "kalhh",
+    "license": "Pixabay Content License"
+  },
+  "do-da/moc-khoa-da-1": {
+    "source": "pixabay",
+    "id": 166851,
+    "page_url": "https://pixabay.com/photos/jeans-denim-clothing-blue-casual-166851/",
+    "author": "PDPics",
+    "license": "Pixabay Content License"
+  },
+  "do-da/moc-khoa-da-2": {
+    "source": "pixabay",
+    "id": 163183,
+    "page_url": "https://pixabay.com/photos/key-tags-red-key-tag-key-keys-163183/",
+    "author": "nuzree",
+    "license": "Pixabay Content License"
+  },
+  "do-da/moc-khoa-da-3": {
+    "source": "pixabay",
+    "id": 5836312,
+    "page_url": "https://pixabay.com/photos/wallet-money-men-bills-bank-notes-5836312/",
+    "author": "slendersnakewallet",
+    "license": "Pixabay Content License"
+  },
+  "do-da/gang-tay-da-cuu-1": {
+    "source": "pixabay",
+    "id": 6872300,
+    "page_url": "https://pixabay.com/photos/gloves-fashion-style-leather-gloves-6872300/",
+    "author": "leo2014",
+    "license": "Pixabay Content License"
+  },
+  "do-da/gang-tay-da-cuu-2": {
+    "source": "pixabay",
+    "id": 4815310,
+    "page_url": "https://pixabay.com/photos/leather-gloves-gloves-men-fashion-4815310/",
+    "author": "leo2014",
+    "license": "Pixabay Content License"
+  },
+  "do-da/gang-tay-da-cuu-3": {
+    "source": "pixabay",
+    "id": 4740023,
+    "page_url": "https://pixabay.com/photos/fashion-leather-gloves-gloves-4740023/",
+    "author": "leo2014",
+    "license": "Pixabay Content License"
+  }
+}

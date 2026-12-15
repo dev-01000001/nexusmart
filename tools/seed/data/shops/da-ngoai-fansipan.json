@@ -1,0 +1,2234 @@
+{
+  "slug": "da-ngoai-fansipan",
+  "name": "Dã Ngoại Fansipan",
+  "subdomain": "fansipan-outdoor",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Chuyên lều trại, túi ngủ, bàn ghế bếp dã ngoại, đèn pin chiếu sáng, ba lô leo núi, phụ kiện trekking và dụng cụ yoga thể hình từ Sa Pa, Lào Cai.",
+  "tagline": "Thiết bị cắm trại, leo núi trekking, chiếu sáng dã ngoại và dụng cụ yoga thể hình từ Sa Pa",
+  "seller": {
+    "full_name": "Trần Mạnh Hùng",
+    "phone": "0357428196",
+    "email_local": "da-ngoai-fansipan"
+  },
+  "pickup_address": {
+    "recipient_name": "Kho Dã Ngoại Fansipan",
+    "phone": "0357428196",
+    "province": "Tỉnh Lào Cai",
+    "ward": "Phường Sa Pa",
+    "street": "Số 46 đường Fansipan"
+  },
+  "logo_image": "da-ngoai/logo",
+  "banner_image": "da-ngoai/banner",
+  "products": [
+    {
+      "key": "leu-cam-trai-2-nguoi-hai-lop-chong-mua",
+      "name": "Lều cắm trại 2 người hai lớp chống mưa khung hợp kim nhôm",
+      "category_slug": "leu-bat-cam-trai",
+      "description": "Lều cắm trại hai lớp thiết kế dành cho 2 người, phù hợp các chuyến leo núi cuối tuần và cắm trại trên vùng cao nhiều sương gió. Lớp phủ ngoài bằng vải polyester 210T phủ PU chỉ số chống thấm 3.000 mm kết hợp đường may ép keo kín nước, đi kèm bộ khung hợp kim nhôm đường kính 8,5 mm nhẹ và chịu gió tốt. Không gian ngủ kích thước 210 × 140 × 110 cm có hai cửa lưới thoáng khí chống côn trùng và hai mái hiên nhỏ để giày hoặc ba lô. Dựng lều nhanh trong khoảng 5 phút theo cơ chế luồn gọng chữ X, khi xếp gọn bỏ vừa túi rút dài 45 cm. Lau sạch bùn đất và phơi khô hoàn toàn trong bóng râm trước khi cất để tránh mốc vải; bảo hành phụ kiện gọng lều 12 tháng.",
+      "images": [
+        "da-ngoai/leu-2-nguoi-cam",
+        "da-ngoai/leu-2-nguoi-xanh",
+        "da-ngoai/leu-2-nguoi-vang"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-LT01-CAM",
+          "name": "Màu cam đất — Kích thước 210 × 140 cm",
+          "attributes": {
+            "Màu sắc": "Cam đất",
+            "Sức chứa": "2 người"
+          },
+          "price_vnd": 1450000,
+          "stock": 28,
+          "weight_grams": 2250,
+          "image": "da-ngoai/leu-2-nguoi-cam"
+        },
+        {
+          "sku_code": "DNF-LT01-XANH",
+          "name": "Màu xanh biển — Kích thước 210 × 140 cm",
+          "attributes": {
+            "Màu sắc": "Xanh biển",
+            "Sức chứa": "2 người"
+          },
+          "price_vnd": 1450000,
+          "stock": 19,
+          "weight_grams": 2250,
+          "image": "da-ngoai/leu-2-nguoi-xanh"
+        },
+        {
+          "sku_code": "DNF-LT01-VANG",
+          "name": "Màu vàng nghệ — Kích thước 210 × 140 cm",
+          "attributes": {
+            "Màu sắc": "Vàng nghệ",
+            "Sức chứa": "2 người"
+          },
+          "price_vnd": 1490000,
+          "stock": 4,
+          "weight_grams": 2250,
+          "image": "da-ngoai/leu-2-nguoi-vang"
+        }
+      ]
+    },
+    {
+      "key": "leu-cam-trai-gia-dinh-4-nguoi-rong-rai",
+      "name": "Lều cắm trại gia đình 4 người hai cửa thoáng khí khung thép sợi",
+      "category_slug": "leu-bat-cam-trai",
+      "description": "Lều cắm trại cỡ lớn dành cho gia đình hoặc nhóm bạn từ 4 đến 6 người khi dã ngoại cuối tuần bằng ô tô tại đồi thông hay ven hồ. Vỏ ngoài may từ vải Oxford 150D phủ lớp chống thấm PU 2.500 mm cùng đáy lều PE dày chống ẩm từ mặt đất, đi kèm hai cửa lớn đối xứng và cửa sổ lưới mật độ cao giúp lưu thông không khí mát mẻ. Phiên bản 4 người có kích thước 240 × 210 × 150 cm và bản 6 người rộng 280 × 240 × 170 cm đủ đứng khom thoải mái thay đồ bên trong. Bộ sản phẩm gồm đầy đủ cọc neo thép, dây chằng phản quang chống gió và túi xách tay chắc chắn. Sau khi sử dụng nên giũ sạch cát, phơi khô tự nhiên và không dùng máy giặt; bảo hành đường may 12 tháng.",
+      "images": [
+        "da-ngoai/leu-gia-dinh-trang",
+        "da-ngoai/leu-gia-dinh-kem",
+        "da-ngoai/leu-gia-dinh-xanh-duong"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-LT02-4N-TRANG",
+          "name": "Bản 4 người — Trắng xám (240 × 210 cm)",
+          "attributes": {
+            "Sức chứa": "4 người",
+            "Màu sắc": "Trắng xám"
+          },
+          "price_vnd": 2350000,
+          "stock": 16,
+          "weight_grams": 4800,
+          "image": "da-ngoai/leu-gia-dinh-trang"
+        },
+        {
+          "sku_code": "DNF-LT02-4N-XANH",
+          "name": "Bản 4 người — Xanh lam (240 × 210 cm)",
+          "attributes": {
+            "Sức chứa": "4 người",
+            "Màu sắc": "Xanh lam"
+          },
+          "price_vnd": 2350000,
+          "stock": 12,
+          "weight_grams": 4800,
+          "image": "da-ngoai/leu-gia-dinh-xanh-duong"
+        },
+        {
+          "sku_code": "DNF-LT02-6N-KEM",
+          "name": "Bản 6 người — Kem cát vải dày (280 × 240 cm)",
+          "attributes": {
+            "Sức chứa": "6 người",
+            "Màu sắc": "Kem cát"
+          },
+          "price_vnd": 3290000,
+          "stock": 0,
+          "weight_grams": 6900,
+          "image": "da-ngoai/leu-gia-dinh-kem"
+        }
+      ]
+    },
+    {
+      "key": "bat-tang-che-nang-mua-cam-trai-chong-uv",
+      "name": "Bạt tăng che nắng mưa cắm trại phủ bạc chống tia UV kèm dây neo",
+      "category_slug": "leu-bat-cam-trai",
+      "description": "Bạt tăng cắm trại đa năng tạo mái che rộng rãi cho khu vực bếp ăn, bàn ghế dã ngoại hoặc phủ thêm lớp chống mưa phía trên lều ngủ. Vải polyester 210D ripstop chống rách được cán lớp bạc phản xạ nhiệt mặt dưới giúp giảm nắng gắt mùa hè và đạt độ chống thấm nước 3.000 mm. Bốn góc và các cạnh gia cố đai dù chịu lực kèm 8 lỗ khoen kim loại chống gỉ, tặng kèm 6 dây neo phản quang dài 4 m có khóa tăng đơ và 6 cọc nhôm. Có thể căng kiểu chữ A cổ điển, kiểu cánh bướm hoặc mắc trực tiếp giữa hai thân cây trong rừng mà không cần mang trụ nặng. Rửa nhẹ bằng nước sạch khi dính nhựa cây, phơi khô trước khi gấp gọn vào túi đựng.",
+      "images": [
+        "da-ngoai/bat-tang-xanh-reu",
+        "da-ngoai/bat-tang-do-cam",
+        "da-ngoai/bat-tang-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BT03-3X3-REU",
+          "name": "Cỡ 3 × 3 m — Xanh rêu (không trụ)",
+          "attributes": {
+            "Kích thước": "3 × 3 m",
+            "Màu sắc": "Xanh rêu"
+          },
+          "price_vnd": 420000,
+          "stock": 42,
+          "weight_grams": 950,
+          "image": "da-ngoai/bat-tang-xanh-reu"
+        },
+        {
+          "sku_code": "DNF-BT03-3X4-CAM",
+          "name": "Cỡ 3 × 4 m — Đỏ cam (kèm 2 trụ thép 2 m)",
+          "attributes": {
+            "Kích thước": "3 × 4 m",
+            "Màu sắc": "Đỏ cam"
+          },
+          "price_vnd": 680000,
+          "stock": 25,
+          "weight_grams": 2150,
+          "image": "da-ngoai/bat-tang-do-cam"
+        },
+        {
+          "sku_code": "DNF-BT03-4X5-KEM",
+          "name": "Cỡ 4 × 5 m — Kem cát (kèm 2 trụ thép 2,4 m)",
+          "attributes": {
+            "Kích thước": "4 × 5 m",
+            "Màu sắc": "Kem cát"
+          },
+          "price_vnd": 890000,
+          "stock": 11,
+          "weight_grams": 2950,
+          "image": "da-ngoai/bat-tang-kem"
+        }
+      ]
+    },
+    {
+      "key": "vong-da-ngoai-vai-du-sieu-nhe-kem-day-treo",
+      "name": "Võng dã ngoại vải dù siêu nhẹ chịu tải 200 kg kèm dây treo cây",
+      "category_slug": "leu-bat-cam-trai",
+      "description": "Võng dã ngoại may từ vải dù nylon 210T thoáng khí, khô nhanh và chống bám bẩn, lý tưởng để nghỉ trưa giữa rừng thông, ven suối hay mang theo chuyến trekking nhẹ. Đường may ba mũi dọc thân võng tăng độ bền kéo, chịu tải tĩnh tối đa 200 kg cho phiên bản đôi và 150 kg cho phiên bản đơn. Bộ sản phẩm đi kèm hai dây đai dẹt bản rộng 2,5 cm dài 2,5 m có nhiều nấc móc giúp điều chỉnh độ chùng nhanh mà không làm tổn hại vỏ cây, cùng hai móc khóa hợp kim nhôm. Túi đựng may liền hông võng kiêm ngăn để điện thoại hoặc chai nước nhỏ khi nằm thư giãn. Có thể giặt tay bằng nước lạnh, tránh phơi trực tiếp dưới nắng gắt quá lâu để giữ độ bền sợi dù.",
+      "images": [
+        "da-ngoai/vong-da-ngoai-vang",
+        "da-ngoai/vong-da-ngoai-xanh-reu",
+        "da-ngoai/vong-da-ngoai-xanh-la"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-VG04-DON-VANG",
+          "name": "Võng đơn 270 × 140 cm — Vàng nắng",
+          "attributes": {
+            "Kích thước": "270 × 140 cm (Đơn)",
+            "Màu sắc": "Vàng nắng"
+          },
+          "price_vnd": 245000,
+          "stock": 54,
+          "weight_grams": 560,
+          "image": "da-ngoai/vong-da-ngoai-vang"
+        },
+        {
+          "sku_code": "DNF-VG04-DOI-REU",
+          "name": "Võng đôi 300 × 200 cm — Xanh rêu",
+          "attributes": {
+            "Kích thước": "300 × 200 cm (Đôi)",
+            "Màu sắc": "Xanh rêu"
+          },
+          "price_vnd": 335000,
+          "stock": 36,
+          "weight_grams": 740,
+          "image": "da-ngoai/vong-da-ngoai-xanh-reu"
+        },
+        {
+          "sku_code": "DNF-VG04-DOI-XANHLA",
+          "name": "Võng đôi 300 × 200 cm — Xanh ngọc phối rêu",
+          "attributes": {
+            "Kích thước": "300 × 200 cm (Đôi)",
+            "Màu sắc": "Xanh ngọc"
+          },
+          "price_vnd": 335000,
+          "stock": 22,
+          "weight_grams": 740,
+          "image": "da-ngoai/vong-da-ngoai-xanh-la"
+        }
+      ]
+    },
+    {
+      "key": "tui-ngu-cam-trai-bong-rong-giu-nhiet-chong-am",
+      "name": "Túi ngủ cắm trại bông rỗng giữ nhiệt mùa đông vỏ chống thấm nhẹ",
+      "category_slug": "tui-ngu-tham-cach-nhiet",
+      "description": "Túi ngủ cắm trại dạng kén có mũ trùm đầu giúp giữ ấm hiệu quả trong những đêm ngủ lều vùng núi cao như Sa Pa, Đà Lạt hay Tà Xùa. Lớp vỏ ngoài bằng vải polyester 210T chống bám sương nhẹ, bên trong lót bông rỗng tổng hợp định lượng 250 gsm và 350 gsm cho ngưỡng nhiệt dễ chịu từ 5 đến 15 độ C. Kích thước trải rộng 210 × 80 cm có khóa kéo hai chiều mượt mà kèm dây rút bo kín mũ để hạn chế thoát nhiệt qua vùng cổ và vai. Khi di chuyển có thể nén gọn vào túi dây rút chỉ còn khoảng 35 × 20 cm, dễ treo ngoài ba lô leo núi. Giặt nhẹ chế độ nước lạnh khi cần, không sấy nhiệt cao và phơi phẳng nơi thoáng gió để bông giữ độ phồng tự nhiên.",
+      "images": [
+        "da-ngoai/tui-ngu-bong-xanh-duong",
+        "da-ngoai/tui-ngu-bong-xanh-reu",
+        "da-ngoai/tui-ngu-bong-ran-ri"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TN05-250-XANH",
+          "name": "Bản 3 mùa (250 gsm) — Xanh dương (10–18°C)",
+          "attributes": {
+            "Mức giữ nhiệt": "3 mùa (10–18°C)",
+            "Màu sắc": "Xanh dương"
+          },
+          "price_vnd": 460000,
+          "stock": 34,
+          "weight_grams": 1250,
+          "image": "da-ngoai/tui-ngu-bong-xanh-duong"
+        },
+        {
+          "sku_code": "DNF-TN05-350-REU",
+          "name": "Bản mùa lạnh (350 gsm) — Xanh rêu (5–12°C)",
+          "attributes": {
+            "Mức giữ nhiệt": "Mùa lạnh (5–12°C)",
+            "Màu sắc": "Xanh rêu"
+          },
+          "price_vnd": 580000,
+          "stock": 21,
+          "weight_grams": 1650,
+          "image": "da-ngoai/tui-ngu-bong-xanh-reu"
+        },
+        {
+          "sku_code": "DNF-TN05-350-RANRI",
+          "name": "Bản mùa lạnh (350 gsm) — Họa tiết rằn ri rừng",
+          "attributes": {
+            "Mức giữ nhiệt": "Mùa lạnh (5–12°C)",
+            "Màu sắc": "Rằn ri rừng"
+          },
+          "price_vnd": 590000,
+          "stock": 3,
+          "weight_grams": 1680,
+          "image": "da-ngoai/tui-ngu-bong-ran-ri"
+        }
+      ]
+    },
+    {
+      "key": "ghe-xep-cam-trai-khung-nhom-vai-oxford",
+      "name": "Ghế xếp cắm trại khung hợp kim nhôm vải Oxford 600D có túi đựng cốc",
+      "category_slug": "ban-ghe-bep-da-ngoai",
+      "description": "Ghế xếp cắm trại gấp gọn kiểu chữ X có tay vịn êm và hộc lưới giữ bình nước tiện lợi, thích hợp ngồi câu cá ven hồ, đốt lửa trại hoặc thư giãn ngoài hiên lều. Mặt ghế may hai lớp vải Oxford 600D bền bỉ, chống thấm nhẹ và ít sờn rách, kết hợp bộ khung ống thép sơn tĩnh điện hoặc hợp kim nhôm dày 16 mm chịu tải tĩnh tới 120 kg. Kích thước khi mở 54 × 54 × 85 cm cho tư thế ngồi tựa lưng thoải mái, khi thu gọn chỉ dài 88 × 15 cm bỏ vừa túi quai đeo đi kèm. Mở và gập ghế trong vài giây mà không cần tháo lắp ốc vít. Lau sạch đất cát bám ở khớp gập sau mỗi chuyến đi và phơi khô trước khi cất để khung bền màu lâu dài.",
+      "images": [
+        "da-ngoai/ghe-xep-xanh-co-vit",
+        "da-ngoai/ghe-xep-do-xanh",
+        "da-ngoai/ghe-xep-xanh-lam"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-GX06-COVIT",
+          "name": "Khung nhôm — Xanh cổ vịt (chịu tải 120 kg)",
+          "attributes": {
+            "Màu sắc": "Xanh cổ vịt",
+            "Chất liệu khung": "Hợp kim nhôm"
+          },
+          "price_vnd": 390000,
+          "stock": 46,
+          "weight_grams": 2150,
+          "image": "da-ngoai/ghe-xep-xanh-co-vit"
+        },
+        {
+          "sku_code": "DNF-GX06-DO",
+          "name": "Khung thép sơn tĩnh điện — Đỏ đậm (chịu tải 120 kg)",
+          "attributes": {
+            "Màu sắc": "Đỏ đậm",
+            "Chất liệu khung": "Thép sơn tĩnh điện"
+          },
+          "price_vnd": 320000,
+          "stock": 31,
+          "weight_grams": 2550,
+          "image": "da-ngoai/ghe-xep-do-xanh"
+        },
+        {
+          "sku_code": "DNF-GX06-XANHLAM",
+          "name": "Khung nhôm — Xanh lam nhạt (chịu tải 120 kg)",
+          "attributes": {
+            "Màu sắc": "Xanh lam nhạt",
+            "Chất liệu khung": "Hợp kim nhôm"
+          },
+          "price_vnd": 390000,
+          "stock": 4,
+          "weight_grams": 2150,
+          "image": "da-ngoai/ghe-xep-xanh-lam"
+        }
+      ]
+    },
+    {
+      "key": "bep-cui-gap-gon-inox-da-ngoai-kem-vi-nuong",
+      "name": "Bếp củi gấp gọn inox 304 và bếp than nướng dã ngoại chống gió",
+      "category_slug": "ban-ghe-bep-da-ngoai",
+      "description": "Bếp củi và bếp nướng than gấp gọn bằng thép không gỉ inox 304 giúp đun nước pha trà, nấu bữa nóng hoặc nướng đồ ngoài trời mà không phụ thuộc bình gas. Thiết kế khoang đốt đối lưu với các khe hút gió đáy giúp cành khô, củi nhỏ hay than hoa cháy đều, ít khói và giữ nhiệt ổn định ngay cả khi có gió núi. Bản bếp củi bỏ túi tháo lắp phẳng dày chưa đến 1,5 cm khi cất túi vải bố, còn bản bếp nướng cỡ lớn mở rộng miệng 31 × 31 cm đi kèm vỉ nướng inox tháo rời dễ vệ sinh. Chỉ đốt bếp trên bề mặt đất trống hoặc đá, tránh gần thảm cỏ khô và dập tắt hoàn toàn tàn tro trước khi rời bãi trại. Chờ bếp nguội tự nhiên rồi rửa sạch muội than, lau khô để giữ inox sáng bền.",
+      "images": [
+        "da-ngoai/bep-cui-inox-dung",
+        "da-ngoai/bep-cui-gap-bo-tui",
+        "da-ngoai/bep-nuong-than-xep"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BC07-BOTUI",
+          "name": "Bếp củi mini bỏ túi — 12 × 12 × 16 cm",
+          "attributes": {
+            "Loại bếp": "Bếp củi mini gấp phẳng",
+            "Kích thước mở": "12 × 12 × 16 cm"
+          },
+          "price_vnd": 285000,
+          "stock": 38,
+          "weight_grams": 480,
+          "image": "da-ngoai/bep-cui-gap-bo-tui"
+        },
+        {
+          "sku_code": "DNF-BC07-TRUNG",
+          "name": "Bếp củi đối lưu cỡ trung — 15 × 15 × 21 cm",
+          "attributes": {
+            "Loại bếp": "Bếp củi đối lưu kèm vỉ",
+            "Kích thước mở": "15 × 15 × 21 cm"
+          },
+          "price_vnd": 410000,
+          "stock": 27,
+          "weight_grams": 920,
+          "image": "da-ngoai/bep-cui-inox-dung"
+        },
+        {
+          "sku_code": "DNF-BC07-NUONG",
+          "name": "Bếp lửa trại & nướng than xếp gọn — 31 × 31 × 22 cm",
+          "attributes": {
+            "Loại bếp": "Bếp lửa trại kèm vỉ nướng",
+            "Kích thước mở": "31 × 31 × 22 cm"
+          },
+          "price_vnd": 640000,
+          "stock": 15,
+          "weight_grams": 2350,
+          "image": "da-ngoai/bep-nuong-than-xep"
+        }
+      ]
+    },
+    {
+      "key": "bep-gas-va-bep-con-mini-da-ngoai-gap-gon",
+      "name": "Bếp cồn đồng thau và bếp gas mini dã ngoại gập gọn siêu nhẹ",
+      "category_slug": "ban-ghe-bep-da-ngoai",
+      "description": "Dòng bếp dã ngoại nhỏ gọn dành cho người đi trekking, phượt xe máy hoặc cắm trại tối giản cần đun sôi 500 ml nước nhanh chỉ trong 3 đến 4 phút. Phiên bản bếp cồn chế tác từ đồng thau nguyên khối có vòng điều chỉnh lửa và nắp đậy gioăng cao su kín, sử dụng cồn lỏng 90 độ an toàn, không tạo tiếng ồn khi đốt. Phiên bản bếp gas mini dùng đầu đốt thép không gỉ công suất 2.800 W với chân kiềng răng cưa chống trượt giữ vững nồi 1–2 lít, tương thích các loại bình gas dã ngoại phổ thông. Đặt bếp trên mặt phẳng chắc chắn, tránh dùng trong không gian lều đóng kín để đảm bảo thông khí an toàn. Lau khô muội bẩn và bảo quản trong hộp đựng cứng đi kèm sau mỗi chuyến đi.",
+      "images": [
+        "da-ngoai/bep-con-dong-thau",
+        "da-ngoai/bep-gas-mini-rung",
+        "da-ngoai/bep-da-ngoai-kem-noi"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BG08-CON",
+          "name": "Bếp cồn đồng thau kèm kiềng chắn gió",
+          "attributes": {
+            "Nhiên liệu": "Cồn lỏng",
+            "Phụ kiện kèm": "Kiềng chắn gió + túi rút"
+          },
+          "price_vnd": 230000,
+          "stock": 44,
+          "weight_grams": 260,
+          "image": "da-ngoai/bep-con-dong-thau"
+        },
+        {
+          "sku_code": "DNF-BG08-GAS",
+          "name": "Đầu bếp gas mini 2.800 W chân gập gọn",
+          "attributes": {
+            "Nhiên liệu": "Gas dã ngoại",
+            "Phụ kiện kèm": "Hộp nhựa cứng"
+          },
+          "price_vnd": 315000,
+          "stock": 35,
+          "weight_grams": 340,
+          "image": "da-ngoai/bep-gas-mini-rung"
+        },
+        {
+          "sku_code": "DNF-BG08-COMBO",
+          "name": "Bộ bếp cồn chắn gió kèm chảo & nồi xếp chồng",
+          "attributes": {
+            "Nhiên liệu": "Cồn lỏng",
+            "Phụ kiện kèm": "Chắn gió + nồi + chảo"
+          },
+          "price_vnd": 790000,
+          "stock": 5,
+          "weight_grams": 980,
+          "image": "da-ngoai/bep-da-ngoai-kem-noi"
+        }
+      ]
+    },
+    {
+      "key": "bo-noi-chao-da-ngoai-inox-chong-dinh",
+      "name": "Bộ nồi chảo dã ngoại inox 304 và hợp kim nhôm quai gập xếp chồng",
+      "category_slug": "ban-ghe-bep-da-ngoai",
+      "description": "Bộ nồi chảo nấu ăn ngoài trời thiết kế xếp lồng vào nhau giúp tiết kiệm tối đa thể tích trong ba lô cho chuyến cắm trại 1 đến 4 người. Thân nồi chế tác từ inox 304 dày 0,7 mm hoặc hợp kim nhôm anod hóa cứng truyền nhiệt đều, đun nấu trực tiếp trên bếp gas mini, bếp củi lẫn giá treo lửa trại. Tay cầm gập bọc silicon chịu nhiệt chống bỏng khi nhấc nồi nóng, đi kèm nắp có lỗ thoát hơi và túi lưới thoáng khí. Bộ 2 người gồm nồi 1,2 lít và chảo 16 cm nặng chỉ 520 g; bộ 4 người mở rộng thêm nồi lớn 2,2 lít và ấm đun nước 0,9 lít phục vụ pha trà cà phê buổi sáng. Rửa sạch bằng miếng bọt biển mềm sau khi nguội, không đun nồi không có nước trên lửa lớn.",
+      "images": [
+        "da-ngoai/bo-noi-inox-lua-trai",
+        "da-ngoai/chao-da-ngoai-nui",
+        "da-ngoai/bo-am-noi-cam-trai"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-NC09-2N",
+          "name": "Bộ 2 người — Nồi 1,2 L + chảo 16 cm (520 g)",
+          "attributes": {
+            "Quy cách": "Bộ 2 người (2 món)",
+            "Chất liệu": "Hợp kim nhôm anod"
+          },
+          "price_vnd": 380000,
+          "stock": 41,
+          "weight_grams": 580,
+          "image": "da-ngoai/chao-da-ngoai-nui"
+        },
+        {
+          "sku_code": "DNF-NC09-3N-INOX",
+          "name": "Bộ 3 người — Nồi inox 1,6 L + nắp + giá nướng",
+          "attributes": {
+            "Quy cách": "Bộ 3 người (3 món)",
+            "Chất liệu": "Inox 304"
+          },
+          "price_vnd": 540000,
+          "stock": 26,
+          "weight_grams": 960,
+          "image": "da-ngoai/bo-noi-inox-lua-trai"
+        },
+        {
+          "sku_code": "DNF-NC09-4N-AM",
+          "name": "Bộ 4 người — 2 nồi + 2 ấm đun treo lửa trại",
+          "attributes": {
+            "Quy cách": "Bộ 4 người (4 món)",
+            "Chất liệu": "Thép phủ chống bám"
+          },
+          "price_vnd": 760000,
+          "stock": 13,
+          "weight_grams": 1650,
+          "image": "da-ngoai/bo-am-noi-cam-trai"
+        }
+      ]
+    },
+    {
+      "key": "den-long-cam-trai-co-dien-anh-sang-vang-am",
+      "name": "Đèn lồng cắm trại cổ điển ánh sáng vàng ấm 2700K pin sạc USB-C",
+      "category_slug": "den-pin-den-cam-trai",
+      "description": "Đèn lồng cắm trại kiểu cổ điển kết hợp dây tóc LED ánh sáng vàng ấm 2.700 K tạo không gian ấm cúng cho bàn ăn dã ngoại, mái hiên lều hoặc chòi gỗ ven hồ. Thân đèn bằng kim loại phủ sơn chống gỉ kết hợp chụp thủy tinh bảo vệ, có núm xoay vặn tăng giảm độ sáng vô cấp từ 30 đến 350 lumen tùy nhu cầu đọc sách hay chiếu sáng toàn trại. Pin sạc lithium dung lượng 4.000 mAh tích hợp cổng USB-C cho thời gian chiếu sáng từ 6 giờ ở mức tối đa đến 45 giờ ở mức ánh sáng dịu ban đêm, đạt chuẩn kháng nước mưa nhẹ IPX4. Quai xách phía trên tiện treo trên cọc đèn hoặc đặt đứng trên mặt bàn gỗ. Tránh làm rơi vỡ chụp kính và sạc bổ sung mỗi 2 tháng nếu không dùng thường xuyên; bảo hành 12 tháng.",
+      "images": [
+        "da-ngoai/den-long-co-dien-dong",
+        "da-ngoai/den-long-co-dien-rung",
+        "da-ngoai/den-long-co-dien-do"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DL10-DONG",
+          "name": "Màu đồng cổ điển — Pin 4.000 mAh USB-C",
+          "attributes": {
+            "Màu sắc": "Đồng cổ điển",
+            "Nhiệt màu": "Vàng ấm 2.700 K"
+          },
+          "price_vnd": 340000,
+          "stock": 48,
+          "weight_grams": 420,
+          "image": "da-ngoai/den-long-co-dien-dong"
+        },
+        {
+          "sku_code": "DNF-DL10-VANGDONG",
+          "name": "Màu đồng thau bóng — Pin 4.000 mAh USB-C",
+          "attributes": {
+            "Màu sắc": "Đồng thau",
+            "Nhiệt màu": "Vàng ấm 2.700 K"
+          },
+          "price_vnd": 360000,
+          "stock": 29,
+          "weight_grams": 430,
+          "image": "da-ngoai/den-long-co-dien-rung"
+        },
+        {
+          "sku_code": "DNF-DL10-DO",
+          "name": "Màu đỏ rượu vang — Pin 4.000 mAh USB-C",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu vang",
+            "Nhiệt màu": "Vàng ấm 2.700 K"
+          },
+          "price_vnd": 340000,
+          "stock": 4,
+          "weight_grams": 420,
+          "image": "da-ngoai/den-long-co-dien-do"
+        }
+      ]
+    },
+    {
+      "key": "den-bao-da-ngoai-khung-thep-treo-leu",
+      "name": "Đèn bão dã ngoại khung thép sơn tĩnh điện dùng dầu paraffin hoặc LED",
+      "category_slug": "den-pin-den-cam-trai",
+      "description": "Đèn bão dã ngoại khung thép cán nguội phủ sơn tĩnh điện bền màu, thiết kế lồng bảo vệ chống gió tạt giúp ngọn sáng ổn định ngoài trời nhiều sương gió ở vùng cao. Sản phẩm có hai phiên bản phù hợp thói quen cắm trại khác nhau: bản dùng nhiên liệu dầu paraffin không khói với bấc cotton rộng 12 mm cháy liên tục khoảng 18 giờ mỗi bình 200 ml, và bản dùng lõi LED sạc USB-C công suất 260 lumen an toàn tuyệt đối khi treo trong lều kín. Chiều cao tổng 24 cm, đường kính đáy 11,5 cm đứng vững trên bàn trại hoặc móc treo dễ dàng lên cành cây. Lau khô sương đêm sau mỗi chuyến đi để lớp sơn không bị oxy hóa; với bản dầu không đổ đầy quá 80% bình và luôn đặt ngoài không gian kín.",
+      "images": [
+        "da-ngoai/den-bao-xanh-la",
+        "da-ngoai/den-bao-xanh-lam",
+        "da-ngoai/den-bao-bac"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DB11-XANHLA",
+          "name": "Màu xanh rêu rừng — Bản dầu paraffin 200 ml",
+          "attributes": {
+            "Màu sắc": "Xanh rêu rừng",
+            "Nguồn sáng": "Dầu paraffin (bấc 12 mm)"
+          },
+          "price_vnd": 275000,
+          "stock": 33,
+          "weight_grams": 510,
+          "image": "da-ngoai/den-bao-xanh-la"
+        },
+        {
+          "sku_code": "DNF-DB11-XANHLAM",
+          "name": "Màu xanh lam đá — Bản dầu paraffin 200 ml",
+          "attributes": {
+            "Màu sắc": "Xanh lam đá",
+            "Nguồn sáng": "Dầu paraffin (bấc 12 mm)"
+          },
+          "price_vnd": 275000,
+          "stock": 22,
+          "weight_grams": 510,
+          "image": "da-ngoai/den-bao-xanh-lam"
+        },
+        {
+          "sku_code": "DNF-DB11-BAC-LED",
+          "name": "Màu bạc mạ kẽm — Bản lõi LED sạc USB-C",
+          "attributes": {
+            "Màu sắc": "Bạc mạ kẽm",
+            "Nguồn sáng": "LED sạc USB-C 260 lumen"
+          },
+          "price_vnd": 325000,
+          "stock": 19,
+          "weight_grams": 490,
+          "image": "da-ngoai/den-bao-bac"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-leo-nui-tro-luc-dung-tich-lon-50l",
+      "name": "Ba lô leo núi trợ lực khung nhôm dung tích 50L và 65L kèm áo mưa",
+      "category_slug": "ba-lo-leo-nui",
+      "description": "Ba lô leo núi chuyên dụng cho hành trình trekking nhiều ngày chinh phục đỉnh cao, được trang bị khung trợ lực hợp kim nhôm định hình giúp phân bổ tới 70% trọng lượng xuống đai hông bản rộng. Thân ba lô may bằng vải nylon ripstop 420D chống rách và trượt nước nhẹ, có ngăn chính mở rộng cổ rút, ngăn riêng chứa túi ngủ phía dưới và đai cột thảm cách nhiệt bên ngoài. Phần đệm lưng thiết kế rãnh lưới thoáng khí giảm hầm bí khi leo dốc kéo dài, tích hợp dây ngực có còi cứu hộ và áo mưa trùm chống thấm giấu sẵn ở ngăn đáy. Dung tích lựa chọn 50 lít (kích thước 62 × 32 × 22 cm) và 65 lít (68 × 35 × 25 cm) đáp ứng tốt chuyến đi 2 đến 5 ngày. Vệ sinh bằng bàn chải mềm với nước lạnh, không giặt máy để giữ lớp phủ chống thấm.",
+      "images": [
+        "da-ngoai/balo-leo-nui-50l-xanh",
+        "da-ngoai/balo-leo-nui-50l-xam",
+        "da-ngoai/balo-leo-nui-50l-den"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BL12-50L-DEN",
+          "name": "Dung tích 50 L — Đen phối cam (kèm áo mưa)",
+          "attributes": {
+            "Dung tích": "50 L",
+            "Màu sắc": "Đen phối cam"
+          },
+          "price_vnd": 1290000,
+          "stock": 26,
+          "weight_grams": 1580,
+          "image": "da-ngoai/balo-leo-nui-50l-den"
+        },
+        {
+          "sku_code": "DNF-BL12-50L-XAM",
+          "name": "Dung tích 50 L — Xám đá (kèm áo mưa)",
+          "attributes": {
+            "Dung tích": "50 L",
+            "Màu sắc": "Xám đá"
+          },
+          "price_vnd": 1290000,
+          "stock": 17,
+          "weight_grams": 1580,
+          "image": "da-ngoai/balo-leo-nui-50l-xam"
+        },
+        {
+          "sku_code": "DNF-BL12-65L-XANH",
+          "name": "Dung tích 65 L — Xanh dương thẫm (kèm áo mưa)",
+          "attributes": {
+            "Dung tích": "65 L",
+            "Màu sắc": "Xanh dương thẫm"
+          },
+          "price_vnd": 1590000,
+          "stock": 0,
+          "weight_grams": 1890,
+          "image": "da-ngoai/balo-leo-nui-50l-xanh"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-trekking-di-trong-ngay-28l-chong-tham",
+      "name": "Ba lô trekking đi trong ngày 28L chống thấm nhẹ lưng lưới thoáng khí",
+      "category_slug": "ba-lo-leo-nui",
+      "description": "Ba lô trekking dung tích vừa gọn dành cho các cung đường leo núi về trong ngày, đi rừng cuối tuần hoặc di chuyển đa địa hình. Vải nylon 210D dệt ô vuông chống mài mòn, chịu được mưa phùn nhẹ và dễ lau sạch bụi đất sau chuyến đi. Ngăn chính dung tích 28 lít và bản mở rộng 35 lít bố trí sẵn ngăn treo túi nước mềm kèm lỗ luồn ống hút, hai túi lưới co giãn hai bên hông đựng bình nước 1 lít và đai gài gậy trekking tiện thao tác. Đệm vai bọt biển xốp thoáng khí đi kèm dây cài ngực điều chỉnh độ cao giúp ba lô ôm sát lưng không xô lệch khi xuống dốc. Phơi khô nơi râm mát sau khi sử dụng; bảo hành khóa kéo và đường may 12 tháng.",
+      "images": [
+        "da-ngoai/balo-trekking-xanh-reu",
+        "da-ngoai/balo-trekking-xam-suoi",
+        "da-ngoai/balo-trekking-xanh-la"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BL13-28L-REU",
+          "name": "Dung tích 28 L — Xanh rêu cổ điển",
+          "attributes": {
+            "Dung tích": "28 L",
+            "Màu sắc": "Xanh rêu"
+          },
+          "price_vnd": 690000,
+          "stock": 41,
+          "weight_grams": 860,
+          "image": "da-ngoai/balo-trekking-xanh-reu"
+        },
+        {
+          "sku_code": "DNF-BL13-28L-XAM",
+          "name": "Dung tích 28 L — Xám tro",
+          "attributes": {
+            "Dung tích": "28 L",
+            "Màu sắc": "Xám tro"
+          },
+          "price_vnd": 690000,
+          "stock": 30,
+          "weight_grams": 860,
+          "image": "da-ngoai/balo-trekking-xam-suoi"
+        },
+        {
+          "sku_code": "DNF-BL13-35L-XANHLA",
+          "name": "Dung tích 35 L — Xanh cốm phối đen",
+          "attributes": {
+            "Dung tích": "35 L",
+            "Màu sắc": "Xanh cốm"
+          },
+          "price_vnd": 820000,
+          "stock": 15,
+          "weight_grams": 980,
+          "image": "da-ngoai/balo-trekking-xanh-la"
+        }
+      ]
+    },
+    {
+      "key": "ba-lo-vai-bo-da-ngoai-co-dien-chong-nuoc",
+      "name": "Ba lô dã ngoại vải bố sáp 24L nắp gập phối đai da phong cách cổ điển",
+      "category_slug": "ba-lo-leo-nui",
+      "description": "Ba lô dã ngoại phong cách cổ điển may từ vải bố dày 16 oz tráng sáp chống thấm nước nhẹ, phù hợp các chuyến cắm trại ven hồ, dã ngoại đường rừng hay mang đi làm hàng ngày. Thiết kế nắp gập cổ dây rút kết hợp hai túi hộp mặt trước cài khóa kim loại chắc chắn giúp đựng gọn la bàn, đèn pin, bình giữ nhiệt và áo gió dự phòng. Kích thước 46 × 30 × 17 cm với dung tích 24 lít có ngăn đệm riêng bên trong vừa máy tính xách tay 15 inch hoặc sổ tay ghi chép hành trình. Quai đeo bản rộng 6 cm lót đệm êm giúp mang nặng lâu không đau vai. Lau sạch vết bẩn bằng khăn ẩm lạnh, không giặt bằng chất tẩy mạnh để bảo toàn lớp sáp trượt nước trên mặt vải.",
+      "images": [
+        "da-ngoai/balo-canvas-reu",
+        "da-ngoai/balo-canvas-den"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BL14-REU",
+          "name": "Dung tích 24 L — Xanh rêu phối đai nâu",
+          "attributes": {
+            "Màu sắc": "Xanh rêu",
+            "Dung tích": "24 L"
+          },
+          "price_vnd": 780000,
+          "stock": 24,
+          "weight_grams": 940,
+          "image": "da-ngoai/balo-canvas-reu"
+        },
+        {
+          "sku_code": "DNF-BL14-DEN",
+          "name": "Dung tích 24 L — Đen tuyền tối giản",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Dung tích": "24 L"
+          },
+          "price_vnd": 750000,
+          "stock": 19,
+          "weight_grams": 910,
+          "image": "da-ngoai/balo-canvas-den"
+        }
+      ]
+    },
+    {
+      "key": "la-ban-dinh-huong-da-ngoai-co-kinh-ngam",
+      "name": "La bàn định hướng vỏ hợp kim nhôm có kính ngắm và thước tỷ lệ bản đồ",
+      "category_slug": "gay-trekking-phu-kien-leo-nui",
+      "description": "La bàn định hướng chuyên dùng cho người đi rừng, trekking cung dài hoặc thực hành kỹ năng đọc bản đồ địa hình ngoài trời. Thân vỏ đúc từ hợp kim kẽm sơn nhám chống va đập và chống nước mưa, trang bị nắp gập có khe dây ngắm, kính lúp đọc góc phương vị chính xác đến từng độ và đĩa chia 360 độ nổi dạ quang dễ quan sát lúc chạng vạng. Cạnh đế tích hợp thước đo tỷ lệ 1:25.000 và 1:50.000 cùng bọt thủy cân bằng giúp đo khoảng cách trực tiếp trên bản đồ giấy. Kích thước khi gập gọn 85 × 63 × 30 mm, nặng 185 g đi kèm túi đeo thắt lưng vải bố. Đặt xa nam châm, điện thoại và đồ kim loại lớn khi lấy hướng để kim từ hoạt động chính xác nhất.",
+      "images": [
+        "da-ngoai/la-ban-kim-loai-1",
+        "da-ngoai/la-ban-kim-loai-2",
+        "da-ngoai/la-ban-kim-loai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-LB15-XAM",
+          "name": "Vỏ hợp kim xám quân đội — Có bọt thủy & thước",
+          "attributes": {
+            "Màu sắc": "Xám rêu",
+            "Tính năng": "Kính ngắm + thước tỷ lệ"
+          },
+          "price_vnd": 260000,
+          "stock": 47,
+          "weight_grams": 210,
+          "image": "da-ngoai/la-ban-kim-loai-1"
+        },
+        {
+          "sku_code": "DNF-LB15-DEN",
+          "name": "Vỏ hợp kim đen nhám — Có gương phản xạ",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Tính năng": "Gương ngắm + vòng dạ quang"
+          },
+          "price_vnd": 295000,
+          "stock": 32,
+          "weight_grams": 225,
+          "image": "da-ngoai/la-ban-kim-loai-3"
+        }
+      ]
+    },
+    {
+      "key": "la-ban-ban-do-trong-suot-va-bo-dong-thau-da-ngoai",
+      "name": "La bàn bản đồ đế trong suốt có kính lúp và bản vỏ đồng bỏ túi",
+      "category_slug": "gay-trekking-phu-kien-leo-nui",
+      "description": "La bàn đọc bản đồ siêu nhẹ thiết kế cho các chuyến đi bộ đường dài, hoạt động ngoại khóa định hướng và dự phòng an toàn khi mất tín hiệu điện thoại trong rừng sâu. Bản đế acrylic trong suốt kích thước 115 × 60 mm tích hợp kính lúp soi chi tiết đường đồng mức, vạch chia milimet và thang tỷ lệ bản đồ cùng dây đeo cổ chống thất lạc, trọng lượng chỉ 48 g. Bản vỏ đồng thau đường kính 50 mm cổ điển có vòng xoay chắc tay, mặt kính chịu lực và kim từ ngâm dầu giảm chấn giúp kim dừng nhanh, ổn định hướng Bắc. Giữ la bàn tránh nhiệt độ quá cao trên 60 độ C và tránh để gần loa hay nam châm mạnh để không lệch từ tính.",
+      "images": [
+        "da-ngoai/la-ban-ban-do-nhua",
+        "da-ngoai/la-ban-thuoc-ty-le",
+        "da-ngoai/la-ban-dong-thau"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-LB16-DEACRYLIC",
+          "name": "Bản đế bản đồ trong suốt — Kèm dây đeo (48 g)",
+          "attributes": {
+            "Phiên bản": "Đế bản đồ trong suốt",
+            "Chất liệu": "Nhựa acrylic"
+          },
+          "price_vnd": 135000,
+          "stock": 72,
+          "weight_grams": 85,
+          "image": "da-ngoai/la-ban-ban-do-nhua"
+        },
+        {
+          "sku_code": "DNF-LB16-KINHLUP",
+          "name": "Bản đế tỷ lệ chuyên sâu — Có kính lúp & dạ quang",
+          "attributes": {
+            "Phiên bản": "Đế tỷ lệ có kính lúp",
+            "Chất liệu": "Nhựa acrylic"
+          },
+          "price_vnd": 175000,
+          "stock": 44,
+          "weight_grams": 105,
+          "image": "da-ngoai/la-ban-thuoc-ty-le"
+        },
+        {
+          "sku_code": "DNF-LB16-DONG",
+          "name": "Bản vỏ đồng thau bỏ túi — Đường kính 50 mm",
+          "attributes": {
+            "Phiên bản": "Vỏ tròn bỏ túi",
+            "Chất liệu": "Đồng thau"
+          },
+          "price_vnd": 240000,
+          "stock": 3,
+          "weight_grams": 150,
+          "image": "da-ngoai/la-ban-dong-thau"
+        }
+      ]
+    },
+    {
+      "key": "ong-nhom-da-ngoai-chong-truot-nhieu-lop-phu",
+      "name": "Ống nhòm dã ngoại quang học 10x42 lăng kính BAK4 chống thấm nước",
+      "category_slug": "gay-trekking-phu-kien-leo-nui",
+      "description": "Ống nhòm hai mắt quang học chuyên dùng quan sát cảnh núi non, chim rừng và địa hình từ xa trong các chuyến leo núi hay dã ngoại cuối tuần. Hệ lăng kính BAK4 kết hợp thấu kính phủ đa lớp FMC tăng độ truyền sáng, cho hình ảnh sắc nét và màu sắc trung thực ngay cả khi trời nhiều mây mù buổi sớm. Thân vỏ bọc cao su nhám chống trượt tay khi cầm ướt, trang bị vòng lấy nét trung tâm xoay mượt và vòng chỉnh cận thị riêng bên mắt phải giúp người đeo kính vẫn nhìn thoải mái. Đi kèm dây đeo cổ êm vai, nắp che bụi thấu kính, khăn lau quang học và túi đựng chống sốc. Tuyệt đối không dùng ống nhòm nhìn trực tiếp vào mặt trời; bảo quản kèm gói hút ẩm sau chuyến đi mưa.",
+      "images": [
+        "da-ngoai/ong-nhom-den-1",
+        "da-ngoai/ong-nhom-den-2",
+        "da-ngoai/ong-nhom-hoang-hon"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-ON17-8X32",
+          "name": "Độ phóng đại 8×32 — Nhỏ gọn đi rừng (520 g)",
+          "attributes": {
+            "Độ phóng đại": "8 × 32 mm",
+            "Loại lăng kính": "Roof BAK4"
+          },
+          "price_vnd": 890000,
+          "stock": 23,
+          "weight_grams": 640,
+          "image": "da-ngoai/ong-nhom-hoang-hon"
+        },
+        {
+          "sku_code": "DNF-ON17-10X42",
+          "name": "Độ phóng đại 10×42 — Chuẩn leo núi chống nước (680 g)",
+          "attributes": {
+            "Độ phóng đại": "10 × 42 mm",
+            "Loại lăng kính": "Roof BAK4"
+          },
+          "price_vnd": 1180000,
+          "stock": 16,
+          "weight_grams": 820,
+          "image": "da-ngoai/ong-nhom-den-1"
+        },
+        {
+          "sku_code": "DNF-ON17-10X50",
+          "name": "Độ phóng đại 10×50 — Thị trường rộng ngắm cảnh (840 g)",
+          "attributes": {
+            "Độ phóng đại": "10 × 50 mm",
+            "Loại lăng kính": "Porro BAK4"
+          },
+          "price_vnd": 1350000,
+          "stock": 0,
+          "weight_grams": 990,
+          "image": "da-ngoai/ong-nhom-den-2"
+        }
+      ]
+    },
+    {
+      "key": "den-pin-cam-tay-led-hop-kim-nhom-sieu-sang",
+      "name": "Đèn pin cầm tay LED 1.000 lumen vỏ hợp kim nhôm kháng nước IPX6",
+      "category_slug": "den-pin-den-cam-trai",
+      "description": "Đèn pin cầm tay dã ngoại chế tác từ hợp kim nhôm hàng không anod hóa cứng, thiết kế thân khía chống trượt và chống va đập khi rơi từ độ cao 1,5 m. Bóng LED công suất cao cho độ sáng tối đa 1.000 lumen với khoảng cách chiếu xa tới 220 m cùng 5 chế độ sáng gồm mạnh, vừa, tiết kiệm, nhấp nháy cảnh báo và tín hiệu SOS. Sản phẩm hỗ trợ cơ chế thu phóng chùm sáng bằng cách kéo đầu đèn, đi kèm pin sạc dung lượng 2.600 mAh sạc trực tiếp qua cổng USB-C dùng liên tục 4 đến 12 giờ tùy mức sáng. Gioăng cao su kép đạt chuẩn kháng nước mưa lớn IPX6 kèm dây đeo cổ tay chống rơi. Không chiếu thẳng vào mắt ở cự ly gần và bảo quản nơi khô ráo; bảo hành mạch LED 12 tháng.",
+      "images": [
+        "da-ngoai/den-pin-den-nham",
+        "da-ngoai/den-pin-xam-led",
+        "da-ngoai/den-pin-bac-led"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DP18-DEN",
+          "name": "Bản 1.000 lumen — Đen nhám sạc USB-C",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Độ sáng tối đa": "1.000 lumen"
+          },
+          "price_vnd": 295000,
+          "stock": 52,
+          "weight_grams": 210,
+          "image": "da-ngoai/den-pin-den-nham"
+        },
+        {
+          "sku_code": "DNF-DP18-XAM",
+          "name": "Bản 600 lumen — Xám ghi gọn nhẹ",
+          "attributes": {
+            "Màu sắc": "Xám ghi",
+            "Độ sáng tối đa": "600 lumen"
+          },
+          "price_vnd": 220000,
+          "stock": 38,
+          "weight_grams": 180,
+          "image": "da-ngoai/den-pin-xam-led"
+        },
+        {
+          "sku_code": "DNF-DP18-BAC",
+          "name": "Bản 800 lumen — Bạc nhôm phay xước",
+          "attributes": {
+            "Màu sắc": "Bạc nhôm",
+            "Độ sáng tối đa": "800 lumen"
+          },
+          "price_vnd": 255000,
+          "stock": 25,
+          "weight_grams": 195,
+          "image": "da-ngoai/den-pin-bac-led"
+        }
+      ]
+    },
+    {
+      "key": "day-den-led-trang-tri-leu-trai-dung-pin-ngoai-troi",
+      "name": "Dây đèn LED trang trí lều trại ánh sáng vàng ấm chống nước cổng USB",
+      "category_slug": "den-pin-den-cam-trai",
+      "description": "Dây đèn LED dã ngoại ánh sáng vàng ấm 2.700 K giúp chiếu sáng dịu mắt khu vực mái tăng, lối đi quanh lều và tạo không gian sinh hoạt ngoài trời ấm áp cho nhóm cắm trại. Lõi dây đồng dẻo bọc nhựa PVC trong suốt đạt chuẩn chống nước IP65 cho phần dây bóng, chịu được sương đêm và mưa phùn nhẹ vùng núi. Nguồn cấp linh hoạt qua cổng USB 5V cắm trực tiếp vào pin sạc dự phòng phổ thông hoặc hộp pin 3 viên AA đi kèm, tiêu thụ điện năng thấp chỉ 2 W cho thời gian sáng liên tục hơn 20 giờ với pin dự phòng 10.000 mAh. Có hai chế độ sáng đứng yên và nhấp nháy dịu, kèm cuộn thu dây gọn tránh rối khi đóng gói. Giữ khô đầu cắm USB và cuộn nhẹ tay sau mỗi chuyến đi.",
+      "images": [
+        "da-ngoai/day-den-bong-tron",
+        "da-ngoai/day-den-led-dong",
+        "da-ngoai/day-den-ngoi-sao"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DD19-5M-DONG",
+          "name": "Dây đồng 5 m — 50 bóng LED vàng ấm",
+          "attributes": {
+            "Chiều dài": "5 m",
+            "Kiểu bóng": "Bóng hạt gạo dây đồng"
+          },
+          "price_vnd": 115000,
+          "stock": 68,
+          "weight_grams": 140,
+          "image": "da-ngoai/day-den-led-dong"
+        },
+        {
+          "sku_code": "DNF-DD19-6M-TRON",
+          "name": "Dây bóng tròn 6 m — 30 bóng cầu vintage chống vỡ",
+          "attributes": {
+            "Chiều dài": "6 m",
+            "Kiểu bóng": "Bóng cầu tròn 4 cm"
+          },
+          "price_vnd": 185000,
+          "stock": 44,
+          "weight_grams": 260,
+          "image": "da-ngoai/day-den-bong-tron"
+        },
+        {
+          "sku_code": "DNF-DD19-10M-SAO",
+          "name": "Dây bóng ngôi sao 10 m — 60 bóng LED vàng ấm",
+          "attributes": {
+            "Chiều dài": "10 m",
+            "Kiểu bóng": "Bóng hình ngôi sao"
+          },
+          "price_vnd": 195000,
+          "stock": 4,
+          "weight_grams": 280,
+          "image": "da-ngoai/day-den-ngoi-sao"
+        }
+      ]
+    },
+    {
+      "key": "gay-trekking-hop-kim-nhom-khoa-gat-giam-chan",
+      "name": "Gậy trekking hợp kim nhôm 7075 khóa gạt nhanh 3 khúc chống trượt",
+      "category_slug": "gay-trekking-phu-kien-leo-nui",
+      "description": "Gậy trekking chuyên dụng giúp giảm áp lực lên khớp gối khi xuống dốc và tăng điểm tựa giữ thăng bằng trên đường đất trơn, suối đá hoặc bậc thang dài vùng núi Tây Bắc. Thân gậy gồm 3 khúc làm từ hợp kim nhôm 7075 bền nhẹ, điều chỉnh chiều dài linh hoạt từ 65 cm đến 135 cm bằng cơ chế khóa gạt ngoài chắc chắn thao tác được ngay cả khi đeo găng tay. Tay cầm xốp EVA mật độ cao thấm hút mồ hôi kết hợp dây đeo cổ tay bản mềm điều chỉnh nhanh và đầu mũi hợp kim vonfram siêu cứng bám đá tốt. Bộ sản phẩm tặng kèm chụp cao su đi đường nhựa và vòng chắn bùn lắp tháo dễ dàng. Tháo rời các khúc lau khô bên trong sau khi đi mưa để tránh oxy hóa ống nhôm.",
+      "images": [
+        "da-ngoai/gay-trekking-xanh-rung",
+        "da-ngoai/gay-trekking-tay-cam"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-GT20-1CAY",
+          "name": "Bản lẻ 1 cây — Xanh ngọc (245 g)",
+          "attributes": {
+            "Quy cách": "1 cây",
+            "Chất liệu": "Hợp kim nhôm 7075"
+          },
+          "price_vnd": 260000,
+          "stock": 49,
+          "weight_grams": 310,
+          "image": "da-ngoai/gay-trekking-xanh-rung"
+        },
+        {
+          "sku_code": "DNF-GT20-CAP",
+          "name": "Bộ đôi 2 cây — Xanh dương phối đen kèm túi đựng",
+          "attributes": {
+            "Quy cách": "Cặp 2 cây",
+            "Chất liệu": "Hợp kim nhôm 7075"
+          },
+          "price_vnd": 490000,
+          "stock": 31,
+          "weight_grams": 610,
+          "image": "da-ngoai/gay-trekking-tay-cam"
+        }
+      ]
+    },
+    {
+      "key": "bo-moc-khoa-carabiner-va-day-du-leo-nui",
+      "name": "Bộ móc khóa carabiner hợp kim nhôm chốt vặn kèm dây đai phụ kiện",
+      "category_slug": "gay-trekking-phu-kien-leo-nui",
+      "description": "Bộ móc khóa chữ D carabiner rèn từ hợp kim nhôm 7075 trọng lượng nhẹ kèm vòng khóa vặn ren chống bung, chuyên dùng treo võng dã ngoại, căng dây tăng che lều, treo đèn lồng hoặc cố định phụ kiện ngoài ba lô. Bề mặt phủ anod chống ăn mòn khi tiếp xúc sương ẩm, mỗi móc kích thước 100 × 58 mm nặng chỉ 62 g, thiết kế cổng đóng mở trơn tru không vướng sợi dây. Sản phẩm có tùy chọn bộ 2 móc đơn và bộ 4 móc kèm dây đai nối nylon bản 18 mm chịu lực kéo tĩnh cao cho nhu cầu dựng trại nhiều điểm neo. Lưu ý sản phẩm phục vụ dã ngoại, treo võng và cố định trang bị, không thay thế thiết bị bảo hộ leo vách chuyên nghiệp; kiểm tra kỹ ren khóa trước mỗi lần sử dụng.",
+      "images": [
+        "da-ngoai/carabiner-day-neo",
+        "da-ngoai/carabiner-bo-moc"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-CB21-2MOC",
+          "name": "Bộ 2 móc khóa chữ D chốt vặn — Bạc xám",
+          "attributes": {
+            "Quy cách": "Bộ 2 móc",
+            "Chất liệu": "Hợp kim nhôm 7075"
+          },
+          "price_vnd": 145000,
+          "stock": 63,
+          "weight_grams": 160,
+          "image": "da-ngoai/carabiner-day-neo"
+        },
+        {
+          "sku_code": "DNF-CB21-4MOC-DAY",
+          "name": "Bộ 4 móc khóa + 2 dây đai nối 60 cm",
+          "attributes": {
+            "Quy cách": "Bộ 4 móc + 2 dây đai",
+            "Chất liệu": "Hợp kim nhôm 7075"
+          },
+          "price_vnd": 310000,
+          "stock": 27,
+          "weight_grams": 380,
+          "image": "da-ngoai/carabiner-bo-moc"
+        }
+      ]
+    },
+    {
+      "key": "binh-giu-nhiet-inox-304-nap-coc-da-ngoai-1l",
+      "name": "Bình giữ nhiệt inox 304 hai lớp chân không nắp cốc 750 ml và 1 lít",
+      "category_slug": "binh-nuoc-tui-chong-nuoc",
+      "description": "Bình giữ nhiệt dã ngoại cấu tạo hai lớp thép không gỉ inox 304 hút chân không giúp giữ nước nóng trên 65 độ C tới 12 giờ và giữ lạnh đá tới 24 giờ trong những chuyến leo núi hay cắm trại mùa đông. Thiết kế nút rót bấm một chạm chống tràn giúp rót nước trà, cà phê mượt mà mà không cần mở toàn bộ nắp, hạn chế thất thoát nhiệt. Nắp ngoài kiêm cốc uống dung tích 180 ml tiện lợi dùng chung cho hai người khi dừng nghỉ trên đường mòn. Thân bình phủ sơn tĩnh điện nhám hoặc inox phay xước ít bám vân tay, vừa khít ngăn hông ba lô trekking. Rửa sạch bằng nước ấm và bàn chải mềm sau khi đựng cà phê hoặc trà, không cho vào lò vi sóng hay tủ đông.",
+      "images": [
+        "da-ngoai/binh-giu-nhiet-bac",
+        "da-ngoai/binh-giu-nhiet-do",
+        "da-ngoai/binh-giu-nhiet-vang-nhat"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BN22-750-BAC",
+          "name": "Dung tích 750 ml — Bạc inox phay xước",
+          "attributes": {
+            "Dung tích": "750 ml",
+            "Màu sắc": "Bạc inox"
+          },
+          "price_vnd": 345000,
+          "stock": 46,
+          "weight_grams": 480,
+          "image": "da-ngoai/binh-giu-nhiet-bac"
+        },
+        {
+          "sku_code": "DNF-BN22-1000-DO",
+          "name": "Dung tích 1.000 ml — Đỏ thẫm bóng",
+          "attributes": {
+            "Dung tích": "1.000 ml",
+            "Màu sắc": "Đỏ thẫm"
+          },
+          "price_vnd": 410000,
+          "stock": 33,
+          "weight_grams": 590,
+          "image": "da-ngoai/binh-giu-nhiet-do"
+        },
+        {
+          "sku_code": "DNF-BN22-1000-BAC",
+          "name": "Dung tích 1.000 ml — Bạc ánh sâm panh",
+          "attributes": {
+            "Dung tích": "1.000 ml",
+            "Màu sắc": "Bạc ánh vàng"
+          },
+          "price_vnd": 410000,
+          "stock": 21,
+          "weight_grams": 590,
+          "image": "da-ngoai/binh-giu-nhiet-vang-nhat"
+        }
+      ]
+    },
+    {
+      "key": "binh-nuoc-inox-nap-tre-va-binh-nhom-moc-khoa",
+      "name": "Bình nước dã ngoại inox nắp tre có quai xách và bình nhôm kèm móc",
+      "category_slug": "binh-nuoc-tui-chong-nuoc",
+      "description": "Bình nước dã ngoại trọng lượng nhẹ thiết kế miệng rộng dễ bỏ đá viên và vệ sinh sạch bên trong, đáp ứng nhu cầu cấp nước suốt ngày dài khi trekking, đạp xe hoặc tập thể thao ngoài trời. Phiên bản bình inox 304 dung tích 750 ml kết hợp nắp vặn ốp gỗ tre tự nhiên kèm quai thép không gỉ và gioăng silicon kín nước chống rò rỉ trong ba lô. Phiên bản bình hợp kim nhôm siêu nhẹ 600 ml phủ lớp lót thực phẩm không chứa BPA, đi kèm móc khóa hợp kim treo nhanh vào đai hông hay quai ba lô chỉ nặng 135 g. Không dùng bình nhôm đơn lớp đựng nước sôi trên 80 độ C để tránh bỏng tay; rửa sạch và mở nắp phơi khô tự nhiên sau mỗi chuyến đi.",
+      "images": [
+        "da-ngoai/binh-nuoc-nap-tre",
+        "da-ngoai/binh-nuoc-nhom-do"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BN23-600-NHOM",
+          "name": "Bình nhôm 600 ml kèm móc khóa — Đỏ bóng",
+          "attributes": {
+            "Dung tích": "600 ml",
+            "Chất liệu": "Hợp kim nhôm"
+          },
+          "price_vnd": 165000,
+          "stock": 64,
+          "weight_grams": 170,
+          "image": "da-ngoai/binh-nuoc-nhom-do"
+        },
+        {
+          "sku_code": "DNF-BN23-750-INOX",
+          "name": "Bình inox 304 750 ml nắp ốp tre — Bạc nhám",
+          "attributes": {
+            "Dung tích": "750 ml",
+            "Chất liệu": "Inox 304 + nắp tre"
+          },
+          "price_vnd": 285000,
+          "stock": 41,
+          "weight_grams": 340,
+          "image": "da-ngoai/binh-nuoc-nap-tre"
+        }
+      ]
+    },
+    {
+      "key": "coc-cam-trai-trang-men-va-inox-da-ngoai",
+      "name": "Cốc cắm trại thép tráng men viền đen và cốc inox 304 quai gập 350 ml",
+      "category_slug": "binh-nuoc-tui-chong-nuoc",
+      "description": "Cốc dã ngoại gọn nhẹ chịu va đập tốt, đồng hành quen thuộc trong những buổi sáng pha cà phê phin, hãm trà nóng hoặc nấu súp nhanh tại bãi trại. Bản cốc thép tráng men dung tích 350 ml phủ lớp men nung bóng mịn chống bám mùi cà phê, viền miệng bo tròn dễ uống và có thể đặt trực tiếp lên bếp lửa nhỏ để hâm nóng đồ uống. Bản cốc inox 304 dung tích 400 ml thiết kế quai cầm gập gọn áp sát thân cốc, nặng chỉ 115 g, dễ lồng gọn quanh bình nước hoặc bếp cồn trong ba lô. Tránh làm rơi mạnh cốc tráng men xuống đá cứng để hạn chế sứt mẻ lớp men; rửa sạch bằng xà phòng dịu nhẹ và lau khô ngay sau khi dùng.",
+      "images": [
+        "da-ngoai/coc-men-do-xanh",
+        "da-ngoai/coc-men-xanh-than",
+        "da-ngoai/coc-inox-rung"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-CC24-MEN-DO",
+          "name": "Cốc tráng men 350 ml — Đỏ tươi viền đen",
+          "attributes": {
+            "Chất liệu": "Thép tráng men",
+            "Màu sắc": "Đỏ tươi"
+          },
+          "price_vnd": 125000,
+          "stock": 58,
+          "weight_grams": 190,
+          "image": "da-ngoai/coc-men-do-xanh"
+        },
+        {
+          "sku_code": "DNF-CC24-MEN-THAN",
+          "name": "Cốc tráng men 350 ml — Xanh than viền đen",
+          "attributes": {
+            "Chất liệu": "Thép tráng men",
+            "Màu sắc": "Xanh than"
+          },
+          "price_vnd": 125000,
+          "stock": 47,
+          "weight_grams": 190,
+          "image": "da-ngoai/coc-men-xanh-than"
+        },
+        {
+          "sku_code": "DNF-CC24-INOX-400",
+          "name": "Cốc inox 304 quai gập 400 ml — Xám nhám",
+          "attributes": {
+            "Chất liệu": "Inox 304",
+            "Màu sắc": "Xám nhám"
+          },
+          "price_vnd": 175000,
+          "stock": 35,
+          "weight_grams": 150,
+          "image": "da-ngoai/coc-inox-rung"
+        }
+      ]
+    },
+    {
+      "key": "tham-tap-yoga-tpe-hai-lop-chong-truot",
+      "name": "Thảm tập yoga TPE hai lớp dày 6 mm và 8 mm chống trượt kèm dây đeo",
+      "category_slug": "tham-yoga-gach-tap",
+      "description": "Thảm tập yoga chất liệu TPE đàn hồi cao cấp không chứa PVC và không mùi hắc, cấu tạo hai lớp ép nhiệt bền chắc với mặt trên vân mịn chống trượt mồ hôi và mặt dưới vân sóng bám chặt sàn gỗ hay gạch men. Kích thước tiêu chuẩn 183 × 61 cm đủ rộng cho các động tác chào mặt trời, plank và giãn cơ toàn thân, có hai độ dày 6 mm gọn nhẹ mang đến phòng tập và 8 mm êm khớp gối cho người mới bắt đầu. Sản phẩm tặng kèm dây đai quấn thảm có quai đeo vai tiện mang theo khi đi tập hoặc tập yoga ngoài trời. Sau khi tập lau sạch mặt thảm bằng khăn ẩm thấm nước sạch pha loãng dầu tràm trà, để khô ráo hoàn toàn trong bóng râm rồi mới cuộn lại, tránh phơi trực tiếp dưới nắng gắt.",
+      "images": [
+        "da-ngoai/tham-yoga-tpe-xanh",
+        "da-ngoai/tham-yoga-tpe-nhieu-mau",
+        "da-ngoai/tham-yoga-tpe-tim"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-YG25-6MM-XANH",
+          "name": "Độ dày 6 mm — Xanh cốm (183 × 61 cm)",
+          "attributes": {
+            "Độ dày": "6 mm",
+            "Màu sắc": "Xanh cốm"
+          },
+          "price_vnd": 285000,
+          "stock": 56,
+          "weight_grams": 980,
+          "image": "da-ngoai/tham-yoga-tpe-xanh"
+        },
+        {
+          "sku_code": "DNF-YG25-6MM-TIM",
+          "name": "Độ dày 6 mm — Tím oải hương (183 × 61 cm)",
+          "attributes": {
+            "Độ dày": "6 mm",
+            "Màu sắc": "Tím oải hương"
+          },
+          "price_vnd": 285000,
+          "stock": 42,
+          "weight_grams": 980,
+          "image": "da-ngoai/tham-yoga-tpe-tim"
+        },
+        {
+          "sku_code": "DNF-YG25-8MM-XANHTHAN",
+          "name": "Độ dày 8 mm — Xanh ngọc êm khớp (183 × 61 cm)",
+          "attributes": {
+            "Độ dày": "8 mm",
+            "Màu sắc": "Xanh ngọc"
+          },
+          "price_vnd": 345000,
+          "stock": 29,
+          "weight_grams": 1240,
+          "image": "da-ngoai/tham-yoga-tpe-nhieu-mau"
+        }
+      ]
+    },
+    {
+      "key": "day-nhay-the-luc-loi-cap-thep-vong-bi",
+      "name": "Dây nhảy thể lực lõi cáp thép bọc PVC tay cầm vòng bi tốc độ cao",
+      "category_slug": "day-khang-luc-day-nhay",
+      "description": "Dây nhảy thể lực thiết kế cho các bài tập đốt mỡ tim mạch, khởi động trước khi chạy bộ hoặc tập HIIT tại nhà và công viên. Dây dài 3 m làm từ lõi cáp thép xoắn bọc lớp nhựa PVC dẻo đường kính 4 mm hạn chế xoắn rối và chịu mài mòn tốt trên mặt sân xi măng, dễ cắt hoặc thu ngắn chiều dài phù hợp vóc dáng từ 1,45 m đến 1,9 m nhờ chốt khóa trượt ở đầu tay cầm. Hai tay cầm bọc mút xốp EVA êm tay hoặc nhựa nhám chống trơn mồ hôi, tích hợp vòng bi xoay 360 độ giúp quay dây mượt và ổn định nhịp nhảy nhanh. Nên tập trên thảm hoặc bề mặt phẳng ít sỏi nhọn để lớp vỏ PVC bền lâu; cuộn vòng tròn lớn cất vào túi rút đi kèm sau khi tập.",
+      "images": [
+        "da-ngoai/day-nhay-tay-cam-mut",
+        "da-ngoai/day-nhay-cap-xanh",
+        "da-ngoai/day-nhay-pvc-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DN26-MUT-DEN",
+          "name": "Tay cầm mút xốp EVA — Đen phối cam (dài 3 m)",
+          "attributes": {
+            "Loại tay cầm": "Mút xốp EVA êm tay",
+            "Màu sắc": "Đen phối cam"
+          },
+          "price_vnd": 135000,
+          "stock": 74,
+          "weight_grams": 220,
+          "image": "da-ngoai/day-nhay-tay-cam-mut"
+        },
+        {
+          "sku_code": "DNF-DN26-TOCDO-XANH",
+          "name": "Tay cầm tốc độ vòng bi — Xanh dương (dài 3 m)",
+          "attributes": {
+            "Loại tay cầm": "Vòng bi tốc độ",
+            "Màu sắc": "Xanh dương"
+          },
+          "price_vnd": 165000,
+          "stock": 51,
+          "weight_grams": 185,
+          "image": "da-ngoai/day-nhay-cap-xanh"
+        },
+        {
+          "sku_code": "DNF-DN26-PVC-VANG",
+          "name": "Dây nhảy PVC bản đặc — Vàng xanh thể thao (dài 3 m)",
+          "attributes": {
+            "Loại tay cầm": "Nhựa nhám chống trượt",
+            "Màu sắc": "Vàng phối xanh"
+          },
+          "price_vnd": 115000,
+          "stock": 39,
+          "weight_grams": 195,
+          "image": "da-ngoai/day-nhay-pvc-mau"
+        }
+      ]
+    },
+    {
+      "key": "day-nhay-tay-cam-go-tu-nhien-day-cotton",
+      "name": "Dây nhảy tay cầm gỗ tự nhiên dây bện sợi cotton bền bỉ dài 2,8 m",
+      "category_slug": "day-khang-luc-day-nhay",
+      "description": "Dây nhảy kiểu truyền thống với tay cầm tiện từ gỗ tự nhiên đánh bóng mịn, mang lại cảm giác cầm chắc ấm tay và thấm mồ hôi tốt hơn nhựa trong các buổi tập thể lực nhẹ nhàng cho cả người lớn lẫn thanh thiếu niên. Thân dây dài 2,8 m bện chặt từ sợi cotton pha polyester đường kính 7 mm có trọng lượng vừa phải giúp cảm nhận rõ nhịp quay, ít đau khi vô tình quẹt trúng cổ chân như dây cáp kim loại. Có thể điều chỉnh độ dài nhanh bằng cách rút nút thắt ẩn gọn bên trong chuôi gỗ. Phù hợp tập trong nhà trên sàn gỗ, sân gạch hoặc mang theo khi đi dã ngoại. Bảo quản nơi khô thoáng, tránh ngâm tay cầm gỗ trong nước và lau sạch bụi bằng khăn khô sau khi sử dụng.",
+      "images": [
+        "da-ngoai/day-nhay-go-1",
+        "da-ngoai/day-nhay-go-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DN27-GO-28M",
+          "name": "Dài 2,8 m — Tay gỗ tự nhiên (người lớn)",
+          "attributes": {
+            "Chiều dài": "2,8 m",
+            "Chất liệu dây": "Sợi cotton bện 7 mm"
+          },
+          "price_vnd": 95000,
+          "stock": 66,
+          "weight_grams": 210,
+          "image": "da-ngoai/day-nhay-go-1"
+        },
+        {
+          "sku_code": "DNF-DN27-GO-COMBO2",
+          "name": "Bộ 2 dây dài 2,8 m — Tiết kiệm cho gia đình",
+          "attributes": {
+            "Chiều dài": "Bộ 2 × 2,8 m",
+            "Chất liệu dây": "Sợi cotton bện 7 mm"
+          },
+          "price_vnd": 175000,
+          "stock": 34,
+          "weight_grams": 410,
+          "image": "da-ngoai/day-nhay-go-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-day-khang-luc-cao-su-tu-nhien-da-muc",
+      "name": "Bộ dây kháng lực cao su tự nhiên tập mông, lưng và giãn cơ nhiều mức",
+      "category_slug": "day-khang-luc-day-nhay",
+      "description": "Bộ dây kháng lực đa năng làm từ mủ cao su tự nhiên có độ đàn hồi cao và ít bị biến dạng sau thời gian dài kéo giãn, hỗ trợ toàn diện các bài tập mông đùi, vai lưng, khởi động khớp và phục hồi thể lực tại nhà hoặc khi đi công tác. Sản phẩm có ba cấu hình phù hợp từng mục tiêu: bộ dây vòng mini bản rộng 5 cm nhiều mức lực từ 5 đến 25 kg, dây dẹt dài 1,8 m chuyên giãn cơ yoga và dây ống có tay cầm mút êm kèm neo cửa. Gọn nhẹ bỏ túi vải rút đi kèm nên dễ mang theo bất cứ đâu. Tránh để dây tiếp xúc trực tiếp ánh nắng gay gắt hoặc bề mặt sắc nhọn; lau nhẹ bằng khăn ẩm rồi rắc chút phấn rôm nếu dây lâu ngày không dùng để giữ bề mặt khô mịn.",
+      "images": [
+        "da-ngoai/day-khang-luc-cam-den",
+        "da-ngoai/day-khang-luc-tim",
+        "da-ngoai/day-khang-luc-tay-cam"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-KL28-VONG",
+          "name": "Bộ 4 dây vòng tập mông đùi — Cam & đen (5–25 kg)",
+          "attributes": {
+            "Kiểu dây": "Dây vòng mini (4 mức)",
+            "Lực kháng": "5 – 25 kg"
+          },
+          "price_vnd": 185000,
+          "stock": 61,
+          "weight_grams": 260,
+          "image": "da-ngoai/day-khang-luc-cam-den"
+        },
+        {
+          "sku_code": "DNF-KL28-DET",
+          "name": "Dây dẹt yoga dài 1,8 m — Tím nhám (8–15 kg)",
+          "attributes": {
+            "Kiểu dây": "Dây bản dẹt 1,8 m",
+            "Lực kháng": "8 – 15 kg"
+          },
+          "price_vnd": 125000,
+          "stock": 48,
+          "weight_grams": 190,
+          "image": "da-ngoai/day-khang-luc-tim"
+        },
+        {
+          "sku_code": "DNF-KL28-TAYCAM",
+          "name": "Dây ống có tay cầm mút kèm neo cửa — Xanh dương",
+          "attributes": {
+            "Kiểu dây": "Dây ống có tay cầm",
+            "Lực kháng": "10 – 20 kg"
+          },
+          "price_vnd": 235000,
+          "stock": 3,
+          "weight_grams": 380,
+          "image": "da-ngoai/day-khang-luc-tay-cam"
+        }
+      ]
+    },
+    {
+      "key": "ta-tay-boc-cao-su-luc-giac-chong-lan",
+      "name": "Tạ tay bọc cao su lục giác chống lăn tay cầm thép mạ crôm tạo nhám",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Tạ tay nguyên khối thiết kế đầu lục giác chống lăn hiệu quả khi đặt xuống sàn và hỗ trợ vững chắc các động tác chống đẩy trên tạ hay kéo tạ một tay. Lõi gang đúc đặc đạt sai số khối lượng thấp, bọc ngoài bằng lớp cao su dày đàn hồi giúp giảm tiếng ồn và bảo vệ mặt sàn gỗ, gạch men khỏi trầy xước hay nứt vỡ. Phần tay cầm bằng thép đặc mạ crôm sáng bóng, tạo vân nhám chéo vừa tay chống trơn trượt khi đổ mồ hôi nhiều. Có nhiều mức khối lượng từ 5 kg đến 12,5 kg mỗi quả, bán theo từng quả lẻ để người tập dễ phối chọn mức tạ phù hợp từng nhóm cơ. Lau khô mồ hôi trên tay cầm sau buổi tập để giữ lớp mạ luôn sáng bền.",
+      "images": [
+        "da-ngoai/ta-luc-giac-dan",
+        "da-ngoai/ta-luc-giac-can",
+        "da-ngoai/ta-luc-giac-san"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TT29-5KG",
+          "name": "Mức 5 kg (1 quả) — Đầu lục giác bọc cao su",
+          "attributes": {
+            "Khối lượng": "5 kg (1 quả)",
+            "Chất liệu": "Gang bọc cao su + thép mạ"
+          },
+          "price_vnd": 295000,
+          "stock": 38,
+          "weight_grams": 5250,
+          "image": "da-ngoai/ta-luc-giac-dan"
+        },
+        {
+          "sku_code": "DNF-TT29-75KG",
+          "name": "Mức 7,5 kg (1 quả) — Đầu lục giác bọc cao su",
+          "attributes": {
+            "Khối lượng": "7,5 kg (1 quả)",
+            "Chất liệu": "Gang bọc cao su + thép mạ"
+          },
+          "price_vnd": 425000,
+          "stock": 26,
+          "weight_grams": 7750,
+          "image": "da-ngoai/ta-luc-giac-can"
+        },
+        {
+          "sku_code": "DNF-TT29-10KG",
+          "name": "Mức 10 kg (1 quả) — Đầu lục giác bọc cao su",
+          "attributes": {
+            "Khối lượng": "10 kg (1 quả)",
+            "Chất liệu": "Gang bọc cao su + thép mạ"
+          },
+          "price_vnd": 560000,
+          "stock": 19,
+          "weight_grams": 10300,
+          "image": "da-ngoai/ta-luc-giac-san"
+        }
+      ]
+    },
+    {
+      "key": "bo-ta-tay-thao-lap-dia-gang-khoa-ren",
+      "name": "Bộ tạ tay tháo lắp đĩa gang sơn tĩnh điện kèm thanh đòn khóa ren sao",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Bộ tạ tay tháo lắp linh hoạt giúp người tập tại nhà dễ dàng tăng giảm mức tạ cho nhiều nhóm cơ từ tay trước, vai đến ngực và lưng mà không tốn diện tích đặt cả giá tạ lớn. Đĩa tạ đúc bằng gang đặc phủ sơn đen tĩnh điện chống gỉ, lỗ trục tiêu chuẩn 28 mm lắp vừa khít lên thanh đòn thép đặc dài 35 cm có vân nhám chống trượt. Hai khóa ren hình ngôi sao kèm gioăng cao su siết chặt đĩa tạ không rung lắc hay phát tiếng va chạm khi tập. Có lựa chọn bộ đơn 10 kg (1 thanh đòn kèm đĩa 1,25 kg và 2,5 kg) và bộ đôi 20 kg (2 thanh đòn mỗi bên 10 kg). Luôn kiểm tra siết chặt khóa ren trước khi nâng và bảo quản nơi khô ráo.",
+      "images": [
+        "da-ngoai/ta-thao-lap-1",
+        "da-ngoai/ta-thao-lap-2",
+        "da-ngoai/ta-thao-lap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TT30-10KG",
+          "name": "Bộ 10 kg — 1 thanh đòn 35 cm + đĩa gang + 2 khóa ren",
+          "attributes": {
+            "Tổng khối lượng": "10 kg (1 tay)",
+            "Đường kính trục": "28 mm"
+          },
+          "price_vnd": 580000,
+          "stock": 28,
+          "weight_grams": 10400,
+          "image": "da-ngoai/ta-thao-lap-3"
+        },
+        {
+          "sku_code": "DNF-TT30-20KG",
+          "name": "Bộ đôi 20 kg — 2 thanh đòn 35 cm + đĩa gang + 4 khóa ren",
+          "attributes": {
+            "Tổng khối lượng": "20 kg (2 tay)",
+            "Đường kính trục": "28 mm"
+          },
+          "price_vnd": 1090000,
+          "stock": 15,
+          "weight_grams": 20600,
+          "image": "da-ngoai/ta-thao-lap-1"
+        },
+        {
+          "sku_code": "DNF-TT30-30KG",
+          "name": "Bộ đôi 30 kg — 2 thanh đòn + thanh nối tạ dài",
+          "attributes": {
+            "Tổng khối lượng": "30 kg (2 tay + thanh nối)",
+            "Đường kính trục": "28 mm"
+          },
+          "price_vnd": 1580000,
+          "stock": 0,
+          "weight_grams": 30800,
+          "image": "da-ngoai/ta-thao-lap-2"
+        }
+      ]
+    },
+    {
+      "key": "ta-am-gang-duc-nguyen-khoi-son-tinh-dien",
+      "name": "Tạ ấm gang đúc nguyên khối phủ sơn tĩnh điện nhám tay cầm rộng",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Tạ ấm đúc liền khối không mối hàn từ gang đặc giúp trọng tâm cân bằng ổn định cho các bài tập vung tạ toàn thân, squat, kéo lưng và rèn sức bền tim mạch. Bề mặt phủ sơn tĩnh điện đen nhám tăng độ ma sát khi cầm tay trần lẫn khi thoa phấn tập, riêng phiên bản bọc nhựa màu giúp hạn chế va đập trên sàn nhà chung cư. Đáy tạ gia công phẳng đứng vững khi đặt xuống sàn không bị nghiêng đổ, vòng tay cầm rộng thoáng vừa cả hai bàn tay cùng lúc. Các mức trọng lượng 8 kg, 12 kg và 16 kg đáp ứng tốt từ người mới làm quen kỹ thuật đến người tập thể lực nâng cao. Nên tập trên thảm cao su giảm chấn và lau khô tay cầm sau mỗi buổi tập.",
+      "images": [
+        "da-ngoai/ta-am-gang-8kg",
+        "da-ngoai/ta-am-gang-dan",
+        "da-ngoai/ta-am-boc-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TA31-8KG",
+          "name": "Mức 8 kg — Gang đúc sơn nhám đen",
+          "attributes": {
+            "Khối lượng": "8 kg",
+            "Bề mặt": "Sơn tĩnh điện nhám"
+          },
+          "price_vnd": 460000,
+          "stock": 32,
+          "weight_grams": 8300,
+          "image": "da-ngoai/ta-am-gang-8kg"
+        },
+        {
+          "sku_code": "DNF-TA31-12KG",
+          "name": "Mức 12 kg — Gang bọc vinyl đỏ chống trầy sàn",
+          "attributes": {
+            "Khối lượng": "12 kg",
+            "Bề mặt": "Bọc vinyl bảo vệ sàn"
+          },
+          "price_vnd": 680000,
+          "stock": 20,
+          "weight_grams": 12350,
+          "image": "da-ngoai/ta-am-boc-mau"
+        },
+        {
+          "sku_code": "DNF-TA31-16KG",
+          "name": "Mức 16 kg — Gang đúc sơn nhám đen",
+          "attributes": {
+            "Khối lượng": "16 kg",
+            "Bề mặt": "Sơn tĩnh điện nhám"
+          },
+          "price_vnd": 860000,
+          "stock": 0,
+          "weight_grams": 16400,
+          "image": "da-ngoai/ta-am-gang-dan"
+        }
+      ]
+    },
+    {
+      "key": "bong-tap-yoga-nhua-pvc-chong-no-65cm",
+      "name": "Bóng tập yoga và cân bằng cơ lõi nhựa PVC dày chống nổ kèm bơm tay",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Bóng tập yoga và pilates đúc từ nhựa PVC đàn hồi dày 2 mm tích hợp kết cấu tổ ong chống nổ an toàn, khi không may chạm vật nhọn bóng sẽ xì hơi từ từ thay vì vỡ đột ngột. Bề mặt phủ các đường gân vòng chống trượt hỗ trợ tốt các bài tập thăng bằng cơ bụng, kéo giãn cột sống lưng và ngồi làm việc cải thiện tư thế. Có hai cỡ phổ biến 65 cm phù hợp chiều cao 1,55–1,72 m và 75 cm cho người cao trên 1,72 m, cùng phiên bản bóng mini 25 cm kẹp đùi tập pilates, chịu tải tĩnh tới 200 kg. Sản phẩm đi kèm bơm chân hai chiều, 2 nút khóa hơi và dụng cụ tháo nút. Tránh đặt bóng sát nguồn nhiệt hoặc vật sắc nhọn; lau sạch bằng khăn ẩm mềm sau khi tập.",
+      "images": [
+        "da-ngoai/bong-yoga-xanh-duong",
+        "da-ngoai/bong-yoga-nhieu-mau",
+        "da-ngoai/bong-yoga-mini"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BY32-25CM",
+          "name": "Bóng mini 25 cm tập pilates — Hồng & tím kèm ống thổi",
+          "attributes": {
+            "Đường kính": "25 cm (Mini)",
+            "Màu sắc": "Hồng sen"
+          },
+          "price_vnd": 115000,
+          "stock": 54,
+          "weight_grams": 280,
+          "image": "da-ngoai/bong-yoga-mini"
+        },
+        {
+          "sku_code": "DNF-BY32-65CM-XANH",
+          "name": "Bóng 65 cm chống nổ — Xanh dương kèm bơm",
+          "attributes": {
+            "Đường kính": "65 cm",
+            "Màu sắc": "Xanh dương"
+          },
+          "price_vnd": 245000,
+          "stock": 41,
+          "weight_grams": 1150,
+          "image": "da-ngoai/bong-yoga-xanh-duong"
+        },
+        {
+          "sku_code": "DNF-BY32-75CM-TIM",
+          "name": "Bóng 75 cm chống nổ — Tím đậm kèm bơm",
+          "attributes": {
+            "Đường kính": "75 cm",
+            "Màu sắc": "Tím đậm"
+          },
+          "price_vnd": 285000,
+          "stock": 23,
+          "weight_grams": 1380,
+          "image": "da-ngoai/bong-yoga-nhieu-mau"
+        }
+      ]
+    },
+    {
+      "key": "binh-nuoc-the-thao-nhua-khong-bpa-co-quai-xach",
+      "name": "Bình nước thể thao nhựa nguyên sinh không BPA và bình bọc silicon 750 ml",
+      "category_slug": "binh-nuoc-tui-chong-nuoc",
+      "description": "Bình nước thể thao dung tích 750 ml và 1 lít thiết kế thân thon gọn cầm chắc một tay, phù hợp mang theo phòng tập gym, lớp yoga, đạp xe địa hình hoặc đi bộ đường dài. Bản nhựa nguyên sinh trong suốt không chứa BPA đạt chuẩn tiếp xúc thực phẩm, trang bị nắp bật mở nhanh một tay kèm khóa gài chống bung khi để trong túi tập. Bản thân thủy tinh chịu nhiệt bọc áo silicon chống sốc giúp cầm chắc không trơn trượt và giữ trọn hương vị tự nhiên của nước lọc hay nước điện giải. Gioăng cao su bên trong nắp tháo rời dễ vệ sinh sạch cặn đồ uống. Không đựng đồ uống có ga hoặc nước sôi trên 70 độ C với bản nhựa; tráng sạch và mở nắp để ráo sau mỗi buổi tập.",
+      "images": [
+        "da-ngoai/binh-the-thao-boc-silicon",
+        "da-ngoai/binh-the-thao-hong-nap-bat"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-BN33-750-HONG",
+          "name": "Nhựa không BPA 750 ml nắp bật — Đỏ ruby trong",
+          "attributes": {
+            "Dung tích": "750 ml",
+            "Chất liệu": "Nhựa nguyên sinh không BPA"
+          },
+          "price_vnd": 145000,
+          "stock": 62,
+          "weight_grams": 190,
+          "image": "da-ngoai/binh-the-thao-hong-nap-bat"
+        },
+        {
+          "sku_code": "DNF-BN33-750-SILICON",
+          "name": "Bình bọc áo silicon 750 ml — Xanh dương",
+          "attributes": {
+            "Dung tích": "750 ml",
+            "Chất liệu": "Thủy tinh bọc silicon"
+          },
+          "price_vnd": 215000,
+          "stock": 37,
+          "weight_grams": 460,
+          "image": "da-ngoai/binh-the-thao-boc-silicon"
+        }
+      ]
+    },
+    {
+      "key": "bo-gach-tap-yoga-go-ban-va-xop-eva-bo-canh",
+      "name": "Gạch tập yoga gỗ bần tự nhiên và gạch xốp EVA mật độ cao bo cạnh",
+      "category_slug": "tham-yoga-gach-tap",
+      "description": "Gạch tập yoga hỗ trợ nâng đỡ cơ thể, giữ đúng định tuyến cột sống và kéo giãn sâu hơn trong các tư thế gập người, mở hông hay tập thăng bằng tay cho cả người mới lẫn học viên lâu năm. Kích thước tiêu chuẩn 23 × 15 × 7,5 cm với 12 cạnh vát nghiêng bo tròn mang lại cảm giác tựa tay êm ái không cấn cổ tay. Phiên bản xốp EVA tỷ trọng cao nhẹ chỉ 220 g mỗi viên, bề mặt nhám mịn chống trượt và dễ mang theo trong túi tập; phiên bản gỗ bần tự nhiên ép nguyên khối nặng 750 g siêu đầm chắc, chống ẩm mốc và tạo độ bám vững chãi khi tựa toàn bộ trọng lượng. Lau bề mặt gạch bằng khăn ẩm vắt khô sau khi tập và cất nơi thoáng khí.",
+      "images": [
+        "da-ngoai/gach-yoga-go-ban",
+        "da-ngoai/gach-yoga-goi-hong"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-GY34-EVA-2V",
+          "name": "Cặp 2 gạch xốp EVA mật độ cao — Hồng phấn (23 × 15 cm)",
+          "attributes": {
+            "Chất liệu": "Xốp EVA mật độ cao",
+            "Quy cách": "Cặp 2 viên"
+          },
+          "price_vnd": 165000,
+          "stock": 54,
+          "weight_grams": 480,
+          "image": "da-ngoai/gach-yoga-goi-hong"
+        },
+        {
+          "sku_code": "DNF-GY34-GOBAN-1V",
+          "name": "Gạch gỗ bần tự nhiên 1 viên — Nâu mộc (750 g)",
+          "attributes": {
+            "Chất liệu": "Gỗ bần tự nhiên",
+            "Quy cách": "1 viên"
+          },
+          "price_vnd": 195000,
+          "stock": 41,
+          "weight_grams": 810,
+          "image": "da-ngoai/gach-yoga-go-ban"
+        },
+        {
+          "sku_code": "DNF-GY34-GOBAN-2V",
+          "name": "Cặp 2 gạch gỗ bần tự nhiên — Nâu mộc (1,5 kg)",
+          "attributes": {
+            "Chất liệu": "Gỗ bần tự nhiên",
+            "Quy cách": "Cặp 2 viên"
+          },
+          "price_vnd": 365000,
+          "stock": 23,
+          "weight_grams": 1580,
+          "image": "da-ngoai/gach-yoga-go-ban"
+        }
+      ]
+    },
+    {
+      "key": "bo-thanh-don-cong-ez-va-dia-ta-gang-the-hinh",
+      "name": "Bộ thanh đòn cong EZ 1,2 m và đĩa tạ gang lỗ tiêu chuẩn tập thể hình",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Bộ thanh đòn và đĩa tạ gang chuyên dụng cho phòng tập tại nhà, hỗ trợ hiệu quả các bài tập cuốn tay trước, đẩy tay sau, chèo lưng và squat tăng sức mạnh cơ bắp. Thanh đòn cong hình chữ W dài 1,2 m chế tác từ thép đặc mạ crôm tạo góc đặt cổ tay tự nhiên giúp giảm áp lực khớp cổ tay khi nâng mức tạ nặng, đi kèm 2 khóa ren kẹp chặt đĩa. Đĩa tạ đúc bằng gang đặc phủ sơn đen mờ bền bỉ hoặc bản bọc cao su giảm tiếng ồn, lỗ trục 28 mm lắp linh hoạt với nhiều loại đòn tay và đòn dài phổ thông. Có tùy chọn thanh đòn rời, bộ đĩa tạ 20 kg hoặc trọn bộ đòn kèm 30 kg đĩa tạ. Bảo quản nơi khô thoáng và lau nhẹ dầu chống gỉ định kỳ trên trục thép.",
+      "images": [
+        "da-ngoai/ta-don-cong-ez",
+        "da-ngoai/dia-ta-gang-bo",
+        "da-ngoai/ta-don-thang-san"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TD35-EZ12",
+          "name": "Thanh đòn cong EZ 1,2 m kèm 2 khóa kẹp (6,5 kg)",
+          "attributes": {
+            "Cấu hình": "Thanh đòn cong EZ 1,2 m",
+            "Chất liệu": "Thép đặc mạ crôm"
+          },
+          "price_vnd": 520000,
+          "stock": 24,
+          "weight_grams": 6800,
+          "image": "da-ngoai/ta-don-cong-ez"
+        },
+        {
+          "sku_code": "DNF-TD35-DIA20",
+          "name": "Bộ đĩa tạ gang 20 kg (2 × 5 kg + 4 × 2,5 kg)",
+          "attributes": {
+            "Cấu hình": "Bộ đĩa tạ 20 kg",
+            "Chất liệu": "Gang đúc sơn tĩnh điện"
+          },
+          "price_vnd": 920000,
+          "stock": 16,
+          "weight_grams": 20400,
+          "image": "da-ngoai/dia-ta-gang-bo"
+        },
+        {
+          "sku_code": "DNF-TD35-FULL30",
+          "name": "Trọn bộ thanh đòn thẳng 1,5 m + 30 kg đĩa bọc cao su",
+          "attributes": {
+            "Cấu hình": "Đòn thẳng 1,5 m + 30 kg đĩa",
+            "Chất liệu": "Gang bọc cao su"
+          },
+          "price_vnd": 1950000,
+          "stock": 4,
+          "weight_grams": 37500,
+          "image": "da-ngoai/ta-don-thang-san"
+        }
+      ]
+    },
+    {
+      "key": "chan-da-ngoai-det-len-pha-giu-am-cam-trai",
+      "name": "Chăn dã ngoại dệt len pha họa tiết kẻ ô giữ ấm cắm trại vùng cao",
+      "category_slug": "tui-ngu-tham-cach-nhiet",
+      "description": "Chăn dã ngoại dệt dày từ sợi len pha acrylic mềm mại, giữ ấm nhanh và ít bám bụi cỏ, lý tưởng khoác vai quanh lửa trại buổi tối ở Sa Pa, Đà Lạt hoặc trải thêm lớp lót ấm bên trong lều ngủ. Kích thước rộng 150 × 200 cm đủ cho hai người ngồi chung trước hiên lều hoặc phủ gọn trên đệm hơi đôi, trọng lượng khoảng 880 g gấp gọn lại dễ dàng kèm dây đai da nhân tạo có tay xách tiện mang theo. Bề mặt dệt mật độ cao hạn chế xù lông, phối màu kẻ ô cổ điển nổi bật hài hòa với khung cảnh rừng thông. Giặt tay bằng nước lạnh với nước giặt trung tính, vắt nhẹ và phơi ngang trên giá phẳng trong bóng râm để chăn không bị giãn sợi.",
+      "images": [
+        "da-ngoai/chan-da-ngoai-ke-cam",
+        "da-ngoai/chan-da-ngoai-ke-xanh",
+        "da-ngoai/chan-da-ngoai-xep-chong"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-CN36-KECAM",
+          "name": "Họa tiết kẻ cam rêu — Cỡ 150 × 200 cm (880 g)",
+          "attributes": {
+            "Màu sắc": "Kẻ cam phối rêu",
+            "Kích thước": "150 × 200 cm"
+          },
+          "price_vnd": 385000,
+          "stock": 36,
+          "weight_grams": 920,
+          "image": "da-ngoai/chan-da-ngoai-ke-cam"
+        },
+        {
+          "sku_code": "DNF-CN36-KEXANH",
+          "name": "Họa tiết kẻ tartan xanh đỏ — Cỡ 150 × 200 cm (880 g)",
+          "attributes": {
+            "Màu sắc": "Kẻ tartan xanh đỏ",
+            "Kích thước": "150 × 200 cm"
+          },
+          "price_vnd": 385000,
+          "stock": 28,
+          "weight_grams": 920,
+          "image": "da-ngoai/chan-da-ngoai-ke-xanh"
+        },
+        {
+          "sku_code": "DNF-CN36-REUDAM",
+          "name": "Trơn dệt nổi xanh cốm & xám — Cỡ 150 × 200 cm",
+          "attributes": {
+            "Màu sắc": "Xanh cốm phối xám",
+            "Kích thước": "150 × 200 cm"
+          },
+          "price_vnd": 360000,
+          "stock": 19,
+          "weight_grams": 900,
+          "image": "da-ngoai/chan-da-ngoai-xep-chong"
+        }
+      ]
+    },
+    {
+      "key": "chan-ni-long-cuu-da-ngoai-giu-am-gap-gon",
+      "name": "Chăn nỉ lông cừu và chăn dệt tổ ong dã ngoại giữ ấm siêu nhẹ gấp gọn",
+      "category_slug": "tui-ngu-tham-cach-nhiet",
+      "description": "Chăn nỉ dã ngoại thiết kế gọn nhẹ chuyên dùng tăng cường độ ấm bên trong túi ngủ vào mùa lạnh, đắp nghỉ trưa trên xe đường dài hoặc khoác giữ nhiệt ngoài bãi trại khi sương xuống. Chất liệu nỉ lông cừu nhân tạo định lượng 280 gsm mềm mịn không gây ngứa da, giữ ấm nhanh và khô nhanh gấp đôi chăn cotton thông thường nếu gặp sương ẩm. Phiên bản dệt tổ ong thoáng khí thích hợp sử dụng quanh năm trong lều mùa thu và mùa xuân. Kích thước mở rộng 140 × 190 cm nặng chỉ 520 g, cuộn gọn vừa túi lưới rút dài 28 cm dễ treo bên ngoài ba lô trekking. Có thể giặt máy ở chế độ nhẹ với nước lạnh, không dùng chất tẩy mạnh và không ủi ở nhiệt độ cao.",
+      "images": [
+        "da-ngoai/chan-ni-xam-ghi",
+        "da-ngoai/chan-ni-do-ruou",
+        "da-ngoai/chan-to-ong-nau"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-CN37-XAM",
+          "name": "Nỉ lông cừu 280 gsm — Xám ghi (140 × 190 cm)",
+          "attributes": {
+            "Chất liệu": "Nỉ lông cừu 280 gsm",
+            "Màu sắc": "Xám ghi"
+          },
+          "price_vnd": 245000,
+          "stock": 52,
+          "weight_grams": 560,
+          "image": "da-ngoai/chan-ni-xam-ghi"
+        },
+        {
+          "sku_code": "DNF-CN37-DO",
+          "name": "Nỉ lông cừu 280 gsm — Đỏ rượu vang (140 × 190 cm)",
+          "attributes": {
+            "Chất liệu": "Nỉ lông cừu 280 gsm",
+            "Màu sắc": "Đỏ rượu vang"
+          },
+          "price_vnd": 245000,
+          "stock": 39,
+          "weight_grams": 560,
+          "image": "da-ngoai/chan-ni-do-ruou"
+        },
+        {
+          "sku_code": "DNF-CN37-NAU",
+          "name": "Chăn dệt tổ ong thoáng khí — Nâu đất (140 × 190 cm)",
+          "attributes": {
+            "Chất liệu": "Vải dệt tổ ong 260 gsm",
+            "Màu sắc": "Nâu đất"
+          },
+          "price_vnd": 275000,
+          "stock": 24,
+          "weight_grams": 590,
+          "image": "da-ngoai/chan-to-ong-nau"
+        }
+      ]
+    },
+    {
+      "key": "tui-trong-va-tui-deo-da-ngoai-vai-bo",
+      "name": "Túi trống du lịch và túi đeo chéo dã ngoại vải sáp phối da chịu tải",
+      "category_slug": "ba-lo-leo-nui",
+      "description": "Dòng túi xách và túi đeo dã ngoại dành cho các chuyến cắm trại cuối tuần bằng ô tô hoặc xe máy, giúp sắp xếp ngăn nắp quần áo ấm, đèn pin, bộ dụng cụ pha cà phê và phụ kiện điện tử. Thân túi gia công từ chất liệu da tổng hợp dày hoặc vải bố sáp chống bắn nước nhẹ, kết hợp đường may chỉ dù hai lớp và khóa kim loại đồng thau chắc chắn chịu tải lên đến 15 kg. Phiên bản túi trống 40 lít kích thước 52 × 26 × 28 cm có hai túi hộp mặt ngoài lấy nhanh vật dụng nhỏ và quai đeo vai tháo rời có đệm lót êm; phiên bản túi đeo vai 14 lít gọn gàng phù hợp mang máy ảnh, bản đồ và sổ tay khi dạo rừng. Lau sạch bụi bằng khăn ẩm mềm, bảo quản nơi khô thoáng tránh ẩm mốc.",
+      "images": [
+        "da-ngoai/tui-trong-da-ngoai-nau",
+        "da-ngoai/tui-deo-vai-da-ngoai",
+        "da-ngoai/tui-deo-nho-duong-mon"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TD38-TRONG40L",
+          "name": "Túi trống dã ngoại 40 L — Nâu gỗ cổ điển",
+          "attributes": {
+            "Kiểu dáng": "Túi trống 40 L",
+            "Màu sắc": "Nâu gỗ"
+          },
+          "price_vnd": 980000,
+          "stock": 21,
+          "weight_grams": 1350,
+          "image": "da-ngoai/tui-trong-da-ngoai-nau"
+        },
+        {
+          "sku_code": "DNF-TD38-VAI14L",
+          "name": "Túi đeo vai 14 L hai ngăn hộp — Nâu sáp",
+          "attributes": {
+            "Kiểu dáng": "Túi đeo vai 14 L",
+            "Màu sắc": "Nâu sáp"
+          },
+          "price_vnd": 690000,
+          "stock": 29,
+          "weight_grams": 860,
+          "image": "da-ngoai/tui-deo-vai-da-ngoai"
+        },
+        {
+          "sku_code": "DNF-TD38-CHEO6L",
+          "name": "Túi đeo chéo gọn nhẹ 6 L — Nâu đồng",
+          "attributes": {
+            "Kiểu dáng": "Túi đeo chéo 6 L",
+            "Màu sắc": "Nâu đồng"
+          },
+          "price_vnd": 440000,
+          "stock": 4,
+          "weight_grams": 540,
+          "image": "da-ngoai/tui-deo-nho-duong-mon"
+        }
+      ]
+    },
+    {
+      "key": "day-thung-the-luc-battle-rope-tap-suc-manh",
+      "name": "Dây thừng thể lực battle rope sợi bện chịu mài mòn đường kính 38 mm",
+      "category_slug": "day-khang-luc-day-nhay",
+      "description": "Dây thừng thể lực chuyên dùng cho các bài tập sóng dây cường độ cao giúp tăng sức mạnh vai, tay, lưng, cơ lõi và nâng cao thể lực tim mạch chỉ với 15 phút tập mỗi buổi. Dây bện chặt từ 3 sợi tổng hợp poly-dacron hoặc sợi đay tự nhiên đường kính 38 mm ít bung xơ, chịu ma sát tốt trên sân bê tông, thảm cao su hay bãi cỏ ngoài trời. Hai đầu dây bọc ống co nhiệt dài 20 cm giúp cầm chắc không trượt mồ hôi và tránh phồng rộp lòng bàn tay; phiên bản kèm móc neo thép giúp cố định nhanh vào trụ hoặc cột chắc chắn. Chọn độ dài 9 m nặng 7,5 kg cho người mới và không gian sân hẹp, hoặc 12 m nặng 10 kg cho cường độ nâng cao. Cuộn gọn nơi khô ráo sau khi tập ngoài trời.",
+      "images": [
+        "da-ngoai/day-thung-the-luc-day",
+        "da-ngoai/day-thung-ben-xanh-moc"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-DT39-9M",
+          "name": "Dài 9 m × đường kính 38 mm — Sợi tự nhiên bện (7,5 kg)",
+          "attributes": {
+            "Chiều dài": "9 m",
+            "Đường kính": "38 mm"
+          },
+          "price_vnd": 790000,
+          "stock": 18,
+          "weight_grams": 7800,
+          "image": "da-ngoai/day-thung-the-luc-day"
+        },
+        {
+          "sku_code": "DNF-DT39-12M-MOC",
+          "name": "Dài 12 m × đường kính 38 mm — Kèm móc neo thép (10 kg)",
+          "attributes": {
+            "Chiều dài": "12 m",
+            "Đường kính": "38 mm"
+          },
+          "price_vnd": 1050000,
+          "stock": 11,
+          "weight_grams": 10300,
+          "image": "da-ngoai/day-thung-ben-xanh-moc"
+        }
+      ]
+    },
+    {
+      "key": "ta-tay-thep-ma-crom-tay-cam-nham",
+      "name": "Tạ tay thép đặc mạ crôm nguyên khối tay cầm tạo nhám chống trượt",
+      "category_slug": "ta-tay-dung-cu-the-hinh",
+      "description": "Tạ tay gia công từ thép đặc mạ crôm sáng bóng với kích thước đầu tạ gọn gàng, giúp thực hiện mượt mà các động tác cô lập vai, bắp tay trước, tay sau và tập thể lực toàn thân tại nhà. Bề mặt tay cầm đường kính 28 mm tiện vân nhám chéo tinh xảo tăng độ bám chắc ngay cả khi ra nhiều mồ hôi, hai đầu tạ tiện vát mép bo tròn thẩm mỹ và hạn chế cấn tay khi tập. Chất liệu thép mạ crôm chống gỉ sét tốt hơn gang đúc sơn thường, giữ vẻ ngoài sáng sạch lâu dài và không có mùi cao su trong không gian phòng kín. Bán theo cặp 2 quả với các mức 3 kg, 5 kg và 10 kg mỗi quả đáp ứng nhiều cấp độ tập luyện. Lau khô bằng khăn vải mềm sau buổi tập và bảo quản trên giá đỡ nơi khô ráo.",
+      "images": [
+        "da-ngoai/ta-crom-dan",
+        "da-ngoai/ta-crom-hang",
+        "da-ngoai/ta-crom-cap"
+      ],
+      "skus": [
+        {
+          "sku_code": "DNF-TT40-3KG",
+          "name": "Cặp 2 × 3 kg — Thép đặc mạ crôm (tổng 6 kg)",
+          "attributes": {
+            "Khối lượng": "Cặp 2 × 3 kg",
+            "Chất liệu": "Thép đặc mạ crôm"
+          },
+          "price_vnd": 480000,
+          "stock": 34,
+          "weight_grams": 6300,
+          "image": "da-ngoai/ta-crom-cap"
+        },
+        {
+          "sku_code": "DNF-TT40-5KG",
+          "name": "Cặp 2 × 5 kg — Thép đặc mạ crôm (tổng 10 kg)",
+          "attributes": {
+            "Khối lượng": "Cặp 2 × 5 kg",
+            "Chất liệu": "Thép đặc mạ crôm"
+          },
+          "price_vnd": 760000,
+          "stock": 3,
+          "weight_grams": 10400,
+          "image": "da-ngoai/ta-crom-dan"
+        },
+        {
+          "sku_code": "DNF-TT40-10KG",
+          "name": "Cặp 2 × 10 kg — Thép đặc mạ crôm (tổng 20 kg)",
+          "attributes": {
+            "Khối lượng": "Cặp 2 × 10 kg",
+            "Chất liệu": "Thép đặc mạ crôm"
+          },
+          "price_vnd": 1450000,
+          "stock": 0,
+          "weight_grams": 20500,
+          "image": "da-ngoai/ta-crom-hang"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "leu-trai-va-giac-ngu-ngoai-troi",
+      "title": "Lều Trại & Giấc Ngủ Ngoài Trời",
+      "description": "Lều cắm trại 2–6 người chống mưa, bạt tăng phủ bạc chống tia UV, võng vải dù, túi ngủ giữ nhiệt và chăn dã ngoại vùng cao.",
+      "cover_image": "da-ngoai/leu-2-nguoi-cam",
+      "product_keys": [
+        "leu-cam-trai-2-nguoi-hai-lop-chong-mua",
+        "leu-cam-trai-gia-dinh-4-nguoi-rong-rai",
+        "bat-tang-che-nang-mua-cam-trai-chong-uv",
+        "vong-da-ngoai-vai-du-sieu-nhe-kem-day-treo",
+        "tui-ngu-cam-trai-bong-rong-giu-nhiet-chong-am",
+        "chan-da-ngoai-det-len-pha-giu-am-cam-trai",
+        "chan-ni-long-cuu-da-ngoai-giu-am-gap-gon"
+      ]
+    },
+    {
+      "slug": "bep-da-ngoai-va-chieu-sang",
+      "title": "Bếp Dã Ngoại & Chiếu Sáng",
+      "description": "Ghế xếp cắm trại, bếp củi inox gấp gọn, bếp cồn và bếp gas mini, bộ nồi chảo xếp chồng cùng đèn lồng, đèn pin chiếu sáng đêm trại.",
+      "cover_image": "da-ngoai/den-long-co-dien-dong",
+      "product_keys": [
+        "ghe-xep-cam-trai-khung-nhom-vai-oxford",
+        "bep-cui-gap-gon-inox-da-ngoai-kem-vi-nuong",
+        "bep-gas-va-bep-con-mini-da-ngoai-gap-gon",
+        "bo-noi-chao-da-ngoai-inox-chong-dinh",
+        "den-long-cam-trai-co-dien-anh-sang-vang-am",
+        "den-bao-da-ngoai-khung-thep-treo-leu",
+        "den-pin-cam-tay-led-hop-kim-nhom-sieu-sang",
+        "day-den-led-trang-tri-leu-trai-dung-pin-ngoai-troi"
+      ]
+    },
+    {
+      "slug": "ba-lo-va-phu-kien-leo-nui",
+      "title": "Ba Lô & Phụ Kiện Leo Núi",
+      "description": "Ba lô trợ lực 50–65 L, ba lô trekking đi trong ngày, túi trống vải sáp, gậy trekking, la bàn định hướng, ống nhòm và móc khóa carabiner.",
+      "cover_image": "da-ngoai/balo-leo-nui-50l-den",
+      "product_keys": [
+        "ba-lo-leo-nui-tro-luc-dung-tich-lon-50l",
+        "ba-lo-trekking-di-trong-ngay-28l-chong-tham",
+        "ba-lo-vai-bo-da-ngoai-co-dien-chong-nuoc",
+        "tui-trong-va-tui-deo-da-ngoai-vai-bo",
+        "gay-trekking-hop-kim-nhom-khoa-gat-giam-chan",
+        "la-ban-dinh-huong-da-ngoai-co-kinh-ngam",
+        "la-ban-ban-do-trong-suot-va-bo-dong-thau-da-ngoai",
+        "ong-nhom-da-ngoai-chong-truot-nhieu-lop-phu",
+        "bo-moc-khoa-carabiner-va-day-du-leo-nui"
+      ]
+    },
+    {
+      "slug": "cap-nuoc-va-do-uong-da-ngoai",
+      "title": "Cấp Nước & Pha Chế Dã Ngoại",
+      "description": "Bình giữ nhiệt inox 304 nắp cốc, bình nhôm kèm móc khóa, bình nước thể thao không BPA, cốc cắm trại tráng men và bộ bếp nồi đun nước.",
+      "cover_image": "da-ngoai/binh-giu-nhiet-do",
+      "product_keys": [
+        "binh-giu-nhiet-inox-304-nap-coc-da-ngoai-1l",
+        "binh-nuoc-inox-nap-tre-va-binh-nhom-moc-khoa",
+        "binh-nuoc-the-thao-nhua-khong-bpa-co-quai-xach",
+        "coc-cam-trai-trang-men-va-inox-da-ngoai",
+        "bep-gas-va-bep-con-mini-da-ngoai-gap-gon",
+        "bo-noi-chao-da-ngoai-inox-chong-dinh"
+      ]
+    },
+    {
+      "slug": "yoga-va-the-hinh-tai-nha",
+      "title": "Yoga & Thể Hình Tại Nhà",
+      "description": "Thảm tập yoga TPE chống trượt, gạch gỗ bần, dây nhảy vòng bi, dây kháng lực cao su, dây thừng thể lực, bóng yoga, tạ tay và tạ ấm gang đúc.",
+      "cover_image": "da-ngoai/tham-yoga-tpe-nhieu-mau",
+      "product_keys": [
+        "tham-tap-yoga-tpe-hai-lop-chong-truot",
+        "bo-gach-tap-yoga-go-ban-va-xop-eva-bo-canh",
+        "day-nhay-the-luc-loi-cap-thep-vong-bi",
+        "day-nhay-tay-cam-go-tu-nhien-day-cotton",
+        "bo-day-khang-luc-cao-su-tu-nhien-da-muc",
+        "day-thung-the-luc-battle-rope-tap-suc-manh",
+        "ta-tay-boc-cao-su-luc-giac-chong-lan",
+        "bo-ta-tay-thao-lap-dia-gang-khoa-ren",
+        "ta-am-gang-duc-nguyen-khoi-son-tinh-dien",
+        "bong-tap-yoga-nhua-pvc-chong-no-65cm",
+        "bo-thanh-don-cong-ez-va-dia-ta-gang-the-hinh",
+        "ta-tay-thep-ma-crom-tay-cam-nham"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "FANSIPAN10",
+      "name": "Giảm 10% tối đa 80.000₫ cho đơn đồ dã ngoại từ 400.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 80000,
+      "min_order_vnd": 400000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "TREKKING40",
+      "name": "Giảm 40.000₫ cho đơn từ 350.000₫ tại Dã Ngoại Fansipan",
+      "discount_type": "FIXED",
+      "value": 40000,
+      "max_discount_vnd": 40000,
+      "min_order_vnd": 350000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "CAMTRAI100",
+      "name": "Giảm 100.000₫ cho đơn lều trại và ba lô từ 1.200.000₫",
+      "discount_type": "FIXED",
+      "value": 100000,
+      "max_discount_vnd": 100000,
+      "min_order_vnd": 1200000,
+      "quota": 150,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "sport-active",
+    "config": {
+      "schema_version": 2,
+      "template_id": "sport-active",
+      "theme": {
+        "bg_color": "#101916",
+        "surface_color": "#192622",
+        "text_color": "#F1F5F3",
+        "accent_color": "#F2992E",
+        "accent_text_color": "#101916",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:da-ngoai/logo",
+        "banner_url": "img:da-ngoai/banner",
+        "brand_name": "Dã Ngoại Fansipan",
+        "tagline": "Thiết bị cắm trại, leo núi trekking, chiếu sáng dã ngoại và dụng cụ yoga thể hình từ Sa Pa",
+        "radius": "none",
+        "density": "balanced"
+      },
+      "layout": {
+        "archetype": "sport-active",
+        "header_style": "bold-dark",
+        "footer_style": "bold-dark",
+        "container_width": "wide",
+        "card_style": "sport",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Kiểm tra khóa kéo, đường ép chống thấm và phụ kiện trước khi gửi từ Sa Pa",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "dnf-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "sport-diagonal",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Sa Pa, Lào Cai",
+            "title": "Trang bị dã ngoại bền bỉ cho mọi cung đường",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Lều cắm trại chống mưa, túi ngủ giữ nhiệt, ba lô leo núi trợ lực, đèn dã ngoại và dụng cụ yoga thể hình kiểm tra kỹ trước khi xuất kho.",
+            "image_url": "img:da-ngoai/banner",
+            "cta_label": "Xem toàn bộ sản phẩm",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "dnf-h-b1",
+              "type": "badge",
+              "props": {
+                "label": "Chống thấm PU 3.000 mm",
+                "tone": "accent"
+              }
+            },
+            {
+              "id": "dnf-h-b2",
+              "type": "badge",
+              "props": {
+                "label": "Kiểm tra phụ kiện tại Sa Pa",
+                "tone": "neutral"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dnf-telemetry",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "telemetry",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Tiêu chuẩn trang bị",
+            "subtitle": ""
+          },
+          "blocks": [
+            {
+              "id": "dnf-t1",
+              "type": "stat",
+              "props": {
+                "value": "12 tháng",
+                "label": "Bảo hành khung & khóa",
+                "note": "Hỗ trợ phụ kiện thay thế"
+              }
+            },
+            {
+              "id": "dnf-t2",
+              "type": "stat",
+              "props": {
+                "value": "40 mẫu",
+                "label": "Đủ 10 nhóm đồ dã ngoại",
+                "note": "Cắm trại, leo núi & yoga"
+              }
+            },
+            {
+              "id": "dnf-t3",
+              "type": "stat",
+              "props": {
+                "value": "Chống sốc",
+                "label": "Đóng gói carton 3 lớp",
+                "note": "Kiểm đủ cọc, dây, chốt khóa"
+              }
+            },
+            {
+              "id": "dnf-t4",
+              "type": "stat",
+              "props": {
+                "value": "COD",
+                "label": "Đồng kiểm khi nhận",
+                "note": "Hỗ trợ VietQR & Ví ZaloPay"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dnf-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-4",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Trang bị dã ngoại & tập luyện nổi bật",
+            "subtitle": "Ghi rõ kích thước, chất liệu, chỉ số chống thấm và khối lượng thực tế trên từng SKU.",
+            "product_ids": [
+              "leu-cam-trai-2-nguoi-hai-lop-chong-mua",
+              "tui-ngu-cam-trai-bong-rong-giu-nhiet-chong-am",
+              "bep-cui-gap-gon-inox-da-ngoai-kem-vi-nuong",
+              "den-long-cam-trai-co-dien-anh-sang-vang-am",
+              "ba-lo-leo-nui-tro-luc-dung-tich-lon-50l",
+              "gay-trekking-hop-kim-nhom-khoa-gat-giam-chan",
+              "tham-tap-yoga-tpe-hai-lop-chong-truot",
+              "ta-am-gang-duc-nguyen-khoi-son-tinh-dien"
+            ],
+            "limit": 8
+          }
+        },
+        {
+          "id": "dnf-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Dã Ngoại Fansipan",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng ngay tại bước đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "dnf-banner",
+          "type": "banner",
+          "visible": true,
+          "variant": "band",
+          "settings": {
+            "surface": "band",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Chuẩn bị trọn bộ cho chuyến cắm trại và rèn thể lực",
+            "subtitle": "Kết hợp lều trại chống mưa, bếp inox gấp gọn, đèn lồng sạc USB-C và bình giữ nhiệt inox 304 trong một đơn giao nhanh.",
+            "image_url": "img:da-ngoai/bep-cui-inox-dung",
+            "cta_label": "Mở danh mục sản phẩm",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "dnf-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Chọn lọc trang bị thực tế từ vùng núi Sa Pa",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Dã Ngoại Fansipan hoạt động tại phường Sa Pa, tỉnh Lào Cai, tập trung tuyển chọn lều cắm trại, túi ngủ giữ nhiệt, bàn ghế bếp ngoài trời, đèn chiếu sáng, ba lô leo núi, phụ kiện định hướng trekking cùng nhóm dụng cụ yoga và thể hình rèn sức bền tại nhà.\n\nMỗi sản phẩm đều công bố rõ chất liệu, kích thước, khối lượng cả bao bì và kiểm tra đầy đủ phụ kiện khóa kéo, cọc neo trước khi đóng gói gửi đi.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "top-bar",
+          "columns": 4,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục đồ cắm trại, leo núi & tập luyện",
+          "intro_subtitle": "Lọc nhanh theo lều trại, túi ngủ, ba lô leo núi, đèn dã ngoại và dụng cụ yoga thể hình.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "sport-telemetry",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "express-bar",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Kiểm tra đầy đủ cọc lều, khóa kéo và phụ kiện trước khi xuất kho; đổi mới trong 7 ngày nếu lỗi sản xuất.",
+          "sections": []
+        },
+        "info": {
+          "layout": "athletic-manifesto",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Dã Ngoại Fansipan — Đồ cắm trại, leo núi trekking & yoga",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Lều cắm trại, túi ngủ, ba lô leo núi, đèn dã ngoại và dụng cụ yoga thể hình từ Sa Pa, Lào Cai.",
+        "og_image_url": "img:da-ngoai/banner"
+      }
+    }
+  }
+}

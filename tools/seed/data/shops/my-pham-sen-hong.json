@@ -1,0 +1,1952 @@
+{
+  "slug": "my-pham-sen-hong",
+  "name": "Mỹ Phẩm Sen Hồng",
+  "subdomain": "senhong-beauty",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cửa hàng mỹ phẩm trang điểm, kem chống nắng và chăm sóc da chuyên sâu chiết xuất sen hồng và hoạt chất dịu nhẹ tại Thành phố Hồ Chí Minh.",
+  "tagline": "Trang điểm tinh tế, chống nắng phổ rộng và chăm sóc da dịu nhẹ từ chiết xuất sen hồng",
+  "seller": {
+    "full_name": "Trần Ngọc Minh Châu",
+    "phone": "0907624815",
+    "email_local": "my-pham-sen-hong"
+  },
+  "pickup_address": {
+    "recipient_name": "Kho Mỹ Phẩm Sen Hồng",
+    "phone": "0907624815",
+    "province": "Thành phố Hồ Chí Minh",
+    "ward": "Phường Tân Định",
+    "street": "Số 124 đường Hai Bà Trưng"
+  },
+  "logo_image": "my-pham/logo",
+  "banner_image": "my-pham/banner",
+  "products": [
+    {
+      "key": "son-thoi-li-nhung-sen-hong",
+      "name": "Son thỏi lì nhung mịn môi chiết xuất cánh sen thỏi 3,8 g",
+      "category_slug": "son-moi",
+      "description": "Son thỏi lì nhung Mỹ Phẩm Sen Hồng có khối lượng tịnh 3,8 g, kết hợp hạt màu siêu mịn cùng dầu hạt hoa trà và chiết xuất cánh sen giúp lớp son lướt êm, lên màu chuẩn ngay từ lần thoa đầu tiên. Công thức giàu chất làm mềm thực vật hạn chế tình trạng khô môi hay lộ rãnh môi khi giữ màu suốt 5 đến 6 giờ sinh hoạt. Thiết kế thân son trụ thanh mảnh dài 7,8 cm, nắp đóng nam châm chắc chắn dễ mang theo trong túi xách hằng ngày. Trước khi thoa son, nên tẩy da chết môi nhẹ và dùng một lớp dưỡng mỏng rồi bặm nhẹ bằng khăn giấy để màu bám đều hơn. Bảo quản nơi khô thoáng dưới 30 độ C, tránh ánh nắng trực tiếp làm chảy sáp son và đậy kín nắp sau khi dùng.",
+      "images": [
+        "my-pham/son-thoi-li-do-dat",
+        "my-pham/son-thoi-li-bo-mau",
+        "my-pham/son-thoi-li-vo-den"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SM01-DD",
+          "name": "Thỏi 3,8 g — 01 Đỏ đất trầm",
+          "attributes": {
+            "Màu sắc": "01 Đỏ đất trầm",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 185000,
+          "stock": 65,
+          "weight_grams": 55,
+          "image": "my-pham/son-thoi-li-do-dat"
+        },
+        {
+          "sku_code": "MSH-SM01-HC",
+          "name": "Thỏi 3,8 g — 02 Hồng cánh sen",
+          "attributes": {
+            "Màu sắc": "02 Hồng cánh sen",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 185000,
+          "stock": 42,
+          "weight_grams": 55,
+          "image": "my-pham/son-thoi-li-bo-mau"
+        },
+        {
+          "sku_code": "MSH-SM01-CC",
+          "name": "Thỏi 3,8 g — 03 Cam cháy tôn da",
+          "attributes": {
+            "Màu sắc": "03 Cam cháy tôn da",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 185000,
+          "stock": 4,
+          "weight_grams": 55,
+          "image": "my-pham/son-thoi-li-vo-den"
+        }
+      ]
+    },
+    {
+      "key": "son-thoi-duong-am-satin-hong-sen",
+      "name": "Son thỏi dưỡng ẩm satin mềm môi bơ hạt mỡ thỏi 3,8 g",
+      "category_slug": "son-moi",
+      "description": "Son thỏi kết cấu bán lì satin khối lượng 3,8 g, bổ sung 6% bơ hạt mỡ, dầu jojoba và vitamin E giúp tạo bề mặt môi ẩm mượt với độ bóng nhẹ tự nhiên. Tông màu trong trẻo có thể điều chỉnh độ đậm nhạt từ đánh lòng môi nhẹ nhàng đến đánh toàn môi sắc nét, phù hợp cho cả môi dễ khô khi làm việc trong phòng máy lạnh. Thỏi son đường kính 1,9 cm cầm gọn tay, đầu vát chéo 45 độ giúp viền môi chính xác mà không cần chì kẻ riêng. Thoa trực tiếp lên môi sạch 1 đến 2 lớp và dặm lại sau khi ăn uống để duy trì sắc môi tươi tắn suốt ngày dài. Bảo quản ở nhiệt độ phòng, tránh để trong cốp xe nóng và ngưng sử dụng nếu môi xuất hiện dấu hiệu kích ứng.",
+      "images": [
+        "my-pham/son-satin-bon-mau",
+        "my-pham/son-satin-do-thuan",
+        "my-pham/son-satin-chat-son"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SM02-DT",
+          "name": "Thỏi 3,8 g — Đỏ thuần cổ điển",
+          "attributes": {
+            "Màu sắc": "Đỏ thuần cổ điển",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 195000,
+          "stock": 54,
+          "weight_grams": 55,
+          "image": "my-pham/son-satin-do-thuan"
+        },
+        {
+          "sku_code": "MSH-SM02-DS",
+          "name": "Thỏi 3,8 g — Đào sữa tự nhiên",
+          "attributes": {
+            "Màu sắc": "Đào sữa tự nhiên",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 195000,
+          "stock": 38,
+          "weight_grams": 55,
+          "image": "my-pham/son-satin-bon-mau"
+        },
+        {
+          "sku_code": "MSH-SM02-HD",
+          "name": "Thỏi 3,8 g — Hồng dâu tươi",
+          "attributes": {
+            "Màu sắc": "Hồng dâu tươi",
+            "Khối lượng": "3,8 g"
+          },
+          "price_vnd": 195000,
+          "stock": 0,
+          "weight_grams": 55,
+          "image": "my-pham/son-satin-chat-son"
+        }
+      ]
+    },
+    {
+      "key": "son-kem-li-min-moi-bup-sen",
+      "name": "Son kem lì mịn môi lâu trôi chiết xuất búp sen 4,5 ml",
+      "category_slug": "son-moi",
+      "description": "Son kem lì dạng mousse dung tích 4,5 ml mang kết cấu xốp nhẹ giúp làm mờ nhẹ rãnh môi và khô ráo thành lớp lì mượt chỉ sau khoảng 30 giây. Thành phần bổ sung dầu hạt hướng dương, chiết xuất búp sen và vitamin E hỗ trợ giữ bề mặt môi mềm mại, không gây căng kéo hay vón cục khi dặm nhiều lớp. Đầu cọ vát lông mịn chiều dài 1,2 cm lấy lượng son vừa đủ, dễ tán loang viền môi bằng đầu ngón tay hoặc cọ môi chuyên dụng. Lắc nhẹ thân son trước khi mở, gạt bớt lượng dư ở miệng ống rồi tán từ lòng môi ra ngoài. Sau khi dùng, lau sạch cổ lọ và vặn chặt nắp để son không bị khô, tẩy trang kỹ bằng nước tẩy trang chuyên dụng cho môi vào cuối ngày.",
+      "images": [
+        "my-pham/son-kem-do-gach",
+        "my-pham/son-kem-hong-sen",
+        "my-pham/son-kem-man-chin"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SM03-DG",
+          "name": "Cây 4,5 ml — Đỏ gạch ấm",
+          "attributes": {
+            "Màu sắc": "Đỏ gạch ấm",
+            "Dung tích": "4,5 ml"
+          },
+          "price_vnd": 165000,
+          "stock": 78,
+          "weight_grams": 48,
+          "image": "my-pham/son-kem-do-gach"
+        },
+        {
+          "sku_code": "MSH-SM03-HS",
+          "name": "Cây 4,5 ml — Hồng sen đất",
+          "attributes": {
+            "Màu sắc": "Hồng sen đất",
+            "Dung tích": "4,5 ml"
+          },
+          "price_vnd": 165000,
+          "stock": 52,
+          "weight_grams": 48,
+          "image": "my-pham/son-kem-hong-sen"
+        },
+        {
+          "sku_code": "MSH-SM03-MC",
+          "name": "Cây 4,5 ml — Mận chín quyến rũ",
+          "attributes": {
+            "Màu sắc": "Mận chín quyến rũ",
+            "Dung tích": "4,5 ml"
+          },
+          "price_vnd": 165000,
+          "stock": 3,
+          "weight_grams": 48,
+          "image": "my-pham/son-kem-man-chin"
+        }
+      ]
+    },
+    {
+      "key": "son-bong-duong-moi-cang-min",
+      "name": "Son bóng dưỡng ẩm có màu nhẹ chiết xuất sen hồng 5 ml",
+      "category_slug": "son-moi",
+      "description": "Son bóng dưỡng môi dung tích 5 ml sở hữu kết cấu gel dầu mỏng nhẹ không gây bết dính, tạo hiệu ứng đôi môi căng bóng trong veo và lưu lại lớp màu phớt dịu nhẹ. Công thức phối hợp dầu squalane thực vật, dầu hạt mắc ca và chiết xuất cánh sen hỗ trợ khóa ẩm, làm mềm các vảy da khô nhẹ trên bề mặt môi suốt nhiều giờ. Ống son vỏ nhựa trong dày dặn kèm đầu cọ bông mềm bản nhỏ giúp dàn đều chất son bóng mà không làm lem lớp son lì bên dưới. Bạn có thể thoa trực tiếp lên môi mộc cho phong cách tự nhiên hằng ngày hoặc phủ một lớp mỏng lên trên son lì để tăng chiều sâu. Đậy chặt nắp sau mỗi lần sử dụng và bảo quản nơi râm mát, tránh nguồn nhiệt cao.",
+      "images": [
+        "my-pham/son-bong-bo-nam-cay",
+        "my-pham/son-bong-canh-guong",
+        "my-pham/son-bong-goc-tren"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SM04-HT",
+          "name": "Cây 5 ml — Hồng trong ánh nhẹ",
+          "attributes": {
+            "Màu sắc": "Hồng trong ánh nhẹ",
+            "Dung tích": "5 ml"
+          },
+          "price_vnd": 155000,
+          "stock": 60,
+          "weight_grams": 50,
+          "image": "my-pham/son-bong-bo-nam-cay"
+        },
+        {
+          "sku_code": "MSH-SM04-CD",
+          "name": "Cây 5 ml — Cam đào trong suốt",
+          "attributes": {
+            "Màu sắc": "Cam đào trong suốt",
+            "Dung tích": "5 ml"
+          },
+          "price_vnd": 155000,
+          "stock": 46,
+          "weight_grams": 50,
+          "image": "my-pham/son-bong-canh-guong"
+        },
+        {
+          "sku_code": "MSH-SM04-DR",
+          "name": "Cây 5 ml — Đỏ rượu ánh bóng",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu ánh bóng",
+            "Dung tích": "5 ml"
+          },
+          "price_vnd": 155000,
+          "stock": 29,
+          "weight_grams": 50,
+          "image": "my-pham/son-bong-goc-tren"
+        }
+      ]
+    },
+    {
+      "key": "phan-nuoc-cushion-kiem-dau-spf50",
+      "name": "Phấn nước cushion kiềm dầu che phủ tự nhiên SPF50+ hộp 15 g",
+      "category_slug": "trang-diem-nen",
+      "description": "Phấn nước cushion hộp tròn đường kính 7,5 cm gồm lõi 15 g, gương soi tích hợp và bông mút hình giọt nước mềm mịn giúp hoàn thiện lớp nền nhanh gọn trong 2 phút. Công thức kết hợp hạt phấn khoáng thấm hút bã nhờn, chiết xuất rau má và chỉ số chống nắng SPF50+ PA+++ giúp tạo bề mặt nền bán lì ráo mịn, hạn chế xuống tông trong tiết trời nóng ẩm. Độ che phủ từ trung bình đến cao có thể dặm chồng nhiều lớp mỏng ở vùng cánh mũi và quầng mắt mà không gây dày mốc. Dùng bông mút ấn nhẹ vào lõi phấn rồi dặm đều từng vùng nhỏ từ giữa mặt ra ngoài, vệ sinh bông mút định kỳ 1 lần mỗi tuần bằng nước giặt cọ dịu nhẹ. Đóng khít nắp lõi ngay sau khi dùng để tránh bay hơi độ ẩm bên trong.",
+      "images": [
+        "my-pham/cushion-kiem-dau-mo-hop",
+        "my-pham/cushion-kiem-dau-kem-co"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDN01-01",
+          "name": "Hộp 15 g — 01 Sáng hồng",
+          "attributes": {
+            "Tông màu": "01 Sáng hồng",
+            "Khối lượng": "15 g"
+          },
+          "price_vnd": 345000,
+          "stock": 48,
+          "weight_grams": 115,
+          "image": "my-pham/cushion-kiem-dau-mo-hop"
+        },
+        {
+          "sku_code": "MSH-TDN01-02",
+          "name": "Hộp 15 g — 02 Tự nhiên",
+          "attributes": {
+            "Tông màu": "02 Tự nhiên",
+            "Khối lượng": "15 g"
+          },
+          "price_vnd": 345000,
+          "stock": 62,
+          "weight_grams": 115,
+          "image": "my-pham/cushion-kiem-dau-mo-hop"
+        },
+        {
+          "sku_code": "MSH-TDN01-03",
+          "name": "Hộp 15 g — 03 Trung bình ấm",
+          "attributes": {
+            "Tông màu": "03 Trung bình ấm",
+            "Khối lượng": "15 g"
+          },
+          "price_vnd": 345000,
+          "stock": 5,
+          "weight_grams": 115,
+          "image": "my-pham/cushion-kiem-dau-kem-co"
+        }
+      ]
+    },
+    {
+      "key": "phan-nen-dang-nen-min-li-tu-nhien",
+      "name": "Phấn nền dạng nén mịn lì che phủ lỗ chân lông hộp 11 g",
+      "category_slug": "trang-diem-nen",
+      "description": "Phấn nền dạng nén hộp 11 g tích hợp gương soi và ngăn bông mút riêng biệt, sở hữu hạt phấn nén siêu mịn giúp làm đều bề mặt da và giảm bóng dầu tức thì ở vùng chữ T. Thành phần chứa tinh bột ngô mịn, silica thấm dầu và vitamin E giúp lớp phấn tiệp vào da tự nhiên, không gây cảm giác nặng mặt hay bít tắc khi dặm lại giữa ngày. Sản phẩm phù hợp dùng trực tiếp sau lớp kem chống nắng cho phong cách nhẹ nhàng hoặc khóa lớp kem nền lỏng để kéo dài độ bền màu đến 8 giờ. Lấy phấn bằng bông mút khô để phủ mịn hoặc làm ẩm nhẹ bông mút nếu cần độ che phủ cao hơn, thao tác ấn nhẹ thay vì miết mạnh trên da. Bảo quản hộp nơi khô ráo, tránh rơi vỡ nén phấn và giặt sạch bông mút sau 5 đến 7 lần sử dụng.",
+      "images": [
+        "my-pham/phan-nen-hop-bac-mo",
+        "my-pham/phan-nen-can-canh",
+        "my-pham/phan-nen-hai-ngan"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDN02-S1",
+          "name": "Hộp 11 g — Tông sáng tự nhiên",
+          "attributes": {
+            "Tông màu": "Tông sáng tự nhiên",
+            "Khối lượng": "11 g"
+          },
+          "price_vnd": 255000,
+          "stock": 44,
+          "weight_grams": 105,
+          "image": "my-pham/phan-nen-hop-bac-mo"
+        },
+        {
+          "sku_code": "MSH-TDN02-T2",
+          "name": "Hộp 11 g — Tông trung bình",
+          "attributes": {
+            "Tông màu": "Tông trung bình",
+            "Khối lượng": "11 g"
+          },
+          "price_vnd": 255000,
+          "stock": 35,
+          "weight_grams": 105,
+          "image": "my-pham/phan-nen-can-canh"
+        },
+        {
+          "sku_code": "MSH-TDN02-A3",
+          "name": "Hộp 11 g — Tông da ấm",
+          "attributes": {
+            "Tông màu": "Tông da ấm",
+            "Khối lượng": "11 g"
+          },
+          "price_vnd": 255000,
+          "stock": 18,
+          "weight_grams": 105,
+          "image": "my-pham/phan-nen-hai-ngan"
+        }
+      ]
+    },
+    {
+      "key": "kem-che-khuyet-diem-dang-hu-min-da",
+      "name": "Kem che khuyết điểm dạng hũ mềm mịn lâu trôi hũ 8 g",
+      "category_slug": "trang-diem-nen",
+      "description": "Kem che khuyết điểm dạng sáp kem mềm hũ 8 g có độ đặc vừa phải, dễ tan theo hơi ấm đầu ngón tay để che phủ quầng thâm mắt, vết thâm sau mụn và vùng da ửng đỏ quanh cánh mũi. Công thức bổ sung dầu squalane thực vật và chiết xuất hoa cúc giúp chất kem bám chắc vào bề mặt da mà không đọng rãnh dưới mắt hay khô mốc. Hũ thủy tinh dày kích thước 4,2 × 4,2 cm nắp vặn kín giữ kem luôn ẩm mượt trong suốt thời gian sử dụng. Dùng đầu ngón tay sạch hoặc cọ che khuyết điểm đầu dẹt lấy lượng kem nhỏ bằng hạt gạo, chấm nhẹ lên vùng cần che rồi tán mờ phần viền trước khi phủ phấn cố định. Đậy kín nắp ngay sau khi lấy kem và bảo quản tránh nắng nóng trực tiếp.",
+      "images": [
+        "my-pham/che-khuyet-diem-hu-vuong",
+        "my-pham/che-khuyet-diem-kem-co"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDN03-01",
+          "name": "Hũ 8 g — 01 Sáng hồng",
+          "attributes": {
+            "Tông màu": "01 Sáng hồng",
+            "Khối lượng": "8 g"
+          },
+          "price_vnd": 175000,
+          "stock": 52,
+          "weight_grams": 78,
+          "image": "my-pham/che-khuyet-diem-hu-vuong"
+        },
+        {
+          "sku_code": "MSH-TDN03-02",
+          "name": "Hũ 8 g — 02 Tự nhiên",
+          "attributes": {
+            "Tông màu": "02 Tự nhiên",
+            "Khối lượng": "8 g"
+          },
+          "price_vnd": 175000,
+          "stock": 40,
+          "weight_grams": 78,
+          "image": "my-pham/che-khuyet-diem-hu-vuong"
+        },
+        {
+          "sku_code": "MSH-TDN03-03",
+          "name": "Hũ 8 g — 03 Cam đào che quầng thâm",
+          "attributes": {
+            "Tông màu": "03 Cam đào che quầng thâm",
+            "Khối lượng": "8 g"
+          },
+          "price_vnd": 175000,
+          "stock": 25,
+          "weight_grams": 78,
+          "image": "my-pham/che-khuyet-diem-kem-co"
+        }
+      ]
+    },
+    {
+      "key": "phan-phu-bot-khoang-kiem-dau-10g",
+      "name": "Phấn phủ bột khoáng siêu mịn kiềm dầu không mùi hũ 10 g",
+      "category_slug": "trang-diem-nen",
+      "description": "Phấn phủ dạng bột khoáng hũ 10 g gồm khay lưới rây mịn giúp định lượng bột đều, hạn chế rơi vãi và giữ lớp trang điểm nền khô thoáng suốt nhiều giờ. Hạt bột khoáng silica kích thước siêu nhỏ phối hợp khoáng mica tự nhiên hỗ trợ hút dầu thừa vùng trán, mũi, cằm và làm mịn hiệu ứng bề mặt da mà không để lại vệt trắng khi chụp ảnh. Công thức không chứa hương liệu tổng hợp, thích hợp cho da dầu, da hỗn hợp và cả làn da nhạy cảm dễ bít tắc. Dùng cọ phủ bản lớn hoặc bông phấn lấy một lượng nhỏ, gõ nhẹ vào thành nắp để rơi bớt phấn thừa rồi dặm đều toàn mặt sau bước kem nền. Luôn xoay đóng khay chắn bột và vặn chặt nắp sau khi dùng để bột không hút ẩm.",
+      "images": [
+        "my-pham/phan-phu-bot-min-guong",
+        "my-pham/phan-phu-bot-khoang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDN04-TR",
+          "name": "Hũ 10 g — Không màu trong suốt",
+          "attributes": {
+            "Phiên bản": "Không màu trong suốt",
+            "Khối lượng": "10 g"
+          },
+          "price_vnd": 215000,
+          "stock": 58,
+          "weight_grams": 92,
+          "image": "my-pham/phan-phu-bot-min-guong"
+        },
+        {
+          "sku_code": "MSH-TDN04-TN",
+          "name": "Hũ 10 g — Tông da tự nhiên",
+          "attributes": {
+            "Phiên bản": "Tông da tự nhiên",
+            "Khối lượng": "10 g"
+          },
+          "price_vnd": 215000,
+          "stock": 34,
+          "weight_grams": 92,
+          "image": "my-pham/phan-phu-bot-khoang"
+        }
+      ]
+    },
+    {
+      "key": "bang-phan-mat-9-o-tong-dat-hong",
+      "name": "Bảng phấn mắt 9 ô kết hợp lì và nhũ mịn hộp 9 g",
+      "category_slug": "trang-diem-mat",
+      "description": "Bảng phấn mắt 9 ô tổng khối lượng 9 g gồm 5 ô màu lì mịn, 3 ô nhũ ánh ngọc trai và 1 ô kim tuyến hạt nhỏ, phối sẵn các tông hồng sen trầm và nâu đất ấm dễ ứng dụng từ trang điểm công sở hằng ngày đến dự tiệc tối. Hạt phấn ép chặt, độ lên màu rõ ràng và ít rơi bụi phấn xuống vùng dưới mắt khi tán bằng cọ mắt lông mềm. Kích thước hộp nhỏ gọn 9 × 9 cm dày 1,3 cm vừa vặn trong túi trang điểm du lịch. Dùng ô màu sáng lì làm lớp lót bầu mắt, nhấn sâu hốc mắt bằng tông nâu trầm rồi chấm nhẹ ô nhũ vào giữa bầu mắt bằng đầu ngón tay để tạo điểm sáng tự nhiên. Tránh làm rơi bảng phấn xuống nền cứng và đóng kín nắp sau mỗi lần dùng.",
+      "images": [
+        "my-pham/phan-mat-9-o-can-canh",
+        "my-pham/phan-mat-9-o-kem-co",
+        "my-pham/phan-mat-9-o-goc-tren"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDM01-HS",
+          "name": "Hộp 9 g — Bảng 01 Hồng sen trầm",
+          "attributes": {
+            "Bảng màu": "01 Hồng sen trầm",
+            "Khối lượng": "9 g"
+          },
+          "price_vnd": 265000,
+          "stock": 50,
+          "weight_grams": 110,
+          "image": "my-pham/phan-mat-9-o-can-canh"
+        },
+        {
+          "sku_code": "MSH-TDM01-ND",
+          "name": "Hộp 9 g — Bảng 02 Nâu đất ấm",
+          "attributes": {
+            "Bảng màu": "02 Nâu đất ấm",
+            "Khối lượng": "9 g"
+          },
+          "price_vnd": 265000,
+          "stock": 36,
+          "weight_grams": 110,
+          "image": "my-pham/phan-mat-9-o-kem-co"
+        }
+      ]
+    },
+    {
+      "key": "bang-phan-mat-12-o-nhu-ngoc-trai",
+      "name": "Bảng phấn mắt 12 ô đa sắc kèm gương soi hộp 12 g",
+      "category_slug": "trang-diem-mat",
+      "description": "Bảng phấn mắt 12 ô tổng khối lượng 12 g đi kèm gương soi bản lớn bên trong nắp hộp, kết hợp hài hòa giữa các sắc phấn lì mịn như nhung và nhũ mịn bắt sáng tinh tế. Công thức hạt khoáng siêu nhỏ giúp chuyển màu mượt mà giữa các lớp phấn, giữ sắc màu bền đẹp suốt 6 đến 8 giờ mà không bị xỉn tông hay đọng nếp mí. Thiết kế hộp chữ nhật kích thước 14 × 8 cm đóng mở chắc chắn, phù hợp cho cả người mới tập trang điểm lẫn thợ trang điểm cá nhân. Nên dùng thêm một lớp kem lót mắt hoặc kem che khuyết điểm mỏng trước khi tán phấn để màu lên chuẩn và bám lâu hơn. Vệ sinh cọ mắt thường xuyên và bảo quản bảng phấn nơi khô thoáng, tránh ẩm ướt.",
+      "images": [
+        "my-pham/phan-mat-12-o-guong",
+        "my-pham/phan-mat-12-o-co-hong",
+        "my-pham/phan-mat-12-o-tong-hong"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDM02-NT",
+          "name": "Hộp 12 g — Tông hồng tím ngọc trai",
+          "attributes": {
+            "Bảng màu": "Tông hồng tím ngọc trai",
+            "Khối lượng": "12 g"
+          },
+          "price_vnd": 325000,
+          "stock": 32,
+          "weight_grams": 145,
+          "image": "my-pham/phan-mat-12-o-guong"
+        },
+        {
+          "sku_code": "MSH-TDM02-DS",
+          "name": "Hộp 12 g — Tông đa sắc dự tiệc",
+          "attributes": {
+            "Bảng màu": "Tông đa sắc dự tiệc",
+            "Khối lượng": "12 g"
+          },
+          "price_vnd": 325000,
+          "stock": 4,
+          "weight_grams": 145,
+          "image": "my-pham/phan-mat-12-o-co-hong"
+        }
+      ]
+    },
+    {
+      "key": "mascara-chuot-mi-cong-day-chong-lem",
+      "name": "Mascara chuốt mi cong dày chống lem nước đầu chổi cong 8 ml",
+      "category_slug": "trang-diem-mat",
+      "description": "Mascara dung tích 8 ml trang bị đầu cọ sợi xoắn dày giúp ôm trọn từng sợi mi từ gốc đến ngọn, hỗ trợ nâng cong và tạo độ dày tự nhiên mà không gây vón cục hay nặng mí mắt. Công thức chứa sáp carnauba thực vật, vitamin B5 và hoạt chất kháng nước giúp hạn chế lem trôi khi gặp mồ hôi, mưa nhẹ hoặc da mí nhiều dầu trong thời tiết nóng ẩm. Thân cây dài 12,5 cm đóng ren khít giúp bảo quản chất mực mềm mịn, hạn chế khô đặc sớm. Trước khi chuốt nên bấm cong mi nhẹ, đặt đầu cọ sát chân mi rồi chải theo đường zích zắc hướng lên trên 1 đến 2 lượt, chờ khô hoàn toàn trong 20 giây. Tẩy trang cuối ngày bằng dầu tẩy trang hoặc nước tẩy trang hai lớp dành riêng cho mắt môi và đóng chặt nắp sau khi dùng.",
+      "images": [
+        "my-pham/mascara-dau-choi-bac",
+        "my-pham/mascara-bo-mat-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDM03-DE",
+          "name": "Cây 8 ml — Đen tuyền sắc nét",
+          "attributes": {
+            "Màu sắc": "Đen tuyền sắc nét",
+            "Dung tích": "8 ml"
+          },
+          "price_vnd": 175000,
+          "stock": 74,
+          "weight_grams": 46,
+          "image": "my-pham/mascara-dau-choi-bac"
+        },
+        {
+          "sku_code": "MSH-TDM03-NA",
+          "name": "Cây 8 ml — Nâu trầm tự nhiên",
+          "attributes": {
+            "Màu sắc": "Nâu trầm tự nhiên",
+            "Dung tích": "8 ml"
+          },
+          "price_vnd": 175000,
+          "stock": 42,
+          "weight_grams": 46,
+          "image": "my-pham/mascara-bo-mat-trang"
+        }
+      ]
+    },
+    {
+      "key": "chi-ke-mat-va-ke-may-chong-troi",
+      "name": "Chì kẻ mắt và kẻ mày đầu mảnh chống lem nước cây 1,2 g",
+      "category_slug": "trang-diem-mat",
+      "description": "Chì kẻ mắt và định hình chân mày khối lượng lõi 1,2 g có kết cấu sáp mềm vừa phải, lên màu đều nét ngay khi lướt nhẹ mà không kéo căng vùng da mí mắt mỏng manh. Công thức pha sáp thực vật chống thấm nước giúp đường kẻ sát chân mi và khuôn mày giữ nét gọn gàng suốt 8 giờ làm việc, hạn chế nhòe dầu ở khóe mắt. Thân chì dài 13,5 cm có nắp đậy kín bảo vệ đầu chì, dễ chuốt nhọn khi cần kẻ đường mảnh 0,5 mm hoặc tán nhẹ tạo hiệu ứng khói mềm bằng cọ đầu nhỏ. Kẻ từng nét ngắn nối liền dọc đường chân mi hoặc gẩy sợi mảnh theo chiều mọc tự nhiên của chân mày rồi cố định nhẹ bằng phấn mắt cùng tông. Bảo quản nơi khô mát dưới 30 độ C và làm sạch kỹ bằng tẩy trang chuyên dụng vào cuối ngày.",
+      "images": [
+        "my-pham/chi-ke-mat-dau-den",
+        "my-pham/chi-ke-may-canh-co",
+        "my-pham/chi-ke-mat-ba-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TDM04-DE",
+          "name": "Cây 1,2 g — Đen tuyền kẻ viền mi",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Khối lượng": "1,2 g"
+          },
+          "price_vnd": 115000,
+          "stock": 86,
+          "weight_grams": 28,
+          "image": "my-pham/chi-ke-mat-dau-den"
+        },
+        {
+          "sku_code": "MSH-TDM04-NA",
+          "name": "Cây 1,2 g — Nâu tự nhiên kẻ mày & mi",
+          "attributes": {
+            "Màu sắc": "Nâu tự nhiên",
+            "Khối lượng": "1,2 g"
+          },
+          "price_vnd": 115000,
+          "stock": 62,
+          "weight_grams": 28,
+          "image": "my-pham/chi-ke-mat-ba-mau"
+        },
+        {
+          "sku_code": "MSH-TDM04-BE",
+          "name": "Cây 1,2 g — Be sáng kẻ viền mắt dưới",
+          "attributes": {
+            "Màu sắc": "Be sáng tự nhiên",
+            "Khối lượng": "1,2 g"
+          },
+          "price_vnd": 115000,
+          "stock": 0,
+          "weight_grams": 28,
+          "image": "my-pham/chi-ke-may-canh-co"
+        }
+      ]
+    },
+    {
+      "key": "phan-ma-hong-ngoc-trai-sen-hong",
+      "name": "Phấn má hồng dạng viên ngọc trai ánh nhũ mịn hộp 25 g",
+      "category_slug": "ma-hong-tao-khoi",
+      "description": "Phấn má hồng dạng viên ngọc trai hộp 25 g phối trộn 4 sắc độ hồng sen, cam đào, đồng ấm và trắng ngọc trai giúp tạo hiệu ứng gò má ửng hồng tự nhiên kèm độ bắt sáng dịu nhẹ dưới ánh nắng. Kết cấu viên nén thủ công từ bột khoáng mica mịn giữ cho lượng phấn lấy lên cọ vừa phải, tránh tình trạng quá tay gây vệt màu đậm trên da. Hũ tròn đường kính 6,8 cm có mút đệm bên trong giúp cố định các viên phấn, hạn chế sứt mẻ khi di chuyển. Dùng cọ má hồng lông mềm xoay tròn nhẹ 2 đến 3 vòng trên bề mặt viên phấn, gõ nhẹ cán cọ rồi tán đều từ gò má chếch lên thái dương. Đậy kín nắp cùng miếng mút bảo vệ sau mỗi lần dùng và để nơi khô ráo, tránh ẩm.",
+      "images": [
+        "my-pham/ma-hong-ngoc-trai-hoa",
+        "my-pham/ma-hong-ngoc-trai-tren",
+        "my-pham/ma-hong-ngoc-trai-nghieng"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MH01-HS",
+          "name": "Hộp 25 g — Tông hồng đào ánh trai",
+          "attributes": {
+            "Tông màu": "Hồng đào ánh trai",
+            "Khối lượng": "25 g"
+          },
+          "price_vnd": 275000,
+          "stock": 38,
+          "weight_grams": 125,
+          "image": "my-pham/ma-hong-ngoc-trai-hoa"
+        },
+        {
+          "sku_code": "MSH-MH01-DA",
+          "name": "Hộp 25 g — Tông đồng ấm nắng nhẹ",
+          "attributes": {
+            "Tông màu": "Đồng ấm nắng nhẹ",
+            "Khối lượng": "25 g"
+          },
+          "price_vnd": 275000,
+          "stock": 24,
+          "weight_grams": 125,
+          "image": "my-pham/ma-hong-ngoc-trai-tren"
+        }
+      ]
+    },
+    {
+      "key": "phan-ma-hong-nen-min-tu-nhien-5g",
+      "name": "Phấn má hồng dạng nén mịn lì lâu trôi hộp 5 g",
+      "category_slug": "ma-hong-tao-khoi",
+      "description": "Phấn má hồng dạng nén khối lượng 5 g sở hữu hạt phấn siêu mịn dễ tán đều vào lớp nền mà không làm xê dịch kem nền hay phấn nước bên dưới. Thành phần bổ sung bột khoáng thấm dầu và chiết xuất hoa hồng hỗ trợ giữ màu tươi tắn đến 6 giờ, mang lại hiệu ứng gò má mịn lì tự nhiên không lộ lỗ chân lông. Hộp nén kích thước 5,5 × 5,5 cm nhỏ gọn có nắp mở 180 độ tiện quan sát màu sắc thật bên trong. Dùng cọ má hồng đầu vát chấm nhẹ 1 đến 2 lần, tán từng lớp mỏng theo chuyển động tròn và chồng thêm nếu muốn tăng độ nổi bật. Bảo quản hộp nơi khô thoáng, tránh va đập mạnh và lau sạch viền hộp sau mỗi lần dùng.",
+      "images": [
+        "my-pham/ma-hong-nen-sau-o",
+        "my-pham/ma-hong-nen-hai-hop",
+        "my-pham/ma-hong-nen-bang-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MH02-HP",
+          "name": "Hộp 5 g — 01 Hồng phấn sen",
+          "attributes": {
+            "Màu sắc": "01 Hồng phấn sen",
+            "Khối lượng": "5 g"
+          },
+          "price_vnd": 165000,
+          "stock": 68,
+          "weight_grams": 62,
+          "image": "my-pham/ma-hong-nen-sau-o"
+        },
+        {
+          "sku_code": "MSH-MH02-CD",
+          "name": "Hộp 5 g — 02 Cam đào tươi",
+          "attributes": {
+            "Màu sắc": "02 Cam đào tươi",
+            "Khối lượng": "5 g"
+          },
+          "price_vnd": 165000,
+          "stock": 47,
+          "weight_grams": 62,
+          "image": "my-pham/ma-hong-nen-hai-hop"
+        },
+        {
+          "sku_code": "MSH-MH02-HD",
+          "name": "Hộp 5 g — 03 Hồng đất thanh lịch",
+          "attributes": {
+            "Màu sắc": "03 Hồng đất thanh lịch",
+            "Khối lượng": "5 g"
+          },
+          "price_vnd": 165000,
+          "stock": 3,
+          "weight_grams": 62,
+          "image": "my-pham/ma-hong-nen-bang-mau"
+        }
+      ]
+    },
+    {
+      "key": "phan-tao-khoi-va-bat-sang-3-o",
+      "name": "Bảng phấn tạo khối và tạo bóng gương mặt 3 ô hộp 9 g",
+      "category_slug": "ma-hong-tao-khoi",
+      "description": "Bảng phấn tạo khối 3 ô tổng khối lượng 9 g gồm sắc nâu xám trung tính tạo bóng sống mũi, sắc nâu ấm định hình đường viền hàm và ô màu sáng lì giúp cân bằng vùng chữ T hài hòa cho gương mặt châu Á. Chất phấn lì hoàn toàn không chứa nhũ to, dễ pha trộn giữa 3 sắc độ để điều chỉnh đậm nhạt phù hợp từng tông da từ sáng đến trung bình ngăm. Hộp mỏng 1,2 cm tích hợp gương soi rộng giúp bạn dễ thao tác khi dặm lại lớp trang điểm. Dùng cọ tán vát chéo lấy nhẹ phấn nâu trầm tán dọc xương gò má và viền hàm, dùng cọ mũi đầu nhỏ nhấn nhẹ hai bên sống mũi rồi tán mờ ranh giới. Đóng kín nắp sau khi dùng và bảo quản tránh rơi vỡ.",
+      "images": [
+        "my-pham/tao-khoi-ba-o-kem-co",
+        "my-pham/tao-khoi-li-nen-hong",
+        "my-pham/tao-khoi-hat-phan-min"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MH03-TL",
+          "name": "Hộp 9 g — Tông nâu lạnh tự nhiên",
+          "attributes": {
+            "Tông màu": "Nâu lạnh tự nhiên",
+            "Khối lượng": "9 g"
+          },
+          "price_vnd": 235000,
+          "stock": 41,
+          "weight_grams": 98,
+          "image": "my-pham/tao-khoi-ba-o-kem-co"
+        },
+        {
+          "sku_code": "MSH-MH03-TA",
+          "name": "Hộp 9 g — Tông nâu ấm nắng",
+          "attributes": {
+            "Tông màu": "Nâu ấm nắng",
+            "Khối lượng": "9 g"
+          },
+          "price_vnd": 235000,
+          "stock": 29,
+          "weight_grams": 98,
+          "image": "my-pham/tao-khoi-li-nen-hong"
+        }
+      ]
+    },
+    {
+      "key": "phan-bat-sang-nhu-min-ngoc-trai",
+      "name": "Phấn bắt sáng nhũ mịn ánh ngọc trai hộp 12 g",
+      "category_slug": "ma-hong-tao-khoi",
+      "description": "Phấn bắt sáng ánh ngọc trai khối lượng 12 g kết hợp hạt ngọc trai khoáng siêu nhuyễn giúp phản chiếu ánh sáng dịu mắt trên đỉnh gò má, sống mũi, nhân trung và xương quai xanh mà không làm lộ kết cấu bề mặt da. Độ mịn của hạt phấn cho phép tán một lớp mỏng trong suốt cho trang điểm ban ngày hoặc phủ chồng thêm để tăng hiệu ứng căng bóng khi chụp ảnh buổi tối. Hũ phấn đi kèm bông dặm mềm và nắp vặn khít giúp hạn chế rơi bụi phấn trong túi đựng mỹ phẩm. Dùng cọ quạt hoặc đầu ngón tay sạch lấy lượng phấn thật nhỏ rồi phẩy nhẹ lên các điểm bắt sáng sau khi hoàn tất lớp nền và má hồng. Bảo quản sản phẩm nơi khô ráo, tránh ẩm ướt làm vón bề mặt phấn.",
+      "images": [
+        "my-pham/bat-sang-vien-ngoc-trai",
+        "my-pham/bat-sang-bo-co-quat",
+        "my-pham/bat-sang-kem-hoa-tulip"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MH04-SP",
+          "name": "Hộp 12 g — Ánh sâm panh dịu nhẹ",
+          "attributes": {
+            "Tông màu": "Ánh sâm panh dịu nhẹ",
+            "Khối lượng": "12 g"
+          },
+          "price_vnd": 245000,
+          "stock": 37,
+          "weight_grams": 110,
+          "image": "my-pham/bat-sang-vien-ngoc-trai"
+        },
+        {
+          "sku_code": "MSH-MH04-HT",
+          "name": "Hộp 12 g — Hồng ánh ngọc trai",
+          "attributes": {
+            "Tông màu": "Hồng ánh ngọc trai",
+            "Khối lượng": "12 g"
+          },
+          "price_vnd": 245000,
+          "stock": 22,
+          "weight_grams": 110,
+          "image": "my-pham/bat-sang-bo-co-quat"
+        }
+      ]
+    },
+    {
+      "key": "bo-co-trang-diem-can-go-tu-nhien",
+      "name": "Bộ 6 cọ trang điểm mặt và mắt cán gỗ tự nhiên sợi mềm",
+      "category_slug": "dung-cu-trang-diem",
+      "description": "Bộ 6 cọ trang điểm cơ bản gồm cọ phủ phấn bản tròn, cọ má hồng đầu vát, cọ tạo khối sống mũi, cọ tán bầu mắt, cọ nhấn đuôi mắt và đầu chổi chải chân mày đáp ứng trọn vẹn nhu cầu trang điểm cá nhân hằng ngày. Đầu lông làm từ sợi tổng hợp thế hệ mới dày đều, mềm mại không châm chích da nhạy cảm và bám phấn vừa đủ cho cả sản phẩm dạng bột lẫn dạng kem. Cán cọ gỗ tự nhiên phủ sơn bóng nhẹ chống ẩm dài 15 đến 17,5 cm, phần ống nối hợp kim nhôm ép chắc hạn chế rụng lông khi vệ sinh. Nên giặt cọ mỗi 1 đến 2 tuần với dung dịch rửa cọ dịu nhẹ hoặc sữa rửa mặt loãng, vắt ráo theo chiều lông và phơi nằm ngang nơi thoáng gió để giữ dáng đầu cọ bền lâu.",
+      "images": [
+        "my-pham/co-can-go-bo-bon-cay",
+        "my-pham/co-can-go-xep-doc",
+        "my-pham/co-can-go-tan-phan"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-DC01-B4",
+          "name": "Bộ 4 cây cơ bản — Cán gỗ nâu ấm",
+          "attributes": {
+            "Quy cách": "Bộ 4 cây cơ bản",
+            "Chất liệu cán": "Gỗ tự nhiên"
+          },
+          "price_vnd": 195000,
+          "stock": 55,
+          "weight_grams": 140,
+          "image": "my-pham/co-can-go-bo-bon-cay"
+        },
+        {
+          "sku_code": "MSH-DC01-B6",
+          "name": "Bộ 6 cây đầy đủ — Cán gỗ nâu ấm",
+          "attributes": {
+            "Quy cách": "Bộ 6 cây đầy đủ",
+            "Chất liệu cán": "Gỗ tự nhiên"
+          },
+          "price_vnd": 275000,
+          "stock": 39,
+          "weight_grams": 195,
+          "image": "my-pham/co-can-go-xep-doc"
+        }
+      ]
+    },
+    {
+      "key": "bo-co-trang-diem-chuyen-nghiep-kem-tui",
+      "name": "Bộ 12 cọ trang điểm chuyên nghiệp sợi tổng hợp kèm túi cuộn",
+      "category_slug": "dung-cu-trang-diem",
+      "description": "Bộ 12 cọ trang điểm chuyên nghiệp bao gồm đầy đủ cọ nền, cọ phủ phấn lớn, cọ má hồng, cọ tạo khối, cọ bắt sáng, 5 cọ mắt chuyên biệt, cọ che khuyết điểm và cọ kẻ mày vát mảnh. Đầu lông sợi tổng hợp siêu mảnh mô phỏng độ mềm của lông tự nhiên, không hút hao mỹ phẩm dạng lỏng và dễ làm sạch sau mỗi lần trang điểm. Đi kèm túi cuộn da tổng hợp màu đen kích thước khi mở 38 × 23 cm có từng ngăn gài riêng giúp bảo vệ phom lông cọ và tiện mang theo khi đi công tác hay làm việc ngoài trời. Vệ sinh đầu cọ định kỳ bằng nước ấm dưới 35 độ C, tránh ngâm ngập phần ống nối keo quá lâu và phơi khô tự nhiên nơi râm mát.",
+      "images": [
+        "my-pham/co-chuyen-nghiep-tui-cuon",
+        "my-pham/co-chuyen-nghiep-hop-den",
+        "my-pham/co-chuyen-nghiep-can-den"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-DC02-12",
+          "name": "Bộ 12 cây — Cán đen kèm túi cuộn",
+          "attributes": {
+            "Quy cách": "Bộ 12 cây + túi cuộn",
+            "Màu sắc": "Đen tuyền"
+          },
+          "price_vnd": 465000,
+          "stock": 26,
+          "weight_grams": 380,
+          "image": "my-pham/co-chuyen-nghiep-tui-cuon"
+        },
+        {
+          "sku_code": "MSH-DC02-08",
+          "name": "Bộ 8 cây — Cán đen kèm túi gập",
+          "attributes": {
+            "Quy cách": "Bộ 8 cây + túi gập",
+            "Màu sắc": "Đen tuyền"
+          },
+          "price_vnd": 345000,
+          "stock": 5,
+          "weight_grams": 290,
+          "image": "my-pham/co-chuyen-nghiep-hop-den"
+        }
+      ]
+    },
+    {
+      "key": "co-tan-phan-va-tao-khoi-long-sieu-min",
+      "name": "Bộ cọ tán phấn phủ kabuki và cọ quạt bắt sáng sợi siêu mịn",
+      "category_slug": "dung-cu-trang-diem",
+      "description": "Bộ cọ chuyên dụng cho bước hoàn thiện lớp nền gồm 1 cọ kabuki đầu tròn dày lông đường kính 4,2 cm để phủ phấn bột mịn đều và 1 cọ quạt bản rộng 5,5 cm giúp phẩy phấn bắt sáng nhẹ nhàng mà không làm dày lớp trang điểm. Sợi lông tổng hợp cắt vát thủ công độ đàn hồi cao giúp phấn bám đều, hạn chế bay bụi và mang lại cảm giác êm dịu trên da mặt. Chiều dài cán cọ 16 cm cầm chắc tay, cân bằng trọng lượng tốt để điều khiển lực tay nhẹ nhàng ở vùng gò má và sống mũi. Dùng cọ kabuki xoay tròn nhẹ phủ phấn vùng chữ T, dùng đầu cọ quạt lướt nhẹ dọc đỉnh gò má và xương chân mày. Giặt cọ mỗi tuần bằng dung dịch dịu nhẹ và để khô hoàn toàn trước khi cất vào ống đựng.",
+      "images": [
+        "my-pham/co-kabuki-long-sieu-min",
+        "my-pham/co-quat-bat-sang-mem",
+        "my-pham/co-bo-nam-cay-nen-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-DC03-KB",
+          "name": "Cọ kabuki phủ phấn bản lớn (1 cây)",
+          "attributes": {
+            "Phiên bản": "Cọ kabuki phủ phấn",
+            "Quy cách": "1 cây"
+          },
+          "price_vnd": 125000,
+          "stock": 64,
+          "weight_grams": 65,
+          "image": "my-pham/co-kabuki-long-sieu-min"
+        },
+        {
+          "sku_code": "MSH-DC03-CQ",
+          "name": "Cọ quạt bắt sáng lông mịn (1 cây)",
+          "attributes": {
+            "Phiên bản": "Cọ quạt bắt sáng",
+            "Quy cách": "1 cây"
+          },
+          "price_vnd": 95000,
+          "stock": 58,
+          "weight_grams": 45,
+          "image": "my-pham/co-quat-bat-sang-mem"
+        },
+        {
+          "sku_code": "MSH-DC03-B2",
+          "name": "Bộ đôi cọ kabuki và cọ quạt (2 cây)",
+          "attributes": {
+            "Phiên bản": "Bộ đôi kabuki + cọ quạt",
+            "Quy cách": "2 cây"
+          },
+          "price_vnd": 195000,
+          "stock": 34,
+          "weight_grams": 110,
+          "image": "my-pham/co-bo-nam-cay-nen-trang"
+        }
+      ]
+    },
+    {
+      "key": "guong-trang-diem-de-ban-hai-mat-khung-kim-loai",
+      "name": "Gương trang điểm để bàn khung kim loại xoay 360 độ hai mặt",
+      "category_slug": "dung-cu-trang-diem",
+      "description": "Gương trang điểm để bàn thiết kế hai mặt tiện dụng gồm 1 mặt phản chiếu tỷ lệ thật 1:1 cho tổng thể gương mặt và 1 mặt phóng đại 3 lần giúp thao tác kẻ viền mắt, chuốt mi và tỉa chân mày chính xác hơn. Mặt kính tráng bạc sắc nét hạn chế biến dạng hình ảnh, khung hợp kim mạ bóng chống gỉ xoay linh hoạt 360 độ theo nhiều góc sáng tự nhiên trên bàn trang điểm. Chân đế tròn nặng chắc chắn có lớp đệm mút chống trượt và chống trầy mặt bàn gỗ hoặc bàn kính. Đặt gương nơi có ánh sáng đầy đủ, lau mặt kính định kỳ bằng khăn sợi siêu mịn khô hoặc thấm nhẹ dung dịch lau kính để giữ độ trong suốt. Khi đóng gói gửi đi, gương được chèn hai lớp xốp dày cố định chống nứt vỡ.",
+      "images": [
+        "my-pham/guong-de-ban-khung-bac",
+        "my-pham/guong-de-ban-hoa-hong",
+        "my-pham/guong-de-ban-kem-ong-co"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-DC04-15",
+          "name": "Đường kính 15 cm — Khung bạc mờ",
+          "attributes": {
+            "Kích thước": "Đường kính 15 cm",
+            "Màu khung": "Bạc mờ"
+          },
+          "price_vnd": 165000,
+          "stock": 42,
+          "weight_grams": 380,
+          "image": "my-pham/guong-de-ban-khung-bac"
+        },
+        {
+          "sku_code": "MSH-DC04-18",
+          "name": "Đường kính 18 cm — Khung bạc sáng",
+          "attributes": {
+            "Kích thước": "Đường kính 18 cm",
+            "Màu khung": "Bạc sáng"
+          },
+          "price_vnd": 215000,
+          "stock": 28,
+          "weight_grams": 490,
+          "image": "my-pham/guong-de-ban-hoa-hong"
+        }
+      ]
+    },
+    {
+      "key": "sua-rua-mat-gel-tao-bot-ph-55",
+      "name": "Sữa rửa mặt dạng gel độ pH 5,5 dịu nhẹ không khô căng chai 150 ml",
+      "category_slug": "sua-rua-mat-tay-trang",
+      "description": "Sữa rửa mặt dạng gel trong suốt có độ pH cân bằng 5,5 phù hợp lớp màng ẩm tự nhiên của da, phối hợp chất làm sạch gốc dừa dịu nhẹ cùng 2% glycerin và chiết xuất cánh sen hồng giúp loại bỏ bụi bẩn, dầu thừa sau cả ngày mà vẫn giữ bề mặt da mềm thoáng. Công thức không chứa cồn khô và không xà phòng kiềm mạnh, tạo lớp bọt mịn vừa đủ cho da thường, da hỗn hợp dầu và da dễ nhạy cảm. Thiết kế chai nhựa cứng nắp bật hoặc vòi nhấn gọn gàng dễ kiểm soát lượng gel mỗi lần dùng. Làm ướt mặt bằng nước mát, lấy một lượng khoảng 2 ml tạo bọt kỹ trong lòng bàn tay, mát xa nhẹ nhàng 30 đến 45 giây rồi rửa sạch và thấm khô bằng khăn mềm. Bảo quản nơi khô thoáng, tránh ánh nắng trực tiếp.",
+      "images": [
+        "my-pham/sua-rua-mat-bo-ba-chai",
+        "my-pham/sua-rua-mat-voi-nhan",
+        "my-pham/sua-rua-mat-chai-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SRM01-150",
+          "name": "Chai 150 ml — Nắp bật tiện mang theo",
+          "attributes": {
+            "Dung tích": "150 ml",
+            "Loại da": "Mọi loại da, kể cả da nhạy cảm"
+          },
+          "price_vnd": 165000,
+          "stock": 72,
+          "weight_grams": 210,
+          "image": "my-pham/sua-rua-mat-chai-trang"
+        },
+        {
+          "sku_code": "MSH-SRM01-250",
+          "name": "Chai 250 ml — Vòi nhấn tiết kiệm",
+          "attributes": {
+            "Dung tích": "250 ml",
+            "Loại da": "Mọi loại da, kể cả da nhạy cảm"
+          },
+          "price_vnd": 245000,
+          "stock": 48,
+          "weight_grams": 325,
+          "image": "my-pham/sua-rua-mat-voi-nhan"
+        }
+      ]
+    },
+    {
+      "key": "dau-tay-trang-nhu-hoa-nhanh-cam-gao",
+      "name": "Dầu tẩy trang nhũ hóa nhanh dầu cám gạo và hoa cúc chai 150 ml",
+      "category_slug": "sua-rua-mat-tay-trang",
+      "description": "Dầu tẩy trang kết cấu lỏng nhẹ pha trộn dầu cám gạo ép lạnh, dầu hạt hướng dương, chiết xuất hoa cúc và vitamin E giúp hòa tan gọn lớp kem chống nắng kháng nước, phấn nền lâu trôi và mascara chống lem mà không gây nhờn bí sau khi xả nước. Hệ nhũ hóa nhanh chuyển sang dạng sữa trắng mịn ngay khi gặp nước ấm, giảm ma sát chà xát trên làn da mỏng. Chai vòi khóa chống tràn thuận tiện đặt trong phòng tắm hoặc mang theo khi đi xa. Lấy 2 đến 3 lần nhấn dầu lên tay khô, mát xa nhẹ nhàng trên mặt khô khoảng 40 giây, thấm thêm ít nước ấm để nhũ hóa kỹ 20 giây rồi rửa sạch và dùng tiếp sữa rửa mặt dịu nhẹ. Tránh để nước rơi trực tiếp vào bên trong chai và bảo quản nơi râm mát.",
+      "images": [
+        "my-pham/dau-tay-trang-hoa-trang",
+        "my-pham/dau-tay-trang-goc-tren"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SRM02-150",
+          "name": "Chai 150 ml — Tiêu chuẩn",
+          "attributes": {
+            "Dung tích": "150 ml",
+            "Thành phần chính": "Dầu cám gạo & hoa cúc"
+          },
+          "price_vnd": 235000,
+          "stock": 54,
+          "weight_grams": 225,
+          "image": "my-pham/dau-tay-trang-hoa-trang"
+        },
+        {
+          "sku_code": "MSH-SRM02-250",
+          "name": "Chai 250 ml — Dung tích lớn",
+          "attributes": {
+            "Dung tích": "250 ml",
+            "Thành phần chính": "Dầu cám gạo & hoa cúc"
+          },
+          "price_vnd": 345000,
+          "stock": 3,
+          "weight_grams": 345,
+          "image": "my-pham/dau-tay-trang-goc-tren"
+        }
+      ]
+    },
+    {
+      "key": "nuoc-tay-trang-micellar-diu-nhe-sen-hong",
+      "name": "Nước tẩy trang micellar dịu nhẹ chiết xuất cánh sen chai 250 ml",
+      "category_slug": "sua-rua-mat-tay-trang",
+      "description": "Nước tẩy trang công nghệ hạt micelle trong suốt dung tích 250 ml và 400 ml kết hợp chiết xuất cánh sen hồng, nước hoa cúc và 1% panthenol giúp cuốn trôi bụi mịn, bã nhờn và lớp trang điểm hằng ngày mà không gây cay mắt hay khô rát. Công thức không cồn khô, không hương liệu đậm, đạt độ pH 5,5 an toàn cho cả vùng da mắt môi và làn da đang nhạy cảm. Thấm đẫm nước tẩy trang ra miếng bông cotton mềm, áp nhẹ lên vùng mắt môi trong 10 giây trước khi lau theo chiều từ trong ra ngoài cho đến khi miếng bông sạch hẳn, sau đó tiếp tục bước sữa rửa mặt để làm sạch kép trọn vẹn. Đậy kín nắp sau mỗi lần sử dụng và để nơi mát mẻ, tránh ánh nắng trực tiếp.",
+      "images": [
+        "my-pham/nuoc-tay-trang-nap-vang",
+        "my-pham/nuoc-tay-trang-chai-hong",
+        "my-pham/nuoc-tay-trang-thuy-tinh"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SRM03-250",
+          "name": "Chai 250 ml — Da thường & nhạy cảm",
+          "attributes": {
+            "Dung tích": "250 ml",
+            "Phiên bản": "Dịu nhẹ không cồn"
+          },
+          "price_vnd": 175000,
+          "stock": 66,
+          "weight_grams": 310,
+          "image": "my-pham/nuoc-tay-trang-nap-vang"
+        },
+        {
+          "sku_code": "MSH-SRM03-400",
+          "name": "Chai 400 ml — Tiết kiệm gia đình",
+          "attributes": {
+            "Dung tích": "400 ml",
+            "Phiên bản": "Dịu nhẹ không cồn"
+          },
+          "price_vnd": 255000,
+          "stock": 40,
+          "weight_grams": 470,
+          "image": "my-pham/nuoc-tay-trang-chai-hong"
+        }
+      ]
+    },
+    {
+      "key": "may-rua-mat-dau-co-mem-lam-sach-sau",
+      "name": "Máy rửa mặt cầm tay đầu cọ sợi siêu mảnh hai tốc độ xoay",
+      "category_slug": "sua-rua-mat-tay-trang",
+      "description": "Máy rửa mặt cầm tay dài 15,5 cm trang bị đầu cọ xoay tròn với hơn 18.000 sợi lông nhân tạo siêu mảnh đường kính 0,05 mm giúp hỗ trợ làm sạch cặn kem chống nắng, bụi bẩn và bã nhờn ở vùng cánh mũi, cằm và trán êm ái hơn rửa bằng tay thông thường. Thân máy bằng nhựa ABS chống bắn nước chuẩn IPX5 tích hợp 2 mức tốc độ xoay nhẹ và tiêu chuẩn, hoạt động bằng 2 pin AA dễ thay thế tiện lợi khi mang đi công tác. Làm ướt mặt và đầu cọ, thoa sữa rửa mặt đã tạo bọt lên da rồi di chuyển máy nhẹ nhàng từng vùng tối đa 60 giây mỗi lần, tránh ấn mạnh vào da. Rửa sạch đầu cọ dưới vòi nước sau khi dùng, để ráo tự nhiên nơi thoáng gió và nên thay đầu cọ mới sau mỗi 3 tháng sử dụng.",
+      "images": [
+        "my-pham/may-rua-mat-than-trang",
+        "my-pham/may-rua-mat-goc-nghieng",
+        "my-pham/may-rua-mat-dau-co-mem"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-SRM04-M1",
+          "name": "Thân máy kèm 1 đầu cọ sợi mảnh",
+          "attributes": {
+            "Quy cách": "Máy + 1 đầu cọ",
+            "Màu sắc": "Trắng ngọc"
+          },
+          "price_vnd": 315000,
+          "stock": 28,
+          "weight_grams": 240,
+          "image": "my-pham/may-rua-mat-than-trang"
+        },
+        {
+          "sku_code": "MSH-SRM04-M3",
+          "name": "Thân máy kèm 3 đầu cọ thay thế",
+          "attributes": {
+            "Quy cách": "Máy + 3 đầu cọ",
+            "Màu sắc": "Trắng ngọc"
+          },
+          "price_vnd": 385000,
+          "stock": 19,
+          "weight_grams": 295,
+          "image": "my-pham/may-rua-mat-goc-nghieng"
+        }
+      ]
+    },
+    {
+      "key": "tinh-chat-vitamin-c-10-sang-deu-mau-da",
+      "name": "Tinh chất Vitamin C 10% kết hợp Ferulic giúp da rạng rỡ chai 30 ml",
+      "category_slug": "nuoc-can-bang-tinh-chat",
+      "description": "Tinh chất dưỡng sáng đều màu da chứa 10% dẫn xuất Vitamin C ổn định kết hợp 0,5% Ferulic Acid và vitamin E giúp hỗ trợ chống oxy hóa ban ngày và cải thiện bề mặt da xỉn màu thiếu sức sống. Kết cấu lỏng nhẹ thấm nhanh trong 15 giây, không để lại cảm giác dính rít dưới lớp kem chống nắng, đựng trong chai thủy tinh tối màu có ống nhỏ giọt hạn chế tiếp xúc ánh sáng và không khí. Sau bước rửa mặt và nước cân bằng vào buổi sáng, nhỏ 3 đến 4 giọt ra tay sạch rồi vỗ đều khắp mặt và cổ, sau đó luôn dùng kem chống nắng SPF50+ khi ra ngoài. Nếu bạn có làn da nhạy cảm, nên thử trước ở vùng dưới hàm và bắt đầu với tần suất cách ngày trong tuần đầu. Đậy kín nắp và bảo quản nơi mát dưới 25 độ C.",
+      "images": [
+        "my-pham/serum-vitamin-c-lo-nau",
+        "my-pham/serum-vitamin-c-nho-giot",
+        "my-pham/serum-vitamin-c-nho-giot-vang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TC01-30",
+          "name": "Chai nhỏ giọt 30 ml — Vitamin C 10%",
+          "attributes": {
+            "Dung tích": "30 ml",
+            "Hoạt chất chính": "Vitamin C 10% & Ferulic"
+          },
+          "price_vnd": 345000,
+          "stock": 46,
+          "weight_grams": 135,
+          "image": "my-pham/serum-vitamin-c-lo-nau"
+        },
+        {
+          "sku_code": "MSH-TC01-50",
+          "name": "Chai nhỏ giọt 50 ml — Tiết kiệm",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Hoạt chất chính": "Vitamin C 10% & Ferulic"
+          },
+          "price_vnd": 485000,
+          "stock": 18,
+          "weight_grams": 185,
+          "image": "my-pham/serum-vitamin-c-nho-giot"
+        }
+      ]
+    },
+    {
+      "key": "tinh-chat-cap-am-b5-hyaluronic-acid",
+      "name": "Tinh chất cấp ẩm làm dịu da Vitamin B5 5% và Hyaluronic Acid 30 ml",
+      "category_slug": "nuoc-can-bang-tinh-chat",
+      "description": "Tinh chất phục hồi độ ẩm chứa 5% Vitamin B5 (Panthenol) phối hợp Hyaluronic Acid đa phân tử và chiết xuất rau má giúp cấp nước nhanh cho làn da thiếu ẩm, khô bong tróc do ngồi điều hòa lâu hoặc thay đổi thời tiết. Kết cấu dạng gel lỏng trong suốt không hương liệu, thấm mượt mà không gây bí tắc lỗ chân lông, phù hợp dùng cả buổi sáng trước khi trang điểm lẫn buổi tối trước bước kem khóa ẩm. Chai thủy tinh xanh đậm đi kèm ống bóp thủy tinh dễ định lượng chính xác 3 đến 5 giọt cho mỗi lần thoa. Sử dụng trên nền da còn ẩm nhẹ ngay sau bước nước cân bằng để tăng hiệu quả giữ nước bề mặt. Bảo quản nơi khô thoáng, tránh để đầu ống nhỏ giọt chạm trực tiếp lên da mặt.",
+      "images": [
+        "my-pham/serum-b5-ha-chai-xanh",
+        "my-pham/serum-b5-ha-ong-bop",
+        "my-pham/serum-b5-ha-giot-tinh-chat"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TC02-30",
+          "name": "Chai 30 ml — B5 5% & HA đa phân tử",
+          "attributes": {
+            "Dung tích": "30 ml",
+            "Hoạt chất chính": "Vitamin B5 5% & Hyaluronic Acid"
+          },
+          "price_vnd": 315000,
+          "stock": 58,
+          "weight_grams": 138,
+          "image": "my-pham/serum-b5-ha-chai-xanh"
+        },
+        {
+          "sku_code": "MSH-TC02-50",
+          "name": "Chai 50 ml — Dung tích lớn",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Hoạt chất chính": "Vitamin B5 5% & Hyaluronic Acid"
+          },
+          "price_vnd": 445000,
+          "stock": 0,
+          "weight_grams": 190,
+          "image": "my-pham/serum-b5-ha-ong-bop"
+        }
+      ]
+    },
+    {
+      "key": "tinh-chat-niacinamide-10-kem-zinc",
+      "name": "Tinh chất Niacinamide 10% kết hợp Kẽm 1% kiềm dầu chai 30 ml",
+      "category_slug": "nuoc-can-bang-tinh-chat",
+      "description": "Tinh chất cân bằng da dầu mụn ẩn bề mặt chứa 10% Niacinamide (Vitamin B3) cùng 1% Zinc PCA và chiết xuất lá sen giúp hỗ trợ giảm bóng nhờn vùng chữ T, làm mịn kết cấu bề mặt và góp phần giữ tông da đều màu tươi tắn hơn. Chất tinh chất lỏng ráo không cồn khô, không dầu khoáng, thấm nhanh chỉ sau vài nhịp vỗ nhẹ mà không gây vón khi kết hợp với kem dưỡng hoặc kem chống nắng. Lọ thủy tinh mờ dung tích 30 ml và 50 ml có nắp nhỏ giọt kín khí bảo vệ hoạt chất ổn định lâu dài. Dùng 2 đến 3 giọt vào buổi sáng và buổi tối sau bước nước cân bằng, sau đó khóa ẩm bằng gel dưỡng dịu nhẹ. Kiểm tra trước trên vùng da nhỏ sau tai nếu mới lần đầu dùng Niacinamide nồng độ 10%.",
+      "images": [
+        "my-pham/serum-niacinamide-nho-giot",
+        "my-pham/serum-niacinamide-lo-mo",
+        "my-pham/serum-niacinamide-can-canh"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TC03-30",
+          "name": "Chai 30 ml — Niacinamide 10% + Zinc 1%",
+          "attributes": {
+            "Dung tích": "30 ml",
+            "Hoạt chất chính": "Niacinamide 10% & Zinc PCA 1%"
+          },
+          "price_vnd": 285000,
+          "stock": 64,
+          "weight_grams": 135,
+          "image": "my-pham/serum-niacinamide-nho-giot"
+        },
+        {
+          "sku_code": "MSH-TC03-50",
+          "name": "Chai 50 ml — Tiết kiệm",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Hoạt chất chính": "Niacinamide 10% & Zinc PCA 1%"
+          },
+          "price_vnd": 415000,
+          "stock": 31,
+          "weight_grams": 188,
+          "image": "my-pham/serum-niacinamide-lo-mo"
+        }
+      ]
+    },
+    {
+      "key": "nuoc-can-bang-cap-am-canh-sen-hong",
+      "name": "Nước cân bằng cấp ẩm dịu da chiết xuất cánh sen hồng chai 150 ml",
+      "category_slug": "nuoc-can-bang-tinh-chat",
+      "description": "Nước cân bằng độ pH 5,5 chứa 75% nước cất cánh sen hồng kết hợp Betaine thực vật và Hyaluronic Acid giúp cấp ẩm tức thì ngay sau bước rửa mặt, làm dịu cảm giác khô căng và chuẩn bị bề mặt da thông thoáng cho các bước tinh chất tiếp theo. Kết cấu lỏng nhẹ như nước suối, không chứa cồn khô và không chất tạo màu nhân tạo, phù hợp cho cả phương pháp vỗ trực tiếp bằng tay lẫn thấm bông cotton đắp làm dịu nhanh trong 3 phút. Sau khi làm sạch mặt sáng và tối, lấy khoảng 5 đến 7 giọt ra lòng bàn tay áp nhẹ khắp mặt đến khi thẩm thấu hoàn toàn. Đậy nắp kín ngay sau khi sử dụng và bảo quản ở nơi thoáng mát dưới 30 độ C, tránh ánh nắng trực tiếp.",
+      "images": [
+        "my-pham/toner-canh-sen-hong",
+        "my-pham/toner-canh-sen-chai-trang",
+        "my-pham/toner-hoa-diu-nhe"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-TC04-150",
+          "name": "Chai 150 ml — Tiêu chuẩn",
+          "attributes": {
+            "Dung tích": "150 ml",
+            "Thành phần chính": "Nước cánh sen & Hyaluronic Acid"
+          },
+          "price_vnd": 215000,
+          "stock": 56,
+          "weight_grams": 245,
+          "image": "my-pham/toner-canh-sen-hong"
+        },
+        {
+          "sku_code": "MSH-TC04-250",
+          "name": "Chai 250 ml — Dung tích lớn",
+          "attributes": {
+            "Dung tích": "250 ml",
+            "Thành phần chính": "Nước cánh sen & Hyaluronic Acid"
+          },
+          "price_vnd": 315000,
+          "stock": 4,
+          "weight_grams": 385,
+          "image": "my-pham/toner-canh-sen-chai-trang"
+        }
+      ]
+    },
+    {
+      "key": "kem-duong-am-canh-sen-hong-mem-da",
+      "name": "Kem dưỡng ẩm mềm mịn chiết xuất cánh sen hồng và Squalane hũ 50 ml",
+      "category_slug": "kem-duong-am",
+      "description": "Kem dưỡng ẩm kết cấu bông mịn thấm nhanh dung tích 50 ml và 100 ml kết hợp chiết xuất cánh sen hồng, 3% Squalane thực vật và Niacinamide 2% giúp bổ sung độ ẩm dịu nhẹ và mang lại bề mặt da mềm mượt suốt 12 giờ. Chất kem màu hồng phấn tự nhiên từ chiết xuất hoa không gây nhờn rít, thích hợp làm lớp dưỡng khóa ẩm trước khi thoa kem chống nắng vào ban ngày lẫn chu trình dưỡng da buổi tối. Hũ thủy tinh dày nắp vặn kín đi kèm miếng lót ngăn không khí và thìa lấy kem vệ sinh. Sau bước tinh chất, lấy một lượng kem bằng hạt đậu chia đều năm điểm trên gương mặt rồi vỗ nhẹ đến khi thấm hoàn toàn. Đậy kín nắp sau mỗi lần sử dụng và bảo quản ở nơi thoáng mát, tránh ánh nắng trực tiếp.",
+      "images": [
+        "my-pham/kem-duong-sen-hong-canh-hoa",
+        "my-pham/kem-duong-sen-hong-goc-tren",
+        "my-pham/kem-duong-sen-hong-hu-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KDA01-50",
+          "name": "Hũ 50 ml — Dưỡng ẩm hằng ngày",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Loại da": "Da thường & da hỗn hợp"
+          },
+          "price_vnd": 295000,
+          "stock": 52,
+          "weight_grams": 185,
+          "image": "my-pham/kem-duong-sen-hong-canh-hoa"
+        },
+        {
+          "sku_code": "MSH-KDA01-100",
+          "name": "Hũ 100 ml — Tiết kiệm",
+          "attributes": {
+            "Dung tích": "100 ml",
+            "Loại da": "Da thường & da hỗn hợp"
+          },
+          "price_vnd": 455000,
+          "stock": 22,
+          "weight_grams": 295,
+          "image": "my-pham/kem-duong-sen-hong-goc-tren"
+        }
+      ]
+    },
+    {
+      "key": "gel-duong-am-cap-nuoc-hyaluronic-acid",
+      "name": "Gel dưỡng ẩm cấp nước thấm nhanh Hyaluronic Acid và nha đam hũ 50 ml",
+      "category_slug": "kem-duong-am",
+      "description": "Gel dưỡng ẩm gốc nước không chứa dầu khoáng, phối hợp Hyaluronic Acid đa phân tử, chiết xuất lá nha đam tươi và 2% Vitamin B5 giúp cấp nước tức thì, tạo cảm giác mát dịu nhẹ nhàng ngay khi chạm lên làn da dầu hoặc da hỗn hợp thiếu nước. Kết cấu gel trong suốt tan nhanh thành nước, thấm ráo hoàn toàn sau 20 giây mà không gây bí tắc lỗ chân lông hay đổ dầu vùng chữ T trong khí hậu nóng ẩm. Sản phẩm có thể đặt trong ngăn mát tủ lạnh khoảng 15 phút trước khi thoa để tăng cảm giác làm dịu da sau khi đi nắng. Lấy lượng gel vừa đủ thoa đều khắp mặt và cổ sáng và tối sau bước nước cân bằng và tinh chất. Đóng kín nắp sau mỗi lần dùng và tránh để nước lọt vào bên trong hũ.",
+      "images": [
+        "my-pham/gel-duong-am-trong-suot",
+        "my-pham/gel-duong-am-nha-dam",
+        "my-pham/gel-duong-am-chat-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KDA02-50",
+          "name": "Hũ 50 ml — Gel cấp nước da dầu",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Kết cấu": "Gel trong suốt không dầu"
+          },
+          "price_vnd": 245000,
+          "stock": 64,
+          "weight_grams": 165,
+          "image": "my-pham/gel-duong-am-trong-suot"
+        },
+        {
+          "sku_code": "MSH-KDA02-80",
+          "name": "Hũ 80 ml — Dung tích lớn",
+          "attributes": {
+            "Dung tích": "80 ml",
+            "Kết cấu": "Gel trong suốt không dầu"
+          },
+          "price_vnd": 345000,
+          "stock": 35,
+          "weight_grams": 235,
+          "image": "my-pham/gel-duong-am-nha-dam"
+        }
+      ]
+    },
+    {
+      "key": "kem-duong-khoa-am-ceramide-phuc-hoi",
+      "name": "Kem dưỡng khóa ẩm 5 loại Ceramide và bơ hạt mỡ hũ 50 ml",
+      "category_slug": "kem-duong-am",
+      "description": "Kem dưỡng khóa ẩm chuyên sâu kết hợp phức hợp 5 loại Ceramide, Cholesterol thực vật, 4% bơ hạt mỡ và chiết xuất rau má giúp hỗ trợ củng cố hàng rào ẩm tự nhiên cho làn da khô ráp, bong tróc nhẹ do máy lạnh hoặc thời tiết hanh khô. Công thức không hương liệu, không cồn khô, chất kem trắng mịn bám êm trên bề mặt da mà không tạo cảm giác nặng bí hay nhờn bóng khó chịu. Hũ 50 ml và 100 ml đóng gói kèm nắp lót bảo vệ chất kem sạch sẽ suốt quá trình sử dụng. Thoa một lớp mỏng ở bước cuối chu trình dưỡng da buổi tối hoặc tăng nhẹ lượng kem ở vùng hai bên má dễ khô vào mùa lạnh. Bảo quản nơi khô thoáng dưới 30 độ C và ngưng dùng nếu xuất hiện kích ứng.",
+      "images": [
+        "my-pham/kem-ceramide-thao-moc",
+        "my-pham/kem-ceramide-hop-vuong",
+        "my-pham/kem-ceramide-ba-hu"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KDA03-50",
+          "name": "Hũ 50 ml — Phức hợp 5 Ceramide",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Loại da": "Da khô & da nhạy cảm"
+          },
+          "price_vnd": 325000,
+          "stock": 40,
+          "weight_grams": 190,
+          "image": "my-pham/kem-ceramide-thao-moc"
+        },
+        {
+          "sku_code": "MSH-KDA03-100",
+          "name": "Hũ 100 ml — Tiết kiệm mùa hanh khô",
+          "attributes": {
+            "Dung tích": "100 ml",
+            "Loại da": "Da khô & da nhạy cảm"
+          },
+          "price_vnd": 485000,
+          "stock": 0,
+          "weight_grams": 305,
+          "image": "my-pham/kem-ceramide-hop-vuong"
+        }
+      ]
+    },
+    {
+      "key": "kem-duong-ban-dem-peptide-sen-hong",
+      "name": "Kem dưỡng ẩm ban đêm Peptide và chiết xuất hoa cúc hũ 50 ml",
+      "category_slug": "kem-duong-am",
+      "description": "Kem dưỡng ẩm ban đêm giàu dưỡng chất phối hợp phức hợp Peptide phân tử nhỏ, dầu hạt hoa trà, chiết xuất hoa cúc La Mã và vitamin E giúp nuôi dưỡng độ mềm mại, giữ độ đàn hồi bề mặt da trong lúc nghỉ ngơi suốt 8 giờ ban đêm. Hũ thủy tinh màu sẫm dung tích 50 ml và 80 ml giúp hạn chế ánh sáng ảnh hưởng đến hoạt chất, giữ kết cấu kem luôn sánh mịn và ổn định. Hương hoa cúc tự nhiên thoang thoảng dễ chịu, phù hợp cho làn da từ 25 tuổi trở lên cần tăng cường cấp ẩm ban đêm. Dùng lượng kem khoảng 1 hạt đậu sau bước tinh chất vào mỗi tối, mát xa nhẹ theo chiều hướng lên từ cổ lên hai bên má để kem thẩm thấu đều. Đậy kín nắp và để nơi thoáng mát sau khi dùng.",
+      "images": [
+        "my-pham/kem-dem-peptide-hu-den",
+        "my-pham/kem-dem-peptide-hoa-cuc",
+        "my-pham/kem-dem-peptide-hu-vang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KDA04-50",
+          "name": "Hũ 50 ml — Dưỡng ban đêm tiêu chuẩn",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Hoạt chất chính": "Peptide & chiết xuất hoa cúc"
+          },
+          "price_vnd": 365000,
+          "stock": 34,
+          "weight_grams": 195,
+          "image": "my-pham/kem-dem-peptide-hu-den"
+        },
+        {
+          "sku_code": "MSH-KDA04-80",
+          "name": "Hũ 80 ml — Dung tích lớn",
+          "attributes": {
+            "Dung tích": "80 ml",
+            "Hoạt chất chính": "Peptide & chiết xuất hoa cúc"
+          },
+          "price_vnd": 495000,
+          "stock": 4,
+          "weight_grams": 265,
+          "image": "my-pham/kem-dem-peptide-hoa-cuc"
+        }
+      ]
+    },
+    {
+      "key": "kem-chong-nang-vat-ly-spf50-nang-tong",
+      "name": "Kem chống nắng vật lý phổ rộng SPF50+ PA++++ nâng tông nhẹ tuýp 50 ml",
+      "category_slug": "kem-chong-nang",
+      "description": "Kem chống nắng thuần vật lý chứa màng lọc khoáng Zinc Oxide và Titanium Dioxide kích thước mịn với chỉ số bảo vệ SPF50+ PA++++ giúp bảo vệ làn da trước tia UVA và UVB trong sinh hoạt hằng ngày. Công thức bổ sung chiết xuất cánh sen hồng và 2% Niacinamide mang lại hiệu ứng nâng tông sáng hồng tự nhiên khoảng nửa tông, có thể thay thế lớp kem lót mỏng nhẹ cho người ít trang điểm. Tuýp mềm nắp bật dung tích 50 ml và 75 ml nhỏ gọn, dễ kiểm soát lượng kem chuẩn khoảng 2 đốt ngón tay cho toàn mặt và cổ. Thoa đều trước khi ra nắng 15 phút và thoa dặm lại sau mỗi 3 đến 4 giờ hoặc sau khi đổ mồ hôi nhiều. Làm sạch kỹ cuối ngày bằng nước tẩy trang hoặc dầu tẩy trang trước khi rửa mặt.",
+      "images": [
+        "my-pham/chong-nang-vat-ly-tuyp-trang",
+        "my-pham/chong-nang-vat-ly-hai-tuyp",
+        "my-pham/chong-nang-vat-ly-chat-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KCN01-50",
+          "name": "Tuýp 50 ml — Nâng tông sáng tự nhiên",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 265000,
+          "stock": 75,
+          "weight_grams": 85,
+          "image": "my-pham/chong-nang-vat-ly-tuyp-trang"
+        },
+        {
+          "sku_code": "MSH-KCN01-75",
+          "name": "Tuýp 75 ml — Tiết kiệm",
+          "attributes": {
+            "Dung tích": "75 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 365000,
+          "stock": 42,
+          "weight_grams": 115,
+          "image": "my-pham/chong-nang-vat-ly-hai-tuyp"
+        }
+      ]
+    },
+    {
+      "key": "gel-chong-nang-mong-nhe-khong-nhon-rit",
+      "name": "Gel chống nắng mỏng nhẹ thấm nhanh không vệt trắng SPF50+ tuýp 50 ml",
+      "category_slug": "kem-chong-nang",
+      "description": "Gel chống nắng màng lọc phổ rộng hiện đại SPF50+ PA++++ có kết cấu kem gel mỏng nhẹ thấm nhanh sau 30 giây, hoàn toàn không để lại vệt trắng bệch hay cảm giác bết dính trên da ngăm và da nhiều dầu. Thành phần kết hợp Hyaluronic Acid, chiết xuất rau má và vitamin E hỗ trợ giữ bề mặt da ẩm mượt dễ chịu suốt cả ngày ngồi điều hòa hoặc di chuyển ngoài trời. Sản phẩm không vón cục khi phủ thêm phấn nước hay kem nền ở bước trang điểm sau đó. Lấy lượng gel vừa đủ khoảng 1 g cho vùng mặt và cổ, vỗ nhẹ theo từng lớp mỏng trước khi tiếp xúc ánh nắng 15 phút và thoa lại sau mỗi 3 giờ hoạt động ngoài trời. Đậy chặt nắp và bảo quản tránh nguồn nhiệt cao.",
+      "images": [
+        "my-pham/gel-chong-nang-la-xanh",
+        "my-pham/gel-chong-nang-thoa-tay"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KCN02-50",
+          "name": "Tuýp 50 ml — Không nâng tông",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 275000,
+          "stock": 62,
+          "weight_grams": 88,
+          "image": "my-pham/gel-chong-nang-la-xanh"
+        },
+        {
+          "sku_code": "MSH-KCN02-80",
+          "name": "Chai vòi nhấn 80 ml — Gia đình",
+          "attributes": {
+            "Dung tích": "80 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 395000,
+          "stock": 28,
+          "weight_grams": 135,
+          "image": "my-pham/gel-chong-nang-thoa-tay"
+        }
+      ]
+    },
+    {
+      "key": "sua-chong-nang-kiem-dau-khang-nuoc",
+      "name": "Sữa chống nắng dạng lỏng kiềm dầu kháng nước SPF50+ PA++++ chai 50 ml",
+      "category_slug": "kem-chong-nang",
+      "description": "Sữa chống nắng kết cấu lỏng mịn như sữa dưỡng có chỉ số SPF50+ PA++++, kết hợp hạt phấn silica thấm hút dầu thừa cùng công nghệ màng bám kháng nước và mồ hôi đến 80 phút, thích hợp cho hoạt động thể thao, dã ngoại ngoài trời hoặc ngày nắng gắt. Lớp hoàn thiện ráo mịn tự nhiên không cay mắt, giúp bề mặt da khô thoáng lâu hơn cho làn da dầu và hỗn hợp thiên dầu. Chai nhựa gọn nhẹ nắp vặn chắc chắn có bi lắc bên trong giúp trộn đều nhũ tương trước mỗi lần sử dụng. Lắc đều chai 5 đến 7 lần trước khi mở, lấy lượng vừa đủ thoa kỹ vùng mặt, cổ và sau gáy trước khi ra ngoài 15 phút, tẩy trang sạch vào cuối ngày bằng dầu tẩy trang. Bảo quản nơi khô thoáng dưới 30 độ C.",
+      "images": [
+        "my-pham/sua-chong-nang-chai-xanh",
+        "my-pham/sua-chong-nang-nap-den",
+        "my-pham/sua-chong-nang-nang-mai"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KCN03-50",
+          "name": "Chai 50 ml — Kiềm dầu kháng nước",
+          "attributes": {
+            "Dung tích": "50 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 295000,
+          "stock": 54,
+          "weight_grams": 95,
+          "image": "my-pham/sua-chong-nang-chai-xanh"
+        },
+        {
+          "sku_code": "MSH-KCN03-100",
+          "name": "Chai 100 ml — Hoạt động ngoài trời",
+          "attributes": {
+            "Dung tích": "100 ml",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 465000,
+          "stock": 3,
+          "weight_grams": 160,
+          "image": "my-pham/sua-chong-nang-nang-mai"
+        }
+      ]
+    },
+    {
+      "key": "sap-chong-nang-nang-tong-dang-thoi-18g",
+      "name": "Sáp chống nắng nâng tông dạng thỏi SPF50+ tiện thoa lại thỏi 18 g",
+      "category_slug": "kem-chong-nang",
+      "description": "Sáp chống nắng dạng thỏi vặn khối lượng 18 g đạt chỉ số SPF50+ PA++++ giúp bạn dễ dàng thoa dặm chống nắng lại giữa ngày mà không cần chạm tay trực tiếp lên mặt. Công thức pha trộn sáp thực vật mỏng nhẹ, bột khoáng kiểm soát bóng dầu và sắc be tự nhiên hỗ trợ làm đều tông da nhẹ nhàng, không làm trôi hay xô lệch lớp trang điểm sẵn có bên dưới. Thiết kế trụ nhỏ gọn cao 8,5 cm tiện bỏ túi áo hoặc túi xách khi đi công tác, du lịch. Xoay nhẹ thỏi sáp lên khoảng 5 mm, lướt đều 2 đến 3 đường trên trán, hai má, sống mũi và cằm sau mỗi 3 giờ ra nắng rồi lau sạch mặt sáp bằng khăn giấy khô sau khi dùng. Tránh vặn thỏi lên quá cao làm gãy lõi và không để ở nơi nắng nóng quá 35 độ C.",
+      "images": [
+        "my-pham/sap-chong-nang-thoi-den",
+        "my-pham/sap-chong-nang-vet-mau"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-KCN04-1T",
+          "name": "Thỏi 18 g — Tông be tự nhiên",
+          "attributes": {
+            "Quy cách": "1 thỏi 18 g",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 255000,
+          "stock": 48,
+          "weight_grams": 68,
+          "image": "my-pham/sap-chong-nang-thoi-den"
+        },
+        {
+          "sku_code": "MSH-KCN04-B2",
+          "name": "Bộ 2 thỏi 18 g — Tiện mang theo & để bàn",
+          "attributes": {
+            "Quy cách": "Bộ 2 thỏi (36 g)",
+            "Chỉ số chống nắng": "SPF50+ PA++++"
+          },
+          "price_vnd": 475000,
+          "stock": 21,
+          "weight_grams": 130,
+          "image": "my-pham/sap-chong-nang-vet-mau"
+        }
+      ]
+    },
+    {
+      "key": "mat-na-dat-set-hong-kaolin-lam-sach-sau",
+      "name": "Mặt nạ đất sét hồng Kaolin và cánh sen làm sạch lỗ chân lông hũ 100 g",
+      "category_slug": "mat-na-tay-da-chet-mat",
+      "description": "Mặt nạ đất sét hồng mịn kết hợp đất sét trắng Kaolin tự nhiên, bột khoáng hồng và chiết xuất cánh sen hồng giúp hút nhẹ bã nhờn dư thừa, bụi bẩn tích tụ ở lỗ chân lông vùng mũi và cằm mà không gây khô rát bề mặt da sau khi rửa. Chất kem đất sét đánh tơi mềm mịn có bổ sung 3% glycerin thực vật giúp lớp mặt nạ giữ độ ẩm dịu trong suốt 10 phút đắp, hạn chế tình trạng nứt căng khó chịu. Hũ 100 g và 150 g đi kèm thìa gỗ múc sạch sẽ. Sử dụng 1 đến 2 lần mỗi tuần trên nền da đã rửa sạch, thoa một lớp mỏng đều tránh vùng mắt môi, thư giãn 8 đến 10 phút khi bề mặt vừa se lại thì rửa sạch với nước ấm rồi dưỡng ẩm ngay. Đậy kín nắp sau khi dùng để đất sét không bị khô.",
+      "images": [
+        "my-pham/mat-na-dat-set-bon-vi",
+        "my-pham/mat-na-dat-set-bot-min"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MN01-100",
+          "name": "Hũ 100 g — Đất sét hồng Kaolin",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Loại da": "Da thường, da hỗn hợp & nhạy cảm"
+          },
+          "price_vnd": 225000,
+          "stock": 52,
+          "weight_grams": 210,
+          "image": "my-pham/mat-na-dat-set-bon-vi"
+        },
+        {
+          "sku_code": "MSH-MN01-150",
+          "name": "Hũ 150 g — Dung tích lớn",
+          "attributes": {
+            "Khối lượng": "150 g",
+            "Loại da": "Da thường, da hỗn hợp & nhạy cảm"
+          },
+          "price_vnd": 305000,
+          "stock": 26,
+          "weight_grams": 285,
+          "image": "my-pham/mat-na-dat-set-bot-min"
+        }
+      ]
+    },
+    {
+      "key": "mat-na-dat-set-khoang-xanh-kiem-dau",
+      "name": "Mặt nạ đất sét khoáng xanh Bentonite hút dầu thừa hũ 100 g",
+      "category_slug": "mat-na-tay-da-chet-mat",
+      "description": "Mặt nạ đất sét khoáng xanh phối trộn đất sét Bentonite giàu khoáng chất, chiết xuất trà xanh và bột yến mạch siêu mịn giúp hấp thụ dầu thừa hiệu quả, hỗ trợ làm sạch sâu vùng chữ T nhiều bã nhờn và mang lại cảm giác thoáng sạch sảng khoái ngay sau khi xả nước. Công thức cân bằng thêm chiết xuất rau má giúp làm dịu da, không tạo cảm giác châm chích khi sử dụng định kỳ hằng tuần. Hũ nhựa mờ nắp vặn kín dung tích dùng được khoảng 15 đến 20 lần đắp toàn mặt hoặc 30 lần chỉ đắp vùng mũi cằm. Sau bước rửa mặt, dùng cọ hoặc thìa thoa một lớp vừa phủ kín màu da, chờ 8 đến 10 phút không để khô nứt hoàn toàn rồi rửa sạch bằng nước mát và tiếp tục các bước dưỡng ẩm. Bảo quản nơi râm mát, tránh ánh nắng trực tiếp.",
+      "images": [
+        "my-pham/mat-na-dat-set-xanh-thia",
+        "my-pham/mat-na-dat-set-bat-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MN02-100",
+          "name": "Hũ 100 g — Đất sét khoáng xanh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Loại da": "Da dầu & hỗn hợp thiên dầu"
+          },
+          "price_vnd": 235000,
+          "stock": 46,
+          "weight_grams": 215,
+          "image": "my-pham/mat-na-dat-set-xanh-thia"
+        },
+        {
+          "sku_code": "MSH-MN02-150",
+          "name": "Hũ 150 g — Kèm cọ quét mặt nạ",
+          "attributes": {
+            "Khối lượng": "150 g",
+            "Loại da": "Da dầu & hỗn hợp thiên dầu"
+          },
+          "price_vnd": 315000,
+          "stock": 0,
+          "weight_grams": 295,
+          "image": "my-pham/mat-na-dat-set-bat-trang"
+        }
+      ]
+    },
+    {
+      "key": "mat-na-ngu-cap-nuoc-hoa-sen-va-b5",
+      "name": "Mặt nạ ngủ dạng gel cấp nước hoa sen và Vitamin B5 hũ 75 ml",
+      "category_slug": "mat-na-tay-da-chet-mat",
+      "description": "Mặt nạ ngủ dạng thạch gel mát mịn dung tích 75 ml và 100 ml kết hợp chiết xuất hoa sen hồng, 3% Vitamin B5, Hyaluronic Acid và chiết xuất quả cam ngọt giúp bổ sung độ ẩm liên tục suốt đêm cho làn da mệt mỏi, khô xỉn sau ngày dài làm việc trong môi trường điều hòa. Chất gel nhẹ ráo thấm gọn sau khoảng 5 phút thoa, không gây dính bẩn ra vỏ gối khi nằm ngủ. Bạn có thể dùng thay thế kem dưỡng vào 2 đến 3 buổi tối mỗi tuần: lấy lượng gel cỡ 2 hạt đậu thoa đều khắp mặt ở bước cuối chu trình dưỡng da, để qua đêm và rửa mặt bình thường bằng nước ấm vào sáng hôm sau. Bảo quản nơi khô mát dưới 28 độ C, có thể giữ trong ngăn mát tủ lạnh để tăng độ thư giãn.",
+      "images": [
+        "my-pham/mat-na-ngu-gel-xanh",
+        "my-pham/mat-na-ngu-bat-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MN03-75",
+          "name": "Hũ 75 ml — Cấp nước B5 & hoa sen",
+          "attributes": {
+            "Dung tích": "75 ml",
+            "Phiên bản": "Cấp nước B5 & hoa sen"
+          },
+          "price_vnd": 285000,
+          "stock": 44,
+          "weight_grams": 220,
+          "image": "my-pham/mat-na-ngu-gel-xanh"
+        },
+        {
+          "sku_code": "MSH-MN03-100",
+          "name": "Hũ 100 ml — Bổ sung chiết xuất cam ngọt",
+          "attributes": {
+            "Dung tích": "100 ml",
+            "Phiên bản": "Sáng mịn chiết xuất cam ngọt"
+          },
+          "price_vnd": 355000,
+          "stock": 29,
+          "weight_grams": 275,
+          "image": "my-pham/mat-na-ngu-bat-kem"
+        }
+      ]
+    },
+    {
+      "key": "tay-te-bao-chet-mat-duong-nau-cam-gao",
+      "name": "Tẩy tế bào chết mặt hạt mịn đường nâu và cám gạo hũ 100 g",
+      "category_slug": "mat-na-tay-da-chet-mat",
+      "description": "Tẩy tế bào chết da mặt kết cấu hạt đường nâu xay mịn hòa quyện bột cám gạo, dầu hạt hoa trà và vitamin E giúp nhẹ nhàng làm sạch lớp tế bào sừng già cỗi ở vùng cánh mũi, trán và cằm, giúp bề mặt da mịn màng và dễ thẩm thấu tinh chất dưỡng hơn. Hạt đường tan dần khi mát xa cùng nước ấm nên giảm thiểu ma sát gây trầy xước so với các loại hạt vỏ cứng thô ráp. Hũ 100 g và 180 g nắp vặn chắc chắn đi kèm thìa múc vệ sinh hạn chế nước lọt vào trong hũ. Sử dụng 1 đến 2 lần mỗi tuần trên nền da mặt ẩm sau khi rửa mặt, lấy một lượng nhỏ bằng hạt hạnh nhân mát xa xoay tròn nhẹ nhàng 45 giây tránh vùng mắt rồi rửa sạch kỹ với nước ấm. Không dùng trên vùng da đang trầy xước hoặc kích ứng, đậy kín nắp sau khi dùng.",
+      "images": [
+        "my-pham/tay-da-chet-hu-den-thia",
+        "my-pham/tay-da-chet-duong-nau",
+        "my-pham/tay-da-chet-bat-khoang"
+      ],
+      "skus": [
+        {
+          "sku_code": "MSH-MN04-100",
+          "name": "Hũ 100 g — Đường nâu & cám gạo",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Thành phần chính": "Đường nâu mịn & cám gạo"
+          },
+          "price_vnd": 185000,
+          "stock": 58,
+          "weight_grams": 195,
+          "image": "my-pham/tay-da-chet-hu-den-thia"
+        },
+        {
+          "sku_code": "MSH-MN04-180",
+          "name": "Hũ 180 g — Dung tích lớn",
+          "attributes": {
+            "Khối lượng": "180 g",
+            "Thành phần chính": "Đường nâu mịn & cám gạo"
+          },
+          "price_vnd": 275000,
+          "stock": 31,
+          "weight_grams": 295,
+          "image": "my-pham/tay-da-chet-duong-nau"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "son-moi-va-sac-mau-sen-hong",
+      "title": "Son Môi & Sắc Màu Sen Hồng",
+      "description": "Son thỏi lì nhung, son satin dưỡng ẩm, son kem lì mịn môi, son bóng căng mịn cùng má hồng và phấn mắt tông sen hồng.",
+      "cover_image": "my-pham/son-thoi-li-do-dat",
+      "product_keys": [
+        "son-thoi-li-nhung-sen-hong",
+        "son-thoi-duong-am-satin-hong-sen",
+        "son-kem-li-min-moi-bup-sen",
+        "son-bong-duong-moi-cang-min",
+        "phan-ma-hong-ngoc-trai-sen-hong",
+        "phan-ma-hong-nen-min-tu-nhien-5g",
+        "bang-phan-mat-9-o-tong-dat-hong",
+        "phan-bat-sang-nhu-min-ngoc-trai"
+      ]
+    },
+    {
+      "slug": "trang-diem-nen-va-hoan-thien",
+      "title": "Trang Điểm Nền, Mắt & Tạo Khối",
+      "description": "Phấn nước cushion SPF50+, phấn nền mịn lì, che khuyết điểm, phấn phủ kiềm dầu, bảng phấn mắt, mascara và tạo khối tự nhiên.",
+      "cover_image": "my-pham/cushion-kiem-dau-mo-hop",
+      "product_keys": [
+        "phan-nuoc-cushion-kiem-dau-spf50",
+        "phan-nen-dang-nen-min-li-tu-nhien",
+        "kem-che-khuyet-diem-dang-hu-min-da",
+        "phan-phu-bot-khoang-kiem-dau-10g",
+        "bang-phan-mat-9-o-tong-dat-hong",
+        "bang-phan-mat-12-o-nhu-ngoc-trai",
+        "mascara-chuot-mi-cong-day-chong-lem",
+        "chi-ke-mat-va-ke-may-chong-troi",
+        "phan-tao-khoi-va-bat-sang-3-o",
+        "phan-bat-sang-nhu-min-ngoc-trai"
+      ]
+    },
+    {
+      "slug": "dung-cu-trang-diem-chuyen-nghiep",
+      "title": "Cọ Trang Điểm & Phụ Kiện Bàn Phấn",
+      "description": "Bộ cọ cán gỗ tự nhiên, bộ 12 cọ chuyên nghiệp kèm túi cuộn, cọ kabuki, cọ quạt bắt sáng, gương hai mặt và máy rửa mặt đầu cọ mềm.",
+      "cover_image": "my-pham/co-chuyen-nghiep-tui-cuon",
+      "product_keys": [
+        "bo-co-trang-diem-can-go-tu-nhien",
+        "bo-co-trang-diem-chuyen-nghiep-kem-tui",
+        "co-tan-phan-va-tao-khoi-long-sieu-min",
+        "guong-trang-diem-de-ban-hai-mat-khung-kim-loai",
+        "phan-phu-bot-khoang-kiem-dau-10g",
+        "phan-ma-hong-ngoc-trai-sen-hong",
+        "phan-tao-khoi-va-bat-sang-3-o",
+        "may-rua-mat-dau-co-mem-lam-sach-sau"
+      ]
+    },
+    {
+      "slug": "lam-sach-va-duong-da-hang-ngay",
+      "title": "Làm Sạch, Tinh Chất & Dưỡng Ẩm",
+      "description": "Trọn chu trình chăm sóc da hằng ngày từ tẩy trang, sữa rửa mặt pH 5,5, nước cân bằng, tinh chất Vitamin C, B5, Niacinamide đến kem dưỡng ẩm.",
+      "cover_image": "my-pham/kem-duong-sen-hong-canh-hoa",
+      "product_keys": [
+        "sua-rua-mat-gel-tao-bot-ph-55",
+        "dau-tay-trang-nhu-hoa-nhanh-cam-gao",
+        "nuoc-tay-trang-micellar-diu-nhe-sen-hong",
+        "may-rua-mat-dau-co-mem-lam-sach-sau",
+        "tinh-chat-vitamin-c-10-sang-deu-mau-da",
+        "tinh-chat-cap-am-b5-hyaluronic-acid",
+        "tinh-chat-niacinamide-10-kem-zinc",
+        "nuoc-can-bang-cap-am-canh-sen-hong",
+        "kem-duong-am-canh-sen-hong-mem-da",
+        "gel-duong-am-cap-nuoc-hyaluronic-acid",
+        "kem-duong-khoa-am-ceramide-phuc-hoi",
+        "kem-duong-ban-dem-peptide-sen-hong"
+      ]
+    },
+    {
+      "slug": "chong-nang-va-cham-soc-chuyen-sau",
+      "title": "Chống Nắng Phổ Rộng & Mặt Nạ Chăm Sóc",
+      "description": "Kem, gel, sữa và sáp chống nắng SPF50+ PA++++ cùng mặt nạ đất sét Kaolin, Bentonite, mặt nạ ngủ cấp nước và tẩy tế bào chết mặt dịu nhẹ.",
+      "cover_image": "my-pham/chong-nang-vat-ly-hai-tuyp",
+      "product_keys": [
+        "kem-chong-nang-vat-ly-spf50-nang-tong",
+        "gel-chong-nang-mong-nhe-khong-nhon-rit",
+        "sua-chong-nang-kiem-dau-khang-nuoc",
+        "sap-chong-nang-nang-tong-dang-thoi-18g",
+        "mat-na-dat-set-hong-kaolin-lam-sach-sau",
+        "mat-na-dat-set-khoang-xanh-kiem-dau",
+        "mat-na-ngu-cap-nuoc-hoa-sen-va-b5",
+        "tay-te-bao-chet-mat-duong-nau-cam-gao",
+        "tinh-chat-vitamin-c-10-sang-deu-mau-da",
+        "tinh-chat-cap-am-b5-hyaluronic-acid"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "SENHONG10",
+      "name": "Giảm 10% tối đa 60.000₫ cho đơn từ 350.000₫ tại Mỹ Phẩm Sen Hồng",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 350000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "TRANGDIEM30",
+      "name": "Giảm 30.000₫ cho đơn mỹ phẩm từ 250.000₫",
+      "discount_type": "FIXED",
+      "value": 30000,
+      "max_discount_vnd": 30000,
+      "min_order_vnd": 250000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "DUONGDA65",
+      "name": "Giảm 65.000₫ cho đơn chăm sóc da và trang điểm từ 600.000₫",
+      "discount_type": "FIXED",
+      "value": 65000,
+      "max_discount_vnd": 65000,
+      "min_order_vnd": 600000,
+      "quota": 150,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "luxury-maison",
+    "config": {
+      "schema_version": 2,
+      "template_id": "luxury-maison",
+      "theme": {
+        "bg_color": "#FBF7F6",
+        "surface_color": "#FFFFFF",
+        "text_color": "#24181C",
+        "accent_color": "#8C2D4A",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:my-pham/logo",
+        "banner_url": "img:my-pham/banner",
+        "brand_name": "Mỹ Phẩm Sen Hồng",
+        "tagline": "Trang điểm tinh tế, chống nắng phổ rộng và chăm sóc da dịu nhẹ từ chiết xuất sen hồng",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "luxury-maison",
+        "header_style": "maison-centered",
+        "footer_style": "maison-minimal",
+        "container_width": "narrow",
+        "card_style": "luxury",
+        "show_announcement": false,
+        "announcement_text": "",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "sh-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "luxury-framed",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Thành phố Hồ Chí Minh",
+            "title": "Vẻ rạng rỡ tinh tế từ sắc sen hồng",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 sản phẩm trang điểm, kem chống nắng phổ rộng và dưỡng da dịu nhẹ thiết kế phù hợp khí hậu nhiệt đới Việt Nam.",
+            "image_url": "img:my-pham/banner",
+            "cta_label": "Khám phá 40 sản phẩm",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "sh-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-2",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "columns": 2
+          },
+          "props": {
+            "title": "Tuyển chọn trang điểm & dưỡng da",
+            "subtitle": "Bảng màu son tôn da, lớp nền mỏng nhẹ kiềm dầu, kem chống nắng SPF50+ và tinh chất cấp ẩm dịu nhẹ.",
+            "product_keys": [
+              "son-thoi-li-nhung-sen-hong",
+              "phan-nuoc-cushion-kiem-dau-spf50",
+              "bang-phan-mat-9-o-tong-dat-hong",
+              "tinh-chat-vitamin-c-10-sang-deu-mau-da",
+              "kem-duong-am-canh-sen-hong-mem-da",
+              "kem-chong-nang-vat-ly-spf50-nang-tong"
+            ],
+            "limit": 6
+          }
+        },
+        {
+          "id": "sh-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "duo-split",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "title": "Chu trình tối giản cho làn da hiện đại",
+            "subtitle": "Kết hợp làm sạch dịu nhẹ, chống nắng hằng ngày và tông trang điểm tự nhiên bền màu.",
+            "cta_label": "Xem giới thiệu cửa hàng",
+            "cta_href": "/about"
+          },
+          "blocks": [
+            {
+              "id": "sh-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:my-pham/son-thoi-li-bo-mau",
+                "alt": "Bộ sưu tập son thỏi lì nhiều tông màu Mỹ Phẩm Sen Hồng",
+                "caption": "Son môi, phấn nền và bảng mắt tông màu ứng dụng hằng ngày",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "sh-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:my-pham/serum-vitamin-c-nho-giot",
+                "alt": "Ống nhỏ giọt tinh chất dưỡng da dịu nhẹ Mỹ Phẩm Sen Hồng",
+                "caption": "Làm sạch pH 5,5, tinh chất hoạt chất rõ ràng và chống nắng SPF50+",
+                "aspect": "3:4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sh-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Mỹ Phẩm Sen Hồng",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "sh-philosophy",
+          "type": "text",
+          "visible": true,
+          "variant": "monograph",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "title": "Tối giản công thức, rõ ràng thành phần",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Mỹ Phẩm Sen Hồng có kho vận hành tại phường Tân Định, Thành phố Hồ Chí Minh, phát triển 40 sản phẩm trang điểm, kem chống nắng và chăm sóc da tập trung vào kết cấu thoáng nhẹ, không gây bí da trong thời tiết nóng ẩm.\n\nMỗi đơn hàng đều được niêm phong nắp kỹ, bọc xốp chống sốc cho chai thủy tinh, hộp phấn nén và son thỏi, kèm hướng dẫn sử dụng và bảo quản rõ ràng trên bao bì.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "sh-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Cam kết đóng gói và hỗ trợ khách hàng",
+            "items": [
+              {
+                "heading": "Chống sốc cho hộp phấn và chai thủy tinh",
+                "detail": "Từng thỏi son, bảng phấn mắt và lọ tinh chất đều bọc xốp khí nhiều lớp, hạn chế bể vỡ khi giao liên tỉnh."
+              },
+              {
+                "heading": "Minh bạch thành phần và hạn sử dụng",
+                "detail": "Ghi rõ bảng thành phần chính, dung tích, cách dùng và điều kiện bảo quản trên từng sản phẩm."
+              },
+              {
+                "heading": "Đổi trả minh bạch 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nếu sản phẩm vỡ phấn, rò rỉ nắp, sai màu sắc hoặc sai phân loại đặt mua."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "luxury-curated",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": false,
+          "show_sku_matrix": false,
+          "intro_title": "Bộ sưu tập Mỹ Phẩm Sen Hồng",
+          "intro_subtitle": "40 sản phẩm son môi, trang điểm nền, trang điểm mắt, má hồng, dụng cụ trang điểm, làm sạch, tinh chất, dưỡng ẩm, chống nắng và mặt nạ.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "luxury-framed",
+          "gallery_style": "framed",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "luxury-folio",
+          "show_vouchers": true,
+          "show_addons": false,
+          "trust_note": "Đóng gói chống vỡ cho chai thủy tinh và phấn nén, hỗ trợ đồng kiểm khi nhận.",
+          "sections": []
+        },
+        "info": {
+          "layout": "luxury-maison",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Mỹ Phẩm Sen Hồng — Trang điểm, chống nắng và dưỡng da dịu nhẹ",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 sản phẩm son môi, trang điểm nền, phấn mắt, má hồng, dụng cụ trang điểm, chống nắng và dưỡng da tại TP.HCM.",
+        "og_image_url": "img:my-pham/banner"
+      }
+    }
+  }
+}

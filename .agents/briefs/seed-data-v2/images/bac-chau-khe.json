@@ -1,0 +1,821 @@
+{
+  "bac/logo": {
+    "source": "pixabay",
+    "id": 905114,
+    "page_url": "https://pixabay.com/photos/jewellery-brooch-silver-garnet-905114/",
+    "author": "Siegella",
+    "license": "Pixabay Content License"
+  },
+  "bac/banner": {
+    "source": "pixabay",
+    "id": 7153526,
+    "page_url": "https://pixabay.com/photos/heart-pendant-heart-jewelry-7153526/",
+    "author": "neopixarts",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-tron-vom-1": {
+    "source": "pixabay",
+    "id": 2541888,
+    "page_url": "https://pixabay.com/photos/wedding-ring-ring-silver-2541888/",
+    "author": "tung256",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-tron-vom-2": {
+    "source": "pixabay",
+    "id": 2937933,
+    "page_url": "https://pixabay.com/photos/solo-ring-table-metal-brilliant-2937933/",
+    "author": "ha11ok",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-tron-vom-3": {
+    "source": "pixabay",
+    "id": 3290606,
+    "page_url": "https://pixabay.com/photos/ring-wedding-rings-silver-3290606/",
+    "author": "kalhh",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-solitaire-1": {
+    "source": "pixabay",
+    "id": 7389356,
+    "page_url": "https://pixabay.com/photos/jewel-diamond-ring-fashion-jewelry-7389356/",
+    "author": "PRISCILAFLORES",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-solitaire-2": {
+    "source": "pixabay",
+    "id": 1839031,
+    "page_url": "https://pixabay.com/photos/diamond-jewelry-macro-ring-1839031/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-solitaire-3": {
+    "source": "pixabay",
+    "id": 3633790,
+    "page_url": "https://pixabay.com/photos/engagement-ring-diamond-ring-3633790/",
+    "author": "lukin_photography",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-xoan-song-1": {
+    "source": "pixabay",
+    "id": 4279990,
+    "page_url": "https://pixabay.com/photos/ring-diamond-ring-wedding-ring-4279990/",
+    "author": "dtjelit",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-xoan-song-2": {
+    "source": "pixabay",
+    "id": 4279997,
+    "page_url": "https://pixabay.com/photos/ring-diamond-ring-wedding-ring-4279997/",
+    "author": "dtjelit",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-halo-cz-1": {
+    "source": "pixabay",
+    "id": 4279992,
+    "page_url": "https://pixabay.com/photos/ring-diamond-ring-wedding-ring-4279992/",
+    "author": "dtjelit",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-halo-cz-2": {
+    "source": "pixabay",
+    "id": 4279991,
+    "page_url": "https://pixabay.com/photos/ring-diamond-ring-wedding-ring-4279991/",
+    "author": "dtjelit",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-halo-cz-3": {
+    "source": "pixabay",
+    "id": 4279989,
+    "page_url": "https://pixabay.com/photos/ring-diamond-ring-wedding-ring-4279989/",
+    "author": "dtjelit",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-pave-1": {
+    "source": "pixabay",
+    "id": 3813522,
+    "page_url": "https://pixabay.com/photos/rings-wedding-rings-white-gold-ring-3813522/",
+    "author": "HiepHoang",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-pave-2": {
+    "source": "pixabay",
+    "id": 2364418,
+    "page_url": "https://pixabay.com/photos/wedding-rings-wedding-bands-wedding-2364418/",
+    "author": "Richkat",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-pave-3": {
+    "source": "pixabay",
+    "id": 5475939,
+    "page_url": "https://pixabay.com/photos/rings-wedding-ring-engagement-5475939/",
+    "author": "Servetphotograph",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-nham-1": {
+    "source": "pixabay",
+    "id": 2544405,
+    "page_url": "https://pixabay.com/photos/wedding-wedding-rings-rings-2544405/",
+    "author": "marla66",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-nham-2": {
+    "source": "pixabay",
+    "id": 1578187,
+    "page_url": "https://pixabay.com/photos/wedding-rings-rings-marriage-1578187/",
+    "author": "ToNic-Pics",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-doi-nham-3": {
+    "source": "pixabay",
+    "id": 3405971,
+    "page_url": "https://pixabay.com/photos/rings-wedding-engagement-ring-3405971/",
+    "author": "Kurashov",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-da-xanh-1": {
+    "source": "pixabay",
+    "id": 669488,
+    "page_url": "https://pixabay.com/photos/aventurine-stone-ring-display-669488/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-da-xanh-2": {
+    "source": "pixabay",
+    "id": 665688,
+    "page_url": "https://pixabay.com/photos/chrysoprase-ring-stone-sterling-665688/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-da-xanh-3": {
+    "source": "pixabay",
+    "id": 669486,
+    "page_url": "https://pixabay.com/photos/blue-drusy-stone-ring-display-669486/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-ban-quy-1": {
+    "source": "pixabay",
+    "id": 2186842,
+    "page_url": "https://pixabay.com/photos/amethyst-white-gold-diamond-vintage-2186842/",
+    "author": "sarakgraves",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-ban-quy-2": {
+    "source": "pixabay",
+    "id": 246922,
+    "page_url": "https://pixabay.com/photos/gemstone-labradorite-jewellery-ring-246922/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-ban-quy-3": {
+    "source": "pixabay",
+    "id": 77863,
+    "page_url": "https://pixabay.com/photos/aquamarine-citrine-ground-jewellery-77863/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-hoa-van-1": {
+    "source": "pixabay",
+    "id": 812967,
+    "page_url": "https://pixabay.com/photos/wedding-rings-jewelry-commitment-812967/",
+    "author": "durugby2005",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-hoa-van-2": {
+    "source": "pixabay",
+    "id": 2250352,
+    "page_url": "https://pixabay.com/photos/ring-wedding-band-celebration-2250352/",
+    "author": "LAWJR",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-hoa-van-3": {
+    "source": "pixabay",
+    "id": 4073751,
+    "page_url": "https://pixabay.com/photos/diamond-jewellery-jewelry-gem-4073751/",
+    "author": "11754907",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-manh-1": {
+    "source": "pixabay",
+    "id": 3400459,
+    "page_url": "https://pixabay.com/photos/wedding-ring-wedding-rings-plant-3400459/",
+    "author": "kalmarfoto",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-manh-2": {
+    "source": "pixabay",
+    "id": 3783336,
+    "page_url": "https://pixabay.com/photos/wedding-rings-jewellery-to-marry-3783336/",
+    "author": "Trimlack",
+    "license": "Pixabay Content License"
+  },
+  "bac/nhan-manh-3": {
+    "source": "pixabay",
+    "id": 5475938,
+    "page_url": "https://pixabay.com/photos/diamond-rings-jewelry-fashion-5475938/",
+    "author": "Servetphotograph",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-trai-tim-1": {
+    "source": "pixabay",
+    "id": 1521377,
+    "page_url": "https://pixabay.com/photos/heart-love-jewellery-silver-1521377/",
+    "author": "Nile",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-trai-tim-2": {
+    "source": "pixabay",
+    "id": 1521387,
+    "page_url": "https://pixabay.com/photos/heart-love-jewellery-silver-1521387/",
+    "author": "Nile",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-trai-tim-3": {
+    "source": "pixabay",
+    "id": 2149668,
+    "page_url": "https://pixabay.com/photos/necklace-heart-stones-white-gold-2149668/",
+    "author": "sweetlouise",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-xanh-luc-1": {
+    "source": "pixabay",
+    "id": 2405165,
+    "page_url": "https://pixabay.com/photos/necklace-gift-of-jewelry-luxury-2405165/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-xanh-luc-2": {
+    "source": "pixabay",
+    "id": 1633124,
+    "page_url": "https://pixabay.com/photos/jewellery-necklace-follower-chain-1633124/",
+    "author": "LUM3N",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-opal-1": {
+    "source": "pixabay",
+    "id": 4765457,
+    "page_url": "https://pixabay.com/photos/opal-jewellery-gemstone-trinket-4765457/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-opal-2": {
+    "source": "pixabay",
+    "id": 60294,
+    "page_url": "https://pixabay.com/photos/gemstone-trinket-chain-glass-round-60294/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-opal-3": {
+    "source": "pixabay",
+    "id": 3894073,
+    "page_url": "https://pixabay.com/photos/jewellery-heart-follower-valentine-3894073/",
+    "author": "guvo59",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-cham-co-1": {
+    "source": "pixabay",
+    "id": 784422,
+    "page_url": "https://pixabay.com/photos/chain-pearls-jewellery-necklace-784422/",
+    "author": "KRiemer",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-cham-co-2": {
+    "source": "pixabay",
+    "id": 784410,
+    "page_url": "https://pixabay.com/photos/jewellery-chain-pearls-necklace-784410/",
+    "author": "KRiemer",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-cham-co-3": {
+    "source": "pixabay",
+    "id": 784437,
+    "page_url": "https://pixabay.com/photos/chain-follower-fashion-jewelry-784437/",
+    "author": "KRiemer",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-da-thien-nhien-1": {
+    "source": "pixabay",
+    "id": 669515,
+    "page_url": "https://pixabay.com/photos/apatite-stone-necklace-choker-669515/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-da-thien-nhien-2": {
+    "source": "pixabay",
+    "id": 669519,
+    "page_url": "https://pixabay.com/photos/mystic-topaz-stone-necklace-choker-669519/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-da-thien-nhien-3": {
+    "source": "pixabay",
+    "id": 665696,
+    "page_url": "https://pixabay.com/photos/gemstone-necklace-choker-gems-665696/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-da-cat-giac-1": {
+    "source": "pixabay",
+    "id": 665475,
+    "page_url": "https://pixabay.com/photos/garnet-quartz-necklace-crystal-665475/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-da-cat-giac-2": {
+    "source": "pixabay",
+    "id": 766566,
+    "page_url": "https://pixabay.com/photos/pendant-necklace-jewel-bright-766566/",
+    "author": "FernandoJose",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ban-lon-1": {
+    "source": "pixabay",
+    "id": 1815974,
+    "page_url": "https://pixabay.com/photos/jewellery-fashion-jewelry-glittering-1815974/",
+    "author": "KRiemer",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ban-lon-2": {
+    "source": "pixabay",
+    "id": 518275,
+    "page_url": "https://pixabay.com/photos/woman-necklace-jewelry-silver-518275/",
+    "author": "estall",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ban-lon-3": {
+    "source": "pixabay",
+    "id": 1812013,
+    "page_url": "https://pixabay.com/photos/chain-jewellery-butterfly-follower-1812013/",
+    "author": "Ella_Angelika",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ngoc-trai-1": {
+    "source": "pixabay",
+    "id": 1234664,
+    "page_url": "https://pixabay.com/photos/pearls-chain-silk-jewellery-1234664/",
+    "author": "RitaE",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ngoc-trai-2": {
+    "source": "pixabay",
+    "id": 2900136,
+    "page_url": "https://pixabay.com/photos/pearl-silk-tenderness-wedding-2900136/",
+    "author": "masintos",
+    "license": "Pixabay Content License"
+  },
+  "bac/vc-ngoc-trai-3": {
+    "source": "pixabay",
+    "id": 967179,
+    "page_url": "https://pixabay.com/photos/pearls-jewellery-chain-necklace-967179/",
+    "author": "mdgrafik0",
+    "license": "Pixabay Content License"
+  },
+  "bac/mat-da-1": {
+    "source": "pixabay",
+    "id": 669469,
+    "page_url": "https://pixabay.com/photos/amber-heart-pendant-jewelry-669469/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/mat-da-2": {
+    "source": "pixabay",
+    "id": 669473,
+    "page_url": "https://pixabay.com/photos/amber-pendant-jewelry-talisman-669473/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/mat-da-3": {
+    "source": "pixabay",
+    "id": 665751,
+    "page_url": "https://pixabay.com/photos/pink-rhodochrosite-stone-pendant-665751/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-toi-gian-1": {
+    "source": "pixabay",
+    "id": 9999772,
+    "page_url": "https://pixabay.com/photos/horseshoe-necklace-jewelry-pearls-9999772/",
+    "author": "Solarselle77",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-toi-gian-2": {
+    "source": "pixabay",
+    "id": 2255623,
+    "page_url": "https://pixabay.com/photos/jewelry-jewellery-silver-precious-2255623/",
+    "author": "mrkaushikkashish",
+    "license": "Pixabay Content License"
+  },
+  "bac/dc-toi-gian-3": {
+    "source": "pixabay",
+    "id": 2255622,
+    "page_url": "https://pixabay.com/photos/jewelry-jewellery-silver-precious-2255622/",
+    "author": "mrkaushikkashish",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-ngoc-trai-1": {
+    "source": "pixabay",
+    "id": 4396157,
+    "page_url": "https://pixabay.com/photos/pearl-bracelet-jewelry-close-up-4396157/",
+    "author": "MonaaHannn",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-ngoc-trai-2": {
+    "source": "pixabay",
+    "id": 4396155,
+    "page_url": "https://pixabay.com/photos/pearl-bracelet-jewelry-close-up-4396155/",
+    "author": "MonaaHannn",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-ngoc-trai-3": {
+    "source": "pixabay",
+    "id": 4707366,
+    "page_url": "https://pixabay.com/photos/christmas-merry-christmas-4707366/",
+    "author": "Katzenfee50",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-charm-xich-1": {
+    "source": "pixabay",
+    "id": 878331,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878331/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-charm-xich-2": {
+    "source": "pixabay",
+    "id": 878332,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878332/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-charm-xich-3": {
+    "source": "pixabay",
+    "id": 878329,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878329/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-tim-tron-1": {
+    "source": "pixabay",
+    "id": 878333,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878333/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-tim-tron-2": {
+    "source": "pixabay",
+    "id": 878324,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878324/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/vt-charm-hat-1": {
+    "source": "pixabay",
+    "id": 878310,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878310/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/vt-charm-hat-2": {
+    "source": "pixabay",
+    "id": 878311,
+    "page_url": "https://pixabay.com/photos/stainless-background-white-bracelet-878311/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/vt-charm-hat-3": {
+    "source": "pixabay",
+    "id": 2117472,
+    "page_url": "https://pixabay.com/photos/jewelry-bracelet-fantasy-2117472/",
+    "author": "jeandelafountain0",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-da-tu-nhien-1": {
+    "source": "pixabay",
+    "id": 665486,
+    "page_url": "https://pixabay.com/photos/druzy-drusy-solar-quartz-quartz-665486/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-da-tu-nhien-2": {
+    "source": "pixabay",
+    "id": 665485,
+    "page_url": "https://pixabay.com/photos/druzy-drusy-solar-quartz-quartz-665485/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-da-tu-nhien-3": {
+    "source": "pixabay",
+    "id": 665711,
+    "page_url": "https://pixabay.com/photos/snowflake-obsidian-bracelet-stone-665711/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-ban-rong-1": {
+    "source": "pixabay",
+    "id": 665330,
+    "page_url": "https://pixabay.com/photos/jewelry-rose-quartz-pink-cuff-665330/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-ban-rong-2": {
+    "source": "pixabay",
+    "id": 123747,
+    "page_url": "https://pixabay.com/photos/jewelry-bracelet-beauty-123747/",
+    "author": "lulek41",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-ban-rong-3": {
+    "source": "pixabay",
+    "id": 665713,
+    "page_url": "https://pixabay.com/photos/turritella-bracelet-stone-sterling-665713/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-hoa-da-1": {
+    "source": "pixabay",
+    "id": 1198737,
+    "page_url": "https://pixabay.com/photos/bracelet-silver-gemstones-jeweller-1198737/",
+    "author": "pony_up",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-hoa-da-2": {
+    "source": "pixabay",
+    "id": 2119611,
+    "page_url": "https://pixabay.com/photos/chain-jewellery-gemstone-precious-2119611/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "bac/lt-hoa-da-3": {
+    "source": "pixabay",
+    "id": 1198740,
+    "page_url": "https://pixabay.com/photos/bracelet-silver-gemstones-jeweller-1198740/",
+    "author": "pony_up",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-1": {
+    "source": "pixabay",
+    "id": 671791,
+    "page_url": "https://pixabay.com/photos/bracelet-bangle-jewellery-silver-671791/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-2": {
+    "source": "pixabay",
+    "id": 2933988,
+    "page_url": "https://pixabay.com/photos/bangles-blue-bangles-antique-2933988/",
+    "author": "amarpreet25",
+    "license": "Pixabay Content License"
+  },
+  "bac/vk-da-3": {
+    "source": "pixabay",
+    "id": 427490,
+    "page_url": "https://pixabay.com/photos/jewelry-fashion-beauty-girl-hand-427490/",
+    "author": "Studio_Iris",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-nu-cz-1": {
+    "source": "pixabay",
+    "id": 2043,
+    "page_url": "https://pixabay.com/photos/jewellery-earrings-necklace-silver-2043/",
+    "author": "PublicDomainPictures",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-nu-cz-2": {
+    "source": "pixabay",
+    "id": 775218,
+    "page_url": "https://pixabay.com/photos/earrings-beautiful-jewelry-775218/",
+    "author": "mingkeiho",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-nu-cz-3": {
+    "source": "pixabay",
+    "id": 6518631,
+    "page_url": "https://pixabay.com/photos/earrings-diamond-jewelry-gem-6518631/",
+    "author": "angelicavaihel",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-khoen-tron-1": {
+    "source": "pixabay",
+    "id": 734677,
+    "page_url": "https://pixabay.com/photos/earring-circles-steel-734677/",
+    "author": "947051",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-khoen-tron-2": {
+    "source": "pixabay",
+    "id": 4976912,
+    "page_url": "https://pixabay.com/photos/earring-ear-jewellery-woman-face-4976912/",
+    "author": "schauhi",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-ngoc-trai-1": {
+    "source": "pixabay",
+    "id": 1875469,
+    "page_url": "https://pixabay.com/photos/rose-gold-jewellery-earring-1875469/",
+    "author": "PINKIGIRN",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-ngoc-trai-2": {
+    "source": "pixabay",
+    "id": 1875468,
+    "page_url": "https://pixabay.com/photos/pearl-diamond-rose-gold-glamour-1875468/",
+    "author": "PINKIGIRN",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-ngoc-trai-3": {
+    "source": "pixabay",
+    "id": 1875470,
+    "page_url": "https://pixabay.com/photos/marquees-diamond-sparkling-shining-1875470/",
+    "author": "PINKIGIRN",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-tha-dai-1": {
+    "source": "pixabay",
+    "id": 791300,
+    "page_url": "https://pixabay.com/photos/silver-earrings-jewellery-wedding-791300/",
+    "author": "olkbp",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-tha-dai-2": {
+    "source": "pixabay",
+    "id": 7288857,
+    "page_url": "https://pixabay.com/photos/girl-face-model-make-up-beautiful-7288857/",
+    "author": "krivitskiy",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-tha-dai-3": {
+    "source": "pixabay",
+    "id": 876363,
+    "page_url": "https://pixabay.com/photos/earring-jewel-silver-extravagant-876363/",
+    "author": "MAKY_OREL",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-cham-co-1": {
+    "source": "pixabay",
+    "id": 3990596,
+    "page_url": "https://pixabay.com/photos/jewel-jewelry-bijou-earring-3990596/",
+    "author": "CataventoProd",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-cham-co-2": {
+    "source": "pixabay",
+    "id": 10332,
+    "page_url": "https://pixabay.com/photos/earrings-jewellery-stone-blue-10332/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-cham-co-3": {
+    "source": "pixabay",
+    "id": 2535675,
+    "page_url": "https://pixabay.com/photos/zuni-native-american-indian-native-2535675/",
+    "author": "sarakgraves",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-xanh-1": {
+    "source": "pixabay",
+    "id": 665379,
+    "page_url": "https://pixabay.com/photos/glass-copper-sterling-silver-665379/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-xanh-2": {
+    "source": "pixabay",
+    "id": 665392,
+    "page_url": "https://pixabay.com/photos/green-agate-purple-amethyst-665392/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-xanh-3": {
+    "source": "pixabay",
+    "id": 665339,
+    "page_url": "https://pixabay.com/photos/ammonite-earrings-sea-fossil-snail-665339/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-mau-1": {
+    "source": "pixabay",
+    "id": 8310858,
+    "page_url": "https://pixabay.com/photos/earrings-gold-jewelry-present-8310858/",
+    "author": "AestheticJourney",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-mau-2": {
+    "source": "pixabay",
+    "id": 2524643,
+    "page_url": "https://pixabay.com/photos/jewelry-earrings-2524643/",
+    "author": "Deer-Far",
+    "license": "Pixabay Content License"
+  },
+  "bac/kt-da-mau-3": {
+    "source": "pixabay",
+    "id": 2900744,
+    "page_url": "https://pixabay.com/photos/earring-childrens-jewelry-2900744/",
+    "author": "MAKY_OREL",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-vm-1": {
+    "source": "pixabay",
+    "id": 2904968,
+    "page_url": "https://pixabay.com/photos/heart-heart-with-crown-2904968/",
+    "author": "pixel2013",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-vm-2": {
+    "source": "pixabay",
+    "id": 2943576,
+    "page_url": "https://pixabay.com/photos/heart-crown-sweetheart-structure-2943576/",
+    "author": "pixel2013",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-vm-3": {
+    "source": "pixabay",
+    "id": 2945373,
+    "page_url": "https://pixabay.com/photos/heart-hearts-love-romance-2945373/",
+    "author": "pixel2013",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-bo-1": {
+    "source": "pixabay",
+    "id": 665692,
+    "page_url": "https://pixabay.com/photos/gemstone-pendants-gem-stone-665692/",
+    "author": "starbright",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-bo-2": {
+    "source": "pixabay",
+    "id": 4644297,
+    "page_url": "https://pixabay.com/photos/jewelry-beauty-heart-shape-pendent-4644297/",
+    "author": "FuriousPhoenixAU",
+    "license": "Pixabay Content License"
+  },
+  "bac/charm-bo-3": {
+    "source": "pixabay",
+    "id": 5472702,
+    "page_url": "https://pixabay.com/photos/silver-jewelry-article-utility-5472702/",
+    "author": "faridgaur",
+    "license": "Pixabay Content License"
+  },
+  "bac/tram-cai-1": {
+    "source": "pixabay",
+    "id": 3221662,
+    "page_url": "https://pixabay.com/photos/flowery-jewellery-antique-precious-3221662/",
+    "author": "claudemircarvalho",
+    "license": "Pixabay Content License"
+  },
+  "bac/tram-cai-2": {
+    "source": "pixabay",
+    "id": 905110,
+    "page_url": "https://pixabay.com/photos/jewellery-garnet-brooch-old-silver-905110/",
+    "author": "Siegella",
+    "license": "Pixabay Content License"
+  },
+  "bac/tram-cai-3": {
+    "source": "pixabay",
+    "id": 246967,
+    "page_url": "https://pixabay.com/photos/silver-jewelry-jewellery-brooch-246967/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-bac-1": {
+    "source": "pixabay",
+    "id": 2887472,
+    "page_url": "https://pixabay.com/photos/jewelry-holder-metal-lined-fancy-2887472/",
+    "author": "erzsebet",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-bac-2": {
+    "source": "pixabay",
+    "id": 2686608,
+    "page_url": "https://pixabay.com/photos/jewel-box-jewllery-box-antique-2686608/",
+    "author": "sarangib",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-bac-3": {
+    "source": "pixabay",
+    "id": 3945952,
+    "page_url": "https://pixabay.com/photos/wedding-black-steel-coaster-rings-3945952/",
+    "author": "keliwood",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-go-1": {
+    "source": "pixabay",
+    "id": 4823769,
+    "page_url": "https://pixabay.com/photos/box-jewelry-richly-gold-treasure-4823769/",
+    "author": "Irina_kukuts",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-go-2": {
+    "source": "pixabay",
+    "id": 4823606,
+    "page_url": "https://pixabay.com/photos/box-decorations-silver-gold-4823606/",
+    "author": "Irina_kukuts",
+    "license": "Pixabay Content License"
+  },
+  "bac/hop-go-3": {
+    "source": "pixabay",
+    "id": 1090711,
+    "page_url": "https://pixabay.com/photos/jewels-jewelry-bracelet-necklace-1090711/",
+    "author": "hannahalkadi",
+    "license": "Pixabay Content License"
+  }
+}
