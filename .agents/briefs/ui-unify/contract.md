@@ -5,7 +5,7 @@ website cửa hàng. Nền tảng dùng kiểu **sáng** như Kênh Người Bá
 
 **Thứ tự ưu tiên:** file này thắng mọi chỗ trái với nó trong `web/CLAUDE.md`, `.claude/rules/frontend.md`,
 `.claude/skills/design-system/SKILL.md` và `.agents/briefs/shadcn-redesign/design.md`. Những tài liệu đó nói về nền tối ở trang chủ, bộ
-`--home-*`, site phẳng không bóng và bo 0 px; tất cả đã hết hiệu lực.
+`--home-*`, site phẳng không bóng và bo 0 px; tất cả đã hết hiệu lực. Trang chủ nền tảng `/` có ngoại lệ riêng ở §5 (16/12/2026).
 
 Thư viện giữ nguyên: shadcn/ui (`web/src/components/ui/`), pattern `web/src/components/app/`, Tailwind v4, `lucide-react`. Không thêm gói.
 
@@ -77,7 +77,7 @@ Cấm `rounded-none`, `rounded-[..]` (trừ `rounded-[inherit]`), cấm nút bo 
   brand `#0D7480`).
 - **Trang công khai và đăng nhập trên host gốc** (`/`, `/about`, `/help`, `/shops`, `/login`, `/register`, `/forgot-password`,
   `/reset-password`): cùng bảng màu ứng dụng nhưng nền trang trắng (`--ui-background: #FFFFFF` đặt ở layout), dải nhấn dùng `bg-muted`.
-  Font Inter. Không còn nền tối, không còn `--home-*`.
+  Font Inter. Không còn `--home-*`. Riêng trang chủ `/` được dùng dải nền tối theo §5.
 - **Site cửa hàng**: `buildSiteUiVars` chỉ lấy từ mẫu 3 thứ: **màu nhấn** (`accent_color`), **font** (5 font thật) và **chế độ sáng/tối**.
   - Sáng: nền `#FFFFFF`, thẻ `#FFFFFF`, muted/secondary `#EFF3F5`, accent hover `#E4EAEE`, viền `#DDE4E8`, chữ `#1F3038`, chữ phụ `#52626A`,
     viền ô nhập `#7D8E97`.
@@ -115,3 +115,34 @@ Cấm `rounded-none`, `rounded-[..]` (trừ `rounded-[inherit]`), cấm nút bo 
   - `rg -o 'var\(--(home|site|stage)-' -g '*.tsx' <dirs> | wc -l` → 0
   - `rg -o '\b(max-w|w|h|gap|p[xytrbl]?|m[xytrbl]?)-\[[^\]]+\]' <dirs> | wc -l` → giảm, liệt kê chỗ giữ lại.
 - Báo cáo cuối: file đã sửa, kết quả lệnh kiểm tra, các con số đếm trước/sau, chuỗi đã đổi và test cần sửa, việc chưa xong.
+
+## 5. Ngoại lệ riêng trang chủ nền tảng `/` (chủ dự án duyệt 16/12/2026)
+
+Chủ dự án thấy trang chủ phẳng "chán" so với shopify.com và chọn hướng A: video và ảnh thật dẫn trang, ghim website Kho Basic Sài Gòn
+(brief `.agents/briefs/home-redesign/brief-v2-A.md`, `brief-v2-A-luot2.md`).
+
+**Phạm vi:** chỉ trang `/` trên host gốc: `web/src/features/platform/PlatformHome.tsx`, các file `Home*.tsx`, hằng `HOME_*` trong
+`platformStyles.ts`, và biến thể tối của `PlatformHeader` khi `pathname === "/"`. Mọi trang khác (`/about`, `/help`, `/shops`, trang đăng
+nhập, seller, admin, site cửa hàng) vẫn theo §1–§4.
+
+**Được phép trong phạm vi trên:**
+
+- Chữ: h1 hero `text-5xl sm:text-6xl lg:text-8xl font-light` (`HOME_HERO_H1`); tiêu đề section tới `lg:text-5xl` (`HOME_SECTION_H2`);
+  `font-light` cho tiêu đề lớn trên nền tối.
+- Dải nền tối `bg-foreground text-background` (header, hero, dải cửa hàng). Chữ và viền phụ trên nền tối dùng độ mờ của token
+  (`text-background/60`–`/90`, `border-background/15`–`/60`, `bg-background/5`–`/10`).
+- Panel ảnh `rounded-2xl`; nút có chữ dạng viên thuốc `rounded-full` (`HOME_PILL_*`).
+- Video nền: một `<video>` muted, autoplay, loop (`jacquard-loom-loop.webm`) sau lớp phủ đặc, có nút tạm dừng/phát với `aria-label` tiếng
+  Việt (WCAG 2.2.2), ẩn bằng `motion-reduce:hidden` để lộ ảnh poster khi người xem giảm chuyển động.
+- Lớp phủ đặc trên ảnh/video `bg-foreground/70`–`/80`, đủ để chữ trắng đạt ≥ 4.5:1.
+- Giá trị tuỳ ý: đúng một `min-h-[calc(100svh-4rem)]` cho hero; `aspect-[4/5]`, `aspect-[4/3]` cho khung ảnh (§1 đã cho phép `aspect-[..]`).
+- Độ phân giải ảnh: video 854×480 chỉ dùng toàn khổ dưới lớp phủ; banner 1365×768 chỉ trong khung `max-w-7xl`; ảnh người mẫu 896×1200 tối
+  đa nửa khung. Ảnh trong `web/public` qua `next/image` có `sizes`; ảnh bìa cửa hàng từ backend giữ `<img>`.
+- Cửa hàng ghim tìm theo `HOME_PINNED_SUBDOMAINS` trong `directoryModel.ts` (gồm cả tên subdomain cũ cho tới khi prod seed lại); không tìm
+  thấy thì ẩn cả dải. Cửa hàng ghim và `hanoi-knit`/`ha-noi` (ảnh bìa trùng poster video) bị loại khỏi các dải cửa hàng của trang chủ.
+
+**Vẫn cấm ở trang chủ:** gradient, `radial-gradient`, `mask-image`, hex trong TSX, biến `--home-*` và CSS riêng cho trang chủ,
+`text-[..]`, `leading-[..]`, `tracking-[..]`, `rounded-[..]`, `rounded-none`, bóng ngoài `shadow-card`/`shadow-button`/`shadow-overlay`, số liệu,
+đánh giá hay lời chứng thực bịa.
+
+Các đợt thống nhất giao diện sau không được làm phẳng lại `/` theo §1–§4; muốn đổi trang chủ thì hỏi chủ dự án.

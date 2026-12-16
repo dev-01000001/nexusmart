@@ -5,7 +5,7 @@ description: "Hệ thống thiết kế UI NexusMart trên shadcn/ui (style new-
 
 # NexusMart Design System (shadcn/ui + Tailwind v4)
 
-Đặc tả đầy đủ: [design.md](../../../.agents/briefs/shadcn-redesign/design.md) · Quyết định kiến trúc: [ADR-0011](../../../docs/adr/0011-shadcn-ui-tailwind-v4.md). Ảnh tham chiếu Figma ở `.agents/briefs/shadcn-redesign/figma/`. Đợt thống nhất 12/12/2026 (`.agents/briefs/ui-unify/contract.md`) ghi đè các chỗ cũ trong design.md: trang công khai nền sáng, bỏ trang chủ gradient và `--home-*`, site chỉ đổi màu nhấn + font + sáng/tối, bỏ bậc chữ 13 px.
+Đặc tả đầy đủ: [design.md](../../../.agents/briefs/shadcn-redesign/design.md) · Quyết định kiến trúc: [ADR-0011](../../../docs/adr/0011-shadcn-ui-tailwind-v4.md). Ảnh tham chiếu Figma ở `.agents/briefs/shadcn-redesign/figma/`. Đợt thống nhất 12/12/2026 (`.agents/briefs/ui-unify/contract.md`) ghi đè các chỗ cũ trong design.md: trang công khai nền sáng (trang chủ `/` có ngoại lệ riêng từ 16/12, contract §5), bỏ trang chủ gradient và `--home-*`, site chỉ đổi màu nhấn + font + sáng/tối, bỏ bậc chữ 13 px.
 
 Toàn bộ `web/` dùng chung một bộ component **shadcn/ui** (`web/src/components/ui/`) và pattern ứng dụng (`web/src/components/app/`), styling bằng **Tailwind CSS v4** với **preflight bật toàn cục** tại `web/src/styles/ui.css` (nạp ở `web/src/app/layout.tsx`, là file CSS toàn cục duy nhất), `web/postcss.config.mjs` dùng `"@tailwindcss/postcss": { optimize: false }` và lớp biến `--ui-*`.
 
@@ -51,7 +51,8 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
   - Khung nội dung (nền tảng, site): `mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8`, padding ngang nằm trong khung, section ngoài chỉ lo nền và padding dọc, để mép nội dung thẳng mép header ở 390/768/1440. Form `max-w-3xl`, văn bản dài `max-w-prose`.
   - Trong `AppShell`: mọi trang chung một mép trái; trang hẹp (form, chi tiết, cài đặt) giới hạn max-width trên một wrapper chứa cả `PageHeader` lẫn thân trang, không căn giữa, để nút chính của `PageHeader` thẳng mép phải cột thân.
 - **Bo góc** (`--ui-radius: 0.75rem`, mọi khu kể cả site) theo vai trò: thẻ và hộp thoại `rounded-xl`; nút, ô nhập, chip `rounded-md`; nhãn trạng thái, avatar, nút chỉ có icon `rounded-full`. Không `rounded-none`, không `rounded-[..]`.
-- **Bóng** (mọi khu dùng chung, kể cả site gian hàng; **không gradient**, không ngoại lệ cho trang chủ):
+- **Ngoại lệ trang chủ `/`** (chủ dự án duyệt 16/12/2026, `.agents/briefs/ui-unify/contract.md` §5): chỉ `PlatformHome.tsx`, `Home*.tsx`, hằng `HOME_*` và header tối khi `pathname === "/"` được dùng h1 tới `lg:text-8xl font-light`, dải nền tối `bg-foreground text-background`, panel ảnh `rounded-2xl`, nút viên thuốc `rounded-full`, một `min-h-[calc(100svh-4rem)]`, lớp phủ đặc `bg-foreground/70`–`/80`, video nền muted có nút tạm dừng và `motion-reduce:hidden`. Khi review đợt thống nhất sau, không làm phẳng lại `/`.
+- **Bóng** (mọi khu dùng chung, kể cả site gian hàng; **không gradient**, kể cả trang chủ):
   - `shadow-card`: `0 1px 0 rgba(21,34,41,.07), 0 0 0 1px rgba(21,34,41,.06)`
   - `shadow-button`: `inset 0 -1px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14)`
   - `shadow-overlay`: `0 8px 24px rgba(21,34,41,.16)`
