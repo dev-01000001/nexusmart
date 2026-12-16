@@ -136,15 +136,21 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.equal(res.text.includes("Thêm vào giỏ"), false, `${host}/ must not offer add-to-cart`);
     }
 
-    // Directory is real backend data: newest published sites (excluding ha-noi and pinned sai-gon)
-    // appear in the home strip, pinned sai-gon is linked in its spotlight when present, all 4 seeded
+    // Directory is real backend data: newest published sites (excluding Dệt Kim Hà Nội and pinned
+    // Kho Basic Sài Gòn across both seed-v2 and legacy prod subdomains) appear in the home strip,
+    // pinned Kho Basic Sài Gòn is linked in its spotlight when present on page 1, all 4 seeded
     // sites appear across /shops directory pages, and no unpublished host is linked.
     const page1 = await root.page("/");
     expectStatus(page1, 200, `GET ${ROOT_HOST}/`);
     const linkedPage1 = linkedSiteHosts(page1.text);
     const published = new Set(directory.sites.map((s) => s.primary_host));
     const homePage1Sites = directory.sites.slice(0, 24);
-    const homeExcludedSubdomains = new Set(["ha-noi", "sai-gon"]);
+    const homeExcludedSubdomains = new Set([
+      SEEDED.saiGon.sub,
+      SEEDED.haNoi.sub,
+      "sai-gon",
+      "ha-noi",
+    ]);
     const expectedHomeStrip = homePage1Sites
       .filter((s) => !homeExcludedSubdomains.has(String(s.subdomain || "").toLowerCase()))
       .slice(0, 8);
@@ -158,9 +164,13 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
         `root / directory must show shop name ${s.shop_name}`
       );
     }
-    const pinnedSite = homePage1Sites.find(
-      (s) => String(s.subdomain || "").toLowerCase() === "sai-gon"
-    );
+    let pinnedSite = null;
+    for (const candidate of [SEEDED.saiGon.sub, "sai-gon"]) {
+      pinnedSite = homePage1Sites.find(
+        (s) => String(s.subdomain || "").toLowerCase() === candidate
+      );
+      if (pinnedSite) break;
+    }
     if (pinnedSite) {
       assert.ok(
         linkedPage1.has(pinnedSite.primary_host),

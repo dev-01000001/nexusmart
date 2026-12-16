@@ -44,10 +44,12 @@ export interface DirectorySite {
   tagline: string;
 }
 
-export const HOME_PINNED_SUBDOMAIN = "sai-gon";
+/** Ordered pinned subdomains for Kho Basic Sài Gòn (`sai-gon` kept until prod is re-seeded, drop later). */
+export const HOME_PINNED_SUBDOMAINS = ["saigon-basics", "sai-gon"] as const;
 
 export const HOME_EXCLUDED_SUBDOMAINS: ReadonlySet<string> = new Set([
-  HOME_PINNED_SUBDOMAIN,
+  ...HOME_PINNED_SUBDOMAINS,
+  "hanoi-knit",
   "ha-noi",
 ]);
 
@@ -134,6 +136,14 @@ export function findSiteBySubdomain(
   const target = subdomain.trim().toLowerCase();
   if (!target) return null;
   return sites.find((site) => site.subdomain === target) ?? null;
+}
+
+export function findHomePinnedSite(sites: readonly DirectorySite[]): DirectorySite | null {
+  for (const sub of HOME_PINNED_SUBDOMAINS) {
+    const hit = findSiteBySubdomain(sites, sub);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 export function filterHomeDirectorySites(

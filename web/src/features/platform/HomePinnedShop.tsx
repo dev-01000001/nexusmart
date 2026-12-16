@@ -3,19 +3,15 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DirectoryResult } from "./directory.server";
-import { findSiteBySubdomain, HOME_PINNED_SUBDOMAIN } from "./directoryModel";
+import { findHomePinnedSite } from "./directoryModel";
 import { HOME_SECTION_H2, PLATFORM_CONTAINER } from "./platformStyles";
-
-export { HOME_PINNED_SUBDOMAIN };
 
 export interface HomePinnedShopProps {
   directory: DirectoryResult;
 }
 
 export function HomePinnedShop({ directory }: HomePinnedShopProps) {
-  const pinnedSite = directory.ok
-    ? findSiteBySubdomain(directory.sites, HOME_PINNED_SUBDOMAIN)
-    : null;
+  const pinnedSite = directory.ok ? findHomePinnedSite(directory.sites) : null;
 
   return (
     <section

@@ -7,8 +7,9 @@ import assert from "node:assert/strict";
 import {
   buildPageList,
   filterHomeDirectorySites,
+  findHomePinnedSite,
   findSiteBySubdomain,
-  HOME_PINNED_SUBDOMAIN,
+  HOME_PINNED_SUBDOMAINS,
   normalizeDirectoryResponse,
   normalizeDirectorySite,
   parseDirectoryPage,
@@ -125,7 +126,7 @@ test("directory response dedupes rows, caps page size and derives page count", (
       sites: [
         row(),
         row(),
-        row({ site_id: "site-2", subdomain: "sai-gon", primary_host: "" }),
+        row({ site_id: "site-2", subdomain: "saigon-basics", primary_host: "" }),
         null,
       ],
       total: 50,
@@ -144,62 +145,97 @@ test("directory response dedupes rows, caps page size and derives page count", (
   assert.deepEqual(empty, { sites: [], total: 0, page: 1, pageSize: 24, totalPages: 1 });
 });
 
-test("home pinned shop lookup and deduplication match by subdomain even with custom primary_host", () => {
-  const page = normalizeDirectoryResponse(
-    {
-      sites: [
-        row({
-          site_id: "s-hn",
-          shop_id: "sh-hn",
-          shop_name: "Dệt Kim Hà Nội",
-          subdomain: "ha-noi",
-          primary_host: "hanoi-knit.verified.test",
-        }),
-        row({
-          site_id: "s-sg",
-          shop_id: "sh-sg",
-          shop_name: "Kho Basic Sài Gòn",
-          subdomain: "SAI-GON",
-          primary_host: "saigon-basic.verified.test",
-        }),
-        row({
-          site_id: "s-bd",
-          shop_id: "sh-bd",
-          shop_name: "Xưởng Dệt Bạch Đằng",
-          subdomain: "bach-dang",
-          primary_host: "bach-dang.nexusmart.localhost",
-        }),
-        row({
-          site_id: "s-dn",
-          shop_id: "sh-dn",
-          shop_name: "Sợi Tự Nhiên Đà Nẵng",
-          subdomain: "da-nang",
-          primary_host: "da-nang.nexusmart.localhost",
-        }),
-      ],
-      total: 4,
-      page: 1,
-      page_size: 24,
-    },
-    ctx,
-    { page: 1, pageSize: 24 }
+test("home pinned shop lookup prefers saigon-basics, falls back to sai-gon, and excludes all 4 legacy/v2 subdomains", () => {
+  const legacyHaNoi = normalizeDirectorySite(
+    row({
+      site_id: "s-hn-old",
+      shop_id: "sh-hn-old",
+      shop_name: "Dệt Kim Hà Nội",
+      subdomain: "ha-noi",
+      primary_host: "hanoi-knit.verified.test",
+    }),
+    ctx
+  );
+  const v2HaNoi = normalizeDirectorySite(
+    row({
+      site_id: "s-hn-v2",
+      shop_id: "sh-hn-v2",
+      shop_name: "Dệt Kim Hà Nội",
+      subdomain: "hanoi-knit",
+      primary_host: "hanoi-knit.verified.test",
+    }),
+    ctx
+  );
+  const legacySaiGon = normalizeDirectorySite(
+    row({
+      site_id: "s-sg-old",
+      shop_id: "sh-sg-old",
+      shop_name: "Kho Basic Sài Gòn",
+      subdomain: "SAI-GON",
+      primary_host: "saigon-legacy.verified.test",
+    }),
+    ctx
+  );
+  const v2SaiGon = normalizeDirectorySite(
+    row({
+      site_id: "s-sg-v2",
+      shop_id: "sh-sg-v2",
+      shop_name: "Kho Basic Sài Gòn",
+      subdomain: "saigon-basics",
+      primary_host: "saigon-basics.verified.test",
+    }),
+    ctx
+  );
+  const bachDang = normalizeDirectorySite(
+    row({
+      site_id: "s-bd",
+      shop_id: "sh-bd",
+      shop_name: "Xưởng Dệt Bạch Đằng",
+      subdomain: "bachdang-cotton",
+      primary_host: "bachdang-cotton.nexusmart.localhost",
+    }),
+    ctx
+  );
+  const daNang = normalizeDirectorySite(
+    row({
+      site_id: "s-dn",
+      shop_id: "sh-dn",
+      shop_name: "Sợi Tự Nhiên Đà Nẵng",
+      subdomain: "danang-naturals",
+      primary_host: "danang-naturals.nexusmart.localhost",
+    }),
+    ctx
   );
 
-  assert.equal(HOME_PINNED_SUBDOMAIN, "sai-gon");
-  const pinned = findSiteBySubdomain(page.sites, HOME_PINNED_SUBDOMAIN);
-  assert.ok(pinned);
-  assert.equal(pinned.name, "Kho Basic Sài Gòn");
-  assert.equal(pinned.host, "saigon-basic.verified.test");
-  assert.equal(findSiteBySubdomain(page.sites, "khong-ton-tai"), null);
+  assert.deepEqual(HOME_PINNED_SUBDOMAINS, ["saigon-basics", "sai-gon"]);
 
-  const filtered = filterHomeDirectorySites(page.sites, 8);
+  // Legacy-only directory (prod before re-seed)
+  const pinnedLegacy = findHomePinnedSite([legacyHaNoi, legacySaiGon, bachDang]);
+  assert.equal(pinnedLegacy?.siteId, "s-sg-old");
+  assert.equal(pinnedLegacy?.host, "saigon-legacy.verified.test");
+
+  // Seed-v2-only directory
+  const pinnedV2 = findHomePinnedSite([v2HaNoi, v2SaiGon, bachDang]);
+  assert.equal(pinnedV2?.siteId, "s-sg-v2");
+  assert.equal(pinnedV2?.host, "saigon-basics.verified.test");
+
+  // Both present (legacy listed first): prefers saigon-basics
+  const pinnedBoth = findHomePinnedSite([legacySaiGon, v2SaiGon, bachDang]);
+  assert.equal(pinnedBoth?.siteId, "s-sg-v2");
+
+  // Neither present
+  assert.equal(findHomePinnedSite([bachDang, daNang]), null);
+  assert.equal(findSiteBySubdomain([bachDang, daNang], "khong-ton-tai"), null);
+
+  // Home directory filter excludes all 4 (legacy + v2) subdomains
+  const allSites = [legacyHaNoi, v2HaNoi, legacySaiGon, v2SaiGon, bachDang, daNang];
   assert.deepEqual(
-    filtered.map((s) => s.subdomain),
-    ["bach-dang", "da-nang"]
+    filterHomeDirectorySites(allSites, 8).map((s) => s.subdomain),
+    ["bachdang-cotton", "danang-naturals"]
   );
   assert.deepEqual(
-    filterHomeDirectorySites(page.sites, 1).map((s) => s.subdomain),
-    ["bach-dang"]
+    filterHomeDirectorySites(allSites, 1).map((s) => s.subdomain),
+    ["bachdang-cotton"]
   );
 });
 
