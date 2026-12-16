@@ -224,8 +224,7 @@ def _add_assignment_sheet(doc: Document) -> None:
         doc,
         headers=["STT", "Họ và tên sinh viên", "Mã sinh viên", "Phân hệ phụ trách chính"],
         rows=[[m["stt"], m["name"], m["student_id"], m["role"]] for m in GROUP_MEMBERS],
-        col_widths=[1.1, 5.2, 3.0, 6.7],
-        font_size=10.0,
+        col_widths=[1.4, 5.1, 3.2, 6.3],
         align_cols=["C", "L", "C", "L"],
     )
 
@@ -376,12 +375,16 @@ def build_front_matter(doc: Document) -> None:
         "đồng để tiếp tục hoàn thiện hệ thống.",
     )
     p_sig = doc.add_paragraph()
-    p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_sig.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_sig.paragraph_format.left_indent = Cm(8.0)
+    p_sig.paragraph_format.right_indent = Cm(0)
     p_sig.paragraph_format.space_before = Pt(20)
-    p_sig.paragraph_format.right_indent = Cm(0.8)
     p_sig.paragraph_format.first_line_indent = Cm(0)
-    r_s = p_sig.add_run("Hà Nội, tháng ..... năm 2026\nNhóm sinh viên thực hiện")
-    _set_run_font(r_s, FONT_MAIN, size_pt=12.5, italic=True, bold=True)
+    p_sig.paragraph_format.keep_together = True
+    r_date = p_sig.add_run("Hà Nội, tháng 12 năm 2026\n")
+    _set_run_font(r_date, FONT_MAIN, size_pt=12.5, italic=True, bold=False)
+    r_grp = p_sig.add_run("Nhóm sinh viên thực hiện")
+    _set_run_font(r_grp, FONT_MAIN, size_pt=12.5, bold=True, italic=False)
 
     # 5. Mục lục (TOC động)
     add_front_heading(doc, "MỤC LỤC", page_break=True)
@@ -466,8 +469,7 @@ def build_front_matter(doc: Document) -> None:
         doc,
         headers=["Từ viết tắt", "Thuật ngữ đầy đủ và ý nghĩa ngắn gọn"],
         rows=abbrevs,
-        col_widths=[2.6, 13.4],
-        font_size=10.5,
+        col_widths=[3.3, 12.7],
         align_cols=["L", "L"],
     )
 
@@ -487,10 +489,9 @@ def build_front_matter(doc: Document) -> None:
         doc,
         headers=["STT", "Thành viên (Mã SV)", "Phân hệ và phạm vi thực hiện chính", "Tỷ lệ"],
         rows=member_rows,
-        col_widths=[1.2, 3.4, 10.2, 1.2],
+        col_widths=[1.4, 3.8, 9.2, 1.6],
         table_num="0.1",
         caption="Phân công nhiệm vụ và tỷ lệ đóng góp của các thành viên trong nhóm thực hiện",
-        font_size=10.5,
         align_cols=["C", "L", "L", "C"],
     )
 

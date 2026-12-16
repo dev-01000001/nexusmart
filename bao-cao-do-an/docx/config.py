@@ -12,7 +12,7 @@ COVER_FRAME_PNG = ASSETS_DIR / "cover_frame.png"
 COVER_LOGO_PNG = ASSETS_DIR / "cover_logo_ptit.png"
 DIAGRAMS_SVG_DIR = BASE_DIR / "diagrams" / "svg"
 DIAGRAMS_PNG_DIR = BASE_DIR / "diagrams" / "png"
-OUTPUT_DOCX = BASE_DIR / "Bao_cao_DATN_NexusMart.docx"
+OUTPUT_DOCX = BASE_DIR / "Quyen_DATN_NexusMart_TS_Le_Van_Vinh.docx"
 
 # --- Thông tin bìa (chuẩn PTIT - dễ dàng điền/sửa tại một chỗ) ---
 UNIVERSITY_NAME = "HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG"

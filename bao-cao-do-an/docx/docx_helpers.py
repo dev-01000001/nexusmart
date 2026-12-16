@@ -134,7 +134,36 @@ def _set_cell_width(cell, width_cm: float) -> None:
     tcPr.append(tcW)
 
 
-def _set_table_borders(table, color: str = BORDER_HEX, sz: str = "4", val: str = "single") -> None:
+def _set_cell_borders(cell, color: str = BORDER_HEX, sz: str = "6", val: str = "single") -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    for old in tcPr.findall(qn("w:tcBorders")):
+        tcPr.remove(old)
+    borders = parse_xml(
+        f'<w:tcBorders {nsdecls("w")}>'
+        f'  <w:top w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:left w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:bottom w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:right w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f"</w:tcBorders>"
+    )
+    after_tags = {
+        qn("w:shd"),
+        qn("w:noWrap"),
+        qn("w:tcMar"),
+        qn("w:textDirection"),
+        qn("w:tcFitText"),
+        qn("w:vAlign"),
+        qn("w:hideMark"),
+    }
+    insert_idx = len(tcPr)
+    for idx, child in enumerate(tcPr):
+        if child.tag in after_tags:
+            insert_idx = idx
+            break
+    tcPr.insert(insert_idx, borders)
+
+
+def _set_table_borders(table, color: str = BORDER_HEX, sz: str = "6", val: str = "single") -> None:
     tblPr = table._tbl.tblPr
     for old in tblPr.findall(qn("w:tblBorders")):
         tblPr.remove(old)
@@ -419,7 +448,7 @@ def create_ptit_document(prompt_update_fields: bool = False) -> Document:
 # Section transitions & Headers / Footers
 # ---------------------------------------------------------------------------
 def _configure_running_header_footer(section, right_header_text: str, left_footer_text: str = SHORT_GROUP_FOOTER) -> None:
-    """Dùng bảng 1×2 không viền ngoài để căn trái/phải tuyệt đối, tránh đè tab stop mặc định của Word."""
+    """Dùng bảng 1×2 (hoặc 1×1 khi bỏ chữ bên phải) không viền ngoài để căn trái/phải tuyệt đối, tránh đè tab stop mặc định của Word."""
     section.header.is_linked_to_previous = False
     section.footer.is_linked_to_previous = False
 
@@ -429,7 +458,8 @@ def _configure_running_header_footer(section, right_header_text: str, left_foote
             p.text = ""
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
-        tbl = container.add_table(rows=1, cols=2, width=Cm(PRINT_WIDTH_CM))
+        has_right = is_page_num or bool((right_text or "").strip())
+        tbl = container.add_table(rows=1, cols=2 if has_right else 1, width=Cm(PRINT_WIDTH_CM))
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         _set_table_width(tbl, PRINT_WIDTH_CM)
         _set_row_cant_split(tbl.rows[0])
@@ -453,15 +483,21 @@ def _configure_running_header_footer(section, right_header_text: str, left_foote
             )
         )
 
-        c0, c1 = tbl.rows[0].cells[0], tbl.rows[0].cells[1]
-        left_w = 12.2 if is_page_num else 8.8
-        right_w = round(PRINT_WIDTH_CM - left_w, 2)
-        _set_cell_width(c0, left_w)
-        _set_cell_width(c1, right_w)
         pad_top = 45 if border_side == "top" else 0
         pad_bot = 45 if border_side == "bottom" else 0
-        _set_cell_margins(c0, top=pad_top, bottom=pad_bot, left=0, right=40)
-        _set_cell_margins(c1, top=pad_top, bottom=pad_bot, left=40, right=0)
+
+        c0 = tbl.rows[0].cells[0]
+        if has_right:
+            c1 = tbl.rows[0].cells[1]
+            left_w = 12.2 if is_page_num else 8.8
+            right_w = round(PRINT_WIDTH_CM - left_w, 2)
+            _set_cell_width(c0, left_w)
+            _set_cell_width(c1, right_w)
+            _set_cell_margins(c0, top=pad_top, bottom=pad_bot, left=0, right=40)
+            _set_cell_margins(c1, top=pad_top, bottom=pad_bot, left=40, right=0)
+        else:
+            _set_cell_width(c0, PRINT_WIDTH_CM)
+            _set_cell_margins(c0, top=pad_top, bottom=pad_bot, left=0, right=0)
 
         p0 = c0.paragraphs[0]
         p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -471,16 +507,17 @@ def _configure_running_header_footer(section, right_header_text: str, left_foote
         r0 = p0.add_run(left_text)
         _set_run_font(r0, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
 
-        p1 = c1.paragraphs[0]
-        p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p1.paragraph_format.space_before = Pt(0)
-        p1.paragraph_format.space_after = Pt(0)
-        p1.paragraph_format.first_line_indent = Cm(0)
-        if is_page_num:
-            _add_field(p1, "PAGE", placeholder_text="1", size_pt=10.5)
-        else:
-            r1 = p1.add_run(right_text or "")
-            _set_run_font(r1, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
+        if has_right:
+            p1 = c1.paragraphs[0]
+            p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            p1.paragraph_format.space_before = Pt(0)
+            p1.paragraph_format.space_after = Pt(0)
+            p1.paragraph_format.first_line_indent = Cm(0)
+            if is_page_num:
+                _add_field(p1, "PAGE", placeholder_text="1", size_pt=10.5)
+            else:
+                r1 = p1.add_run(right_text or "")
+                _set_run_font(r1, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
 
         # Xóa paragraph rỗng ban đầu đứng trước bảng trong header/footer
         first_p = container.paragraphs[0]._element
@@ -507,7 +544,7 @@ def start_body_section(doc: Document):
     _configure_page_setup(sec)
     remove_page_border(sec)
     _set_page_numbering(sec, fmt="decimal", start=1)
-    _configure_running_header_footer(sec, right_header_text="Học viện Công nghệ Bưu chính Viễn thông")
+    _configure_running_header_footer(sec, right_header_text="")
     return sec
 
 
@@ -724,9 +761,10 @@ def add_code_block(doc: Document, code: str, caption: str | None = None):
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, PRINT_WIDTH_CM)
-    _set_table_borders(tbl, color="000000", sz="4")
+    _set_table_borders(tbl, color="000000", sz="6")
     cell = tbl.cell(0, 0)
     _set_cell_width(cell, PRINT_WIDTH_CM)
+    _set_cell_borders(cell, color="000000", sz="6")
     _set_cell_shading(cell, "FFFFFF")
     _set_cell_margins(cell, top=90, bottom=90, left=130, right=120)
     _set_row_cant_split(tbl.rows[0])
@@ -918,6 +956,7 @@ def add_screenshot_placeholder(
 
     cell = tbl.cell(0, 0)
     _set_cell_width(cell, 15.2)
+    _set_cell_borders(cell, color=WORD_PLACEHOLDER_BORDER, sz="8", val="dashed")
     _set_cell_shading(cell, WORD_PLACEHOLDER_FILL)
     _set_cell_margins(cell, top=180, bottom=180, left=200, right=200)
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
@@ -973,7 +1012,7 @@ def add_styled_table(
     col_widths: Sequence[float] | None = None,
     table_num: str | None = None,
     caption: str | None = None,
-    font_size: float = 11.0,
+    font_size: float = 13.0,
     align_cols: Sequence[str] | None = None,
 ):
     """
@@ -997,7 +1036,7 @@ def add_styled_table(
     tbl = doc.add_table(rows=1 + len(rows), cols=ncols)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, sum(col_widths))
-    _set_table_borders(tbl, color=BORDER_HEX, sz="4")
+    _set_table_borders(tbl, color=BORDER_HEX, sz="6")
 
     # Header row
     hdr_row = tbl.rows[0]
@@ -1006,6 +1045,7 @@ def add_styled_table(
     for j, h_text in enumerate(headers):
         cell = hdr_row.cells[j]
         _set_cell_width(cell, col_widths[j])
+        _set_cell_borders(cell, color=BORDER_HEX, sz="6")
         _set_cell_shading(cell, WORD_TBL_HEADER_FILL)
         _set_cell_margins(cell, top=75, bottom=75, left=85, right=85)
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
@@ -1034,6 +1074,7 @@ def add_styled_table(
             val = str(row_data[j]) if j < len(row_data) else ""
             cell = row.cells[j]
             _set_cell_width(cell, col_widths[j])
+            _set_cell_borders(cell, color=BORDER_HEX, sz="6")
             if use_alt:
                 _set_cell_shading(cell, WORD_TBL_ALT_FILL)
             _set_cell_margins(cell, top=55, bottom=55, left=85, right=85)
@@ -1065,7 +1106,7 @@ def add_styled_table(
     return tbl
 
 
-def _scenario_para(cell, text, first, italic=False, hanging=True, size=11.0, space_before=0):
+def _scenario_para(cell, text, first, italic=False, hanging=True, size=13.0, space_before=0):
     p = cell.paragraphs[0] if first else cell.add_paragraph()
     pf = p.paragraph_format
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -1081,7 +1122,7 @@ def _scenario_para(cell, text, first, italic=False, hanging=True, size=11.0, spa
     return p
 
 
-def _scenario_inner_table(cell, headers, rows, avail_cm=11.6):
+def _scenario_inner_table(cell, headers, rows, avail_cm=12.0):
     """Bảng dữ liệu mẫu lồng trong ô 'Kịch bản chính' (như bảng môn học trong mẫu)."""
     n = len(headers)
     lens = []
@@ -1093,24 +1134,25 @@ def _scenario_inner_table(cell, headers, rows, avail_cm=11.6):
     inner = cell.add_table(rows=len(rows) + 1, cols=n)
     inner.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(inner, avail_cm)
-    _set_table_borders(inner, color=BORDER_HEX, sz="4")
+    _set_table_borders(inner, color=BORDER_HEX, sz="6")
     for ri, values in enumerate([headers] + list(rows)):
         row = inner.rows[ri]
         _set_row_cant_split(row)
         for ci, val in enumerate(values):
             c = row.cells[ci]
             _set_cell_width(c, widths[ci])
-            _set_cell_margins(c, top=30, bottom=30, left=60, right=60)
+            _set_cell_borders(c, color=BORDER_HEX, sz="6")
+            _set_cell_margins(c, top=35, bottom=35, left=60, right=60)
             if ri == 0:
                 _set_cell_shading(c, "FFFFFF")
             p = c.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.line_spacing = 1.12
             p.paragraph_format.first_line_indent = Cm(0)
             r = p.add_run(str(val))
-            _set_run_font(r, FONT_MAIN, size_pt=10.0, bold=(ri == 0), color=INK_RGB)
+            _set_run_font(r, FONT_MAIN, size_pt=13.0, bold=(ri == 0), color=INK_RGB)
             r.italic = ri == 0
     _keep_row_with_next(inner.rows[0])
     # python-docx thêm sẵn một đoạn rỗng sau bảng lồng; thu nhỏ để làm khoảng cách.
@@ -1144,11 +1186,11 @@ def add_usecase_scenario_table(
     """
     add_table_caption(doc, table_num, f"Kịch bản Use Case – {uc_title}")
     labels = ["Use case", "Actor", "Tiền điều kiện", "Hậu điều kiện", "Kịch bản chính", "Ngoại lệ"]
-    col_widths = [3.2, 12.8]
+    col_widths = [3.5, 12.5]
     tbl = doc.add_table(rows=len(labels), cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, PRINT_WIDTH_CM)
-    _set_table_borders(tbl, color=BORDER_HEX, sz="4")
+    _set_table_borders(tbl, color=BORDER_HEX, sz="6")
 
     for i, label in enumerate(labels):
         row = tbl.rows[i]
@@ -1157,6 +1199,8 @@ def add_usecase_scenario_table(
         c0, c1 = row.cells[0], row.cells[1]
         _set_cell_width(c0, col_widths[0])
         _set_cell_width(c1, col_widths[1])
+        _set_cell_borders(c0, color=BORDER_HEX, sz="6")
+        _set_cell_borders(c1, color=BORDER_HEX, sz="6")
         _set_cell_shading(c0, WORD_TBL_HEADER_FILL if i == 0 else "FFFFFF")
         if i == 0:
             _set_cell_shading(c1, WORD_TBL_HEADER_FILL)
@@ -1171,7 +1215,7 @@ def add_usecase_scenario_table(
         p0.paragraph_format.space_after = Pt(0)
         p0.paragraph_format.first_line_indent = Cm(0)
         r0 = p0.add_run(label)
-        _set_run_font(r0, FONT_MAIN, size_pt=11.0, bold=True, color=INK_RGB)
+        _set_run_font(r0, FONT_MAIN, size_pt=13.0, bold=True, color=INK_RGB)
 
         if label == "Use case":
             p = _scenario_para(c1, uc_title, True, hanging=False)
@@ -1225,10 +1269,10 @@ def add_db_schema_table(
         doc,
         headers=["Tên cột", "Kiểu dữ liệu", "Nullable", "Giá trị mặc định / Ràng buộc & Ý nghĩa"],
         rows=columns,
-        col_widths=[3.6, 3.0, 1.8, 7.6],
+        col_widths=[3.9, 3.8, 2.3, 6.0],
         table_num=table_num,
         caption=f"Cấu trúc bảng {table_name} ({db_name}) – {purpose}",
-        font_size=10.5,
+        font_size=13.0,
         align_cols=["L", "L", "C", "L"],
     )
 

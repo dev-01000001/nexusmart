@@ -150,10 +150,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             ["Vận hành (UC-OPS)", "9", "5", "4", "0", "OTel, 5 dashboard, 14 Helm (kind), AIOps dry-run; cục bộ."],
             ["Tổng cộng", "100", "65", "27", "8", "65 Đủ, 27 Một phần, 8 Chưa có (cả 8 mức Thấp, không bắt buộc)."],
         ],
-        col_widths=[3.4, 1.3, 1.0, 1.4, 1.3, 7.6],
+        col_widths=[3.4, 1.5, 1.2, 1.6, 1.6, 6.7],
         table_num="5.1",
         caption="Tổng hợp mức độ hoàn thành 100 Use Case theo 07 nhóm phân hệ",
-        font_size=10.0,
         align_cols=["L", "C", "C", "C", "C", "L"],
     )
 
@@ -334,10 +333,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             doc,
             headers=["Mã UC", "Phân hệ", "Tên Use Case", "Dịch vụ liên quan", "Ưu tiên", "Trạng thái thực tế"],
             rows=uc_rows,
-            col_widths=[1.75, 1.85, 4.15, 2.55, 1.35, 4.35],
+            col_widths=[2.5, 1.95, 3.35, 2.8, 1.65, 3.75],
             table_num="PL.1",
             caption=f"Danh mục đầy đủ {len(uc_rows)} Use Case của hệ thống NexusMart và trạng thái triển khai",
-            font_size=9.5,
             align_cols=["L", "C", "L", "L", "C", "L"],
         )
     else:
@@ -406,7 +404,6 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         col_widths=[2.9, 9.6, 3.5],
         table_num="PL.2",
         caption="Danh mục các nhóm Endpoint REST trọng yếu tại API Gateway và dịch vụ xử lý",
-        font_size=9.5,
         align_cols=["L", "L", "L"],
     )
 
@@ -425,10 +422,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             ["chat.>", "chat (outbox)", "notification", "chat.message_created (khi người nhận ngoại tuyến, UC-B14)"],
             ["NEXUSMART_DLQ (dlq.>)", "Consumer lỗi", "Vận hành / Kiểm toán", "Thông điệp quá lượt thử/sai định dạng (kèm dead_letter_events); notification che OTP/SĐT."],
         ],
-        col_widths=[2.9, 2.9, 3.6, 6.6],
+        col_widths=[4.45, 2.95, 3.05, 5.55],
         table_num="PL.3",
         caption="09 nhóm subject NATS JetStream (stream NEXUSMART) và hàng đợi lỗi NEXUSMART_DLQ",
-        font_size=9.5,
         align_cols=["L", "L", "L", "L"],
     )
 
@@ -455,10 +451,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             ["assistant (assistant_db)", "services/assistant/migrations/", "6", "conversations (is_preview), messages/feedback, review_summaries, handoff_tickets (first_response_at), policy_docs, usage_logs (cache tokens), shop_profiles, shop_knowledge."],
             ["aiops (aiops_db)", "services/aiops/migrations/", "1", "incidents, rca_reports, deploy_events, maintenance_windows."],
         ],
-        col_widths=[2.7, 4.1, 1.2, 8.0],
+        col_widths=[3.3, 5.3, 1.5, 5.9],
         table_num="PL.4",
         caption="Phân bổ 137 tệp migration SQL của 11 dịch vụ có trạng thái",
-        font_size=9.5,
         align_cols=["L", "L", "C", "L"],
     )
 

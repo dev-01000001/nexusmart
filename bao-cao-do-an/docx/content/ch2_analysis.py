@@ -53,10 +53,9 @@ def build_chapter_2(doc: Document) -> None:
             ["8", "Nhà cung cấp AI\n(LLM / Embedding)", "Hệ thống ngoài", "Sinh tư vấn, mô tả, tóm tắt đánh giá, gợi ý Tin nhắn, Báo cáo AI, RCA và vector 1.536 chiều. Prod dùng LLM Claude (gọi qua API của nhà cung cấp bên thứ ba, có mô hình dự phòng); cục bộ/eval dùng LLM mock; embedding chạy mock."],
             ["9", "Email & Cảnh báo\n(Resend / Mailpit / Telegram)", "Hệ thống ngoài", "Gửi email OTP, bảo mật và đơn hàng (prod gửi thật qua SMTP Resend; cục bộ dùng Mailpit); Alertmanager và AIOps gửi cảnh báo qua Telegram relay cục bộ."],
         ],
-        col_widths=[1.2, 3.2, 2.1, 9.5],
+        col_widths=[1.4, 3.4, 2.3, 8.9],
         table_num="2.1",
         caption="Tác nhân người dùng và hệ thống bên ngoài của NexusMart",
-        font_size=10.5,
         align_cols=["C", "L", "C", "L"],
     )
 
@@ -84,10 +83,9 @@ def build_chapter_2(doc: Document) -> None:
             ["Phiếu hỗ trợ, chính sách AI (support_tickets.*, assistant_policies.*)", "Đầy đủ", "Đầy đủ", "Chính sách AI", "Phiếu, xem chính sách", "–", "Xem phiếu, sửa chính sách"],
             ["Nhật ký hoạt động, hàng chờ duyệt (audit_logs.read, approvals.read)", "Xem", "Xem", "Xem", "Xem", "Xem", "Xem"],
         ],
-        col_widths=[4.8, 1.5, 1.5, 2.2, 1.8, 2.2, 2.0],
+        col_widths=[4.15, 1.7, 1.7, 2.5, 1.7, 2.65, 1.6],
         table_num="2.2",
-        caption="Ma trận phân quyền của 06 vai trò quản trị theo nhóm quyền (nguồn: capabilities.json)",
-        font_size=9.5,
+        caption="Ma trận phân quyền của 06 vai trò quản trị theo nhóm quyền",
         align_cols=["L", "C", "C", "C", "C", "C", "C"],
     )
 
@@ -195,10 +193,9 @@ def build_chapter_2(doc: Document) -> None:
                 "UC-B14, AI01..07, AI09..14, OPS01..09 (chưa cài: AI08)",
             ],
         ],
-        col_widths=[1.3, 2.9, 8.9, 2.9],
+        col_widths=[1.7, 3.0, 8.3, 3.0],
         table_num="2.3",
         caption="Yêu cầu chức năng của NexusMart theo 07 nhóm phân hệ",
-        font_size=10.0,
         align_cols=["C", "L", "L", "L"],
     )
 
@@ -226,10 +223,9 @@ def build_chapter_2(doc: Document) -> None:
             ["Giám sát &\nAIOps", "3 trụ cột & Phát hiện sự cố", "Metric RED, log JSON có trace_id (che PII/secret), trace Tempo; mục tiêu AIOps phát hiện < 120 giây, RCA >= 80% (>= 4/5 kịch bản), mặc định dry-run; chạy cục bộ qua make obs-up."],
             ["Mở rộng &\nTiếp cận", "Helm/K8s & Tương phản WCAG", "14 Helm chart đạt helm lint/kubeconform, có HPA (bật cho gateway, order, search ở production) và rolling update (kiểm trên kind, chưa chạy prod); tương phản WCAG AA >= 4,5:1."],
         ],
-        col_widths=[2.2, 4.0, 9.8],
+        col_widths=[2.6, 4.0, 9.4],
         table_num="2.4",
         caption="Yêu cầu phi chức năng (NFR) và tiêu chí nghiệm thu",
-        font_size=10.0,
         align_cols=["L", "L", "L"],
     )
 
@@ -268,10 +264,9 @@ def build_chapter_2(doc: Document) -> None:
                 "Đếm nguyên tử trên Redis: 50.000 token/người/ngày, 50.000₫/cửa hàng/ngày (429 SHOP_BUDGET_EXCEEDED chỉ tạm ngừng AI của cửa hàng đó), 500.000₫/ngày toàn hệ thống; vi phạm guardrail 5 lần/15 phút khóa tạm. Không có công cụ thanh toán, hủy đơn hay viết SQL; add_to_cart chỉ trả thẻ xác nhận; get_seller_report chỉ bật trên đúng website cửa hàng; khóa chuyển tiếp sau handoff.",
             ],
         ],
-        col_widths=[1.4, 3.2, 11.4],
+        col_widths=[1.8, 3.3, 10.9],
         table_num="2.5",
         caption="Quy tắc nghiệp vụ (Business Rules) được ràng buộc ở dịch vụ và CSDL",
-        font_size=10.0,
         align_cols=["C", "L", "L"],
     )
 

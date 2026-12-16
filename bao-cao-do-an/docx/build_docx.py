@@ -2,7 +2,7 @@
 Script tổng hợp biên dịch Báo cáo Đồ án Tốt nghiệp NexusMart ra file Word (.docx).
 
 Cách chạy nhanh:
-    python build_docx.py                    # Dựng lại Bao_cao_DATN_NexusMart.docx từ 20 PNG hiện có (~1-2 giây)
+    python build_docx.py                    # Dựng lại Quyen_DATN_NexusMart_TS_Le_Van_Vinh.docx từ 20 PNG hiện có (~1-2 giây)
     python build_docx.py --render-diagrams  # Vẽ lại toàn bộ 20 sơ đồ SVG->PNG trước khi dựng DOCX
 
 Cấu trúc modular dễ chỉnh sửa:

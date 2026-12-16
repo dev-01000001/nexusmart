@@ -81,7 +81,6 @@ def build_chapter_4(doc: Document) -> None:
         col_widths=[3.1, 6.2, 6.7],
         table_num="4.1",
         caption="Môi trường cài đặt cục bộ, môi trường vận hành và công cụ kiểm thử",
-        font_size=10.0,
         align_cols=["L", "L", "L"],
     )
 
@@ -429,7 +428,6 @@ def build_chapter_4(doc: Document) -> None:
         col_widths=[3.2, 6.2, 2.8, 3.8],
         table_num="4.2",
         caption="Kết quả các bộ kiểm thử chức năng, tích hợp, trình duyệt và hạ tầng",
-        font_size=10.0,
         align_cols=["L", "L", "C", "C"],
     )
 
@@ -442,10 +440,9 @@ def build_chapter_4(doc: Document) -> None:
             ["services/payment", "Rust", ">= 60,0%", "87,54% (cargo-llvm-cov)", "Đạt"],
             ["services/shipping (tham chiếu)", "Go 1.22", "Tham chiếu", "64,1% (unit không DB)", "Đạt tham chiếu"],
         ],
-        col_widths=[4.0, 2.0, 2.4, 4.8, 2.8],
+        col_widths=[4.0, 2.2, 2.4, 4.6, 2.8],
         table_num="4.3",
         caption="Độ bao phủ mã (make coverage trên PostgreSQL thật)",
-        font_size=10.5,
         align_cols=["L", "C", "C", "C", "C"],
     )
 
@@ -479,10 +476,9 @@ def build_chapter_4(doc: Document) -> None:
                 "Clone sạch không sửa mã chạy make demo hết 10 phút 49 giây (có cache), nạp 20k SP ảnh thay thế, đặt COD 390 px, tạo vận đơn, hỏi AI mock trả SP thật, 0 lỗi console. Đạt.",
             ],
         ],
-        col_widths=[1.7, 3.9, 10.4],
+        col_widths=[2.1, 3.9, 10.0],
         table_num="4.4",
         caption="Các kịch bản hồi quy và xác minh trọng yếu",
-        font_size=10.0,
         align_cols=["C", "L", "L"],
     )
 
@@ -551,10 +547,9 @@ def build_chapter_4(doc: Document) -> None:
                 "CHƯA ĐẠT",
             ],
         ],
-        col_widths=[3.0, 4.1, 2.7, 4.4, 1.8],
+        col_widths=[3.0, 4.0, 2.7, 4.2, 2.1],
         table_num="4.5",
         caption="Kết quả đo hiệu năng và tải (k6, WebSocket và trang chủ website cửa hàng)",
-        font_size=9.5,
         align_cols=["L", "L", "L", "L", "C"],
     )
 
@@ -591,10 +586,9 @@ def build_chapter_4(doc: Document) -> None:
                 "ĐẠT (Cục bộ)",
             ],
         ],
-        col_widths=[3.0, 4.2, 2.5, 4.6, 1.7],
+        col_widths=[3.0, 4.0, 2.6, 4.3, 2.1],
         table_num="4.6",
         caption="Kết quả kiểm thử độ tin cậy: khôi phục dữ liệu, chaos/AIOps, giám sát và Kubernetes (kind)",
-        font_size=9.5,
         align_cols=["L", "L", "L", "L", "C"],
     )
 
@@ -649,10 +643,9 @@ def build_chapter_4(doc: Document) -> None:
                 "LLM mock & embedding mock; chưa chấm trên Claude thật.",
             ],
         ],
-        col_widths=[3.1, 4.7, 4.6, 3.6],
+        col_widths=[3.8, 4.4, 4.3, 3.5],
         table_num="4.7",
         caption="Kết quả kiểm thử bảo mật, RBAC, cô lập cửa hàng và an toàn Trợ lý AI",
-        font_size=9.5,
         align_cols=["L", "L", "L", "L"],
     )
 

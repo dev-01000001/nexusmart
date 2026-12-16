@@ -86,10 +86,9 @@ def build_chapter_3(doc: Document) -> None:
                 "14 Dockerfile non-root (UID 10001); vận hành thật trên 1 máy chủ bằng Compose + Cloudflare Tunnel; 14 Helm chart kiểm trên kind (ADR-0008).",
             ],
         ],
-        col_widths=[2.2, 4.8, 9.0],
+        col_widths=[2.6, 4.8, 8.6],
         table_num="3.1",
         caption="Công nghệ và công cụ sử dụng trong NexusMart",
-        font_size=10.0,
         align_cols=["L", "L", "L"],
     )
 
@@ -147,10 +146,9 @@ def build_chapter_3(doc: Document) -> None:
             ["assistant", "Go 1.22", ":50061 / :8091", "assistant_db, Redis", "SSE, RAG sản phẩm/chính sách/câu hỏi thường gặp, 7 công cụ JWT, guardrail, hồ sơ AI."],
             ["aiops", "Rust", "— / :8092 (obs)", "aiops_db", "Z-score/EWMA, gom ngữ cảnh che PII, RCA, khắc phục allowlist (dry-run); chạy cục bộ."],
         ],
-        col_widths=[2.0, 1.7, 2.5, 2.7, 7.1],
+        col_widths=[2.5, 2.2, 3.0, 2.8, 5.5],
         table_num="3.2",
         caption="Phân rã 13 dịch vụ backend và ứng dụng Web BFF",
-        font_size=9.5,
         align_cols=["L", "L", "C", "L", "L"],
     )
 
@@ -191,10 +189,9 @@ def build_chapter_3(doc: Document) -> None:
             ["aiops_db", "aiops", "1", "incidents, rca_reports, deploy_events, maintenance_windows (4 bảng)"],
             ["Tổng: 11 CSDL", "11 dịch vụ", "137", "cart chỉ dùng Redis; gateway không có CSDL quan hệ."],
         ],
-        col_widths=[2.5, 2.1, 2.2, 9.2],
+        col_widths=[3.3, 2.5, 2.2, 8.0],
         table_num="3.3",
         caption="11 CSDL tách biệt và số tệp migration SQL của từng CSDL",
-        font_size=9.5,
         align_cols=["L", "L", "C", "L"],
     )
 
@@ -448,10 +445,9 @@ def build_chapter_3(doc: Document) -> None:
             ["cart/v1/cart.proto", "6", "GetCart, AddItem, UpdateItemQty, RemoveItem, ClearItems, SetItemsSelected"],
             ["Tổng: 11 tệp .proto", "293", "Ánh xạ HTTP: InvalidArgument→400, Unauthenticated→401, PermissionDenied→403, NotFound→404, AlreadyExists/Aborted/FailedPrecondition→409, Unavailable→503."],
         ],
-        col_widths=[4.4, 1.5, 10.1],
+        col_widths=[6.0, 1.9, 8.1],
         table_num="3.20",
         caption="Tổng hợp 11 hợp đồng Protobuf gRPC nội bộ (293 RPC)",
-        font_size=9.5,
         align_cols=["L", "C", "L"],
     )
 
@@ -494,10 +490,9 @@ def build_chapter_3(doc: Document) -> None:
             ["5", "Lưu orders, order_items và outbox_events (order.created)", "order_db", "Chuyển orders.status = 'CANCELLED' nếu bước thanh toán lỗi."],
             ["6", "Tạo thanh toán COD/VietQR/Ví ZaloPay (CreatePayment)", "payment", "Gọi CancelPayment; Expiry Worker tự hủy khi quá hạn."],
         ],
-        col_widths=[1.1, 5.5, 2.2, 7.2],
+        col_widths=[1.5, 5.3, 2.4, 6.8],
         table_num="3.21",
         caption="Ma trận bước tiến và bù trừ của Checkout Saga",
-        font_size=10.0,
         align_cols=["C", "L", "C", "L"],
     )
     add_diagram(
@@ -550,10 +545,9 @@ def build_chapter_3(doc: Document) -> None:
             ["3. Hết 72 giờ", "seller_pending:{shop}\nseller_available:{shop}", "950.000\n0", "0\n950.000", "Chuyển sang số dư khả dụng để người bán rút."],
             ["4. Rút & duyệt chi", "seller_available:{shop}\nseller_payout_hold:{shop}\nseller_payout_hold:{shop}\ngateway_clearing", "950.000\n0\n950.000\n0", "0\n950.000\n0\n950.000", "Khóa tiền khi tạo lệnh; duyệt thì chi, từ chối thì trả lại seller_available."],
         ],
-        col_widths=[2.7, 4.4, 2.0, 2.0, 4.9],
+        col_widths=[3.12, 5.26, 2.15, 2.15, 3.32],
         table_num="3.22",
         caption="Ví dụ định khoản sổ cái ghi kép cho đơn VietQR 1.000.000 VND",
-        font_size=9.5,
         align_cols=["L", "L", "R", "R", "L"],
     )
     add_bullet(
@@ -640,10 +634,9 @@ def build_chapter_3(doc: Document) -> None:
             ["7", "one-page-launch (Một trang ra mắt)", "Sáng", "Ra mắt sản phẩm: 1 sản phẩm giữ giữa màn, 3 chặng cuộn, nút mua cố định."],
             ["8", "multi-sku-catalog (Danh mục nhiều SKU)", "Sáng", "Kho sỉ & đa biến thể: danh sách theo hàng kèm bảng SKU đặt nhanh."],
         ],
-        col_widths=[1.0, 4.6, 1.8, 8.6],
+        col_widths=[1.4, 4.6, 2.0, 8.0],
         table_num="3.23",
         caption="08 mẫu giao diện Declarative Theme JSON v2 (templateCatalog.ts)",
-        font_size=10.0,
         align_cols=["C", "L", "C", "L"],
     )
 
@@ -675,10 +668,9 @@ def build_chapter_3(doc: Document) -> None:
             ["handoff_to_agent", "Khách / Mua", "Hiện nút \"Chuyển cho nhân viên\"; chỉ tạo phiếu (#HT-...) khi khách xác nhận."],
             ["get_seller_report", "Người bán", "Chỉ bật khi người bán ở đúng website cửa hàng mình (sellerShop == siteShop)."],
         ],
-        col_widths=[3.2, 2.3, 10.5],
+        col_widths=[3.7, 2.6, 9.7],
         table_num="3.24",
         caption="07 công cụ của Trợ lý AI và kiểm soát quyền (services/assistant)",
-        font_size=10.0,
         align_cols=["L", "L", "L"],
     )
     add_para(
@@ -748,10 +740,9 @@ def build_chapter_3(doc: Document) -> None:
                 "Chạy cục bộ (make obs-up): OTel Collector đẩy metric RED về Prometheus (slo.yml 17 recording/8 cảnh báo, assistant.yml 4/5, backup.yml 4 cảnh báo → Alertmanager → Telegram), log JSON có trace_id che PII về Loki, trace về Tempo, 5 dashboard Grafana (:3400). Dịch vụ aiops (Rust :8092) phát hiện Z-score (3,0) + EWMA (alpha 0,3, lệch 2,5), gom ngữ cảnh che PII cho RCA, tự khắc phục allowlist <= 3 lần/giờ/dịch vụ và 9 lần/giờ toàn cụm (dry_run = true, auto_remediate = false).",
             ],
         ],
-        col_widths=[2.8, 13.2],
+        col_widths=[3.1, 12.9],
         table_num="3.25",
         caption="Tổng hợp thiết kế bảo mật, phòng vệ biên, sao lưu, giám sát và AIOps",
-        font_size=10.0,
         align_cols=["L", "L"],
     )
 
@@ -794,10 +785,9 @@ def build_chapter_3(doc: Document) -> None:
                 "Menu theo quyền: duyệt KYC, kiểm duyệt sản phẩm, đối soát và sổ cái, khiếu nại, phiếu hỗ trợ, chính sách/kiểm soát AI, cài đặt nền tảng, nhật ký hoạt động.",
             ],
         ],
-        col_widths=[3.1, 1.5, 5.1, 6.3],
+        col_widths=[3.2, 1.7, 5.0, 6.1],
         table_num="3.26",
         caption="Phân nhóm 67 trang (page.tsx) của ứng dụng web NexusMart theo route group",
-        font_size=10.0,
         align_cols=["L", "C", "L", "L"],
     )
 

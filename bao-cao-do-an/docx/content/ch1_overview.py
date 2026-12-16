@@ -72,7 +72,6 @@ def build_chapter_1(doc: Document) -> None:
         col_widths=[2.9, 4.1, 4.1, 4.9],
         table_num="1.1",
         caption="Đối chiếu mô hình NexusMart với hai cách tiếp cận phổ biến",
-        font_size=10.5,
         align_cols=["L", "L", "L", "L"],
     )
 
@@ -148,10 +147,9 @@ def build_chapter_1(doc: Document) -> None:
                 "8 UC Chưa có đều thuộc mức Thấp (không bắt buộc theo docs/spec.md).",
             ],
         ],
-        col_widths=[2.5, 2.5, 6.0, 5.0],
+        col_widths=[2.9, 3.2, 5.3, 4.6],
         table_num="1.2",
         caption="Phạm vi 100 Use Case theo 07 nhóm phân hệ và giới hạn của đồ án",
-        font_size=10.0,
         align_cols=["L", "C", "L", "L"],
     )
 
@@ -233,10 +231,9 @@ def build_chapter_1(doc: Document) -> None:
                 "Theo dõi 5 dashboard Grafana (RED, Checkout, Thanh toán, Flash Sale, Trợ lý AI), Loki, Tempo; cảnh báo Telegram & báo cáo RCA từ AIOps (dry-run); sao lưu, diễn tập khôi phục; kiểm 14 Helm chart trên kind và vận hành Docker Compose một máy chủ tại nexusmartai.store.",
             ],
         ],
-        col_widths=[2.9, 4.0, 9.1],
+        col_widths=[2.8, 4.7, 8.5],
         table_num="1.3",
         caption="Các nhóm đối tượng sử dụng và phân hệ chính của NexusMart",
-        font_size=10.5,
         align_cols=["L", "L", "L"],
     )
 
