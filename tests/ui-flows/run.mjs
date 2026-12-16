@@ -2,7 +2,7 @@
 // Functional UI flow verifier for NexusMart redesign (runs on both frozen baseline 43101 & new 43110).
 // Usage:
 //   flock /tmp/nm-web-browser.lock node tests/ui-flows/run.mjs --port 43101 --area seller [--only <substr>]
-//   flock /tmp/nm-web-browser.lock node tests/ui-flows/run.mjs --port 43101 --area site [--site bach-dang,sai-gon]
+//   flock /tmp/nm-web-browser.lock node tests/ui-flows/run.mjs --port 43101 --area site [--site bachdang-cotton,saigon-basics]
 import process from "node:process";
 import { launchBrowser, runFlowList } from "./lib.mjs";
 import { buildSellerFlows } from "./seller.mjs";

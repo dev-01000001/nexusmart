@@ -16,7 +16,7 @@ export const COD_SAFE_SUBTOTAL_CAP_VND = 1_800_000;
 /** The four seeded shops; `make seed` publishes a site for each (contract #4). */
 export const SEEDED = {
   bachDang: {
-    sub: "bach-dang",
+    sub: "bachdang-cotton",
     shopName: "Xưởng Dệt Bạch Đằng",
     shopSlug: "xuong-det-bach-dang",
     productSlug: "ao-thun-cotton-compact-trang",
@@ -24,7 +24,7 @@ export const SEEDED = {
     theme: { mode: "light", bg: "#F8F6F1", accent: "#1D4ED8" },
   },
   saiGon: {
-    sub: "sai-gon",
+    sub: "saigon-basics",
     shopName: "Kho Basic Sài Gòn",
     shopSlug: "kho-basic-sai-gon",
     productSlug: "ao-thun-the-thao-dryfit-xanh-co-vit",
@@ -32,7 +32,7 @@ export const SEEDED = {
     theme: { mode: "dark", bg: "#14181C", accent: "#D97706" },
   },
   daNang: {
-    sub: "da-nang",
+    sub: "danang-naturals",
     pendingCustomDomain: "danang.pending.test",
     shopName: "Sợi Tự Nhiên Đà Nẵng",
     shopSlug: "soi-tu-nhien-da-nang",
@@ -41,7 +41,7 @@ export const SEEDED = {
     theme: { mode: "light", bg: "#EEF2EA", accent: "#3F6B4F" },
   },
   haNoi: {
-    sub: "ha-noi",
+    sub: "hanoi-knit",
     customDomain: "hanoi-knit.verified.test",
     shopName: "Dệt Kim Hà Nội",
     shopSlug: "det-kim-ha-noi",

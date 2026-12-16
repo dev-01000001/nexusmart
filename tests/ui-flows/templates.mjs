@@ -1,6 +1,6 @@
 // Full 8-template Site Studio + real-browser COD checkout flow verifier (Spec §15 item 6).
 // Uses ONLY dedicated catalog shop (seller-catalog@nexusmart.local / "Kho Đại Lý NexusMart").
-// NEVER modifies any of the 4 seed sites (bach-dang, sai-gon, da-nang, ha-noi).
+// NEVER modifies any of the 4 seed sites (bachdang-cotton, saigon-basics, danang-naturals, hanoi-knit).
 // Locator policy: role + visible Vietnamese text (getByRole, getByLabel, getByText) for all interactions.
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -346,7 +346,7 @@ async function ensureCatalogSiteStudioReady(sellerPage, rootUrl, setupLog) {
   // Safety guard: confirm we are inside the catalog shop, never a seed shop.
   const pageText = (await sellerPage.textContent("body")) || "";
   assert(
-    !/bach-dang\.nexusmart|sai-gon\.nexusmart|da-nang\.nexusmart|ha-noi\.nexusmart|hanoi-knit\.verified\.test/i.test(
+    !/bachdang-cotton\.nexusmart|saigon-basics\.nexusmart|danang-naturals\.nexusmart|hanoi-knit\.nexusmart|hanoi-knit\.verified\.test/i.test(
       pageText,
     ),
     "CẢNH BÁO AN TOÀN: Site Studio đang trỏ tới một trong 4 site seed — dừng ngay!",

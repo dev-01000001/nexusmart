@@ -1,0 +1,2070 @@
+{
+  "slug": "nhac-cu-ben-thanh",
+  "name": "Nhạc Cụ Bến Thành",
+  "subdomain": "benthanh-music",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng tuyển chọn và cân chỉnh đàn guitar, ukulele, kalimba, đàn phím, sáo trúc, kèn harmonica, bộ gõ thủ công và đầy đủ phụ kiện nhạc cụ tại Thành phố Hồ Chí Minh.",
+  "tagline": "Đàn guitar, ukulele, kalimba, sáo trúc, bộ gõ và phụ kiện nhạc cụ cân chỉnh chuẩn âm tại TP.HCM",
+  "seller": {
+    "full_name": "Trần Quốc Huy",
+    "phone": "0937482615",
+    "email_local": "nhac-cu-ben-thanh"
+  },
+  "pickup_address": {
+    "recipient_name": "Nhạc Cụ Bến Thành",
+    "phone": "0937482615",
+    "province": "Thành phố Hồ Chí Minh",
+    "ward": "Phường Bến Thành",
+    "street": "Số 142 đường Lê Lai"
+  },
+  "logo_image": "nhac-cu/logo",
+  "banner_image": "nhac-cu/banner",
+  "products": [
+    {
+      "key": "dan-guitar-classic-go-tuyet-tung-day-nylon",
+      "name": "Đàn guitar classic mặt gỗ tuyết tùng dây nylon cỡ tiêu chuẩn 4/4",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar classic thủ công chế tác với mặt trên gỗ tuyết tùng nguyên tấm dày 2,6 mm kết hợp lưng hông gỗ hồng đào và mặt phím gỗ cẩm lai giúp âm trầm ấm, vang rõ từng nốt rải. Chiều dài thang âm đạt chuẩn 650 mm, bản cần rộng 52 mm tại lược đàn cùng ty chỉnh cần hai chiều bằng thép giúp người mới tập bấm hợp âm êm tay và hạn chế đau đầu ngón. Toàn bộ 19 phím đồng niken được mài bo tròn cạnh cẩn thận, lắp sẵn bộ dây nylon lực căng trung bình và khóa đúc mạ vàng giữ dây ổn định lâu dài. Đàn phù hợp học cổ điển, đệm hát nhạc trữ tình hoặc tập luyện tại lớp nhạc học đường và gia đình. Bảo quản đàn trong bao hoặc hộp ở độ ẩm 45–55%, tránh phơi nắng trực tiếp hay đặt sát cửa gió máy lạnh. Sản phẩm được cân chỉnh độ cao dây trước khi đóng thùng carton 5 lớp và bảo hành kỹ thuật kết cấu gỗ 12 tháng tại cửa hàng.",
+      "images": [
+        "nhac-cu/guitar-classic-cedar-1",
+        "nhac-cu/guitar-classic-cedar-2",
+        "nhac-cu/guitar-classic-cedar-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GC01-MO",
+          "name": "Sơn mờ tự nhiên — Cỡ 4/4 (kèm bao vải 3 lớp)",
+          "attributes": {
+            "Hoàn thiện": "Sơn mờ tự nhiên",
+            "Kích cỡ": "4/4 (39 inch)"
+          },
+          "price_vnd": 2450000,
+          "stock": 24,
+          "weight_grams": 2850,
+          "image": "nhac-cu/guitar-classic-cedar-1"
+        },
+        {
+          "sku_code": "NBT-GC01-BONG",
+          "name": "Sơn bóng hổ phách — Cỡ 4/4 (kèm bao vải 3 lớp)",
+          "attributes": {
+            "Hoàn thiện": "Sơn bóng hổ phách",
+            "Kích cỡ": "4/4 (39 inch)"
+          },
+          "price_vnd": 2650000,
+          "stock": 14,
+          "weight_grams": 2900,
+          "image": "nhac-cu/guitar-classic-cedar-2"
+        },
+        {
+          "sku_code": "NBT-GC01-34",
+          "name": "Sơn mờ tự nhiên — Cỡ 3/4 cho thiếu niên",
+          "attributes": {
+            "Hoàn thiện": "Sơn mờ tự nhiên",
+            "Kích cỡ": "3/4 (36 inch)"
+          },
+          "price_vnd": 2150000,
+          "stock": 4,
+          "weight_grams": 2450,
+          "image": "nhac-cu/guitar-classic-cedar-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-classic-hoa-tau-go-hong-dao-cao-cap",
+      "name": "Đàn guitar classic bản hòa tấu mặt gỗ vân sam lưng gỗ hồng đào",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar classic dòng hòa tấu chế tác từ mặt gỗ vân sam nguyên khối tuyển chọn vân thẳng đều kết hợp lưng hông gỗ hồng đào nguyên tấm cho dải trung sáng rõ và độ ngân dài sâu. Hệ nan quạt 7 thanh bên trong thùng đàn được bào tay chuẩn xác, đi kèm lược đàn và ngựa đàn xương tự nhiên truyền rung động trực tiếp xuống mặt cộng hưởng. Cần đàn gỗ gụ nguyên khối rộng 52 mm, chiều dài thang âm 650 mm, thùng đàn sâu 98 mm cùng viền khảm gỗ thủ công tinh tế quanh lỗ thoát âm. Bộ khóa hở bánh răng tỷ số truyền 1:18 giúp lên dây chuẩn xác từng phần tư cung khi biểu diễn độc tấu hoặc thu âm phòng thu. Sau khi chơi nên lau khô mồ hôi tay trên cần đàn và dây bằng khăn sợi mịn, đồng thời đặt gói hút ẩm cân bằng trong hộp đàn. Bảo hành 18 tháng cho lỗi kết cấu cần đàn, mặt gỗ và bộ khóa tại Nhạc Cụ Bến Thành.",
+      "images": [
+        "nhac-cu/guitar-classic-hoa-tau-1",
+        "nhac-cu/guitar-classic-hoa-tau-2",
+        "nhac-cu/guitar-classic-hoa-tau-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GC02-THUONG",
+          "name": "Bản mộc không EQ — Kèm bao đệm dày 20 mm",
+          "attributes": {
+            "Phiên bản": "Mộc thuần âm",
+            "Bề mặt sơn": "Sơn bóng mỏng"
+          },
+          "price_vnd": 4650000,
+          "stock": 9,
+          "weight_grams": 3250,
+          "image": "nhac-cu/guitar-classic-hoa-tau-1"
+        },
+        {
+          "sku_code": "NBT-GC02-EQ",
+          "name": "Bản tích hợp EQ 4 băng tần có màn hình lên dây",
+          "attributes": {
+            "Phiên bản": "Tích hợp EQ 4 băng tần",
+            "Bề mặt sơn": "Sơn bóng mỏng"
+          },
+          "price_vnd": 5350000,
+          "stock": 3,
+          "weight_grams": 3400,
+          "image": "nhac-cu/guitar-classic-hoa-tau-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-acoustic-go-mahogany-dang-dreadnought",
+      "name": "Đàn guitar acoustic gỗ Mahogany dáng Dreadnought 41 inch dây sắt",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar acoustic dáng thùng đầy Dreadnought kích thước 41 inch chế tác toàn thân gỗ Mahogany cho màu âm dày ấm, lực quạt chả mạnh mẽ và nổi bật dải âm trung khi đệm hát ngoài trời hay quán cà phê acoustic. Thang âm dài 648 mm, bản cần hẹp 43 mm theo chuẩn chữ C gọn tay kèm 20 phím hợp kim bền bỉ và ty thép chống cong cần hai chiều dễ tinh chỉnh. Mặt phím gỗ kỹ thuật mật độ cao kết hợp chốt dây đen và bộ khóa đúc kín chống rỉ sét giữ cao độ ổn định khi dùng dây sắt cỡ 011–052. Thùng đàn sâu 112 mm phủ lớp sơn mờ mỏng giữ nguyên vân gỗ tự nhiên giúp mặt đàn rung tự do hơn khi gảy quạt mạnh. Bảo quản đàn trong bao đệm xốp tránh va đập, nới nhẹ dây khoảng nửa cung nếu không sử dụng trên 2 tuần. Bảo hành kỹ thuật 12 tháng cho cần đàn, ngựa đàn và bộ khóa.",
+      "images": [
+        "nhac-cu/guitar-acoustic-mahogany-1",
+        "nhac-cu/guitar-acoustic-mahogany-2",
+        "nhac-cu/guitar-acoustic-mahogany-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GA03-MOC",
+          "name": "Nâu Mahogany — Bản mộc 41 inch",
+          "attributes": {
+            "Màu gỗ": "Nâu Mahogany mờ",
+            "Phiên bản": "Mộc thuần âm"
+          },
+          "price_vnd": 2950000,
+          "stock": 21,
+          "weight_grams": 3100,
+          "image": "nhac-cu/guitar-acoustic-mahogany-1"
+        },
+        {
+          "sku_code": "NBT-GA03-EQ",
+          "name": "Nâu Mahogany — Tích hợp EQ ra loa sân khấu",
+          "attributes": {
+            "Màu gỗ": "Nâu Mahogany mờ",
+            "Phiên bản": "Tích hợp EQ 4 băng tần"
+          },
+          "price_vnd": 3550000,
+          "stock": 11,
+          "weight_grams": 3250,
+          "image": "nhac-cu/guitar-acoustic-mahogany-2"
+        },
+        {
+          "sku_code": "NBT-GA03-COMBO",
+          "name": "Nâu Mahogany — Bộ đầy đủ kèm bao 5 lớp và phụ kiện",
+          "attributes": {
+            "Màu gỗ": "Nâu Mahogany mờ",
+            "Phiên bản": "Bộ kèm bao 5 lớp + capo"
+          },
+          "price_vnd": 3350000,
+          "stock": 0,
+          "weight_grams": 3650,
+          "image": "nhac-cu/guitar-acoustic-mahogany-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-dien-dang-co-dien-sunburst-22-phim",
+      "name": "Đàn guitar điện thân gỗ Alder sơn chuyển sắc Sunburst 22 phím",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar điện thân gỗ Alder nguyên khối trọng lượng cân bằng khoảng 3,4 kg, phủ sơn bóng chuyển sắc Sunburst cổ điển kết hợp tấm chắn phím trắng ba lớp sắc nét. Cần đàn gỗ phong bắt vít chắc chắn dài 648 mm với 22 phím cỡ vừa, lược đàn rộng 42 mm giúp chạy ngón linh hoạt cho nhạc pop, blues, funk và rock nhẹ. Hệ thống âm thanh gồm ba bộ thu âm nam châm gốm cùng công tắc chuyển đổi 5 vị trí, một núm âm lượng tổng và hai núm chỉnh âm sắc cho phép tạo đa dạng màu tiếng sạch trong đến dày ấm. Ngựa đàn có cần nhún rung dây bằng hợp kim mạ crôm đi kèm cáp tín hiệu 6,35 mm dài 3 m và lục giác cân chỉnh độ cao ngựa. Luôn rút giắc cáp sau khi chơi, lau sạch dây bằng khăn khô và bảo quản nơi khô ráo tránh ẩm mốc mạch điện. Bảo hành mạch điện và phần cứng 12 tháng tại cửa hàng.",
+      "images": [
+        "nhac-cu/guitar-dien-sunburst-1",
+        "nhac-cu/guitar-dien-sunburst-2",
+        "nhac-cu/guitar-dien-sunburst-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GE04-SSS",
+          "name": "Cấu hình 3 pickup đơn (S-S-S) — Sơn Sunburst",
+          "attributes": {
+            "Cấu hình pickup": "3 cuộn đơn (S-S-S)",
+            "Màu sắc": "Chuyển sắc Sunburst"
+          },
+          "price_vnd": 4250000,
+          "stock": 12,
+          "weight_grams": 4200,
+          "image": "nhac-cu/guitar-dien-sunburst-1"
+        },
+        {
+          "sku_code": "NBT-GE04-HSS",
+          "name": "Cấu hình 1 đôi 2 đơn (H-S-S) — Sơn Sunburst",
+          "attributes": {
+            "Cấu hình pickup": "1 đôi 2 đơn (H-S-S)",
+            "Màu sắc": "Chuyển sắc Sunburst"
+          },
+          "price_vnd": 4550000,
+          "stock": 7,
+          "weight_grams": 4300,
+          "image": "nhac-cu/guitar-dien-sunburst-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-ukulele-soprano-go-mahogany-21-inch",
+      "name": "Đàn ukulele Soprano gỗ Mahogany nguyên tấm 21 inch dây nylon mềm",
+      "category_slug": "dan-ukulele",
+      "description": "Đàn ukulele cỡ Soprano dài 53 cm (21 inch) chế tác mặt trên, lưng và hông bằng gỗ Mahogany vân thẳng phủ sơn mờ mỏng cho chất âm tròn sáng, ngân dịu đặc trưng dòng nhạc đệm hát mộc. Thang âm dài 345 mm với 15 phím đồng đánh bóng mượt, lược đàn rộng 35 mm giúp cả người mới làm quen và trẻ nhỏ từ 7 tuổi đều bấm hợp âm nhẹ nhàng không đau tay. Đàn trang bị bộ 4 dây nylon mềm dẻo lên dây chuẩn G-C-E-A cùng khóa đúc kín mạ niken giữ ổn định cao độ khi tập luyện hằng ngày. Trọng lượng đàn chỉ khoảng 420 g, gọn nhẹ để mang theo khi dã ngoại, sinh hoạt câu lạc bộ hoặc tập tại phòng học. Sau khi chơi nên cất đàn trong bao vải có đệm tránh nơi quá nóng hoặc quá ẩm. Sản phẩm được chỉnh dây kiểm âm trước khi gửi và bảo hành 12 tháng lỗi kỹ thuật gỗ và khóa đàn.",
+      "images": [
+        "nhac-cu/ukulele-soprano-mahogany-1",
+        "nhac-cu/ukulele-soprano-mahogany-2",
+        "nhac-cu/ukulele-soprano-mahogany-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-UK01-SOP21",
+          "name": "Cỡ Soprano 21 inch — Gỗ Mahogany sơn mờ",
+          "attributes": {
+            "Kích cỡ": "Soprano 21 inch",
+            "Phiên bản": "Đàn + bao vải"
+          },
+          "price_vnd": 690000,
+          "stock": 46,
+          "weight_grams": 820,
+          "image": "nhac-cu/ukulele-soprano-mahogany-1"
+        },
+        {
+          "sku_code": "NBT-UK01-CON23",
+          "name": "Cỡ Concert 23 inch — Gỗ Mahogany sơn mờ",
+          "attributes": {
+            "Kích cỡ": "Concert 23 inch",
+            "Phiên bản": "Đàn + bao vải"
+          },
+          "price_vnd": 890000,
+          "stock": 28,
+          "weight_grams": 960,
+          "image": "nhac-cu/ukulele-soprano-mahogany-2"
+        },
+        {
+          "sku_code": "NBT-UK01-TEN26",
+          "name": "Cỡ Tenor 26 inch — Gỗ Mahogany kèm bao đệm dày",
+          "attributes": {
+            "Kích cỡ": "Tenor 26 inch",
+            "Phiên bản": "Đàn + bao đệm 12 mm"
+          },
+          "price_vnd": 1290000,
+          "stock": 5,
+          "weight_grams": 1180,
+          "image": "nhac-cu/ukulele-soprano-mahogany-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-ukulele-concert-son-mau-nghe-thuat-23-inch",
+      "name": "Đàn ukulele Concert sơn màu nghệ thuật 23 inch gỗ Linden nhẹ tay",
+      "category_slug": "dan-ukulele",
+      "description": "Đàn ukulele cỡ Concert dài 58 cm (23 inch) làm từ gỗ Linden tuyển chọn có độ cộng hưởng cân bằng, phủ lớp sơn mịn nhiều màu sắc tươi trẻ dành cho học sinh, sinh viên và người yêu thích nhạc cụ trang trí nổi bật. Khoảng cách 18 phím rộng rãi hơn bản Soprano giúp ngón tay người trưởng thành dễ dàng chuyển hợp âm và đánh giai điệu fingerstyle ngắn mà không bị vướng dây. Cần đàn thẳng ổn định kết hợp bộ 4 dây nylon trắng mềm êm tay, ngựa đàn cố định chắc chắn và bộ khóa mở mượt mà dễ chỉnh tông. Trọng lượng đàn khoảng 480 g, đóng gói kèm túi đựng chống bụi và bộ phím gảy mềm để bắt đầu tập chơi ngay. Lau bề mặt sơn bằng khăn cotton mềm khô sau khi sử dụng, tránh đặt gần nguồn nhiệt cao làm rạn lớp phủ. Bảo hành 12 tháng tại Nhạc Cụ Bến Thành.",
+      "images": [
+        "nhac-cu/ukulele-concert-mau-1",
+        "nhac-cu/ukulele-concert-mau-2",
+        "nhac-cu/ukulele-concert-mau-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-UK02-XANH",
+          "name": "Xanh dương trầm — Concert 23 inch",
+          "attributes": {
+            "Màu sắc": "Xanh dương trầm",
+            "Kích cỡ": "Concert 23 inch"
+          },
+          "price_vnd": 620000,
+          "stock": 34,
+          "weight_grams": 880,
+          "image": "nhac-cu/ukulele-concert-mau-1"
+        },
+        {
+          "sku_code": "NBT-UK02-CAM",
+          "name": "Cam san hô — Concert 23 inch",
+          "attributes": {
+            "Màu sắc": "Cam san hô",
+            "Kích cỡ": "Concert 23 inch"
+          },
+          "price_vnd": 620000,
+          "stock": 19,
+          "weight_grams": 880,
+          "image": "nhac-cu/ukulele-concert-mau-2"
+        },
+        {
+          "sku_code": "NBT-UK02-HOA",
+          "name": "Vẽ họa tiết đa sắc thủ công — Concert 23 inch",
+          "attributes": {
+            "Màu sắc": "Họa tiết đa sắc",
+            "Kích cỡ": "Concert 23 inch"
+          },
+          "price_vnd": 780000,
+          "stock": 4,
+          "weight_grams": 910,
+          "image": "nhac-cu/ukulele-concert-mau-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-kalimba-go-mahogany-phim-thep-khac-not",
+      "name": "Đàn kalimba gỗ Mahogany nguyên khối phím thép quặng khắc nốt nhạc",
+      "category_slug": "dan-kalimba",
+      "description": "Đàn kalimba cầm tay chế tác từ gỗ Mahogany tự nhiên nguyên khối đã sấy ổn định độ ẩm, bề mặt đánh nhám mịn bo tròn cạnh tạo cảm giác ôm tay thoải mái khi gảy bằng hai ngón cái. Các lá phím làm từ thép quặng đàn hồi cao được uốn cong nhẹ ở đầu phím giúp gảy êm móng và khắc rõ ký hiệu nốt nhạc giúp người mới dễ đọc bản nhạc số chỉ sau vài phút làm quen. Phiên bản 17 phím tông Đô trưởng (C) có lỗ cộng hưởng phía trước cho âm thanh trong trẻo ngân vang, trong khi bản mini 8 phím bỏ túi kích thước 7 × 5 cm thích hợp làm quà tặng thư giãn. Bộ sản phẩm gồm đàn đã lên chuẩn âm, búa chỉnh phím kim loại, khăn lau sợi mịn, túi vải dây rút và sách hướng dẫn tập cơ bản. Bảo quản trong túi khô ráo, lau phím sau khi chơi để hạn chế ô xy hóa do mồ hôi tay.",
+      "images": [
+        "nhac-cu/kalimba-go-nguyen-khoi-1",
+        "nhac-cu/kalimba-go-nguyen-khoi-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-KL01-17P",
+          "name": "Bản 17 phím tông C — Gỗ Mahogany thùng rỗng",
+          "attributes": {
+            "Số phím": "17 phím (tông C)",
+            "Chất liệu": "Gỗ Mahogany"
+          },
+          "price_vnd": 390000,
+          "stock": 52,
+          "weight_grams": 480,
+          "image": "nhac-cu/kalimba-go-nguyen-khoi-1"
+        },
+        {
+          "sku_code": "NBT-KL01-08P",
+          "name": "Bản mini 8 phím bỏ túi — Gỗ Mahogany nguyên khối",
+          "attributes": {
+            "Số phím": "8 phím mini",
+            "Chất liệu": "Gỗ Mahogany"
+          },
+          "price_vnd": 145000,
+          "stock": 38,
+          "weight_grams": 190,
+          "image": "nhac-cu/kalimba-go-nguyen-khoi-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-organ-dien-tu-61-phim-hoc-tap-300-am-sac",
+      "name": "Đàn organ điện tử 61 phím cảm ứng lực tích hợp 300 âm sắc và 200 điệu đệm",
+      "category_slug": "dan-phim-melodica",
+      "description": "Đàn organ điện tử di động 61 phím tiêu chuẩn có độ nhạy cảm ứng lực nhấn, tích hợp sẵn 300 âm sắc nhạc cụ, 200 điệu đệm tự động và 50 bài nhạc mẫu phục vụ học tập tại nhà hoặc sinh hoạt âm nhạc học đường. Thân đàn kích thước 94 × 32 × 10 cm, trọng lượng 4,2 kg dễ dàng đặt trên bàn học hoặc chân chữ X, tích hợp hai loa stereo công suất 2 × 5 W cho âm lượng rõ ràng trong phòng dưới 30 m2. Bảng điều khiển hiển thị màn hình LED trực quan cùng cổng tai nghe 3,5 mm luyện tập yên tĩnh buổi tối, cổng USB-MIDI kết nối ứng dụng học đàn và giắc cắm bàn đạp ngân tiếng. Đàn hỗ trợ cả nguồn điện 220V đi kèm lẫn 6 viên pin AA tiện di chuyển biểu diễn ngoài trời. Che khăn chống bụi sau khi sử dụng, tránh đặt đồ uống lên mặt phím. Bảo hành bo mạch và phím 12 tháng.",
+      "images": [
+        "nhac-cu/organ-dien-tu-61-1",
+        "nhac-cu/organ-dien-tu-61-2",
+        "nhac-cu/organ-dien-tu-61-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-KB01-STD",
+          "name": "Đàn organ 61 phím — Kèm nguồn 220V và giá nhạc",
+          "attributes": {
+            "Số phím": "61 phím tiêu chuẩn",
+            "Gói sản phẩm": "Tiêu chuẩn"
+          },
+          "price_vnd": 2350000,
+          "stock": 18,
+          "weight_grams": 5400,
+          "image": "nhac-cu/organ-dien-tu-61-1"
+        },
+        {
+          "sku_code": "NBT-KB01-HEAD",
+          "name": "Đàn organ 61 phím — Bộ kèm tai nghe kiểm âm chụp tai",
+          "attributes": {
+            "Số phím": "61 phím tiêu chuẩn",
+            "Gói sản phẩm": "Kèm tai nghe chụp tai"
+          },
+          "price_vnd": 2790000,
+          "stock": 11,
+          "weight_grams": 5850,
+          "image": "nhac-cu/organ-dien-tu-61-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-piano-dien-di-dong-88-phim-nang-chuan-bua-go",
+      "name": "Đàn piano điện di động 88 phím nặng mô phỏng búa gõ kèm bàn đạp ngân",
+      "category_slug": "dan-phim-melodica",
+      "description": "Đàn piano điện di động đủ 88 phím kích thước chuẩn đàn cơ với cơ chế phím nặng phân cấp lực nhấn giúp người học rèn cổ tay và sắc thái mạnh nhẹ chuẩn xác ngay tại căn hộ. Bộ nguồn âm lấy mẫu đa lớp 128 phức điệu tái tạo tiếng đại dương cầm ấm dày cùng 16 tiếng đàn phụ như piano điện, đàn dây và organ nhà thờ, phát qua hệ thống loa kép 2 × 12 W đặt ngay trên thân máy. Thân đàn mỏng gọn 131 × 29 × 13 cm, trọng lượng 11,2 kg, trang bị cổng USB-MIDI, cổng xuất âm thanh 6,35 mm ra loa ngoài và hai cổng tai nghe hỗ trợ giáo viên cùng học viên song tấu. Bộ sản phẩm bao gồm bàn đạp ngân tiếng kim loại, giá đỡ bản nhạc tháo rời và bộ đổi nguồn 12V ổn định. Bảo quản nơi khô thoáng, lau phím bằng khăn ẩm vắt kiệt nước không dùng hóa chất tẩy. Bảo hành chính tại cửa hàng 18 tháng.",
+      "images": [
+        "nhac-cu/piano-dien-88-1",
+        "nhac-cu/piano-dien-88-2",
+        "nhac-cu/piano-dien-88-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-PN02-DEN",
+          "name": "Đen nhám — 88 phím nặng kèm bàn đạp đơn",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Phụ kiện kèm": "Bàn đạp đơn + giá nhạc"
+          },
+          "price_vnd": 7850000,
+          "stock": 8,
+          "weight_grams": 13200,
+          "image": "nhac-cu/piano-dien-88-1"
+        },
+        {
+          "sku_code": "NBT-PN02-CHAN",
+          "name": "Đen nhám — 88 phím nặng kèm chân gỗ và 3 bàn đạp",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Phụ kiện kèm": "Chân gỗ + cụm 3 bàn đạp"
+          },
+          "price_vnd": 9250000,
+          "stock": 3,
+          "weight_grams": 18500,
+          "image": "nhac-cu/piano-dien-88-3"
+        }
+      ]
+    },
+    {
+      "key": "ban-phim-midi-phong-thu-32-phim-kem-pad-go",
+      "name": "Bàn phím MIDI phòng thu 32 phím mini kèm 16 pad gõ và núm xoay gán lệnh",
+      "category_slug": "dan-phim-melodica",
+      "description": "Bàn phím điều khiển MIDI nhỏ gọn dành cho người làm nhạc tại nhà, phối khí và sản xuất nội dung số trên máy tính hoặc máy tính bảng. Thiết bị sở hữu 32 phím mini cảm ứng lực nhấn, 16 pad silicon nhạy lực hỗ trợ gõ trống và kích hoạt vòng lặp âm thanh, 8 núm xoay điều chỉnh thông số cùng nút dịch quãng tám và dải cảm ứng uốn cao độ. Kết nối trực tiếp qua cổng USB-C cấp nguồn luôn từ máy tính mà không cần bộ nguồn rời, tương thích chuẩn MIDI gốc trên macOS, Windows và iPadOS. Kích thước thân máy 41 × 19 × 4 cm, trọng lượng chỉ 980 g dễ bỏ gọn vào ba lô cùng máy tính xách tay khi di chuyển. Đi kèm dây cáp USB-C bọc dù dài 1,5 m và sách hướng dẫn thiết lập nhanh trên phần mềm làm nhạc. Bảo quản tránh va đập mạnh vào các núm xoay; bảo hành 12 tháng.",
+      "images": [
+        "nhac-cu/midi-controller-32-1",
+        "nhac-cu/midi-controller-32-2",
+        "nhac-cu/midi-controller-32-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-MD03-32P",
+          "name": "Bản 32 phím + 8 pad — Kết nối USB-C",
+          "attributes": {
+            "Cấu hình": "32 phím + 8 pad",
+            "Kết nối": "USB-C MIDI"
+          },
+          "price_vnd": 1890000,
+          "stock": 16,
+          "weight_grams": 1350,
+          "image": "nhac-cu/midi-controller-32-1"
+        },
+        {
+          "sku_code": "NBT-MD03-PAD16",
+          "name": "Bản 25 phím + 16 pad đèn nền — Kết nối USB-C",
+          "attributes": {
+            "Cấu hình": "25 phím + 16 pad LED",
+            "Kết nối": "USB-C MIDI"
+          },
+          "price_vnd": 2290000,
+          "stock": 12,
+          "weight_grams": 1480,
+          "image": "nhac-cu/midi-controller-32-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-piano-dien-tu-nho-gon-61-phim-cam-ung",
+      "name": "Đàn piano điện tử nhỏ gọn 61 phím bán nặng pin sạc di động",
+      "category_slug": "dan-phim-melodica",
+      "description": "Đàn piano điện tử siêu mỏng 61 phím bán nặng tích hợp pin lithium sạc lại dung lượng 2.200 mAh cho phép luyện tập liên tục đến 6 giờ mà không phụ thuộc ổ cắm điện. Phím đàn chế tác bằng nhựa ABS mờ chống bám vân tay có hành trình nhấn êm, tích hợp 128 âm sắc tiêu chuẩn, chức năng tách đôi bàn phím, máy đếm nhịp và ghi âm ngắn giúp người tự học kiểm tra nhịp độ dễ dàng. Trọng lượng thân đàn chỉ 2,9 kg với chiều dài 89 cm, trang bị sẵn cổng tai nghe 3,5 mm, cổng sạc USB-C và giắc bàn đạp ngân tặng kèm. Phù hợp sinh viên ở trọ, người đi công tác muốn giữ thói quen luyện ngón hoặc trẻ em bắt đầu làm quen nhạc lý cơ bản. Sạc pin định kỳ mỗi tháng nếu ít sử dụng để bảo vệ tuổi thọ cell pin. Bảo hành kỹ thuật 12 tháng tại Nhạc Cụ Bến Thành.",
+      "images": [
+        "nhac-cu/piano-mini-61-1",
+        "nhac-cu/piano-mini-61-2",
+        "nhac-cu/piano-mini-61-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-PM04-61",
+          "name": "Bản 61 phím bán nặng — Pin sạc 2.200 mAh + bao đựng",
+          "attributes": {
+            "Số phím": "61 phím bán nặng",
+            "Nguồn điện": "Pin sạc USB-C + nguồn rời"
+          },
+          "price_vnd": 1650000,
+          "stock": 25,
+          "weight_grams": 3450,
+          "image": "nhac-cu/piano-mini-61-1"
+        },
+        {
+          "sku_code": "NBT-PM04-88",
+          "name": "Bản 88 phím gấp gọn đôi — Pin sạc + bàn đạp + túi xách",
+          "attributes": {
+            "Số phím": "88 phím gấp đôi",
+            "Nguồn điện": "Pin sạc USB-C + nguồn rời"
+          },
+          "price_vnd": 2450000,
+          "stock": 0,
+          "weight_grams": 4650,
+          "image": "nhac-cu/piano-mini-61-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-phong-cam-accordion-34-phim-co-dien",
+      "name": "Đàn phong cầm Accordion 34 phím tay phải 48 nút trầm cổ điển",
+      "category_slug": "dan-phim-melodica",
+      "description": "Đàn phong cầm Accordion thiết kế cổ điển với vỏ gỗ phủ nhựa xà cừ bóng sang trọng, trang bị 34 phím đàn piano bên tay phải và 48 nút hòa âm trầm bên tay trái đáp ứng trọn vẹn các bản nhạc dân gian, valse, tango và đệm hát acoustic. Hộp xếp tạo gió bện vải nhiều lớp viền kim loại kín khí giúp lực kéo đẩy nhẹ nhàng, kết hợp lưỡi gà thép không gỉ tinh chỉnh chuẩn cao độ 440 Hz cho âm thanh dày ấm vang xa. Thân đàn kích thước 39 × 19 × 37 cm, trọng lượng 6,4 kg, tích hợp 5 nút chuyển đổi thanh ghi âm sắc bên tay phải và dây đeo vai bọc đệm da êm giảm mỏi khi chơi đứng. Bộ sản phẩm gồm đàn, cặp dây đeo vai có khóa điều chỉnh và hộp cứng lót nhung chống sốc. Luôn đóng chặt khóa hộp xếp và cất đàn dựng đứng sau khi chơi ở nơi thoáng mát. Bảo hành 12 tháng.",
+      "images": [
+        "nhac-cu/accordion-34-phim-1",
+        "nhac-cu/accordion-34-phim-2",
+        "nhac-cu/accordion-34-phim-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-AC05-DO",
+          "name": "Đỏ xà cừ — 34 phím / 48 nút trầm kèm hộp cứng",
+          "attributes": {
+            "Màu sắc": "Đỏ xà cừ cổ điển",
+            "Cấu hình": "34 phím · 48 bass"
+          },
+          "price_vnd": 6850000,
+          "stock": 6,
+          "weight_grams": 8900,
+          "image": "nhac-cu/accordion-34-phim-1"
+        },
+        {
+          "sku_code": "NBT-AC05-DEN",
+          "name": "Đen tuyền — 37 phím / 72 nút trầm kèm hộp cứng",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Cấu hình": "37 phím · 72 bass"
+          },
+          "price_vnd": 8950000,
+          "stock": 2,
+          "weight_grams": 10200,
+          "image": "nhac-cu/accordion-34-phim-3"
+        }
+      ]
+    },
+    {
+      "key": "sao-truc-viet-nam-6-lo-bam-tong-do-c5",
+      "name": "Sáo trúc Việt Nam 6 lỗ bấm hệ Đô C5 đốt trúc già xử lý nhiệt thủ công",
+      "category_slug": "sao-truc-tieu",
+      "description": "Sáo trúc ngang truyền thống chế tác thủ công từ ống trúc già trên 3 năm tuổi, đã qua công đoạn luộc sạch nhựa và sấy tự nhiên chống mối mọt, nứt dăm trong điều kiện khí hậu nhiệt đới. Ống sáo dài khoảng 42–46 cm (tùy tông), thành trúc dày 2,2–2,5 mm được đo khoét lỗ thổi và 6 lỗ bấm bằng dụng cụ chuẩn âm điện tử đảm bảo đúng cao độ 440 Hz xuyên suốt hai quãng tám rưỡi. Bề mặt trúc giữ màu vàng mật ong tự nhiên hoặc phủ sơn dầu bóng nhẹ, có tùy chọn khắc họa tiết hoa văn tinh tế làm quà tặng lưu niệm. Phù hợp người mới tập thổi sáo trúc lẫn người chơi bán chuyên biểu diễn nhạc dân ca, quê hương và nhạc nhẹ. Sau khi thổi nên vẩy nhẹ hơi ẩm, lau lòng ống bằng que vải mềm và bảo quản trong túi nhung tránh nắng gắt. Đổi mới trong 7 ngày nếu lệch âm.",
+      "images": [
+        "nhac-cu/sao-truc-c5-1",
+        "nhac-cu/sao-truc-c5-2",
+        "nhac-cu/sao-truc-c5-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-ST01-C5",
+          "name": "Tông Đô C5 — Trúc tự nhiên khắc hoa văn nhẹ",
+          "attributes": {
+            "Tông âm": "Đô C5 (phổ thông)",
+            "Hoàn thiện": "Trúc tự nhiên khắc nhẹ"
+          },
+          "price_vnd": 220000,
+          "stock": 64,
+          "weight_grams": 180,
+          "image": "nhac-cu/sao-truc-c5-1"
+        },
+        {
+          "sku_code": "NBT-ST01-LA",
+          "name": "Tông La trầm A4 — Trúc sơn bóng ấm tiếng",
+          "attributes": {
+            "Tông âm": "La trầm A4",
+            "Hoàn thiện": "Sơn dầu cánh gián"
+          },
+          "price_vnd": 260000,
+          "stock": 32,
+          "weight_grams": 210,
+          "image": "nhac-cu/sao-truc-c5-2"
+        },
+        {
+          "sku_code": "NBT-ST01-SET3",
+          "name": "Bộ 3 cây tông Đô C5, La A4 và Sol G4 kèm túi vải",
+          "attributes": {
+            "Tông âm": "Bộ 3 tông C5 / A4 / G4",
+            "Hoàn thiện": "Trúc tuyển chọn"
+          },
+          "price_vnd": 640000,
+          "stock": 15,
+          "weight_grams": 520,
+          "image": "nhac-cu/sao-truc-c5-3"
+        }
+      ]
+    },
+    {
+      "key": "sao-be-truc-pan-flute-15-ong-ghep-thu-cong",
+      "name": "Sáo bè trúc Pan Flute 15 ống ghép thủ công tông Đô trưởng kèm túi vải",
+      "category_slug": "sao-truc-tieu",
+      "description": "Sáo bè trúc Pan Flute gồm 15 ống trúc tự nhiên chọn lọc đồng đều về độ dày thành ống, sắp xếp theo đường cong công thái học dài từ 9 cm đến 24 cm và cố định bằng thanh nẹp trúc cùng dây bện truyền thống chắc chắn. Mỗi ống được bịt đáy bằng nút sáp ong tự nhiên đã căn chỉnh chuẩn cao độ từ nốt G4 đến G6 theo thang âm Đô trưởng, tạo ra chất âm mộc mạc, bay bổng đặc trưng nhạc đồng quê và hòa tấu thư giãn. Bề mặt trúc đánh bóng bằng dầu thực vật an toàn khi tiếp xúc môi, trọng lượng chỉ khoảng 230 g dễ cầm chơi lâu không mỏi cổ tay. Sản phẩm kèm túi vải dệt có đệm lót và hướng dẫn cách đặt môi, lấy hơi cho người mới tự học. Bảo quản nơi thoáng mát, không rửa trực tiếp bằng nước nóng làm chảy sáp chỉnh âm ở đáy ống.",
+      "images": [
+        "nhac-cu/sao-be-truc-15-1",
+        "nhac-cu/sao-be-truc-15-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-PF02-15O",
+          "name": "Bản 15 ống tông G–G — Trúc vàng tự nhiên",
+          "attributes": {
+            "Số ống": "15 ống (2 quãng tám)",
+            "Chất liệu": "Trúc tự nhiên"
+          },
+          "price_vnd": 380000,
+          "stock": 27,
+          "weight_grams": 340,
+          "image": "nhac-cu/sao-be-truc-15-1"
+        },
+        {
+          "sku_code": "NBT-PF02-18O",
+          "name": "Bản 18 ống tông C–F — Trúc phủ dầu cánh gián",
+          "attributes": {
+            "Số ống": "18 ống mở rộng",
+            "Chất liệu": "Trúc phủ dầu bóng"
+          },
+          "price_vnd": 490000,
+          "stock": 13,
+          "weight_grams": 410,
+          "image": "nhac-cu/sao-be-truc-15-2"
+        }
+      ]
+    },
+    {
+      "key": "sao-doc-recorder-8-lo-go-phong-va-nhua-abs",
+      "name": "Sáo dọc Recorder 8 lỗ bấm hệ Đức và Baroque cho học sinh và biểu diễn",
+      "category_slug": "sao-truc-tieu",
+      "description": "Sáo dọc Recorder cỡ Soprano dài 32,5 cm thiết kế 3 khúc tháo rời dễ vệ sinh và tinh chỉnh cao độ, cung cấp đủ lựa chọn từ phiên bản nhựa ABS bền màu cho giờ học âm nhạc tiểu học đến phiên bản gỗ phong tự nhiên cho âm sắc ấm dày. Đường dẫn hơi thiết kế chuẩn xác giúp thổi nhẹ là lên tiếng trong trẻo, ít bị phô tiếng ở quãng cao và hỗ trợ đầy đủ hệ bấm Đức (German) dễ học cho học sinh. Mỗi bộ sản phẩm đều kèm que thông vệ sinh, bảng thế bấm 8 lỗ rõ ràng và túi đựng tiện mang trong cặp sách. Với bản nhựa ABS có thể rửa sạch bằng nước mát và lau khô, còn bản gỗ phong chỉ lau khô lòng ống sau khi thổi và bôi mỡ bôi trơn khớp nối định kỳ. Bảo hành đổi mới 7 ngày cho lỗi sản xuất.",
+      "images": [
+        "nhac-cu/sao-doc-recorder-1",
+        "nhac-cu/sao-doc-recorder-2",
+        "nhac-cu/sao-doc-recorder-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-RC03-ABS",
+          "name": "Nhựa ABS nâu kem — Soprano 8 lỗ hệ Đức",
+          "attributes": {
+            "Chất liệu": "Nhựa ABS cao cấp",
+            "Màu sắc": "Nâu đen phối kem"
+          },
+          "price_vnd": 135000,
+          "stock": 86,
+          "weight_grams": 190,
+          "image": "nhac-cu/sao-doc-recorder-2"
+        },
+        {
+          "sku_code": "NBT-RC03-MAU",
+          "name": "Nhựa ABS học đường — Soprano 8 lỗ nhiều màu tươi sáng",
+          "attributes": {
+            "Chất liệu": "Nhựa ABS cao cấp",
+            "Màu sắc": "Xanh lá / Vàng / Đỏ ngẫu nhiên"
+          },
+          "price_vnd": 95000,
+          "stock": 110,
+          "weight_grams": 170,
+          "image": "nhac-cu/sao-doc-recorder-3"
+        },
+        {
+          "sku_code": "NBT-RC03-GO",
+          "name": "Gỗ phong tự nhiên — Soprano 8 lỗ hệ Baroque kèm hộp vải",
+          "attributes": {
+            "Chất liệu": "Gỗ phong tự nhiên",
+            "Màu sắc": "Vàng gỗ mộc"
+          },
+          "price_vnd": 580000,
+          "stock": 14,
+          "weight_grams": 290,
+          "image": "nhac-cu/sao-doc-recorder-1"
+        }
+      ]
+    },
+    {
+      "key": "sao-ngang-hop-kim-ma-bac-16-phim-kin",
+      "name": "Sáo ngang Concert Flute 16 phím kín hợp kim đồng niken mạ bạc sáng",
+      "category_slug": "sao-truc-tieu",
+      "description": "Sáo ngang hòa tấu tông Đô (C) chế tác từ hợp kim đồng niken mạ bạc sáng bóng dày bền, gồm 16 phím bấm lỗ kín có miếng đệm da tổng hợp kín hơi giúp người học thổi nhẹ và kiểm soát tốt cả ba quãng âm. Thiết kế phím Sol lệch công thái học kết hợp cơ chế tách phím Mi (Split E) hỗ trợ thổi mượt nốt Mi cao vốn khó với người mới làm quen nhạc cụ hơi phương Tây. Chiều dài toàn thân khi lắp đủ 3 đoạn đạt 67 cm, trọng lượng khoảng 430 g cân bằng đều hai tay. Hộp đựng cứng bọc da nhân tạo lót nhung đi kèm que thông lau ống, khăn lau bạc chuyên dụng, găng tay vải và tuốc nơ vít nhỏ chỉnh lò xo phím. Lau sạch hơi ẩm trong lòng ống ngay sau mỗi buổi tập để giữ đệm phím bền lâu. Bảo hành cơ khí phím bấm 12 tháng.",
+      "images": [
+        "nhac-cu/sao-ngang-ma-bac-1",
+        "nhac-cu/sao-ngang-ma-bac-2",
+        "nhac-cu/sao-ngang-ma-bac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-FL04-KIN16",
+          "name": "16 phím lỗ kín — Hợp kim mạ bạc kèm hộp cứng",
+          "attributes": {
+            "Cấu hình phím": "16 phím kín (Split E)",
+            "Bề mặt": "Mạ bạc sáng"
+          },
+          "price_vnd": 2650000,
+          "stock": 11,
+          "weight_grams": 1150,
+          "image": "nhac-cu/sao-ngang-ma-bac-1"
+        },
+        {
+          "sku_code": "NBT-FL04-HO17",
+          "name": "17 phím lỗ hở chân Si — Hợp kim mạ bạc nâng cao",
+          "attributes": {
+            "Cấu hình phím": "17 phím hở chân B",
+            "Bề mặt": "Mạ bạc sáng"
+          },
+          "price_vnd": 3950000,
+          "stock": 3,
+          "weight_grams": 1280,
+          "image": "nhac-cu/sao-ngang-ma-bac-2"
+        }
+      ]
+    },
+    {
+      "key": "ken-harmonica-diatonic-10-lo-tong-c-vo-inox",
+      "name": "Kèn Harmonica Diatonic 10 lỗ tông Đô C vỏ thép không gỉ lược nhựa ABS",
+      "category_slug": "ken-harmonica",
+      "description": "Kèn Harmonica Diatonic 10 lỗ chuẩn 20 lưỡi gà hợp kim đồng phốt pho cho độ nhạy hơi cao, dễ thực hiện kỹ thuật uốn nốt (bending) khi chơi blues, folk, đồng quê và đệm hát acoustic. Phần lược kèn đúc từ nhựa ABS an toàn thực phẩm không thấm nước, không phồng rộp khi tập lâu, đi kèm cặp nắp ốp thép không gỉ đánh bóng dập rõ số lỗ 1–10 ở mép trên giúp người mới định vị nốt nhanh chóng. Kích thước nhỏ gọn 10,3 × 2,8 × 2,1 cm, trọng lượng chỉ 68 g nằm vừa lòng bàn tay và túi áo khoác. Sản phẩm đi kèm hộp nhựa cứng bảo vệ, khăn lau sợi mịn và sơ đồ nốt thổi hút 10 lỗ. Súc miệng sạch trước khi thổi, gõ nhẹ kèn lên lòng bàn tay cho thoát hơi ẩm rồi để khô thoáng trước khi đậy hộp. Lưu ý sản phẩm nhạc cụ hơi không áp dụng đổi trả sau khi đã mở niêm phong sử dụng trừ lỗi kỹ thuật lưỡi gà.",
+      "images": [
+        "nhac-cu/harmonica-diatonic-10-1",
+        "nhac-cu/harmonica-diatonic-10-2",
+        "nhac-cu/harmonica-diatonic-10-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-HM01-C",
+          "name": "Tông Đô trưởng (C) — 10 lỗ Diatonic vỏ inox",
+          "attributes": {
+            "Tông âm": "Đô trưởng (C)",
+            "Số lỗ": "10 lỗ Diatonic"
+          },
+          "price_vnd": 295000,
+          "stock": 48,
+          "weight_grams": 140,
+          "image": "nhac-cu/harmonica-diatonic-10-1"
+        },
+        {
+          "sku_code": "NBT-HM01-G",
+          "name": "Tông Sol trưởng (G) — 10 lỗ Diatonic vỏ inox",
+          "attributes": {
+            "Tông âm": "Sol trưởng (G)",
+            "Số lỗ": "10 lỗ Diatonic"
+          },
+          "price_vnd": 295000,
+          "stock": 22,
+          "weight_grams": 140,
+          "image": "nhac-cu/harmonica-diatonic-10-2"
+        },
+        {
+          "sku_code": "NBT-HM01-A",
+          "name": "Tông La trưởng (A) — 10 lỗ Diatonic vỏ inox",
+          "attributes": {
+            "Tông âm": "La trưởng (A)",
+            "Số lỗ": "10 lỗ Diatonic"
+          },
+          "price_vnd": 295000,
+          "stock": 16,
+          "weight_grams": 140,
+          "image": "nhac-cu/harmonica-diatonic-10-3"
+        }
+      ]
+    },
+    {
+      "key": "trong-djembe-go-nguyen-khoi-son-do-man-mat-da",
+      "name": "Trống Djembe gỗ nguyên khối sơn đỏ mận mặt da tự nhiên dây căng bện",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Trống tay Djembe tiện từ thân gỗ Mahogany nguyên khối rỗng ruột tạo buồng cộng hưởng sâu, bề mặt ngoài phủ sơn đỏ mận hoặc để mộc vân gỗ tự nhiên mang lại âm trầm bass chắc nịch cùng âm vỗ slap sắc gọn. Mặt trống căng bằng da tự nhiên đã thuộc sạch mùi, cố định bằng hệ thống dây dù lõi kép chống giãn giúp giữ độ căng ổn định suốt nhiều tháng biểu diễn mà không cần căng lại thường xuyên. Bản cỡ 8 inch cao 40 cm phù hợp trẻ em hoặc mang theo du lịch, còn bản 10 inch cao 50 cm đáp ứng tốt nhu cầu đệm nhịp cho nhóm nhạc acoustic 3–5 người. Cách chơi linh hoạt bằng lòng bàn tay và đầu ngón tay mà không cần dùi gõ. Bảo quản trống nơi khô ráo, tránh đặt sát máy sưởi hoặc phơi nắng làm mặt da quá căng dễ rạn. Bảo hành kết cấu thân gỗ 12 tháng.",
+      "images": [
+        "nhac-cu/trong-djembe-do-1",
+        "nhac-cu/trong-djembe-do-2",
+        "nhac-cu/trong-djembe-do-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DJ01-08IN",
+          "name": "Cỡ 8 inch (cao 40 cm) — Sơn đỏ mận",
+          "attributes": {
+            "Đường kính mặt": "8 inch (20 cm)",
+            "Màu thân": "Đỏ mận sơn bóng"
+          },
+          "price_vnd": 980000,
+          "stock": 21,
+          "weight_grams": 2800,
+          "image": "nhac-cu/trong-djembe-do-1"
+        },
+        {
+          "sku_code": "NBT-DJ01-10IN",
+          "name": "Cỡ 10 inch (cao 50 cm) — Gỗ mộc tự nhiên",
+          "attributes": {
+            "Đường kính mặt": "10 inch (25 cm)",
+            "Màu thân": "Gỗ mộc vân tự nhiên"
+          },
+          "price_vnd": 1450000,
+          "stock": 13,
+          "weight_grams": 4100,
+          "image": "nhac-cu/trong-djembe-do-2"
+        }
+      ]
+    },
+    {
+      "key": "trong-djembe-cham-khac-thu-cong-co-bieu-dien",
+      "name": "Trống Djembe chạm khắc họa tiết thủ công cỡ biểu diễn 10 và 12 inch",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Trống Djembe dòng biểu diễn tiện từ gỗ cứng nguyên cây với phần chân trống chạm khắc nổi họa tiết hình học thủ công, mang đến âm lượng lớn, dải trầm rền sâu và độ phản hồi nhạy ở mọi vị trí vỗ trên mặt trống. Hệ thống dây căng kiểu truyền thống kết hợp vòng sắt bọc vải chống trầy cho phép người chơi tự tăng lực căng khi cần lên cao độ sắc nét hơn. Phiên bản 10 inch cao 50 cm cân đối cho lớp học nhịp điệu và quán cà phê acoustic, trong khi bản 12 inch cao 60 cm nặng khoảng 5,8 kg phù hợp biểu diễn sân khấu ngoài trời và hòa tấu bộ gõ. Đáy trống có viền cao su chống trượt giúp đặt vững trên sàn gạch lẫn mặt cỏ. Tránh để nước mưa dính trực tiếp lên mặt da trống và cất vào túi bảo vệ khi vận chuyển xa. Bảo hành thân gỗ 12 tháng.",
+      "images": [
+        "nhac-cu/trong-djembe-cham-khac-1",
+        "nhac-cu/trong-djembe-cham-khac-2",
+        "nhac-cu/trong-djembe-cham-khac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DJ02-10IN",
+          "name": "Cỡ 10 inch (cao 50 cm) — Chạm khắc thủ công",
+          "attributes": {
+            "Đường kính mặt": "10 inch (25 cm)",
+            "Chiều cao": "50 cm"
+          },
+          "price_vnd": 1680000,
+          "stock": 12,
+          "weight_grams": 4500,
+          "image": "nhac-cu/trong-djembe-cham-khac-1"
+        },
+        {
+          "sku_code": "NBT-DJ02-12IN",
+          "name": "Cỡ 12 inch (cao 60 cm) — Chạm khắc sân khấu",
+          "attributes": {
+            "Đường kính mặt": "12 inch (30 cm)",
+            "Chiều cao": "60 cm"
+          },
+          "price_vnd": 2350000,
+          "stock": 4,
+          "weight_grams": 6400,
+          "image": "nhac-cu/trong-djembe-cham-khac-2"
+        }
+      ]
+    },
+    {
+      "key": "trong-luc-lac-tambourine-khung-go-va-ngoi-sao",
+      "name": "Trống lục lạc Tambourine khung gỗ mặt da 8–10 inch và khung hình ngôi sao",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Trống lục lạc Tambourine giữ nhịp với hai dòng lựa chọn gồm bản khung gỗ ép bạch dương nhiều lớp có mặt trống da tổng hợp đường kính 20–25 cm và bản khung cầm tay hình ngôi sao không mặt trống nhẹ gọn. Xung quanh khung gắn các cặp chuông lá inox dập cong hai hàng cho tiếng lắc leng keng sáng rõ, không chói gắt khi hòa âm cùng guitar acoustic, cajon và giọng hát. Viền gỗ được chà nhám bo tròn êm tay kèm khoét lỗ cầm ngón cái giúp lắc hoặc vỗ nhịp liên tục trong suốt buổi biểu diễn mà không đau cạnh tay. Phù hợp nhóm nhạc acoustic, lớp cảm thụ âm nhạc trẻ em, ca đoàn và sinh hoạt tập thể. Bảo quản nơi khô thoáng tránh ẩm gỉ chốt chuông, lau nhẹ mặt trống bằng khăn khô sau khi dùng. Đổi mới 7 ngày nếu lỗi chuông hoặc rạn khung.",
+      "images": [
+        "nhac-cu/trong-tambourine-1",
+        "nhac-cu/trong-tambourine-2",
+        "nhac-cu/trong-tambourine-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-TB03-GO8",
+          "name": "Khung gỗ mặt trống 8 inch (20 cm) — 1 hàng chuông",
+          "attributes": {
+            "Kiểu dáng": "Tròn có mặt trống 8 inch",
+            "Chất liệu khung": "Gỗ bạch dương"
+          },
+          "price_vnd": 165000,
+          "stock": 54,
+          "weight_grams": 340,
+          "image": "nhac-cu/trong-tambourine-1"
+        },
+        {
+          "sku_code": "NBT-TB03-GO10",
+          "name": "Khung gỗ mặt trống 10 inch (25 cm) — 2 hàng chuông",
+          "attributes": {
+            "Kiểu dáng": "Tròn có mặt trống 10 inch",
+            "Chất liệu khung": "Gỗ bạch dương"
+          },
+          "price_vnd": 235000,
+          "stock": 31,
+          "weight_grams": 460,
+          "image": "nhac-cu/trong-tambourine-2"
+        },
+        {
+          "sku_code": "NBT-TB03-SAO",
+          "name": "Khung hình ngôi sao cầm tay — 2 hàng chuông kép",
+          "attributes": {
+            "Kiểu dáng": "Hình ngôi sao không mặt",
+            "Chất liệu khung": "Nhựa ABS bọc viền"
+          },
+          "price_vnd": 185000,
+          "stock": 39,
+          "weight_grams": 390,
+          "image": "nhac-cu/trong-tambourine-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-nhac-cu-go-luc-lac-go-maracas-va-phach-nhip",
+      "name": "Bộ nhạc cụ gõ lục lạc gỗ Maracas sơn màu và bộ gõ nhịp cầm tay",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Bộ nhạc cụ gõ cầm tay gồm cặp lục lạc gỗ Maracas tiện tròn dài 20 cm chứa hạt cát mịn bên trong tạo âm thanh xào xạc đều mượt khi lắc giữ nhịp cho nhạc Latin, acoustic và lớp học cảm thụ âm nhạc. Bề mặt gỗ tự nhiên sơn màu gốc nước tươi sáng, nhẵn mịn không dăm gỗ, an toàn khi cả người lớn lẫn trẻ em từ 3 tuổi sử dụng trong giờ học nhóm. Ngoài bản cặp Maracas rời, cửa hàng cung cấp bộ tổng hợp 10 món kèm thanh phách gỗ claves, chuông lắc tay, trứng shaker và túi cói lưu trữ gọn gàng cho giáo viên mầm non hoặc nhóm nhạc dã ngoại. Sau khi chơi chỉ cần lau khô bằng khăn sạch, không ngâm nước để tránh gỗ nở làm kẹt hạt cát bên trong. Đóng hộp chống sốc gọn nhẹ khi giao hàng toàn quốc.",
+      "images": [
+        "nhac-cu/bo-go-maracas-1",
+        "nhac-cu/bo-go-maracas-2",
+        "nhac-cu/bo-go-maracas-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-MR04-CAP",
+          "name": "Cặp lục lạc gỗ Maracas dài 20 cm — Sơn màu thủ công",
+          "attributes": {
+            "Quy cách": "Cặp 2 chiếc Maracas",
+            "Chất liệu": "Gỗ tự nhiên sơn gốc nước"
+          },
+          "price_vnd": 140000,
+          "stock": 68,
+          "weight_grams": 280,
+          "image": "nhac-cu/bo-go-maracas-1"
+        },
+        {
+          "sku_code": "NBT-MR04-BO10",
+          "name": "Bộ 10 món gõ nhịp cầm tay (Maracas, phách gỗ, lắc tay, chuông)",
+          "attributes": {
+            "Quy cách": "Bộ 10 món kèm túi đựng",
+            "Chất liệu": "Gỗ tự nhiên & kim loại"
+          },
+          "price_vnd": 480000,
+          "stock": 17,
+          "weight_grams": 950,
+          "image": "nhac-cu/bo-go-maracas-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-phien-go-xylophone-8-va-12-thanh-mau",
+      "name": "Đàn phiến Xylophone 8 và 12 thanh màu chuẩn âm kèm cặp dùi gỗ",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Đàn phiến gõ Xylophone thiết kế khung gỗ thông tự nhiên đánh nhám bo góc an toàn, gắn các thanh âm sắc sơn màu cầu vồng phân biệt rõ từng bậc nốt từ Đô đến Đô giúp trẻ em và người mới học nhanh chóng ghi nhớ cao độ và cảm thụ giai điệu. Mỗi thanh được căn chỉnh cao độ chuẩn xác trước khi lắp lên đệm cao su cách chấn để tiếng gõ vang trong, không bị rè khi đánh mạnh. Phiên bản 8 thanh dài 26 cm nhỏ gọn cho bé làm quen quãng tám cơ bản, còn bản 12 thanh dài 36 cm mở rộng quãng âm chơi được nhiều ca khúc thiếu nhi và dân ca quen thuộc. Bộ sản phẩm gồm đàn và 2 dùi gõ đầu tròn bằng gỗ chắc chắn. Bảo quản nơi khô thoáng, lau sạch bụi bằng khăn mềm khô, tránh dùng vật kim loại sắc gõ lên mặt sơn. Đổi mới 7 ngày nếu lỗi thanh lệch âm.",
+      "images": [
+        "nhac-cu/dan-xylophone-go-1",
+        "nhac-cu/dan-xylophone-go-2",
+        "nhac-cu/dan-xylophone-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-XY05-08T",
+          "name": "Bản 8 thanh màu (1 quãng tám) — Kèm 2 dùi gỗ",
+          "attributes": {
+            "Số thanh": "8 thanh (C–C)",
+            "Chất liệu khung": "Gỗ thông tự nhiên"
+          },
+          "price_vnd": 215000,
+          "stock": 44,
+          "weight_grams": 540,
+          "image": "nhac-cu/dan-xylophone-go-1"
+        },
+        {
+          "sku_code": "NBT-XY05-12T",
+          "name": "Bản 12 thanh gỗ cầu vồng mở rộng — Kèm 2 dùi gỗ",
+          "attributes": {
+            "Số thanh": "12 thanh mở rộng",
+            "Chất liệu khung": "Gỗ thông tự nhiên"
+          },
+          "price_vnd": 345000,
+          "stock": 23,
+          "weight_grams": 820,
+          "image": "nhac-cu/dan-xylophone-go-3"
+        }
+      ]
+    },
+    {
+      "key": "dan-phien-kim-loai-metallophone-de-ban-chuan-am",
+      "name": "Đàn phiến kim loại Metallophone 15 và 25 thanh để bàn chuẩn hòa tấu",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Đàn phiến kim loại Metallophone để bàn chế tác hộp cộng hưởng bằng gỗ ép dày 12 mm kết hợp các thanh hợp kim nhôm dày 4 mm khắc rõ tên nốt, tạo ra âm thanh ngân vang sáng dịu tương tự đàn chuông hòa tấu học đường phương pháp Orff. Các thanh đặt trên gối nỉ dày giữ độ ngân kéo dài tự nhiên và có thể tháo lắp linh hoạt từng thanh để luyện các thang âm ngũ cung hay trưởng thứ theo giáo án. Phiên bản 15 thanh diatonic dài 48 cm thích hợp giảng dạy tại trường học, còn bản 25 thanh chromatic đủ hai hàng phím trắng đen đáp ứng biểu diễn bán chuyên và thu âm hiệu ứng. Kèm theo 2 cặp dùi gõ đầu gỗ và đầu cao su cho hai sắc thái âm sắc khác nhau. Bảo quản nơi khô ráo, tránh làm rơi thanh hợp kim xuống nền cứng. Bảo hành kết cấu hộp gỗ 12 tháng.",
+      "images": [
+        "nhac-cu/dan-metallophone-1",
+        "nhac-cu/dan-metallophone-2",
+        "nhac-cu/dan-metallophone-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-MT06-15T",
+          "name": "Bản 15 thanh Diatonic hộp gỗ — Kèm 2 cặp dùi",
+          "attributes": {
+            "Số thanh": "15 thanh Diatonic",
+            "Chất liệu thanh": "Hợp kim nhôm 4 mm"
+          },
+          "price_vnd": 950000,
+          "stock": 14,
+          "weight_grams": 1850,
+          "image": "nhac-cu/dan-metallophone-1"
+        },
+        {
+          "sku_code": "NBT-MT06-25T",
+          "name": "Bản 25 thanh Chromatic 2 hàng — Kèm hộp đựng & dùi",
+          "attributes": {
+            "Số thanh": "25 thanh Chromatic",
+            "Chất liệu thanh": "Hợp kim nhôm 4 mm"
+          },
+          "price_vnd": 1490000,
+          "stock": 5,
+          "weight_grams": 2650,
+          "image": "nhac-cu/dan-metallophone-2"
+        }
+      ]
+    },
+    {
+      "key": "may-dem-nhip-co-hoc-metronome-hinh-thap-co-dien",
+      "name": "Máy đếm nhịp cơ học Metronome hình tháp lên dây cót 40–208 nhịp/phút",
+      "category_slug": "capo-may-len-day",
+      "description": "Máy đếm nhịp cơ học kiểu hình tháp cổ điển hoạt động hoàn toàn bằng bộ máy lên dây cót bánh răng kim loại bền bỉ không cần dùng pin, phát ra tiếng gõ giòn rõ kết hợp chuông nhấn phách đầu cho các nhịp 2/4, 3/4, 4/4 và 6/8. Dải tốc độ điều chỉnh rộng từ 40 đến 208 nhịp mỗi phút nhờ quả lắc trượt dọc theo thanh chia vạch dễ nhìn, giúp người học piano, guitar, violin và bộ gõ rèn cảm giác nhịp vững vàng. Thân máy cao 20,5 cm, đáy rộng 11,5 cm có nắp đậy bảo vệ cần lắc khi không sử dụng, với ba lựa chọn màu vỏ vân gỗ gụ, đen mờ và đỏ đen nổi bật trên nóc đàn piano hoặc bàn học. Khi sử dụng chỉ vặn cót vừa tay theo chiều kim đồng hồ, không vặn quá chặt và luôn cài cần lắc vào móc giữ trước khi đóng nắp. Bảo hành cơ cấu máy cót 12 tháng.",
+      "images": [
+        "nhac-cu/metronome-co-hoc-1",
+        "nhac-cu/metronome-co-hoc-2",
+        "nhac-cu/metronome-co-hoc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-MN01-GO",
+          "name": "Màu nâu vân gỗ gụ — Có chuông nhấn phách",
+          "attributes": {
+            "Màu sắc": "Nâu vân gỗ gụ",
+            "Dải nhịp": "40–208 BPM"
+          },
+          "price_vnd": 540000,
+          "stock": 29,
+          "weight_grams": 620,
+          "image": "nhac-cu/metronome-co-hoc-1"
+        },
+        {
+          "sku_code": "NBT-MN01-DEN",
+          "name": "Màu đen mờ hiện đại — Có chuông nhấn phách",
+          "attributes": {
+            "Màu sắc": "Đen mờ",
+            "Dải nhịp": "40–208 BPM"
+          },
+          "price_vnd": 490000,
+          "stock": 35,
+          "weight_grams": 580,
+          "image": "nhac-cu/metronome-co-hoc-2"
+        },
+        {
+          "sku_code": "NBT-MN01-DO",
+          "name": "Màu đỏ đen cổ điển — Có chuông nhấn phách",
+          "attributes": {
+            "Màu sắc": "Đỏ phối đen",
+            "Dải nhịp": "40–208 BPM"
+          },
+          "price_vnd": 490000,
+          "stock": 19,
+          "weight_grams": 580,
+          "image": "nhac-cu/metronome-co-hoc-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-phim-gay-dan-guitar-nhua-celluloid-nhieu-do-day",
+      "name": "Bộ 12 phím gảy đàn guitar nhựa celluloid độ dày 0,46–1,20 mm kèm hộp thiếc",
+      "category_slug": "day-dan-phim-gay",
+      "description": "Bộ 12 phím gảy đàn guitar làm từ nhựa celluloid cao cấp có độ đàn hồi tự nhiên và cạnh vát mượt giúp trượt êm qua từng dây đàn mà không gây tiếng cọ rít, tạo màu âm sáng gọn cho cả guitar acoustic, guitar điện lẫn ukulele. Bộ sản phẩm chia theo ba mức độ dày phổ biến gồm bản mỏng 0,46 mm phù hợp quạt chả mềm mại, bản trung bình 0,71 mm cân bằng giữa quạt hợp âm và tỉa nốt, cùng bản dày 0,96–1,20 mm chắc tay cho chạy nốt solo rõ lực. Mỗi phím kích thước chuẩn 30 × 25 mm phối nhiều gam màu bắt mắt dễ tìm thấy khi rơi trên sân khấu tối, đựng trong hộp thiếc nhỏ gọn có nắp trượt tiện bỏ túi bao đàn. Bảo quản tránh ánh nắng gắt hoặc nguồn nhiệt cao dễ làm cong vênh nhựa celluloid.",
+      "images": [
+        "nhac-cu/phim-gay-celluloid-1",
+        "nhac-cu/phim-gay-celluloid-2",
+        "nhac-cu/phim-gay-celluloid-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-PK01-046",
+          "name": "Hộp 12 phím mỏng 0,46 mm — Quạt chả mềm",
+          "attributes": {
+            "Độ dày": "0,46 mm (Mỏng)",
+            "Số lượng": "12 chiếc + hộp thiếc"
+          },
+          "price_vnd": 65000,
+          "stock": 140,
+          "weight_grams": 75,
+          "image": "nhac-cu/phim-gay-celluloid-1"
+        },
+        {
+          "sku_code": "NBT-PK01-071",
+          "name": "Hộp 12 phím vừa 0,71 mm — Đệm hát & tỉa nốt",
+          "attributes": {
+            "Độ dày": "0,71 mm (Vừa)",
+            "Số lượng": "12 chiếc + hộp thiếc"
+          },
+          "price_vnd": 65000,
+          "stock": 185,
+          "weight_grams": 80,
+          "image": "nhac-cu/phim-gay-celluloid-2"
+        },
+        {
+          "sku_code": "NBT-PK01-MIX",
+          "name": "Hộp 12 phím hỗn hợp (0,46 / 0,71 / 0,96 mm)",
+          "attributes": {
+            "Độ dày": "Hỗn hợp 0,46–0,96 mm",
+            "Số lượng": "12 chiếc + hộp thiếc"
+          },
+          "price_vnd": 75000,
+          "stock": 96,
+          "weight_grams": 85,
+          "image": "nhac-cu/phim-gay-celluloid-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-phim-gay-dan-guitar-van-nham-chong-truot-cao-cap",
+      "name": "Bộ 6 phím gảy đàn guitar nhựa Delrin vân nhám chống trượt dày 0,88–1,50 mm",
+      "category_slug": "day-dan-phim-gay",
+      "description": "Bộ 6 phím gảy đàn guitar chế tác từ nhựa Delrin chịu mài mòn cao có bề mặt dập vân nhám nổi tinh tế giúp tăng độ bám ngón tay khi biểu diễn lâu hoặc ra mồ hôi tay mà không bị xoay trượt phím. Đầu phím vát nhọn vừa phải tạo phản hồi nhanh và độ sắc nét cao ở dải trung, đặc biệt thích hợp cho kỹ thuật gảy luân phiên, rải dây tốc độ cao trên guitar điện lẫn guitar acoustic dây sắt cỡ dày. Kích thước mỗi phím 29 × 26 mm với hai phiên bản độ dày 0,88 mm linh hoạt và 1,50 mm đầm tay, đi kèm kẹp gắn phím dán trên thân đàn giúp lấy phím nhanh trong tích tắc. Lau sạch bụi bột phím bằng khăn khô sau khi chơi và cất trong ngăn phụ bao đàn tránh thất lạc.",
+      "images": [
+        "nhac-cu/phim-gay-chong-truot-1",
+        "nhac-cu/phim-gay-chong-truot-2",
+        "nhac-cu/phim-gay-chong-truot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-PK02-088",
+          "name": "Bộ 6 phím vân nhám 0,88 mm + kẹp giữ phím",
+          "attributes": {
+            "Độ dày": "0,88 mm",
+            "Chất liệu": "Nhựa Delrin vân nhám"
+          },
+          "price_vnd": 85000,
+          "stock": 92,
+          "weight_grams": 60,
+          "image": "nhac-cu/phim-gay-chong-truot-1"
+        },
+        {
+          "sku_code": "NBT-PK02-150",
+          "name": "Bộ 6 phím dày 1,50 mm cho solo & bass + kẹp giữ phím",
+          "attributes": {
+            "Độ dày": "1,50 mm",
+            "Chất liệu": "Nhựa Delrin vân nhám"
+          },
+          "price_vnd": 95000,
+          "stock": 41,
+          "weight_grams": 70,
+          "image": "nhac-cu/phim-gay-chong-truot-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-acoustic-dang-khuyet-van-sam-40-inch",
+      "name": "Đàn guitar acoustic dáng khuyết Cutaway mặt gỗ vân sam 40 inch",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar acoustic dáng khuyết thùng gọn 40 inch (dáng OM/Auditorium) chế tác mặt trên gỗ vân sam Sitka nguyên tấm dày 2,7 mm kết hợp lưng hông gỗ Sapele cho tiếng trong sáng, tách bạch từng dây khi chơi fingerstyle và đệm hát phòng trà. Thiết kế góc khuyết tròn mềm mại giúp tay trái dễ dàng vươn tới các ngăn phím cao từ ngăn 14 đến 20 mà không cấn cổ tay. Cần đàn bản rộng 43 mm gia cố ty thép chỉnh cần hai chiều, lắp sẵn dây sắt phủ chống gỉ cỡ 011–052 và miếng dán chống xước vân đồi mồi bảo vệ mặt gỗ khi quạt phím gảy. Chiều dài đàn 101 cm, trọng lượng khoảng 2,0 kg cân đối với vóc dáng người Việt và các bạn nữ học guitar dây sắt. Nên đặt đàn trên giá đỡ chữ A hoặc cất trong bao có đệm khi không chơi, tránh môi trường ẩm cao trên 70%. Bảo hành kết cấu gỗ và ty chỉnh cần 12 tháng.",
+      "images": [
+        "nhac-cu/guitar-cutaway-spruce-1",
+        "nhac-cu/guitar-cutaway-spruce-2",
+        "nhac-cu/guitar-cutaway-spruce-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GA05-MOC",
+          "name": "Mặt vân sam tự nhiên — Bản mộc 40 inch",
+          "attributes": {
+            "Phiên bản": "Mộc thuần âm",
+            "Kích cỡ": "40 inch dáng khuyết"
+          },
+          "price_vnd": 3150000,
+          "stock": 19,
+          "weight_grams": 3050,
+          "image": "nhac-cu/guitar-cutaway-spruce-1"
+        },
+        {
+          "sku_code": "NBT-GA05-EQ",
+          "name": "Mặt vân sam tự nhiên — Tích hợp EQ 4 băng tần có tuner",
+          "attributes": {
+            "Phiên bản": "Tích hợp EQ + tuner",
+            "Kích cỡ": "40 inch dáng khuyết"
+          },
+          "price_vnd": 3750000,
+          "stock": 8,
+          "weight_grams": 3200,
+          "image": "nhac-cu/guitar-cutaway-spruce-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-dien-ban-rong-semi-hollow-go-phong",
+      "name": "Đàn guitar điện thùng bán rỗng Semi-Hollow Jazz gỗ phong vân hổ 22 phím",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar điện dáng bán rỗng Semi-Hollow với hai lỗ thoát âm hình chữ F cổ điển và mặt gỗ phong vân hổ sơn bóng hổ phách, kết hợp khối gỗ đặc chạy dọc tâm thân đàn giúp giữ tiếng ấm dày đặc trưng nhạc jazz và blues mà vẫn hạn chế hú rít khi chơi qua ampli âm lượng lớn. Đàn trang bị cặp bộ thu âm cuộn đôi vỏ mạ vàng cùng công tắc chọn 3 nấc, hai núm âm lượng và hai núm chỉnh âm sắc độc lập cho từng pickup. Cần đàn ghép mộng chắc chắn dài 628 mm gồm 22 phím cỡ vừa, ngựa đàn cố định kèm đuôi giữ dây hợp kim mạ vàng giúp truyền ngân dài và dễ điều chỉnh quãng tám chuẩn xác. Trọng lượng đàn khoảng 3,5 kg, tặng kèm cáp tín hiệu 6,35 mm dài 3 m và lục giác cân chỉnh. Lau sạch bề mặt sơn và phần cứng mạ vàng bằng khăn sợi mịn sau mỗi buổi diễn. Bảo hành mạch điện và phần cứng 18 tháng.",
+      "images": [
+        "nhac-cu/guitar-semi-hollow-1",
+        "nhac-cu/guitar-semi-hollow-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GJ06-VANG",
+          "name": "Vàng hổ phách vân gỗ — 2 pickup đôi mạ vàng",
+          "attributes": {
+            "Màu sắc": "Vàng hổ phách vân hổ",
+            "Phiên bản": "Kèm bao đệm 20 mm"
+          },
+          "price_vnd": 7450000,
+          "stock": 5,
+          "weight_grams": 4650,
+          "image": "nhac-cu/guitar-semi-hollow-1"
+        },
+        {
+          "sku_code": "NBT-GJ06-HOP",
+          "name": "Vàng hổ phách vân gỗ — Kèm hộp cứng lót nhung",
+          "attributes": {
+            "Màu sắc": "Vàng hổ phách vân hổ",
+            "Phiên bản": "Kèm hộp cứng lót nhung"
+          },
+          "price_vnd": 8650000,
+          "stock": 2,
+          "weight_grams": 6400,
+          "image": "nhac-cu/guitar-semi-hollow-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-guitar-bass-dien-4-day-than-go-chac",
+      "name": "Đàn guitar bass điện 4 dây thang âm 864 mm cấu hình pickup P-J đa dụng",
+      "category_slug": "dan-guitar",
+      "description": "Đàn guitar bass điện 4 dây dáng công thái học bo vát phần tỳ tay giúp đeo chơi lâu trên sân khấu hay phòng tập mà không mỏi vai, chế tác thân gỗ Poplar chắc tiếng kết hợp cần gỗ phong cứng cáp dài chuẩn 864 mm (34 inch). Cấu hình bộ thu âm kết hợp một cuộn chia P ở vị trí cần và một cuộn đơn J ở vị trí ngựa cùng 2 núm âm lượng, 1 núm âm sắc cho phép chuyển đổi linh hoạt từ dải trầm ấm tròn cho pop, ballad đến tiếng bật sắc gọn cho funk và rock. Lược đàn rộng 40 mm cùng 20 phím cỡ lớn dễ bấm, ngựa đàn thép 4 yên chỉnh độc lập chiều cao và quãng tám từng dây. Lắp sẵn bộ dây bass thép bọc niken cỡ 045–105, đóng gói kèm cáp tín hiệu 3 m và khóa lục giác. Lau sạch dây bằng khăn khô sau khi tập để kéo dài độ sáng tiếng dây bass. Bảo hành 12 tháng.",
+      "images": [
+        "nhac-cu/guitar-bass-4day-1",
+        "nhac-cu/guitar-bass-4day-2",
+        "nhac-cu/guitar-bass-4day-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GB07-TRANG",
+          "name": "Trắng ngà cổ điển — Bass 4 dây P-J",
+          "attributes": {
+            "Màu sắc": "Trắng ngà",
+            "Số dây": "4 dây (34 inch)"
+          },
+          "price_vnd": 4650000,
+          "stock": 10,
+          "weight_grams": 4800,
+          "image": "nhac-cu/guitar-bass-4day-1"
+        },
+        {
+          "sku_code": "NBT-GB07-DEN",
+          "name": "Đen nhám hiện đại — Bass 4 dây P-J",
+          "attributes": {
+            "Màu sắc": "Đen nhám",
+            "Số dây": "4 dây (34 inch)"
+          },
+          "price_vnd": 4650000,
+          "stock": 8,
+          "weight_grams": 4800,
+          "image": "nhac-cu/guitar-bass-4day-2"
+        },
+        {
+          "sku_code": "NBT-GB07-GO",
+          "name": "Nâu vân gỗ bóng — Bass 4 dây P-J",
+          "attributes": {
+            "Màu sắc": "Nâu vân gỗ",
+            "Số dây": "4 dây (34 inch)"
+          },
+          "price_vnd": 4950000,
+          "stock": 0,
+          "weight_grams": 4900,
+          "image": "nhac-cu/guitar-bass-4day-3"
+        }
+      ]
+    },
+    {
+      "key": "sao-gom-ocarina-12-lo-men-thu-cong-alto-c",
+      "name": "Sáo gốm Ocarina 12 lỗ tông Alto C nung lò tráng men vẽ tay thủ công",
+      "category_slug": "sao-truc-tieu",
+      "description": "Sáo bầu gốm Ocarina 12 lỗ chuẩn tông Alto C chế tác từ đất sét trắng mịn nung ở nhiệt độ trên 1.150 độ C và phủ lớp men gốm láng bóng thủ công, cho âm thanh ngọt ấm, tròn đầy và ít lẫn tiếng gió hơn hẳn các dòng nhựa thông thường. Quãng âm rộng 13 nốt từ La trầm (A4) đến Pha cao (F6) bao gồm đầy đủ nốt thăng giáng nhờ hai lỗ phụ nhỏ, đáp ứng tốt các bản nhạc phim, dân ca và hòa tấu cổ điển. Kích thước sáo khoảng 16 × 9,5 × 4,5 cm, trọng lượng 240 g vừa lòng bàn tay, đi kèm dây đeo cổ chống trượt, túi vải đệm xốp và bảng hướng dẫn thế bấm 12 lỗ dễ tự học tại nhà. Sau khi thổi lau nhẹ đầu ngậm bằng khăn mềm ẩm và cất trong túi đệm để tránh va chạm gây nứt vỡ lớp men gốm. Bảo hành đổi mới 7 ngày nếu lỗi lệch tông hoặc sứt mẻ khi giao hàng.",
+      "images": [
+        "nhac-cu/sao-ocarina-gom-1",
+        "nhac-cu/sao-ocarina-gom-2",
+        "nhac-cu/sao-ocarina-gom-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-OC05-XANH",
+          "name": "Men xanh ngọc bích — 12 lỗ Alto C",
+          "attributes": {
+            "Màu men": "Xanh ngọc bích",
+            "Tông âm": "Alto C (12 lỗ)"
+          },
+          "price_vnd": 390000,
+          "stock": 31,
+          "weight_grams": 360,
+          "image": "nhac-cu/sao-ocarina-gom-1"
+        },
+        {
+          "sku_code": "NBT-OC05-LAM",
+          "name": "Men lam vẽ hoa thủ công — 12 lỗ Alto C",
+          "attributes": {
+            "Màu men": "Men lam vẽ tay",
+            "Tông âm": "Alto C (12 lỗ)"
+          },
+          "price_vnd": 460000,
+          "stock": 15,
+          "weight_grams": 380,
+          "image": "nhac-cu/sao-ocarina-gom-2"
+        },
+        {
+          "sku_code": "NBT-OC05-VANG",
+          "name": "Men vàng chanh tươi sáng — 12 lỗ Alto C",
+          "attributes": {
+            "Màu men": "Vàng chanh bóng",
+            "Tông âm": "Alto C (12 lỗ)"
+          },
+          "price_vnd": 390000,
+          "stock": 22,
+          "weight_grams": 360,
+          "image": "nhac-cu/sao-ocarina-gom-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-day-dan-guitar-acoustic-dong-phot-pho-010-012",
+      "name": "Bộ 6 dây đàn guitar acoustic hợp kim đồng phốt pho lõi thép lục giác",
+      "category_slug": "day-dan-phim-gay",
+      "description": "Bộ 6 dây thay thế dành cho đàn guitar acoustic dây sắt cấu tạo từ lõi thép cacbon tiết diện lục giác quấn sợi hợp kim đồng phốt pho (Phosphor Bronze) tỷ lệ 92/8 giúp âm thanh cân bằng, ấm áp ở dải trầm và sáng mượt kéo dài ở dải cao. Ba lựa chọn cỡ dây phổ biến gồm cỡ siêu nhẹ 010–047 bấm cực êm cho người mới học, cỡ nhẹ 011–052 cân bằng giữa độ vang và độ êm tay, cùng cỡ trung bình 012–053 cho lực quạt mạnh mẽ trên thùng Dreadnought. Mỗi sợi dây được bọc riêng trong túi chống ẩm kín khí đánh số rõ từ dây 1 đến dây 6 giúp thay dây nhanh gọn không nhầm thứ tự. Sau mỗi buổi chơi nên dùng khăn sạch lau dọc thân dây để loại bỏ mồ hôi muối, giúp kéo dài tuổi thọ dây từ 2 đến 4 tháng sử dụng thường xuyên.",
+      "images": [
+        "nhac-cu/day-guitar-acoustic-1",
+        "nhac-cu/day-guitar-acoustic-2",
+        "nhac-cu/day-guitar-acoustic-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DA03-010",
+          "name": "Cỡ siêu nhẹ .010–.047 — Êm tay cho người mới",
+          "attributes": {
+            "Cỡ dây": "Siêu nhẹ .010–.047",
+            "Chất liệu quấn": "Đồng phốt pho 92/8"
+          },
+          "price_vnd": 125000,
+          "stock": 112,
+          "weight_grams": 55,
+          "image": "nhac-cu/day-guitar-acoustic-1"
+        },
+        {
+          "sku_code": "NBT-DA03-011",
+          "name": "Cỡ nhẹ .011–.052 — Tiêu chuẩn đệm hát & fingerstyle",
+          "attributes": {
+            "Cỡ dây": "Nhẹ .011–.052",
+            "Chất liệu quấn": "Đồng phốt pho 92/8"
+          },
+          "price_vnd": 135000,
+          "stock": 145,
+          "weight_grams": 60,
+          "image": "nhac-cu/day-guitar-acoustic-2"
+        },
+        {
+          "sku_code": "NBT-DA03-012",
+          "name": "Cỡ trung .012–.053 — Phủ lớp bảo vệ chống ô xy hóa",
+          "attributes": {
+            "Cỡ dây": "Trung bình .012–.053",
+            "Chất liệu quấn": "Đồng phốt pho phủ chống gỉ"
+          },
+          "price_vnd": 195000,
+          "stock": 64,
+          "weight_grams": 65,
+          "image": "nhac-cu/day-guitar-acoustic-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-day-dan-guitar-classic-nylon-loi-bac",
+      "name": "Bộ 6 dây đàn guitar classic sợi nylon trong và dây trầm quấn đồng mạ bạc",
+      "category_slug": "day-dan-phim-gay",
+      "description": "Bộ 6 dây đàn guitar classic gồm ba dây cao E-B-G bằng sợi nylon trong tuyển chọn đường kính chính xác bằng công nghệ đo laser và ba dây trầm D-A-E lõi sợi đa tơ nylon quấn dây đồng mạ bạc mịn cho âm sắc ngọt sâu, rõ nét từng bè hòa âm. Sản phẩm có hai mức lực căng chuẩn gồm lực căng trung bình (Normal Tension) phù hợp hầu hết đàn classic luyện tập hằng ngày và lực căng cao (Hard Tension) tạo độ phản hồi sắc nét, âm lượng lớn hơn khi độc tấu sân khấu. Đầu dây mềm dễ thắt nút buộc ngựa đàn truyền thống hoặc dùng kèm hạt cố định, đi kèm bao bì chống ẩm bảo quản dài hạn không xỉn bạc. Lưu ý dây nylon mới thay cần lên dây ổn định trong 24–48 giờ đầu để sợi đàn hồi đạt độ bền cao độ tối ưu.",
+      "images": [
+        "nhac-cu/day-guitar-classic-1",
+        "nhac-cu/day-guitar-classic-2",
+        "nhac-cu/day-guitar-classic-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DC04-NORM",
+          "name": "Lực căng trung bình (Normal Tension) — Bộ 6 dây",
+          "attributes": {
+            "Lực căng": "Trung bình (Normal)",
+            "Loại dây": "Nylon + đồng mạ bạc"
+          },
+          "price_vnd": 145000,
+          "stock": 98,
+          "weight_grams": 55,
+          "image": "nhac-cu/day-guitar-classic-1"
+        },
+        {
+          "sku_code": "NBT-DC04-HARD",
+          "name": "Lực căng cao (Hard Tension) — Bộ 6 dây biểu diễn",
+          "attributes": {
+            "Lực căng": "Cao (Hard)",
+            "Loại dây": "Nylon + đồng mạ bạc"
+          },
+          "price_vnd": 165000,
+          "stock": 52,
+          "weight_grams": 60,
+          "image": "nhac-cu/day-guitar-classic-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-am-thoa-len-day-chuan-440hz-hop-kim-nhom",
+      "name": "Âm thoa lên dây chuẩn La 440 Hz hợp kim nhôm không từ tính kèm búa gõ",
+      "category_slug": "capo-may-len-day",
+      "description": "Âm thoa chuẩn cao độ gia công chính xác từ thanh hợp kim nhôm hàng không không nhiễm từ, chống gỉ sét và duy trì tần số dao động ổn định lâu dài mà không cần pin như máy lên dây điện tử. Bản đơn tần số A440 Hz dài 12 cm phát ra sóng âm thuần khiết giúp luyện tai nghe cao độ chuẩn cho người chơi guitar, violin, sáo trúc và thanh nhạc khi gõ nhẹ rồi đặt chuôi lên hộp cộng hưởng đàn. Ngoài bản đơn A440 Hz, cửa hàng cung cấp bộ 8 âm thoa đầy đủ thang âm Đô trưởng từ C256 Hz đến C512 Hz kèm búa gõ đầu cao su và túi cuộn vải nhung xanh mềm chống trầy xước cho lớp học nhạc lý và hợp xướng. Tránh gõ âm thoa trực tiếp vào bề mặt kim loại cứng làm mẻ cạnh và luôn cất vào túi nhung sau khi sử dụng.",
+      "images": [
+        "nhac-cu/am-thoa-440hz-1",
+        "nhac-cu/am-thoa-440hz-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-AT02-440",
+          "name": "Âm thoa đơn chuẩn A440 Hz — Kèm búa gõ cao su & túi vải",
+          "attributes": {
+            "Quy cách": "1 cây chuẩn A440 Hz",
+            "Chất liệu": "Hợp kim nhôm chuẩn âm"
+          },
+          "price_vnd": 135000,
+          "stock": 58,
+          "weight_grams": 120,
+          "image": "nhac-cu/am-thoa-440hz-2"
+        },
+        {
+          "sku_code": "NBT-AT02-BO8",
+          "name": "Bộ 8 âm thoa thang âm C–C — Kèm búa gõ & túi cuộn nhung",
+          "attributes": {
+            "Quy cách": "Bộ 8 cây (256–512 Hz)",
+            "Chất liệu": "Hợp kim nhôm chuẩn âm"
+          },
+          "price_vnd": 720000,
+          "stock": 11,
+          "weight_grams": 540,
+          "image": "nhac-cu/am-thoa-440hz-1"
+        }
+      ]
+    },
+    {
+      "key": "bo-dui-trong-go-ho-dao-5a-7a-kem-tui-dung",
+      "name": "Cặp dùi trống gỗ hồ đào Mỹ cỡ 5A và 7A cân cặp trọng lượng kèm túi vải",
+      "category_slug": "trong-cajon-bo-go",
+      "description": "Dùi trống tiện từ gỗ hồ đào (Hickory) sấy đạt độ ẩm tiêu chuẩn giúp hấp thụ chấn động tốt, giảm tê cổ tay khi luyện tập tốc độ cao và hạn chế nứt vỡ cạnh khi đánh viền trống (rimshot). Mỗi cặp dùi đều được cân lọc tương đồng khối lượng và cao độ gỗ trước khi đóng gói, có đầu dùi hình giọt nước cho tiếng chạm mặt lá chũm chọe sáng gọn và rõ nét. Cỡ 7A dài 39,4 cm đường kính 13,7 mm nhẹ linh hoạt cho nhạc jazz, acoustic và thiếu niên; cỡ 5A dài 40,6 cm đường kính 14,4 mm là cỡ đa dụng nhất cho pop, rock và tập luyện trên mặt trống điện tử. Tùy chọn mua lẻ 1 cặp hoặc bộ 3 cặp kèm túi vải bố đen có móc treo vào trống tiện lợi khi di chuyển. Bảo quản dùi nơi khô thoáng, tránh để nơi ẩm khiến gỗ cong vênh.",
+      "images": [
+        "nhac-cu/dui-trong-ho-dao-1",
+        "nhac-cu/dui-trong-ho-dao-2",
+        "nhac-cu/dui-trong-ho-dao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DT07-5A",
+          "name": "1 cặp cỡ 5A (dài 40,6 cm) — Gỗ hồ đào tiêu chuẩn",
+          "attributes": {
+            "Cỡ dùi": "5A tiêu chuẩn",
+            "Quy cách": "1 cặp (2 chiếc)"
+          },
+          "price_vnd": 145000,
+          "stock": 74,
+          "weight_grams": 140,
+          "image": "nhac-cu/dui-trong-ho-dao-3"
+        },
+        {
+          "sku_code": "NBT-DT07-7A",
+          "name": "1 cặp cỡ 7A (dài 39,4 cm) — Gỗ hồ đào nhẹ tay",
+          "attributes": {
+            "Cỡ dùi": "7A nhẹ tay",
+            "Quy cách": "1 cặp (2 chiếc)"
+          },
+          "price_vnd": 145000,
+          "stock": 61,
+          "weight_grams": 125,
+          "image": "nhac-cu/dui-trong-ho-dao-1"
+        },
+        {
+          "sku_code": "NBT-DT07-TUI3",
+          "name": "Bộ 3 cặp cỡ 5A + túi vải bố đựng dùi có móc treo",
+          "attributes": {
+            "Cỡ dùi": "5A tiêu chuẩn",
+            "Quy cách": "3 cặp + túi vải đựng dùi"
+          },
+          "price_vnd": 485000,
+          "stock": 16,
+          "weight_grams": 560,
+          "image": "nhac-cu/dui-trong-ho-dao-2"
+        }
+      ]
+    },
+    {
+      "key": "dan-ukulele-tenor-go-sapele-26-inch-am-day",
+      "name": "Đàn ukulele Tenor 26 inch gỗ Sapele vân sọc và bản đen mờ âm trầm ấm",
+      "category_slug": "dan-ukulele",
+      "description": "Đàn ukulele cỡ lớn Tenor dài 66 cm (26 inch) chế tác thân gỗ Sapele vân sọc thẳng với thể tích thùng cộng hưởng lớn hơn 35% so với bản Soprano, tạo ra âm sắc trầm ấm, độ ngân dài và âm lượng vang dày rất phù hợp đệm hát sân khấu nhỏ hoặc độc tấu fingerstyle. Cần đàn 18 phím thoáng rộng giúp người có bàn tay lớn dễ dàng bấm các thế hợp âm chặn phức tạp mà không bị chạm dây lân cận. Lược và ngựa đàn gia công từ vật liệu tổng hợp mật độ cao truyền rung động đều khắp bốn dây fluorocarbon trong sáng, đi kèm bộ khóa đúc kín giữ tông chuẩn ổn định. Trọng lượng đàn khoảng 610 g, có hai tùy chọn sơn mờ giữ vân gỗ Sapele ấm áp và bản sơn đen nhám hiện đại kèm bao vải đệm 10 mm. Lau sạch dây và thân gỗ bằng khăn khô sau khi chơi; bảo hành kết cấu gỗ 12 tháng tại Nhạc Cụ Bến Thành.",
+      "images": [
+        "nhac-cu/ukulele-tenor-sapele-1",
+        "nhac-cu/ukulele-tenor-sapele-2",
+        "nhac-cu/ukulele-tenor-sapele-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-UK03-SAP",
+          "name": "Gỗ Sapele vân sọc mờ — Tenor 26 inch",
+          "attributes": {
+            "Màu gỗ": "Nâu Sapele mờ",
+            "Kích cỡ": "Tenor 26 inch"
+          },
+          "price_vnd": 1390000,
+          "stock": 21,
+          "weight_grams": 1120,
+          "image": "nhac-cu/ukulele-tenor-sapele-1"
+        },
+        {
+          "sku_code": "NBT-UK03-DEN",
+          "name": "Đen nhám cá tính — Tenor 26 inch",
+          "attributes": {
+            "Màu gỗ": "Đen nhám",
+            "Kích cỡ": "Tenor 26 inch"
+          },
+          "price_vnd": 1450000,
+          "stock": 0,
+          "weight_grams": 1120,
+          "image": "nhac-cu/ukulele-tenor-sapele-2"
+        },
+        {
+          "sku_code": "NBT-UK03-COMBO",
+          "name": "Gỗ Sapele — Bộ kèm bao đệm 10 mm và dây dự phòng",
+          "attributes": {
+            "Màu gỗ": "Nâu Sapele kèm phụ kiện",
+            "Kích cỡ": "Tenor 26 inch"
+          },
+          "price_vnd": 1590000,
+          "stock": 13,
+          "weight_grams": 1420,
+          "image": "nhac-cu/ukulele-tenor-sapele-3"
+        }
+      ]
+    },
+    {
+      "key": "ken-harmonica-tremolo-24-lo-luoi-ga-dong-co-dien",
+      "name": "Kèn Harmonica Tremolo 24 lỗ lưỡi gà đồng vàng cổ điển tông Đô C",
+      "category_slug": "ken-harmonica",
+      "description": "Kèn Harmonica Tremolo 24 lỗ kép thiết kế theo phong cách cổ điển với cặp vỉ đồng vàng dày 1,0 mm và 48 lưỡi gà hợp kim đồng phốt pho tinh chỉnh tạo hiệu ứng rung ngân tự nhiên đầy đặn, rất hợp chơi các giai điệu nhạc trữ tình, dân ca Á Đông và nhạc đồng quê. Thân kèn dài 17,8 cm, rộng 2,9 cm, trọng lượng 128 g cầm đầm tay, hai nắp ốp thép không gỉ bo cong mềm giúp lướt môi mượt mà khi chuyển quãng nhanh. Cấu trúc 24 lỗ cho dải âm rộng trọn vẹn ba quãng tám, dễ thổi từng nốt đơn rõ ràng ngay cả với người chưa từng học qua nhạc cụ hơi. Kèn đi kèm hộp đựng lót nỉ cứng cáp, khăn lau sợi mịn và sơ đồ vị trí nốt thổi hút chi tiết. Vẩy nhẹ hơi nước và để khô tự nhiên trước khi cất hộp; không áp dụng đổi trả sau khi bóc tem vệ sinh trừ lỗi kỹ thuật lưỡi gà.",
+      "images": [
+        "nhac-cu/harmonica-tremolo-24-1",
+        "nhac-cu/harmonica-tremolo-24-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-HM02-C24",
+          "name": "24 lỗ tông Đô trưởng (C) — Vỉ đồng cổ điển",
+          "attributes": {
+            "Số lỗ": "24 lỗ Tremolo",
+            "Tông âm": "Đô trưởng (C)"
+          },
+          "price_vnd": 420000,
+          "stock": 27,
+          "weight_grams": 210,
+          "image": "nhac-cu/harmonica-tremolo-24-1"
+        },
+        {
+          "sku_code": "NBT-HM02-AM24",
+          "name": "24 lỗ tông La thứ (Am) — Vỉ đồng cổ điển",
+          "attributes": {
+            "Số lỗ": "24 lỗ Tremolo",
+            "Tông âm": "La thứ (Am)"
+          },
+          "price_vnd": 440000,
+          "stock": 4,
+          "weight_grams": 210,
+          "image": "nhac-cu/harmonica-tremolo-24-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-khoa-len-day-dan-guitar-banh-rang-dong-1-18",
+      "name": "Bộ khóa lên dây đàn guitar bánh răng đồng tỷ số 1:18 cho classic và acoustic",
+      "category_slug": "capo-may-len-day",
+      "description": "Bộ khóa lên dây thay thế và nâng cấp cho đàn guitar gia công chính xác với bánh răng hợp kim đồng tỷ số truyền 1:18 giúp vặn êm mượt, không rơ trục và giữ dây ổn định cao độ suốt nhiều ngày tập luyện. Phiên bản dành cho guitar classic gồm hai thanh khóa trái phải 3+3 khoảng cách tâm trục chuẩn 35 mm kèm núm vặn giả ngọc trai sáng đẹp và đầy đủ 8 vít cố định bằng thép không gỉ. Phiên bản dành cho guitar acoustic và guitar điện sử dụng cụm 6 khóa đúc kín chống bụi bẩn xâm nhập hộp số, kèm ốc tán lục giác và vòng đệm lắp khớp lỗ đầu cần đường kính 10 mm. Sản phẩm phù hợp thay thế bộ khóa cũ bị rít, tuột dây hoặc nâng cấp độ chuẩn xác khi lên dây tại nhà. Nên tra một giọt dầu máy nhẹ vào trục răng khóa hở sau mỗi 6 tháng sử dụng. Bảo hành cơ khí 12 tháng.",
+      "images": [
+        "nhac-cu/khoa-len-day-guitar-1",
+        "nhac-cu/khoa-len-day-guitar-2",
+        "nhac-cu/khoa-len-day-guitar-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-KL03-CLA",
+          "name": "Bộ khóa thanh 3+3 cho guitar Classic — Núm ngọc trai",
+          "attributes": {
+            "Loại đàn": "Guitar Classic (3+3)",
+            "Tỷ số truyền": "1:18 bánh răng đồng"
+          },
+          "price_vnd": 245000,
+          "stock": 38,
+          "weight_grams": 220,
+          "image": "nhac-cu/khoa-len-day-guitar-1"
+        },
+        {
+          "sku_code": "NBT-KL03-ACO",
+          "name": "Bộ 6 khóa đúc kín cho guitar Acoustic / Điện — Mạ crôm",
+          "attributes": {
+            "Loại đàn": "Guitar Acoustic & Điện (6 khóa rời)",
+            "Tỷ số truyền": "1:18 đúc kín"
+          },
+          "price_vnd": 285000,
+          "stock": 44,
+          "weight_grams": 260,
+          "image": "nhac-cu/khoa-len-day-guitar-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-cung-bao-ve-dan-lot-nhung-chong-soc-39-41-inch",
+      "name": "Hộp cứng bảo vệ đàn guitar lót nhung dày chống sốc khóa kim loại 39–41 inch",
+      "category_slug": "bao-dan-gia-do-nhac-cu",
+      "description": "Hộp cứng bảo vệ đàn guitar chế tác khung ván ép định hình nhiều lớp bọc ngoài bằng da tổng hợp chống thấm nhẹ, bên trong lót xốp dày 20 mm phủ vải nhung mềm mại ôm khít thân đàn giúp chống va đập mạnh và hạn chế sốc nhiệt độ ẩm khi gửi hành lý hay di chuyển đường dài. Thiết kế ngăn phụ có nắp gập ngay dưới phần đỡ cần đàn rộng rãi đủ chứa capo, máy lên dây, dây dự phòng, phím gảy và khăn lau đàn gọn gàng. Bốn chốt khóa kim loại mạ sáng kèm một chốt có chìa khóa nhỏ đảm bảo nắp hộp luôn khép kín chắc chắn, đi kèm tay xách bọc đệm êm giảm hằn tay khi mang xa. Có hai kích cỡ chuẩn cho đàn classic 39 inch và đàn acoustic Dreadnought 41 inch. Lau bề mặt ngoài bằng khăn ẩm mềm, đặt thêm gói hút ẩm bên trong ngăn phụ vào mùa mưa. Bảo hành khóa và bản lề 12 tháng.",
+      "images": [
+        "nhac-cu/hop-cung-bao-dan-1",
+        "nhac-cu/hop-cung-bao-dan-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-HC01-39IN",
+          "name": "Cỡ 39 inch (Guitar Classic) — Vỏ đen lót nhung xanh",
+          "attributes": {
+            "Kích cỡ đàn": "Classic 39 inch",
+            "Chất liệu": "Khung gỗ ép bọc da + nhung"
+          },
+          "price_vnd": 1250000,
+          "stock": 15,
+          "weight_grams": 3650,
+          "image": "nhac-cu/hop-cung-bao-dan-1"
+        },
+        {
+          "sku_code": "NBT-HC01-41IN",
+          "name": "Cỡ 41 inch (Guitar Acoustic Dreadnought) — Lót nhung đen",
+          "attributes": {
+            "Kích cỡ đàn": "Acoustic 41 inch",
+            "Chất liệu": "Khung gỗ ép bọc da + nhung"
+          },
+          "price_vnd": 1350000,
+          "stock": 0,
+          "weight_grams": 3950,
+          "image": "nhac-cu/hop-cung-bao-dan-2"
+        }
+      ]
+    },
+    {
+      "key": "day-deo-dan-guitar-vai-det-dau-boc-da-ban-5-cm",
+      "name": "Dây đeo đàn guitar và ukulele vải dệt bản rộng 5 cm đầu bọc da khâu chắc",
+      "category_slug": "bao-dan-gia-do-nhac-cu",
+      "description": "Dây đeo đàn guitar dệt từ sợi cotton pha polyester dày 2,2 mm bản rộng 5 cm giúp phân bổ đều trọng lượng đàn lên bờ vai, tạo cảm giác êm ái và thoáng khí khi đứng biểu diễn acoustic hoặc tập ban nhạc nhiều giờ liền. Hai đầu cài chốt bằng da tổng hợp dày hai lớp may gia cố đường chỉ kép chắc chắn, ôm khít chốt đeo tiêu chuẩn trên guitar acoustic, guitar điện, bass và ukulele mà không bị rộng lỗ sau thời gian dài sử dụng. Chiều dài điều chỉnh linh hoạt từ 90 cm đến 152 cm qua khóa trượt nhựa cứng không làm xước sơn thân đàn, đi kèm thêm dây buộc đầu cần cho các mẫu guitar classic chỉ có một chốt ở đáy thùng. Có hai tùy chọn màu gồm họa tiết dệt thổ cẩm cổ điển và đen trơn tối giản. Giặt tay nhẹ bằng nước lạnh khi bám bụi và phơi mát tránh nắng gắt.",
+      "images": [
+        "nhac-cu/day-deo-dan-guitar-1",
+        "nhac-cu/day-deo-dan-guitar-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-DD02-THO",
+          "name": "Họa tiết dệt thổ cẩm cổ điển — Bản 5 cm đầu da",
+          "attributes": {
+            "Màu sắc": "Dệt thổ cẩm cổ điển",
+            "Bản rộng": "5 cm (dài 90–152 cm)"
+          },
+          "price_vnd": 155000,
+          "stock": 62,
+          "weight_grams": 180,
+          "image": "nhac-cu/day-deo-dan-guitar-1"
+        },
+        {
+          "sku_code": "NBT-DD02-DEN",
+          "name": "Đen trơn tối giản — Bản 5 cm đầu da dày",
+          "attributes": {
+            "Màu sắc": "Đen trơn",
+            "Bản rộng": "5 cm (dài 90–152 cm)"
+          },
+          "price_vnd": 125000,
+          "stock": 79,
+          "weight_grams": 170,
+          "image": "nhac-cu/day-deo-dan-guitar-2"
+        }
+      ]
+    },
+    {
+      "key": "gia-de-ban-nhac-gap-gon-hop-kim-thep-chong-lat",
+      "name": "Giá để bản nhạc gấp gọn hợp kim thép sơn tĩnh điện kèm kẹp giữ trang",
+      "category_slug": "bao-dan-gia-do-nhac-cu",
+      "description": "Giá để bản nhạc chân ba kiềng làm từ ống thép dày 0,9 mm phủ sơn tĩnh điện đen nhám chống trầy xước, chiều cao nâng hạ linh hoạt từ 65 cm đến 142 cm phù hợp cả tư thế ngồi tập guitar, violin lẫn đứng thổi sáo hay hát hợp xướng. Mặt bảng đỡ rộng 46 × 29 cm có thanh đỡ đáy sâu 4 cm kèm hai lò xo kẹp giữ chặt tập nhạc dày đến 200 trang không bị gió thổi lật khi biểu diễn ngoài trời. Các khớp siết núm vặn chắc chắn cho phép nghiêng góc mặt bảng từ 0 đến 90 độ tùy tầm nhìn, đồng thời gấp gọn nhanh trong 15 giây với chiều dài chỉ 52 cm bỏ vừa túi vải đeo vai tặng kèm. Chân đế bọc nút cao su chống trượt bảo vệ sàn gỗ không bị xước. Lau khô sau khi dùng ngoài trời ẩm ướt để tránh gỉ chốt vặn; bảo hành khung thép 12 tháng.",
+      "images": [
+        "nhac-cu/gia-de-ban-nhac-1",
+        "nhac-cu/gia-de-ban-nhac-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NBT-GN03-GAP",
+          "name": "Bản gấp gọn du lịch — Khung thép nhẹ kèm túi đeo vai",
+          "attributes": {
+            "Kiểu mặt bảng": "Khung gấp gọn nhẹ",
+            "Chiều cao": "65–142 cm"
+          },
+          "price_vnd": 235000,
+          "stock": 48,
+          "weight_grams": 1150,
+          "image": "nhac-cu/gia-de-ban-nhac-2"
+        },
+        {
+          "sku_code": "NBT-GN03-BAN",
+          "name": "Bản mặt bảng liền cao cấp cắt họa tiết khóa Sol — Chịu tải 5 kg",
+          "attributes": {
+            "Kiểu mặt bảng": "Bảng thép liền họa tiết",
+            "Chiều cao": "70–145 cm"
+          },
+          "price_vnd": 465000,
+          "stock": 19,
+          "weight_grams": 2450,
+          "image": "nhac-cu/gia-de-ban-nhac-1"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "dan-guitar-va-ukulele-tuyen-chon",
+      "title": "Đàn Guitar & Ukulele Tuyển Chọn",
+      "description": "Đàn guitar classic dây nylon, acoustic dáng Dreadnought và dáng khuyết, guitar điện, bass 4 dây cùng ba cỡ ukulele Soprano, Concert, Tenor cân chỉnh sẵn.",
+      "cover_image": "nhac-cu/guitar-classic-cedar-1",
+      "product_keys": [
+        "dan-guitar-classic-go-tuyet-tung-day-nylon",
+        "dan-guitar-classic-hoa-tau-go-hong-dao-cao-cap",
+        "dan-guitar-acoustic-go-mahogany-dang-dreadnought",
+        "dan-guitar-acoustic-dang-khuyet-van-sam-40-inch",
+        "dan-guitar-dien-dang-co-dien-sunburst-22-phim",
+        "dan-guitar-dien-ban-rong-semi-hollow-go-phong",
+        "dan-guitar-bass-dien-4-day-than-go-chac",
+        "dan-ukulele-soprano-go-mahogany-21-inch",
+        "dan-ukulele-concert-son-mau-nghe-thuat-23-inch",
+        "dan-ukulele-tenor-go-sapele-26-inch-am-day"
+      ]
+    },
+    {
+      "slug": "dan-phim-piano-dien-va-kalimba",
+      "title": "Đàn Phím, Piano Điện & Kalimba",
+      "description": "Từ đàn kalimba gỗ Mahogany nhỏ gọn, đàn organ 61 phím học tập, bàn phím MIDI phòng thu đến piano điện 88 phím nặng và phong cầm Accordion cổ điển.",
+      "cover_image": "nhac-cu/piano-dien-88-1",
+      "product_keys": [
+        "dan-kalimba-go-mahogany-phim-thep-khac-not",
+        "dan-organ-dien-tu-61-phim-hoc-tap-300-am-sac",
+        "dan-piano-dien-di-dong-88-phim-nang-chuan-bua-go",
+        "ban-phim-midi-phong-thu-32-phim-kem-pad-go",
+        "dan-piano-dien-tu-nho-gon-61-phim-cam-ung",
+        "dan-phong-cam-accordion-34-phim-co-dien"
+      ]
+    },
+    {
+      "slug": "nhac-cu-hoi-sao-truc-va-harmonica",
+      "title": "Nhạc Cụ Hơi, Sáo Trúc & Harmonica",
+      "description": "Sáo trúc Việt Nam 6 lỗ chuẩn âm 440 Hz, sáo bè trúc Pan Flute, sáo dọc Recorder, sáo ngang hòa tấu, sáo gốm Ocarina tráng men và kèn Harmonica Diatonic, Tremolo.",
+      "cover_image": "nhac-cu/sao-truc-c5-1",
+      "product_keys": [
+        "sao-truc-viet-nam-6-lo-bam-tong-do-c5",
+        "sao-be-truc-pan-flute-15-ong-ghep-thu-cong",
+        "sao-doc-recorder-8-lo-go-phong-va-nhua-abs",
+        "sao-ngang-hop-kim-ma-bac-16-phim-kin",
+        "sao-gom-ocarina-12-lo-men-thu-cong-alto-c",
+        "ken-harmonica-diatonic-10-lo-tong-c-vo-inox",
+        "ken-harmonica-tremolo-24-lo-luoi-ga-dong-co-dien"
+      ]
+    },
+    {
+      "slug": "trong-djembe-va-bo-go-thu-cong",
+      "title": "Trống Djembe & Bộ Gõ Thủ Công",
+      "description": "Trống Djembe gỗ nguyên khối chạm khắc thủ công, trống lục lạc Tambourine, lục lạc Maracas, đàn phiến Xylophone, Metallophone và dùi trống gỗ hồ đào.",
+      "cover_image": "nhac-cu/trong-djembe-cham-khac-1",
+      "product_keys": [
+        "trong-djembe-go-nguyen-khoi-son-do-man-mat-da",
+        "trong-djembe-cham-khac-thu-cong-co-bieu-dien",
+        "trong-luc-lac-tambourine-khung-go-va-ngoi-sao",
+        "bo-nhac-cu-go-luc-lac-go-maracas-va-phach-nhip",
+        "dan-phien-go-xylophone-8-va-12-thanh-mau",
+        "dan-phien-kim-loai-metallophone-de-ban-chuan-am",
+        "bo-dui-trong-go-ho-dao-5a-7a-kem-tui-dung"
+      ]
+    },
+    {
+      "slug": "phu-kien-day-dan-bao-dan-va-len-day",
+      "title": "Phụ Kiện Dây Đàn, Bao Đàn & Lên Dây",
+      "description": "Đầy đủ dây đàn acoustic, dây nylon classic, phím gảy, máy đếm nhịp cơ học Metronome, âm thoa 440 Hz, bộ khóa lên dây, hộp cứng lót nhung, dây đeo và giá nhạc.",
+      "cover_image": "nhac-cu/metronome-co-hoc-1",
+      "product_keys": [
+        "bo-phim-gay-dan-guitar-nhua-celluloid-nhieu-do-day",
+        "bo-phim-gay-dan-guitar-van-nham-chong-truot-cao-cap",
+        "bo-day-dan-guitar-acoustic-dong-phot-pho-010-012",
+        "bo-day-dan-guitar-classic-nylon-loi-bac",
+        "may-dem-nhip-co-hoc-metronome-hinh-thap-co-dien",
+        "bo-am-thoa-len-day-chuan-440hz-hop-kim-nhom",
+        "bo-khoa-len-day-dan-guitar-banh-rang-dong-1-18",
+        "hop-cung-bao-ve-dan-lot-nhung-chong-soc-39-41-inch",
+        "day-deo-dan-guitar-vai-det-dau-boc-da-ban-5-cm",
+        "gia-de-ban-nhac-gap-gon-hop-kim-thep-chong-lat"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "BENTHANH10",
+      "name": "Giảm 10% tối đa 150.000₫ cho đơn nhạc cụ từ 500.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 150000,
+      "min_order_vnd": 500000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "NHACCU50",
+      "name": "Giảm 50.000₫ cho đơn phụ kiện & nhạc cụ từ 350.000₫ tại Nhạc Cụ Bến Thành",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 350000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "GUITAR200",
+      "name": "Giảm 200.000₫ cho đơn đàn guitar, piano điện & accordion từ 2.500.000₫",
+      "discount_type": "FIXED",
+      "value": 200000,
+      "max_discount_vnd": 200000,
+      "min_order_vnd": 2500000,
+      "quota": 100,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "dense-grid",
+    "config": {
+      "schema_version": 2,
+      "template_id": "dense-grid",
+      "theme": {
+        "bg_color": "#F7F3EC",
+        "surface_color": "#FFFFFF",
+        "text_color": "#1F1915",
+        "accent_color": "#7A3E1D",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:nhac-cu/logo",
+        "banner_url": "img:nhac-cu/banner",
+        "brand_name": "Nhạc Cụ Bến Thành",
+        "tagline": "Đàn guitar, ukulele, kalimba, sáo trúc, bộ gõ và phụ kiện nhạc cụ cân chỉnh chuẩn âm tại TP.HCM",
+        "radius": "sm",
+        "density": "balanced"
+      },
+      "layout": {
+        "archetype": "dense-grid",
+        "header_style": "utility-compact",
+        "footer_style": "compact-bar",
+        "container_width": "full",
+        "card_style": "dense",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Cân chỉnh dây và kiểm âm từng nhạc cụ trước khi đóng thùng tại TP.HCM",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "bt-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Phường Bến Thành, TP.HCM",
+            "title": "Xưởng tuyển chọn & cân chỉnh nhạc cụ chuẩn âm",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 sản phẩm từ đàn guitar, ukulele, kalimba, đàn phím, sáo trúc, harmonica, bộ gõ thủ công đến đầy đủ phụ kiện biểu diễn.",
+            "image_url": "img:nhac-cu/banner",
+            "cta_label": "Xem toàn bộ danh mục nhạc cụ",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "bt-h-b1",
+              "type": "feature",
+              "props": {
+                "tag": "Cân chỉnh âm",
+                "title": "Kiểm âm và chỉnh action từng cây đàn",
+                "detail": "Đo cao độ 440 Hz, chỉnh độ cong cần và kiểm tra khóa dây trước khi bàn giao đơn vị vận chuyển."
+              }
+            }
+          ]
+        },
+        {
+          "id": "bt-metrics",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "bar-4",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Tiêu chuẩn kiểm định tại Nhạc Cụ Bến Thành",
+            "subtitle": "Mỗi nhạc cụ dây, phím, hơi và bộ gõ đều trải qua bước kiểm tra ngoại quan và cao độ trước khi xuất kho."
+          },
+          "blocks": [
+            {
+              "id": "bt-m1",
+              "type": "stat",
+              "props": {
+                "value": "440 Hz",
+                "label": "Chuẩn cao độ",
+                "note": "Kiểm âm từng cây đàn và ống sáo"
+              }
+            },
+            {
+              "id": "bt-m2",
+              "type": "stat",
+              "props": {
+                "value": "5 lớp",
+                "label": "Đóng gói chống sốc",
+                "note": "Thùng carton chèn xốp bảo vệ cần đàn"
+              }
+            },
+            {
+              "id": "bt-m3",
+              "type": "stat",
+              "props": {
+                "value": "12–18 tháng",
+                "label": "Bảo hành kỹ thuật",
+                "note": "Hỗ trợ kết cấu gỗ, phím và mạch điện"
+              }
+            },
+            {
+              "id": "bt-m4",
+              "type": "stat",
+              "props": {
+                "value": "COD",
+                "label": "Đồng kiểm toàn quốc",
+                "note": "Kiểm tra nguyên vẹn trước khi thanh toán"
+              }
+            }
+          ]
+        },
+        {
+          "id": "bt-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "compact"
+          },
+          "props": {
+            "title": "Mã giảm giá Nhạc Cụ Bến Thành",
+            "subtitle": "Lưu mã giảm giá cửa hàng để áp dụng ngay khi đặt hàng đàn và phụ kiện.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "bt-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "dense-5",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 5
+          },
+          "props": {
+            "title": "Nhạc cụ nổi bật từ xưởng",
+            "subtitle": "Tuyển chọn những mẫu đàn guitar, ukulele, piano điện, sáo trúc, trống Djembe và phụ kiện được tìm mua nhiều nhất.",
+            "product_ids": [
+              "dan-guitar-classic-go-tuyet-tung-day-nylon",
+              "dan-guitar-acoustic-go-mahogany-dang-dreadnought",
+              "dan-ukulele-soprano-go-mahogany-21-inch",
+              "dan-piano-dien-di-dong-88-phim-nang-chuan-bua-go",
+              "sao-truc-viet-nam-6-lo-bam-tong-do-c5",
+              "trong-djembe-cham-khac-thu-cong-co-bieu-dien"
+            ],
+            "limit": 6
+          }
+        },
+        {
+          "id": "bt-collection",
+          "type": "collection",
+          "visible": true,
+          "variant": "compact",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Đàn Guitar & Ukulele Tuyển Chọn",
+            "subtitle": "Đầy đủ dòng dây nylon, dây sắt, đàn điện, bass 4 dây và ukulele ba kích cỡ.",
+            "collection_slug": "dan-guitar-va-ukulele-tuyen-chon",
+            "category_slug": "dan-guitar",
+            "image_url": "img:nhac-cu/guitar-classic-cedar-1",
+            "limit": 6
+          }
+        },
+        {
+          "id": "bt-banner",
+          "type": "banner",
+          "visible": true,
+          "variant": "split-image",
+          "settings": {
+            "surface": "band",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Quy trình tuyển gỗ, cân chỉnh cần và kiểm âm tại TP.HCM",
+            "subtitle": "Mỗi cây đàn được nới dây an toàn khi vận chuyển xa, bọc xốp định hình hai đầu cần và kèm hướng dẫn bảo quản độ ẩm chi tiết.",
+            "image_url": "img:nhac-cu/guitar-classic-cedar-2",
+            "cta_label": "Tìm hiểu thêm về cửa hàng",
+            "cta_href": "/about"
+          }
+        },
+        {
+          "id": "bt-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Không gian âm nhạc mộc giữa lòng Phường Bến Thành",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nhạc Cụ Bến Thành đặt trụ sở tại phường Bến Thành, Thành phố Hồ Chí Minh, cung cấp 40 dòng nhạc cụ và phụ kiện trải đều từ guitar classic, acoustic, guitar điện, ukulele, kalimba, đàn phím điện tử, sáo trúc, harmonica đến trống Djembe, bộ gõ học đường và phụ kiện bảo quản.\n\nTrước khi đóng gói xuất kho, kỹ thuật viên kiểm tra độ thẳng cần đàn, độ bám khóa lên dây, cao độ tiêu chuẩn 440 Hz và đóng thùng hai lớp chống va đập cho mọi đơn hàng giao toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "bt-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "compact-list",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Quy trình giao nhận & bảo hành nhạc cụ",
+            "items": [
+              {
+                "heading": "Tuyển chọn & kiểm âm 440 Hz",
+                "detail": "Kiểm tra kết cấu gỗ, phím bấm, lưỡi gà và thử âm từng sản phẩm trước khi đóng gói."
+              },
+              {
+                "heading": "Đóng thùng chống sốc chuyên dụng",
+                "detail": "Bọc túi chống ẩm, chèn xốp góc định hình và nới nhẹ dây đàn cho các đơn giao liên tỉnh."
+              },
+              {
+                "heading": "Đồng kiểm ngoại quan khi nhận",
+                "detail": "Khách hàng được kiểm tra đúng mẫu, nguyên vẹn thùng đàn và phụ kiện đi kèm trước khi thanh toán COD."
+              },
+              {
+                "heading": "Bảo hành 12–18 tháng & đổi trả 7 ngày",
+                "detail": "Hỗ trợ trả hàng/hoàn tiền minh bạch nếu sản phẩm phát sinh lỗi kỹ thuật hoặc móp vỡ khi vận chuyển."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "top-bar",
+          "columns": 5,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục Nhạc Cụ Bến Thành",
+          "intro_subtitle": "40 sản phẩm đàn guitar, ukulele, kalimba, đàn phím, sáo trúc, harmonica, bộ gõ và phụ kiện nhạc cụ.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "dense-spec",
+          "gallery_style": "compact",
+          "show_vouchers": true,
+          "show_sku_table": true,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "compact-table",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Kiểm âm và đóng thùng chống sốc từng nhạc cụ trước khi xuất kho tại TP.HCM.",
+          "sections": []
+        },
+        "info": {
+          "layout": "compact-faq",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Nhạc Cụ Bến Thành — Guitar, Ukulele, Sáo Trúc & Phụ Kiện Nhạc Cụ",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đàn guitar, ukulele, kalimba, đàn phím, sáo trúc, kèn harmonica, bộ gõ và phụ kiện nhạc cụ tại TP.HCM.",
+        "og_image_url": "img:nhac-cu/banner"
+      }
+    }
+  }
+}

@@ -1,9 +1,9 @@
 {
   "slug": "tra-ca-phe-cao-nguyen",
   "name": "Trà Cà Phê Cao Nguyên",
-  "subdomain": "tra-ca-phe-cao-nguyen",
-  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng rang cà phê hạt mộc Buôn Ma Thuột và trà lá, trà hoa sấy lạnh đóng gói túi van một chiều giữ trọn hương vị tự nhiên.",
-  "tagline": "Cà phê hạt rang mộc Đắk Lắk và trà lá cao nguyên đóng gói mới mỗi tuần",
+  "subdomain": "caonguyen-coffee",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng rang cà phê hạt mộc Buôn Ma Thuột cùng cà phê bột, trà xanh, ô long, trà hoa sấy lạnh, bột matcha, cacao nguyên chất và dụng cụ pha chế thủ công đóng gói mới mỗi tuần.",
+  "tagline": "Cà phê hạt rang mộc Đắk Lắk, trà lá cao nguyên và dụng cụ pha chế thủ công",
   "seller": {
     "full_name": "Lê Quốc Bảo",
     "phone": "0917529468",
@@ -22,18 +22,21 @@
     {
       "key": "ca-phe-hat-robusta-buon-ma-thuot",
       "name": "Cà phê hạt rang mộc Robusta Buôn Ma Thuột",
-      "category_slug": "tra-ca-phe",
-      "description": "Cà phê hạt Robusta chín đỏ thu hái chọn lọc tại cao nguyên Buôn Ma Thuột, Đắk Lắk, chế biến mật ong và rang mộc nguyên chất không tẩm bơ hay hương liệu. Vị đắng đậm rõ ràng, hậu ngọt sô cô la đen và lớp crema dày, phù hợp cả pha phin truyền thống lẫn pha máy gia đình. Hạt được rang mẻ mới hằng tuần và đóng túi van thoát khí một chiều giúp giữ hương thơm tươi lâu. Bảo quản nơi khô ráo, tránh ánh nắng trực tiếp và xay ngay trước khi pha để đạt hương vị tốt nhất.",
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Robusta chín đỏ thu hái chọn lọc tại vùng cao nguyên Buôn Ma Thuột, Đắk Lắk ở độ cao 500–650 m, sơ chế mật ong và rang mộc 100% nguyên chất không tẩm bơ hay hương liệu. Thành phẩm đạt cỡ sàng 18 đồng đều, độ ẩm dưới 5% và hàm lượng caffeine tự nhiên khoảng 2,2%, mang đến vị đắng đậm rõ nét, hậu ngọt sô cô la đen cùng lớp crema dày mịn. Hạt phù hợp xay cỡ vừa cho phin truyền thống lẫn xay mịn cho máy pha Espresso gia đình với định lượng 20–25 g mỗi tách. Túi kraft nhiều lớp gắn van thoát khí một chiều và khóa kéo kín giúp giữ hương tươi ổn định trong 6 tháng kể từ ngày rang in trên bao bì. Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp và nên xay ngay trước khi pha để cảm nhận trọn vẹn mùi thơm rang mới.",
       "images": [
         "tra-ca-phe/robusta-hat",
         "tra-ca-phe/robusta-can-canh",
-        "tra-ca-phe/logo"
+        "tra-ca-phe/robusta-rang-dam"
       ],
       "skus": [
         {
           "sku_code": "TCN-RB01-250",
           "name": "Túi 250 g — Nguyên hạt rang vừa đậm",
-          "attributes": { "Khối lượng": "250 g", "Mức rang": "Rang vừa đậm (Medium-Dark)" },
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang vừa đậm (Medium-Dark)"
+          },
           "price_vnd": 115000,
           "stock": 40,
           "weight_grams": 280,
@@ -42,7 +45,10 @@
         {
           "sku_code": "TCN-RB01-500",
           "name": "Túi 500 g — Nguyên hạt rang vừa đậm",
-          "attributes": { "Khối lượng": "500 g", "Mức rang": "Rang vừa đậm (Medium-Dark)" },
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang vừa đậm (Medium-Dark)"
+          },
           "price_vnd": 215000,
           "stock": 26,
           "weight_grams": 540,
@@ -51,25 +57,35 @@
         {
           "sku_code": "TCN-RB01-1KG",
           "name": "Túi 1 kg — Nguyên hạt tiết kiệm",
-          "attributes": { "Khối lượng": "1 kg", "Mức rang": "Rang vừa đậm (Medium-Dark)" },
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Mức rang": "Rang vừa đậm (Medium-Dark)"
+          },
           "price_vnd": 395000,
           "stock": 14,
           "weight_grams": 1060,
-          "image": "tra-ca-phe/logo"
+          "image": "tra-ca-phe/robusta-rang-dam"
         }
       ]
     },
     {
       "key": "ca-phe-hat-arabica-rang-vua",
       "name": "Cà phê hạt Arabica cao nguyên rang vừa",
-      "category_slug": "tra-ca-phe",
-      "description": "Cà phê hạt Arabica trồng ở độ cao trên 1.400 mét, sơ chế ướt sạch và rang ở mức vừa để tôn lên vị chua thanh trái cây cùng hương hoa nhẹ nhàng, hậu vị ngọt sạch. Thích hợp pha giấy lọc thủ công Pour-Over, bình Moka, pha lạnh Cold Brew hoặc phối trộn cùng Robusta theo tỷ lệ yêu thích. Đóng gói túi khóa kéo có van một chiều giữ hạt thơm ổn định trong 6 tháng kể từ ngày rang ghi trên nhãn. Nên thưởng thức trong vòng 4 tuần sau khi mở túi.",
-      "images": ["tra-ca-phe/arabica-bao", "tra-ca-phe/arabica-hat", "tra-ca-phe/arabica-rang"],
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Arabica tuyển chọn từ vườn đồi ở độ cao trên 1.400 m, sơ chế ướt lên men sạch và rang mộc ở mức vừa (Medium) nhằm giữ trọn độ chua thanh trái cây cùng hương hoa trắng nhẹ nhàng, hậu vị ngọt sạch kéo dài. Hạt đạt kích cỡ sàng 16–18, tỷ lệ hạt lỗi dưới 1%, hàm lượng caffeine khoảng 1,2% êm dịu với người uống thường xuyên. Sản phẩm phù hợp pha rót thủ công Pour-Over, bình Moka, bình ép French Press, pha lạnh Cold Brew hoặc phối trộn cùng Robusta theo tỷ lệ 30–50% tùy khẩu vị. Mỗi mẻ rang được đóng túi khóa kéo có van một chiều giúp bảo toàn hương thơm trong 6 tháng kể từ ngày rang ghi rõ trên nhãn. Bảo quản nơi khô thoáng dưới 28 độ C và thưởng thức ngon nhất trong vòng 4 tuần sau khi mở miệng túi.",
+      "images": [
+        "tra-ca-phe/arabica-bao",
+        "tra-ca-phe/arabica-hat",
+        "tra-ca-phe/arabica-rang"
+      ],
       "skus": [
         {
           "sku_code": "TCN-AR02-250",
           "name": "Túi 250 g — Nguyên hạt rang vừa",
-          "attributes": { "Khối lượng": "250 g", "Mức rang": "Rang vừa (Medium)" },
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang vừa (Medium)"
+          },
           "price_vnd": 145000,
           "stock": 30,
           "weight_grams": 280,
@@ -78,7 +94,10 @@
         {
           "sku_code": "TCN-AR02-500",
           "name": "Túi 500 g — Nguyên hạt rang vừa",
-          "attributes": { "Khối lượng": "500 g", "Mức rang": "Rang vừa (Medium)" },
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang vừa (Medium)"
+          },
           "price_vnd": 275000,
           "stock": 18,
           "weight_grams": 540,
@@ -89,14 +108,21 @@
     {
       "key": "ca-phe-bot-rang-xay-pha-phin",
       "name": "Cà phê bột rang xay nguyên chất pha phin",
-      "category_slug": "tra-ca-phe",
-      "description": "Dòng cà phê bột phối trộn 70% Robusta Đắk Lắk và 30% Arabica cao nguyên, xay cỡ vừa chuẩn lỗ lọc phin truyền thống giúp nước cà phê nhỏ giọt đều, không nghẽn phin và ít cặn mịn. Hương thơm đậm ấm, cân bằng giữa vị đắng dịu và độ béo tự nhiên của hạt rang mộc, hợp uống đen đá hay cà phê sữa đá mỗi sáng. Dùng khoảng 20–25 g bột cho một phin nhỏ với nước sôi 92–95 độ C. Đậy kín miệng túi sau mỗi lần múc.",
-      "images": ["tra-ca-phe/ca-phe-bot", "tra-ca-phe/ca-phe-thia", "tra-ca-phe/ca-phe-ban"],
+      "category_slug": "ca-phe-bot",
+      "description": "Dòng cà phê bột phối trộn chuẩn tỷ lệ 70% Robusta Buôn Ma Thuột và 30% Arabica cao nguyên, rang mộc nguyên chất không phụ gia và xay cỡ trung bình 700–850 micron chuẩn lỗ lọc phin nhôm hoặc inox truyền thống. Độ mịn được kiểm soát đều giúp nước cà phê nhỏ giọt ổn định trong 4–5 phút, hạn chế nghẽn phin và ít cặn mịn dưới đáy ly. Thành phẩm cho hương thơm đậm ấm, cân bằng giữa vị đắng dịu của Robusta và hậu thơm ngọt của Arabica, rất hợp uống đen đá hoặc cà phê sữa đá mỗi sáng. Cách pha chuẩn dùng 22–25 g bột, ủ 25 ml nước nóng 92–95 độ C trong 30 giây rồi châm thêm 55 ml nước. Đóng kín khóa kéo ngay sau khi múc, bảo quản nơi khô ráo và dùng tốt nhất trong 45 ngày sau khi mở túi.",
+      "images": [
+        "tra-ca-phe/ca-phe-bot",
+        "tra-ca-phe/ca-phe-thia",
+        "tra-ca-phe/ca-phe-ban"
+      ],
       "skus": [
         {
           "sku_code": "TCN-BP03-250",
           "name": "Túi 250 g — Xay pha phin",
-          "attributes": { "Khối lượng": "250 g", "Cỡ xay": "Pha phin truyền thống" },
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Cỡ xay": "Pha phin truyền thống"
+          },
           "price_vnd": 120000,
           "stock": 35,
           "weight_grams": 280,
@@ -105,7 +131,10 @@
         {
           "sku_code": "TCN-BP03-500",
           "name": "Túi 500 g — Xay pha phin",
-          "attributes": { "Khối lượng": "500 g", "Cỡ xay": "Pha phin truyền thống" },
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Cỡ xay": "Pha phin truyền thống"
+          },
           "price_vnd": 225000,
           "stock": 21,
           "weight_grams": 540,
@@ -116,14 +145,20 @@
     {
       "key": "bo-pheu-pha-ca-phe-pour-over",
       "name": "Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh",
-      "category_slug": "tra-ca-phe",
-      "description": "Bộ dụng cụ pha rót cà phê thủ công gồm phễu lọc hình nón có rãnh xoắn thoát khí đều và bình hứng thủy tinh chịu nhiệt có vạch chia dung tích rõ nét. Thiết kế giúp người dùng kiểm soát tốc độ rót nước và nhiệt độ chiết xuất, cho ly cà phê trong trẻo nổi bật hương hoa quả của hạt Arabica rang sáng đến rang vừa. Dễ tháo rời vệ sinh dưới vòi nước sạch sau khi pha, tặng kèm 40 tờ giấy lọc không tẩy trắng để bắt đầu ngay.",
-      "images": ["tra-ca-phe/pour-over", "tra-ca-phe/ca-phe-tach"],
+      "category_slug": "dung-cu-pha-che",
+      "description": "Bộ dụng cụ pha rót cà phê thủ công Pour-Over gồm phễu lọc hình nón góc nghiêng 60 độ có hệ rãnh xoắn nổi bên trong giúp thoát khí đều và bình hứng thủy tinh borosilicate dày 2,5 mm chịu nhiệt từ -20 đến 150 độ C. Thân bình in vạch chia dung tích sắc nét từng 100 ml cùng tay cầm cách nhiệt thoải mái, hỗ trợ kiểm soát tốc độ chiết xuất để ly cà phê Arabica trong trẻo và nổi bật hương trái cây. Mỗi bộ tặng kèm 40 tờ giấy lọc bột gỗ tự nhiên không tẩy trắng để bắt đầu pha chế ngay tại nhà hoặc văn phòng. Cách dùng: tráng ướt giấy lọc bằng nước nóng, cho 15–20 g cà phê xay vừa và rót vòng tròn chậm rãi với 240–300 ml nước 90–93 độ C. Rửa sạch bằng nước ấm và bọt biển mềm sau khi sử dụng, tránh sốc nhiệt mạnh.",
+      "images": [
+        "tra-ca-phe/pour-over",
+        "tra-ca-phe/ca-phe-tach"
+      ],
       "skus": [
         {
           "sku_code": "TCN-PO04-300",
           "name": "Cỡ 01 (1–2 tách) — Bình 300 ml + 40 giấy lọc",
-          "attributes": { "Dung tích bình": "300 ml", "Phụ kiện": "Phễu + bình + 40 giấy lọc" },
+          "attributes": {
+            "Dung tích bình": "300 ml",
+            "Phụ kiện": "Phễu + bình + 40 giấy lọc"
+          },
           "price_vnd": 345000,
           "stock": 15,
           "weight_grams": 680,
@@ -132,25 +167,34 @@
         {
           "sku_code": "TCN-PO04-600",
           "name": "Cỡ 02 (2–4 tách) — Bình 600 ml + 40 giấy lọc",
-          "attributes": { "Dung tích bình": "600 ml", "Phụ kiện": "Phễu + bình + 40 giấy lọc" },
+          "attributes": {
+            "Dung tích bình": "600 ml",
+            "Phụ kiện": "Phễu + bình + 40 giấy lọc"
+          },
           "price_vnd": 425000,
           "stock": 5,
           "weight_grams": 890,
-          "image": "tra-ca-phe/pour-over"
+          "image": "tra-ca-phe/ca-phe-tach"
         }
       ]
     },
     {
       "key": "tra-xanh-canh-xoan-thu-cong",
       "name": "Trà xanh cánh xoăn thu hái thủ công",
-      "category_slug": "tra-ca-phe",
-      "description": "Trà xanh búp non một tôm hai lá được sao khô truyền thống giữ cánh trà nhỏ săn và mùi hương cốm non dịu nhẹ. Khi pha với nước 80–85 độ C, nước trà có màu xanh vàng trong, vị chát dịu đầu lưỡi và chuyển hậu ngọt sâu, thích hợp thưởng trà buổi sáng hay tiếp khách gia đình. Đóng gói hút chân không hai lớp ngăn ẩm và tránh lẫn mùi từ thực phẩm khác. Bảo quản trong hộp kín nơi mát mẻ sau khi mở túi.",
-      "images": ["tra-ca-phe/tra-xanh-la", "tra-ca-phe/tra-xanh-am"],
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Trà xanh búp non thu hái theo chuẩn một tôm hai lá vào sáng sớm trên đồi trà cao nguyên, sao khô thủ công bằng tôn quay ở nhiệt độ kiểm soát giúp cánh trà nhỏ xoăn đều, mốc trắng nhẹ và dậy hương cốm non thanh khiết. Độ ẩm sau sao dưới 5% giúp giữ trọn chất diệp lục tự nhiên mà không tẩm hương liệu hay chất tạo màu. Khi hãm 5–7 g trà với 180 ml nước 80–85 độ C trong 45–60 giây, nước trà ánh xanh vàng trong trẻo, vị chát dịu đầu lưỡi rồi chuyển nhanh sang hậu ngọt sâu bền bỉ. Sản phẩm phù hợp uống thưởng thức mỗi sáng hoặc bày bàn tiếp khách gia đình, có cả bản túi hút chân không và hộp thiếc kín khí biếu tặng. Bảo quản kín nắp nơi khô mát, tránh ánh sáng trực tiếp và mùi gia vị nhà bếp.",
+      "images": [
+        "tra-ca-phe/tra-xanh-la",
+        "tra-ca-phe/tra-xanh-am"
+      ],
       "skus": [
         {
           "sku_code": "TCN-TX05-100",
           "name": "Gói 100 g — Hút chân không",
-          "attributes": { "Khối lượng": "100 g", "Đóng gói": "Túi hút chân không" },
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi hút chân không"
+          },
           "price_vnd": 110000,
           "stock": 32,
           "weight_grams": 130,
@@ -159,7 +203,10 @@
         {
           "sku_code": "TCN-TX05-250",
           "name": "Hộp 250 g — Biếu tặng",
-          "attributes": { "Khối lượng": "250 g", "Đóng gói": "Hộp thiếc kín khí" },
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Đóng gói": "Hộp thiếc kín khí"
+          },
           "price_vnd": 255000,
           "stock": 17,
           "weight_grams": 380,
@@ -170,14 +217,21 @@
     {
       "key": "tra-o-long-tu-quy-cao-nguyen",
       "name": "Trà ô long tứ quý lên men bán phần",
-      "category_slug": "tra-ca-phe",
-      "description": "Trà ô long thu hái từ đồi trà cao nguyên, lên men bán phần khoảng 30% và vo viên tròn đều để lưu giữ tinh dầu hương hoa lan tự nhiên. Nước trà màu vàng mật ong sáng trong, vị thanh mượt ít chát, có thể hãm lại từ 5 đến 6 lần nước mà vẫn giữ hương thơm ngọt dịu. Dùng 6–8 g trà cho ấm 200 ml với nước sôi 90–95 độ C, tráng trà nhanh 5 giây trước khi hãm lần đầu. Bảo quản kín khí nơi khô thoáng.",
-      "images": ["tra-ca-phe/tra-olong", "tra-ca-phe/tra-olong-ly", "tra-ca-phe/tra-olong-tach"],
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Trà ô long giống Tứ Quý trồng ở độ cao trên 1.100 m, thu hái nguyên búp non và trải qua quá trình làm héo, quay hương, lên men bán phần khoảng 30% rồi vò viên tròn chắc tay để lưu giữ tinh dầu hương hoa lan tự nhiên. Mỗi viên trà khi gặp nước nóng bung nở đều nguyên lá nguyên búp, cho sắc nước vàng mật ong sáng trong cùng vị thanh mượt êm dịu, rất ít chát gắt. Dùng 6–8 g trà cho ấm dung tích 200 ml với nước sôi 90–95 độ C, tráng trà nhanh 5 giây rồi hãm từ 40 giây, có thể pha bền hương từ 5 đến 6 tuần nước. Sản phẩm đóng gói túi hút chân không dày cản sáng giữ nguyên hương vị trong 12 tháng kể từ ngày đóng gói. Sau khi mở túi nên cất trong lọ đậy kín đặt nơi khô thoáng.",
+      "images": [
+        "tra-ca-phe/tra-olong",
+        "tra-ca-phe/tra-olong-ly",
+        "tra-ca-phe/tra-olong-tach"
+      ],
       "skus": [
         {
           "sku_code": "TCN-OL06-150",
           "name": "Gói 150 g — Hút chân không",
-          "attributes": { "Khối lượng": "150 g", "Mức lên men": "Bán phần 30%" },
+          "attributes": {
+            "Khối lượng": "150 g",
+            "Mức lên men": "Bán phần 30%"
+          },
           "price_vnd": 175000,
           "stock": 24,
           "weight_grams": 190,
@@ -186,7 +240,10 @@
         {
           "sku_code": "TCN-OL06-300",
           "name": "Hộp 300 g — Hai túi 150 g",
-          "attributes": { "Khối lượng": "300 g", "Mức lên men": "Bán phần 30%" },
+          "attributes": {
+            "Khối lượng": "300 g",
+            "Mức lên men": "Bán phần 30%"
+          },
           "price_vnd": 330000,
           "stock": 12,
           "weight_grams": 420,
@@ -197,14 +254,21 @@
     {
       "key": "hong-tra-len-men-nuoc-ho-phach",
       "name": "Hồng trà lên men toàn phần nước đỏ hổ phách",
-      "category_slug": "tra-ca-phe",
-      "description": "Hồng trà chế biến từ búp chè lên men toàn phần cho cánh trà đen bóng, nước pha sắc đỏ hổ phách ấm áp với hương mật ong và trái cây chín nhẹ. Vị trà đậm đà nhưng êm cổ họng, uống nóng nguyên bản rất hợp thời tiết se lạnh hoặc dùng làm nền pha trà sữa, trà đào cam sả tại nhà. Đóng gói túi thiếc có khóa kéo chống ẩm. Pha bằng nước 95 độ C trong 2–3 phút rồi rót ra chén thưởng thức.",
-      "images": ["tra-ca-phe/hong-tra-la", "tra-ca-phe/hong-tra-tach", "tra-ca-phe/hong-tra-rot"],
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Hồng trà chế biến từ búp chè cao nguyên lên men toàn phần 100% và sấy chậm tạo cánh trà đen ánh nâu bóng đẹp, không pha hương liệu tổng hợp. Khi pha cho màu nước đỏ hổ phách sáng trong, dậy hương mật ong rừng và trái cây chín dịu nhẹ, vị đậm đà nhưng êm cổ họng và không chát gắt. Thức trà thưởng thức nóng nguyên bản rất hợp buổi chiều se lạnh, đồng thời là trà nền lý tưởng để pha trà sữa, trà đào cam sả hay trà chanh mật ong tại nhà. Hướng dẫn pha: dùng 5 g trà với 200 ml nước sôi 95 độ C, ủ 2–3 phút rồi lọc bỏ bã. Đóng gói túi thiếc có khóa kéo cản sáng và chống ẩm hiệu quả; bảo quản nơi khô ráo, đóng kín miệng túi sau mỗi lần dùng.",
+      "images": [
+        "tra-ca-phe/hong-tra-la",
+        "tra-ca-phe/hong-tra-tach",
+        "tra-ca-phe/hong-tra-rot"
+      ],
       "skus": [
         {
           "sku_code": "TCN-HT07-150",
           "name": "Túi 150 g — Cánh rời nguyên lá",
-          "attributes": { "Khối lượng": "150 g", "Dạng trà": "Nguyên lá" },
+          "attributes": {
+            "Khối lượng": "150 g",
+            "Dạng trà": "Nguyên lá"
+          },
           "price_vnd": 145000,
           "stock": 28,
           "weight_grams": 180,
@@ -213,7 +277,10 @@
         {
           "sku_code": "TCN-HT07-300",
           "name": "Túi 300 g — Pha gia đình & pha chế",
-          "attributes": { "Khối lượng": "300 g", "Dạng trà": "Nguyên lá" },
+          "attributes": {
+            "Khối lượng": "300 g",
+            "Dạng trà": "Nguyên lá"
+          },
           "price_vnd": 265000,
           "stock": 15,
           "weight_grams": 340,
@@ -224,14 +291,20 @@
     {
       "key": "tra-hoa-cuc-say-lanh-nguyen-bong",
       "name": "Trà hoa cúc vàng sấy lạnh nguyên bông",
-      "category_slug": "tra-ca-phe",
-      "description": "Hoa cúc chi thu hoạch đúng độ chớm nở và sấy lạnh ở nhiệt độ thấp giúp giữ nguyên sắc vàng tươi, hình dáng bông tròn và hương thơm dịu nhẹ tự nhiên. Sản phẩm không chứa caffeine, không đường hay chất tạo màu, thích hợp pha uống buổi tối hoặc kết hợp cùng vài lát táo đỏ, kỷ tử và mật ong cho thức uống ấm thư giãn. Cho 5–7 bông hoa vào cốc 250 ml nước 85–90 độ C và ủ 3–5 phút. Đậy nắp lọ thật chặt sau khi dùng.",
-      "images": ["tra-ca-phe/tra-hoa-cuc", "tra-ca-phe/tra-hoa-kho"],
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Hoa cúc chi thu hoạch đúng độ chớm nở và đưa vào sấy lạnh ở mức nhiệt 35–40 độ C giúp giữ nguyên sắc vàng tươi, dáng bông tròn đều không vụn nát và tinh dầu thơm dịu tự nhiên. Sản phẩm 100% hoa khô nguyên chất, không chứa caffeine, không tẩm đường hay chất bảo quản, phù hợp làm thức uống nhẹ nhàng vào buổi chiều tối. Cách pha đơn giản: tráng nhanh 5–7 bông hoa bằng nước ấm, châm 250 ml nước 85–90 độ C và ủ 3–5 phút, có thể kết hợp thêm lát táo đỏ, kỷ tử hoặc một thìa mật ong để tăng vị ngọt thanh. Bao bì gồm bản lọ thủy tinh nắp kín trưng bày đẹp mắt và túi khóa kéo cản sáng tiết kiệm. Bảo quản nơi thoáng mát, tránh ẩm ướt và vặn chặt nắp ngay sau khi lấy hoa.",
+      "images": [
+        "tra-ca-phe/tra-hoa-cuc",
+        "tra-ca-phe/tra-hoa-kho"
+      ],
       "skus": [
         {
           "sku_code": "TCN-HC08-50",
           "name": "Lọ thủy tinh 50 g — Nguyên bông",
-          "attributes": { "Khối lượng": "50 g", "Đóng gói": "Lọ thủy tinh nắp kín" },
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lọ thủy tinh nắp kín"
+          },
           "price_vnd": 125000,
           "stock": 29,
           "weight_grams": 240,
@@ -240,7 +313,10 @@
         {
           "sku_code": "TCN-HC08-120",
           "name": "Túi 120 g — Đổ đầy tiết kiệm",
-          "attributes": { "Khối lượng": "120 g", "Đóng gói": "Túi khóa kéo cản sáng" },
+          "attributes": {
+            "Khối lượng": "120 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
           "price_vnd": 235000,
           "stock": 14,
           "weight_grams": 160,
@@ -251,14 +327,20 @@
     {
       "key": "tra-hoa-nhai-uop-huong-tu-nhien",
       "name": "Trà hoa nhài ướp hương tự nhiên",
-      "category_slug": "tra-ca-phe",
-      "description": "Trà xanh búp non vo viên ướp cùng nhiều lớp hoa nhài tươi nở về đêm, sau đó sàng bỏ cánh hoa cũ để hương thơm quyện sâu tự nhiên vào từng búp trà mà không cần tinh dầu nhân tạo. Nước trà vàng nhạt trong trẻo, hương nhài thanh khiết lan tỏa ngay khi châm nước nóng, rất dễ uống cả nóng lẫn ủ lạnh ngày hè. Sử dụng nước 80–85 độ C, ủ 1–2 phút cho mỗi tuần trà để giữ trọn vị thanh dịu.",
-      "images": ["tra-ca-phe/tra-hoa-nhai", "tra-ca-phe/tra-nhai-tach"],
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Trà xanh búp non vo viên tròn đều được ướp lặp lại qua 4 lượt hoa nhài tươi nở về đêm rồi sàng sạch cánh hoa cũ, để hương thơm thấm sâu tự nhiên vào từng búp trà mà không cần dùng tinh dầu hương liệu nhân tạo. Nước trà sau khi pha có màu vàng nhạt trong trẻo, hương nhài thanh khiết lan tỏa dịu dàng, vị trà mượt ít chát nên rất dễ uống cả nóng lẫn ủ lạnh thêm đá vào ngày nắng. Pha 5 g trà với 200 ml nước nóng 80–85 độ C, ủ 1–2 phút cho mỗi tuần nước và có thể pha lại 3–4 lần vẫn thơm ngon. Đóng hộp cứng sang trọng có túi lót kín khí bên trong, tiện thưởng thức tại nhà hoặc làm quà biếu tinh tế. Bảo quản nơi khô thoáng, tránh ánh sáng trực tiếp và đóng kín miệng túi sau mỗi lần mở.",
+      "images": [
+        "tra-ca-phe/tra-hoa-nhai",
+        "tra-ca-phe/tra-nhai-tach"
+      ],
       "skus": [
         {
           "sku_code": "TCN-HN09-100",
           "name": "Hộp 100 g — Trà viên hoa nhài",
-          "attributes": { "Khối lượng": "100 g", "Dạng trà": "Viên tròn ướp hoa tươi" },
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Dạng trà": "Viên tròn ướp hoa tươi"
+          },
           "price_vnd": 155000,
           "stock": 22,
           "weight_grams": 160,
@@ -267,7 +349,10 @@
         {
           "sku_code": "TCN-HN09-200",
           "name": "Hộp 200 g — Biếu tặng",
-          "attributes": { "Khối lượng": "200 g", "Dạng trà": "Viên tròn ướp hoa tươi" },
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Dạng trà": "Viên tròn ướp hoa tươi"
+          },
           "price_vnd": 285000,
           "stock": 3,
           "weight_grams": 290,
@@ -278,14 +363,21 @@
     {
       "key": "bot-tra-xanh-matcha-nghien-min",
       "name": "Bột trà xanh Matcha nghiền mịn nguyên chất",
-      "category_slug": "tra-ca-phe",
-      "description": "Bột trà xanh chế biến từ lá trà che bóng trước thu hoạch, hấp chín và nghiền mịn tạo sắc xanh ngọc tươi cùng vị đậm umami ít đắng gắt. Sản phẩm không pha đường hay sữa bột, linh hoạt dùng đánh chổi tre pha trà nguyên bản, pha matcha sữa tươi hoặc làm nguyên liệu nướng bánh và món tráng miệng tại nhà. Đóng gói lon thiếc cản sáng và không khí giúp giữ màu xanh đẹp. Nên bảo quản trong ngăn mát tủ lạnh sau khi mở nắp.",
-      "images": ["tra-ca-phe/matcha-choi", "tra-ca-phe/matcha-bot", "tra-ca-phe/matcha-bat"],
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Bột trà xanh Matcha chế biến từ lá trà che bóng 21 ngày trước thu hoạch, hấp chín nhanh để giữ màu xanh diệp lục tươi và nghiền cối đá siêu mịn cỡ hạt dưới 15 micron. Thành phẩm 100% bột trà nguyên chất không pha đường, không sữa bột hay phẩm màu, mang vị umami đậm đà, hậu ngọt và rất ít đắng gắt. Sản phẩm linh hoạt dùng đánh chổi tre với 2 g bột và 60 ml nước 75–80 độ C để uống nguyên bản, pha matcha sữa tươi hoặc làm bánh và món tráng miệng tại nhà. Đóng gói lon thiếc hoặc túi thiếc cản sáng giúp hạn chế oxy hóa làm xỉn màu bột trà. Sau khi mở nắp, miết chặt miệng túi hoặc đậy kín lon và bảo quản trong ngăn mát tủ lạnh ở 4–8 độ C, dùng ngon nhất trong 60 ngày.",
+      "images": [
+        "tra-ca-phe/matcha-choi",
+        "tra-ca-phe/matcha-bot",
+        "tra-ca-phe/matcha-bat"
+      ],
       "skus": [
         {
           "sku_code": "TCN-MC10-50",
           "name": "Lon thiếc 50 g — Pha thưởng thức",
-          "attributes": { "Khối lượng": "50 g", "Đóng gói": "Lon thiếc kín khí" },
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lon thiếc kín khí"
+          },
           "price_vnd": 165000,
           "stock": 26,
           "weight_grams": 140,
@@ -294,11 +386,1181 @@
         {
           "sku_code": "TCN-MC10-100",
           "name": "Túi thiếc 100 g — Pha chế & làm bánh",
-          "attributes": { "Khối lượng": "100 g", "Đóng gói": "Túi thiếc khóa kéo" },
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi thiếc khóa kéo"
+          },
           "price_vnd": 285000,
           "stock": 0,
           "weight_grams": 130,
           "image": "tra-ca-phe/matcha-bot"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-hat-culi-robusta-rang-dam",
+      "name": "Cà phê hạt Culi Robusta rang đậm nguyên chất",
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Culi Robusta được tuyển tách thủ công từ những trái cà phê chỉ kết một nhân tròn duy nhất trên cành tại Buôn Ma Thuột, chiếm khoảng 5% sản lượng vụ thu hoạch. Hạt được rang mộc ở mức đậm (Dark Roast) tới nhiệt độ 212 độ C, cho sắc nâu sẫm đồng đều, không tẩm phụ gia, hàm lượng caffeine tự nhiên khoảng 2,5% với thể chất dày và vị đắng mạnh mẽ kéo dài. Sản phẩm rất hợp gu cà phê đậm đặc kiểu Việt Nam khi pha phin uống đen đá, cà phê sữa đá hoặc phối làm nền cho tách Espresso đậm vị. Khuyến nghị dùng 20–25 g hạt xay vừa cho một phin hoặc 18 g xay mịn cho máy pha gia đình. Đóng túi kraft van một chiều giữ hương bền trong 6 tháng; bảo quản nơi khô ráo, tránh nắng và kín khí sau mỗi lần lấy hạt.",
+      "images": [
+        "tra-ca-phe/culi-hat-1",
+        "tra-ca-phe/culi-hat-2",
+        "tra-ca-phe/culi-hat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CL11-250",
+          "name": "Túi 250 g — Nguyên hạt Culi rang đậm",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang đậm (Dark)"
+          },
+          "price_vnd": 135000,
+          "stock": 45,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/culi-hat-1"
+        },
+        {
+          "sku_code": "TCN-CL11-500",
+          "name": "Túi 500 g — Nguyên hạt Culi rang đậm",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang đậm (Dark)"
+          },
+          "price_vnd": 255000,
+          "stock": 28,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/culi-hat-2"
+        },
+        {
+          "sku_code": "TCN-CL11-1KG",
+          "name": "Túi 1 kg — Nguyên hạt Culi tiết kiệm",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Mức rang": "Rang đậm (Dark)"
+          },
+          "price_vnd": 475000,
+          "stock": 4,
+          "weight_grams": 1060,
+          "image": "tra-ca-phe/culi-hat-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-hat-arabica-cau-dat-rang-sang",
+      "name": "Cà phê hạt Arabica Cầu Đất rang sáng pha Pour-Over",
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Arabica giống Bourbon và Catimor canh tác tại vùng Cầu Đất, Lâm Đồng ở độ cao 1.500–1.600 m, thu hái quả chín trên 95% và sơ chế ướt phơi giàn thoáng khí. Mẻ rang mộc mức sáng vừa (Light-Medium) kết thúc ngay sau tiếng nổ thứ nhất giúp bảo lưu tối đa hương cam chanh, hoa bưởi và vị chua thanh tươi sáng cùng hậu ngọt đường nâu dịu nhẹ. Sản phẩm được thiết kế chuyên biệt cho các phương pháp pha lọc giấy Pour-Over, bình rót thủy tinh, bình ép thủ công hoặc pha ủ lạnh Cold Brew. Công thức gợi ý: 15 g hạt xay cỡ trung bình pha với 240 ml nước nóng 90–92 độ C trong 2 phút 30 giây. Bảo quản túi có khóa kéo van thoát khí ở nhiệt độ phòng mát, dùng ngon nhất trong 30 ngày sau khi mở túi.",
+      "images": [
+        "tra-ca-phe/arabica-caudat-1",
+        "tra-ca-phe/arabica-caudat-2",
+        "tra-ca-phe/arabica-caudat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CD12-250",
+          "name": "Túi 250 g — Nguyên hạt rang sáng vừa",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang sáng vừa (Light-Medium)"
+          },
+          "price_vnd": 175000,
+          "stock": 32,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/arabica-caudat-1"
+        },
+        {
+          "sku_code": "TCN-CD12-500",
+          "name": "Túi 500 g — Nguyên hạt rang sáng vừa",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang sáng vừa (Light-Medium)"
+          },
+          "price_vnd": 335000,
+          "stock": 16,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/arabica-caudat-2"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-hat-espresso-phoi-tron-crema",
+      "name": "Cà phê hạt Espresso phối trộn Robusta Arabica pha máy",
+      "category_slug": "ca-phe-hat",
+      "description": "Dòng cà phê hạt phối trộn riêng cho máy pha Espresso gồm 60% Arabica cao nguyên sơ chế ướt và 40% Robusta Đắk Lắk chế biến mật ong, rang tách từng giống rồi trộn sau rang để giữ đồng nhất hương vị. Hạt rang mức vừa đậm cho lớp crema dày màu nâu hạt dẻ, vị cân bằng giữa sô cô la đắng, caramel rang và độ chua thanh nhẹ dễ uống. Thành phẩm phù hợp cả tách Espresso nguyên chất 36 ml lẫn các món pha sữa như Latte, Cappuccino hay Americano đá tại nhà và văn phòng. Gợi ý chiết xuất với 18 g bột xay mịn, áp suất 9 bar, nhiệt độ nước 92–93 độ C trong khoảng 26–30 giây. Túi nhôm nhiều lớp có van một chiều chống ẩm; bảo quản kín khí nơi thoáng mát, tránh để hạt lâu trong phễu máy xay qua nhiều ngày.",
+      "images": [
+        "tra-ca-phe/espresso-blend-1",
+        "tra-ca-phe/espresso-blend-2",
+        "tra-ca-phe/espresso-blend-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-ES13-500",
+          "name": "Túi 500 g — Phối trộn Espresso 60/40",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Tỷ lệ phối trộn": "60% Arabica · 40% Robusta"
+          },
+          "price_vnd": 245000,
+          "stock": 38,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/espresso-blend-1"
+        },
+        {
+          "sku_code": "TCN-ES13-1KG",
+          "name": "Túi 1 kg — Phối trộn Espresso cho máy pha",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Tỷ lệ phối trộn": "60% Arabica · 40% Robusta"
+          },
+          "price_vnd": 460000,
+          "stock": 22,
+          "weight_grams": 1060,
+          "image": "tra-ca-phe/espresso-blend-2"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-hat-moka-cau-dat-thu-cong",
+      "name": "Cà phê hạt Moka cao nguyên sơ chế ướt rang vừa",
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Moka thuộc họ Arabica quý trồng tại vùng đồi mát lạnh trên 1.500 m, hạt dáng nhỏ gọn, rãnh cong đặc trưng và chứa hàm lượng tinh dầu thơm cao. Sau khi thu hái trái chín đỏ và sơ chế ướt phơi giàn 14 ngày, hạt được rang mộc mức vừa giúp lan tỏa hương thơm nồng nàn của ca cao, hạt phỉ và thoang thoảng mùi hoa cỏ, vị chua êm và hậu ngọt thanh tao. Sản phẩm thích hợp thưởng thức nguyên bản không đường bằng phễu lọc giấy Pour-Over, bình Syphon hoặc ấm Moka Pot để cảm nhận rõ lớp hương tinh tế. Dùng 16–18 g hạt xay mới với 250 ml nước 90–93 độ C. Đóng gói túi có van thoát khí ghi rõ ngày rang trong tuần; bảo quản nơi khô mát và tránh ánh nắng trực tiếp.",
+      "images": [
+        "tra-ca-phe/moka-hat-1",
+        "tra-ca-phe/moka-hat-2",
+        "tra-ca-phe/moka-hat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-MK14-250",
+          "name": "Túi 250 g — Nguyên hạt Moka rang vừa",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang vừa (Medium)"
+          },
+          "price_vnd": 195000,
+          "stock": 24,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/moka-hat-1"
+        },
+        {
+          "sku_code": "TCN-MK14-500",
+          "name": "Túi 500 g — Nguyên hạt Moka rang vừa",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang vừa (Medium)"
+          },
+          "price_vnd": 375000,
+          "stock": 3,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/moka-hat-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-hat-honey-dak-lak-rang-moc",
+      "name": "Cà phê hạt Honey Đắk Lắk chế biến mật ong rang mộc",
+      "category_slug": "ca-phe-hat",
+      "description": "Cà phê hạt Robusta chín mọng tại Đắk Lắk được xát vỏ giữ nguyên lớp chất nhầy tự nhiên (phương pháp Honey Process) rồi phơi nắng đều trên giàn lưới 12–15 ngày giúp đường tự nhiên thẩm thấu vào nhân hạt. Khi rang mộc mức vừa đậm, hạt tạo ra hương thơm ngọt tựa mạch nha, caramel và trái cây khô, vị đắng êm mượt hơn hẳn Robusta chế biến khô truyền thống cùng hậu ngọt lưu lâu. Sản phẩm phù hợp cho người thích cà phê phin có độ ngọt tự nhiên, giảm gắt đắng, hoặc dùng pha máy Espresso hằng ngày. Khuyến nghị dùng 20–22 g hạt xay cỡ trung cho phin nhôm hoặc 18 g cho máy pha. Bao bì van một chiều giữ hương ổn định trong 6 tháng; bảo quản kín khí ở nơi khô thoáng dưới 28 độ C.",
+      "images": [
+        "tra-ca-phe/honey-hat-1",
+        "tra-ca-phe/honey-hat-2",
+        "tra-ca-phe/honey-hat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-HY15-250",
+          "name": "Túi 250 g — Nguyên hạt Honey rang mộc",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Sơ chế": "Mật ong (Honey)"
+          },
+          "price_vnd": 130000,
+          "stock": 36,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/honey-hat-1"
+        },
+        {
+          "sku_code": "TCN-HY15-500",
+          "name": "Túi 500 g — Nguyên hạt Honey rang mộc",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Sơ chế": "Mật ong (Honey)"
+          },
+          "price_vnd": 245000,
+          "stock": 20,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/honey-hat-2"
+        },
+        {
+          "sku_code": "TCN-HY15-1KG",
+          "name": "Túi 1 kg — Nguyên hạt Honey gia đình",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Sơ chế": "Mật ong (Honey)"
+          },
+          "price_vnd": 455000,
+          "stock": 0,
+          "weight_grams": 1060,
+          "image": "tra-ca-phe/honey-hat-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-phin-giay-tui-loc-arabica",
+      "name": "Cà phê phin giấy túi lọc Arabica pha nhanh văn phòng",
+      "category_slug": "ca-phe-bot",
+      "description": "Cà phê rang xay nguyên chất đóng sẵn trong túi lọc giấy có hai tai gài chắc chắn lên miệng ly, mỗi gói chứa 12 g cà phê Arabica rang vừa xay chuẩn cỡ Pour-Over. Sản phẩm giúp bạn tự tay pha một ly cà phê nhỏ giọt thơm tươi ngay tại bàn làm việc, phòng khách sạn hay chuyến dã ngoại mà không cần mang theo phin hay bình lọc cồng kềnh. Hương vị thanh nhẹ, chua dịu trái cây và hậu ngọt sạch, không pha phụ gia hay chất tạo bọt. Cách pha chỉ mất 2 phút: xé miệng túi lọc theo đường cắt, gài hai quai lên thành ly, rót 20 ml nước sôi 90–93 độ C ủ 20 giây rồi châm từ từ thêm 130–150 ml nước là thưởng thức được ngay. Mỗi túi lọc được bọc bao thiếc bơm khí nitơ chống oxy hóa; bảo quản nơi khô ráo, hạn sử dụng 12 tháng.",
+      "images": [
+        "tra-ca-phe/phin-giay-1",
+        "tra-ca-phe/phin-giay-2",
+        "tra-ca-phe/phin-giay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-PG16-10",
+          "name": "Hộp 10 gói (120 g) — Phin giấy Arabica",
+          "attributes": {
+            "Quy cách": "Hộp 10 gói × 12 g",
+            "Hương vị": "Arabica rang vừa"
+          },
+          "price_vnd": 135000,
+          "stock": 42,
+          "weight_grams": 210,
+          "image": "tra-ca-phe/phin-giay-1"
+        },
+        {
+          "sku_code": "TCN-PG16-20",
+          "name": "Hộp 20 gói (240 g) — Phin giấy văn phòng",
+          "attributes": {
+            "Quy cách": "Hộp 20 gói × 12 g",
+            "Hương vị": "Arabica rang vừa"
+          },
+          "price_vnd": 255000,
+          "stock": 19,
+          "weight_grams": 380,
+          "image": "tra-ca-phe/phin-giay-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-bot-cold-brew-tui-ngam-lanh",
+      "name": "Cà phê bột túi lọc ủ lạnh Cold Brew xay thô",
+      "category_slug": "ca-phe-bot",
+      "description": "Cà phê Arabica cao nguyên rang sáng vừa và xay thô cỡ 1.000–1.200 micron, đóng sẵn trong túi vải lọc thực phẩm không dệt 30 g chuyên dụng cho phương pháp ủ lạnh Cold Brew tại nhà. Nhờ chiết xuất chậm bằng nước nguội thay vì nước sôi, cà phê Cold Brew giảm khoảng 60% độ chua gắt và vị đắng chát, giữ trọn hương thơm dịu của cam vàng, mật ong và hậu vị mượt mát rất dễ uống. Chỉ cần cho 1 túi lọc 30 g vào bình 350–400 ml nước lọc nguội, đậy nắp và ủ trong ngăn mát tủ lạnh từ 12 đến 16 giờ rồi vớt bỏ bã là thu được cốt cà phê trong sạch. Thành phẩm dùng trực tiếp với đá viên, thêm lát cam tươi hoặc pha cùng sữa yến mạch đều thơm ngon. Bảo quản hộp túi lọc chưa mở ở nơi khô mát, nước cốt đã ủ nên dùng trong 4 ngày ở ngăn mát.",
+      "images": [
+        "tra-ca-phe/cold-brew-1",
+        "tra-ca-phe/cold-brew-2",
+        "tra-ca-phe/cold-brew-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CB17-6",
+          "name": "Hộp 6 túi (180 g) — Ủ lạnh Cold Brew",
+          "attributes": {
+            "Quy cách": "Hộp 6 túi × 30 g",
+            "Cỡ xay": "Xay thô ủ lạnh"
+          },
+          "price_vnd": 145000,
+          "stock": 34,
+          "weight_grams": 240,
+          "image": "tra-ca-phe/cold-brew-1"
+        },
+        {
+          "sku_code": "TCN-CB17-12",
+          "name": "Hộp 12 túi (360 g) — Tiết kiệm cả tháng",
+          "attributes": {
+            "Quy cách": "Hộp 12 túi × 30 g",
+            "Cỡ xay": "Xay thô ủ lạnh"
+          },
+          "price_vnd": 270000,
+          "stock": 15,
+          "weight_grams": 440,
+          "image": "tra-ca-phe/cold-brew-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-bot-robusta-rang-dam-truyen-thong",
+      "name": "Cà phê bột Robusta rang đậm pha sữa đá truyền thống",
+      "category_slug": "ca-phe-bot",
+      "description": "Cà phê bột 100% Robusta Đắk Lắk rang mộc mức đậm (Dark Roast), xay cỡ chuẩn phin giúp chiết xuất nước cốt sánh nâu đậm màu cánh gián cùng mùi thơm nồng ấm quen thuộc. Vị đắng rõ ràng, hậu vị béo nhẹ tự nhiên của dầu cà phê và không có vị chua, đặc biệt hài hòa khi pha cùng 25–30 ml sữa đặc có đường cho ly cà phê sữa đá đậm đà mỗi sáng. Hạt rang hoàn toàn nguyên chất không độn đậu nành hay bắp rang, đảm bảo độ trong sạch của nước cốt sau khi nhỏ giọt. Hướng dẫn pha: cho 25 g bột vào phin, lắc nhẹ bằng mặt, ủ 25 ml nước sôi 95 độ C trong 30 giây rồi châm thêm 50 ml nước. Đóng túi khóa kéo van một chiều, bảo quản nơi khô ráo và nên sử dụng hết trong vòng 45 ngày từ lúc mở túi.",
+      "images": [
+        "tra-ca-phe/bot-robusta-dam-1",
+        "tra-ca-phe/bot-robusta-dam-2",
+        "tra-ca-phe/bot-robusta-dam-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-RD18-250",
+          "name": "Túi 250 g — Xay phin rang đậm",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Mức rang": "Rang đậm (Dark)"
+          },
+          "price_vnd": 110000,
+          "stock": 52,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/bot-robusta-dam-1"
+        },
+        {
+          "sku_code": "TCN-RD18-500",
+          "name": "Túi 500 g — Xay phin rang đậm",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Mức rang": "Rang đậm (Dark)"
+          },
+          "price_vnd": 205000,
+          "stock": 27,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/bot-robusta-dam-2"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-bot-moka-arabica-xay-moka-pot",
+      "name": "Cà phê bột Arabica xay mịn vừa pha bình Moka Pot",
+      "category_slug": "ca-phe-bot",
+      "description": "Cà phê bột xay chuyên biệt cho ấm pha Moka Pot bếp ga hoặc bếp từ, phối trộn 80% Arabica rang vừa và 20% Robusta Honey nhằm tạo lớp bọt mịn cùng hương thơm ngọt ngào của caramel và hạnh nhân rang. Bột được xay bằng máy xay đĩa phẳng đạt cỡ hạt 400–550 micron — mịn hơn pha phin nhưng thô hơn Espresso máy — giúp áp suất hơi nước đi qua đều mà không gây đắng khét hay tắc van an toàn. Khi pha bằng ấm Moka Pot 3 tách, chỉ cần đổ nước nóng 80 độ C tới dưới van xả áp, đong đầy phễu lọc khoảng 15–17 g bột (không nén chặt) và đun lửa nhỏ 3–4 phút. Sản phẩm đóng túi nhôm khóa kéo có van thoát khí giữ hương tươi mới từ xưởng rang. Bảo quản kín khí nơi thoáng mát, tránh để gần nguồn nhiệt bếp.",
+      "images": [
+        "tra-ca-phe/bot-moka-pot-1",
+        "tra-ca-phe/bot-moka-pot-2",
+        "tra-ca-phe/bot-moka-pot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-MP19-250",
+          "name": "Túi 250 g — Xay chuẩn ấm Moka Pot",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Cỡ xay": "Mịn vừa (Moka Pot)"
+          },
+          "price_vnd": 140000,
+          "stock": 29,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/bot-moka-pot-1"
+        },
+        {
+          "sku_code": "TCN-MP19-500",
+          "name": "Túi 500 g — Xay chuẩn ấm Moka Pot",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Cỡ xay": "Mịn vừa (Moka Pot)"
+          },
+          "price_vnd": 265000,
+          "stock": 0,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/bot-moka-pot-2"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-bot-decaf-tach-caffeine",
+      "name": "Cà phê bột Decaf tách caffeine rang vừa êm dịu",
+      "category_slug": "ca-phe-bot",
+      "description": "Cà phê bột Arabica Decaf đã trải qua quy trình tách trên 97% hàm lượng caffeine bằng phương pháp ngâm rửa nước sạch không dùng dung môi hóa học, sau đó rang mộc mức vừa giúp giữ trọn hương thơm sô cô la sữa, hạt dẻ và vị ngọt dịu tự nhiên. Đây là lựa chọn phù hợp cho người yêu thích mùi vị cà phê rang xay vào buổi chiều tối hoặc người nhạy cảm với caffeine nhưng vẫn muốn thưởng thức tách cà phê nguyên chất mỗi ngày. Bột xay cỡ trung bình linh hoạt dùng cho phin truyền thống, phễu rót Pour-Over hoặc bình ép French Press với tỷ lệ 18–20 g bột cho 150–200 ml nước nóng 92 độ C. Sản phẩm đóng túi khóa kéo có van một chiều chống ẩm hiệu quả. Bảo quản nơi khô ráo, tránh ánh sáng mặt trời và sử dụng ngon nhất trong 45 ngày sau khi mở bao bì.",
+      "images": [
+        "tra-ca-phe/bot-decaf-1",
+        "tra-ca-phe/bot-decaf-2",
+        "tra-ca-phe/bot-decaf-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-DC20-250",
+          "name": "Túi 250 g — Xay phin & Pour-Over (Decaf)",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Loại hạt": "Arabica tách caffeine"
+          },
+          "price_vnd": 165000,
+          "stock": 21,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/bot-decaf-1"
+        },
+        {
+          "sku_code": "TCN-DC20-500",
+          "name": "Túi 500 g — Xay phin & Pour-Over (Decaf)",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Loại hạt": "Arabica tách caffeine"
+          },
+          "price_vnd": 315000,
+          "stock": 5,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/bot-decaf-3"
+        }
+      ]
+    },
+    {
+      "key": "ca-phe-bot-phoi-tron-ca-phe-trung",
+      "name": "Cà phê bột phối trộn đậm vị pha cà phê muối và trứng",
+      "category_slug": "ca-phe-bot",
+      "description": "Công thức cà phê bột phối trộn đặc trưng 80% Robusta Culi rang đậm và 20% Arabica rang vừa, xay chuẩn phin để chiết xuất nước cốt dày, đậm mùi ca cao nướng và vị đắng hài hòa. Nhờ độ đậm rõ ràng nhưng không khét, nước cốt cà phê không bị át vị khi kết hợp cùng lớp kem trứng đánh bông béo mịn, kem muối biển hay sữa dừa đá xay. Định lượng khuyến nghị 25 g bột pha lấy 45–50 ml nước cốt đặc bằng phin truyền thống với nước sôi 94–96 độ C, sau đó rót nhẹ lớp kem lên trên và thưởng thức khi còn nóng hoặc thêm đá. Túi kraft khóa kéo gắn van một chiều giúp giữ hương rang mới bền lâu trong 6 tháng. Đậy kín sau mỗi lần sử dụng và bảo quản ở nơi thoáng mát, khô ráo.",
+      "images": [
+        "tra-ca-phe/bot-ca-phe-trung-1",
+        "tra-ca-phe/bot-ca-phe-trung-2",
+        "tra-ca-phe/bot-ca-phe-trung-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-PT21-250",
+          "name": "Túi 250 g — Phối trộn pha cà phê trứng & muối",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Tỷ lệ phối trộn": "80% Robusta Culi · 20% Arabica"
+          },
+          "price_vnd": 125000,
+          "stock": 33,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/bot-ca-phe-trung-1"
+        },
+        {
+          "sku_code": "TCN-PT21-500",
+          "name": "Túi 500 g — Phối trộn pha cà phê trứng & muối",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Tỷ lệ phối trộn": "80% Robusta Culi · 20% Arabica"
+          },
+          "price_vnd": 235000,
+          "stock": 18,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/bot-ca-phe-trung-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-shan-tuyet-co-thu-bup-non",
+      "name": "Trà Shan Tuyết cổ thụ một tôm một lá sao tay",
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Trà Shan Tuyết thu hái từ cây chè cổ thụ sinh trưởng tự nhiên trên vùng núi cao trên 1.300 m, tuyển chọn búp một tôm một lá phủ lớp lông tơ trắng mịn như tuyết. Quá trình diệt men và sao khô thực hiện thủ công bằng chảo gang nhỏ giúp giữ nguyên cấu trúc búp dài, dậy hương hoa rừng và mùi cốm mộc thanh tao. Khi pha 5 g trà với 180 ml nước 85 độ C trong 45 giây, nước trà ánh vàng ong trong suốt, vị đầu dịu thanh và chuyển hậu ngọt sâu kéo dài tới 6–7 tuần nước. Sản phẩm có lựa chọn gói hút chân không 100 g dùng hằng ngày và hộp gỗ thủ công 200 g trang trọng cho dịp lễ Tết. Bảo quản nơi khô thoáng, tránh ánh sáng trực tiếp và đóng kín bao bì ngay sau khi sử dụng.",
+      "images": [
+        "tra-ca-phe/shan-tuyet-1",
+        "tra-ca-phe/shan-tuyet-2",
+        "tra-ca-phe/shan-tuyet-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-ST22-100",
+          "name": "Gói 100 g — Shan Tuyết hút chân không",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi hút chân không"
+          },
+          "price_vnd": 245000,
+          "stock": 19,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/shan-tuyet-1"
+        },
+        {
+          "sku_code": "TCN-ST22-200",
+          "name": "Hộp 200 g — Shan Tuyết biếu tặng",
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Đóng gói": "Hộp thiếc kín khí"
+          },
+          "price_vnd": 465000,
+          "stock": 4,
+          "weight_grams": 340,
+          "image": "tra-ca-phe/shan-tuyet-3"
+        }
+      ]
+    },
+    {
+      "key": "tra-o-long-rang-than-huong-khoi",
+      "name": "Trà ô long rang than hương khói ngọt hậu",
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Trà ô long cao nguyên sau công đoạn lên men bán phần khoảng 45% được sấy ủ chậm trên bếp than củi không khói trong 18 giờ, tạo nên viên trà nâu sẫm chắc mịn mang hương thơm ấm áp của hạt dẻ rang, caramel và gỗ nướng nhẹ. Nhờ công đoạn rang kỹ, trà rất êm dạ dày, hầu như không còn vị chát xanh mà nổi bật sắc nước hổ phách sáng cùng hậu ngọt dày sâu. Thích hợp pha ấm đất tử sa hoặc ấm gốm dung tích 180–200 ml với 7 g trà và nước sôi 95 độ C, tráng trà nhanh rồi hãm 40–50 giây, bền hương đến 7 lần châm nước. Ngoài uống nóng, trà còn rất ngon khi pha trà sữa ô long rang thơm béo tại nhà. Bảo quản trong túi khóa kéo kín khí hoặc hũ gốm tránh ẩm để trà càng để lâu hương càng đằm.",
+      "images": [
+        "tra-ca-phe/olong-rang-than-1",
+        "tra-ca-phe/olong-rang-than-2",
+        "tra-ca-phe/olong-rang-than-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-OR23-150",
+          "name": "Gói 150 g — Ô long rang than hút chân không",
+          "attributes": {
+            "Khối lượng": "150 g",
+            "Mức rang": "Rang than kỹ (Heavy Roast)"
+          },
+          "price_vnd": 195000,
+          "stock": 25,
+          "weight_grams": 190,
+          "image": "tra-ca-phe/olong-rang-than-1"
+        },
+        {
+          "sku_code": "TCN-OR23-300",
+          "name": "Hộp 300 g — Hai túi 150 g",
+          "attributes": {
+            "Khối lượng": "300 g",
+            "Mức rang": "Rang than kỹ (Heavy Roast)"
+          },
+          "price_vnd": 365000,
+          "stock": 13,
+          "weight_grams": 410,
+          "image": "tra-ca-phe/olong-rang-than-2"
+        }
+      ]
+    },
+    {
+      "key": "bach-tra-bup-bac-say-tu-nhien",
+      "name": "Bạch trà búp bạc sấy nhẹ hương cốm mật",
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Bạch trà tuyển chọn duy nhất phần búp non chưa bung lá đầu vụ xuân, không qua vò nát hay diệt men nhiệt cao mà chỉ phơi héo tự nhiên trong râm mát rồi sấy gió nhẹ ở 45 độ C để giữ nguyên lớp tơ bạc óng ánh. Cách chế biến tối giản giữ lại hương thơm thanh thoát của cỏ non, hoa lê và mật ong rừng, cho màu nước vàng rơm rất trong cùng vị ngọt thanh tự nhiên, gần như không đắng chát. Cách pha chuẩn dùng 4–5 g bạch trà với 180 ml nước 80–85 độ C, hãm 60 giây cho nước đầu và tăng dần 15 giây ở các nước tiếp theo; đặc biệt ngon khi pha ủ lạnh trong bình thủy tinh 6–8 giờ. Đóng hộp thiếc cản sáng hạn chế vỡ búp trà trong quá trình vận chuyển. Bảo quản nơi khô thoáng, tránh nơi có mùi mạnh.",
+      "images": [
+        "tra-ca-phe/bach-tra-1",
+        "tra-ca-phe/bach-tra-2",
+        "tra-ca-phe/bach-tra-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-BT24-50",
+          "name": "Hộp thiếc 50 g — Bạch trà búp bạc",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Hộp thiếc kín khí"
+          },
+          "price_vnd": 225000,
+          "stock": 16,
+          "weight_grams": 150,
+          "image": "tra-ca-phe/bach-tra-1"
+        },
+        {
+          "sku_code": "TCN-BT24-100",
+          "name": "Hộp thiếc 100 g — Bạch trà thượng hạng",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Hộp thiếc kín khí"
+          },
+          "price_vnd": 420000,
+          "stock": 2,
+          "weight_grams": 240,
+          "image": "tra-ca-phe/bach-tra-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-den-earl-grey-vo-cam-bergamot",
+      "name": "Trà đen lá rời ướp hương vỏ cam bergamot",
+      "category_slug": "tra-xanh-tra-den",
+      "description": "Trà đen nguyên lá lên men toàn phần phối cùng tinh dầu ép lạnh vỏ cam bergamot tự nhiên và mảnh vỏ cam sấy khô, mang đến thức trà chiều phong cách cổ điển thanh lịch. Cánh trà mảnh xoăn đen bóng cho màu nước đỏ nâu sáng đẹp, lan tỏa hương cam quýt tươi mát cân bằng với vị đậm ấm của hồng trà, rất hợp dùng kèm bánh quy bơ hoặc bánh ngọt ít đường. Pha 4–5 g trà trong 250 ml nước sôi 92–95 độ C và ủ 3 phút rồi lọc qua rây inox; có thể thêm lát chanh vàng hoặc chút sữa tươi ấm cho tách trà sữa bá tước dịu nhẹ. Đóng túi thiếc có khóa kéo cản sáng chống bay hương hiệu quả trong 12 tháng. Bảo quản nơi mát mẻ, khô ráo và kéo kín miệng túi sau mỗi lần sử dụng.",
+      "images": [
+        "tra-ca-phe/earl-grey-1",
+        "tra-ca-phe/earl-grey-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-EG25-100",
+          "name": "Túi 100 g — Trà đen vỏ cam lá rời",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Dạng trà": "Nguyên lá ướp vỏ cam"
+          },
+          "price_vnd": 135000,
+          "stock": 30,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/earl-grey-1"
+        },
+        {
+          "sku_code": "TCN-EG25-250",
+          "name": "Túi 250 g — Pha gia đình & pha chế",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Dạng trà": "Nguyên lá ướp vỏ cam"
+          },
+          "price_vnd": 295000,
+          "stock": 14,
+          "weight_grams": 290,
+          "image": "tra-ca-phe/earl-grey-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-hoa-hong-nu-say-lanh-da-lat",
+      "name": "Trà nụ hoa hồng sấy lạnh nguyên bông giữ hương tự nhiên",
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Nụ hoa hồng trồng tại vùng khí hậu mát lành cao nguyên, thu hái lúc nụ vừa hé cánh rồi đưa vào buồng sấy lạnh nhiệt độ thấp để giữ nguyên màu hồng cánh sen tươi và hương thơm ngọt dịu tự nhiên. Sản phẩm 100% nụ hoa khô nguyên vẹn, không chứa caffeine, không đường, không lưu huỳnh tẩy màu nên an toàn thưởng thức hằng ngày. Dùng 5–6 nụ hoa hãm cùng 250 ml nước 85–90 độ C trong 3–5 phút, có thể pha riêng hoặc phối cùng trà xanh, trà ô long hay vài lát táo đỏ cho ấm trà chiều thơm nhẹ. Có sẵn bản lọ thủy tinh nắp vặn kín 50 g gọn đẹp trên bàn làm việc và túi khóa kéo cản sáng 120 g tiết kiệm. Bảo quản nơi khô mát, tránh ẩm và ánh nắng trực tiếp để nụ hoa giữ màu đẹp lâu.",
+      "images": [
+        "tra-ca-phe/hoa-hong-1",
+        "tra-ca-phe/hoa-hong-2",
+        "tra-ca-phe/hoa-hong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-HH26-50",
+          "name": "Lọ thủy tinh 50 g — Nụ hoa hồng sấy lạnh",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lọ thủy tinh nắp kín"
+          },
+          "price_vnd": 130000,
+          "stock": 28,
+          "weight_grams": 240,
+          "image": "tra-ca-phe/hoa-hong-1"
+        },
+        {
+          "sku_code": "TCN-HH26-120",
+          "name": "Túi 120 g — Đổ đầy tiết kiệm",
+          "attributes": {
+            "Khối lượng": "120 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
+          "price_vnd": 245000,
+          "stock": 15,
+          "weight_grams": 160,
+          "image": "tra-ca-phe/hoa-hong-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-hoa-atiso-do-hibiscus-say-kho",
+      "name": "Trà đài hoa atiso đỏ Hibiscus sấy khô vị chua thanh",
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Đài hoa atiso đỏ (bụp giấm Hibiscus) chín mọng thu hái cuối thu, rửa sạch tách hạt và sấy gió khô tự nhiên giúp giữ nguyên sắc đỏ ruby bắt mắt cùng vị chua thanh mát đặc trưng. Thành phẩm hoàn toàn nguyên chất không tẩm đường, không phẩm màu và không chứa caffeine, phù hợp làm thức uống giải khát ngày nắng hoặc uống nóng pha mật ong buổi tối. Chỉ cần cho 5–8 g đài hoa khô vào 300 ml nước sôi 90–95 độ C, ủ 5 phút là thu được ly trà đỏ trong suốt, thêm chút đường phèn, lát cam vàng và đá viên sẽ càng sảng khoái. Đóng túi kraft có lớp màng bạc chống ẩm và khóa kéo chắc chắn giúp bảo quản ổn định 12 tháng. Để nơi thoáng mát, tránh hơi ẩm và đóng chặt miệng túi sau mỗi lần dùng.",
+      "images": [
+        "tra-ca-phe/hibiscus-1",
+        "tra-ca-phe/hibiscus-2",
+        "tra-ca-phe/hibiscus-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-AT27-100",
+          "name": "Túi 100 g — Đài hoa Hibiscus sấy khô",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
+          "price_vnd": 95000,
+          "stock": 46,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/hibiscus-1"
+        },
+        {
+          "sku_code": "TCN-AT27-250",
+          "name": "Túi 250 g — Gia đình & pha chế",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
+          "price_vnd": 195000,
+          "stock": 22,
+          "weight_grams": 290,
+          "image": "tra-ca-phe/hibiscus-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-gung-mat-ong-xa-chanh-thao-moc",
+      "name": "Trà gừng lát sả chanh sấy khô thảo mộc pha ấm",
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Sự kết hợp hài hòa giữa gừng sẻ già thái lát mỏng, thân sả tươi cắt khúc và lát chanh vàng sấy lạnh ở nhiệt độ kiểm soát, giữ nguyên tinh dầu cay ấm tự nhiên mà không tẩm đường hay hương liệu nhân tạo. Khi pha cho màu nước vàng sáng trong trẻo, hương sả chanh tươi mới hòa quyện vị cay ấm dịu của gừng, rất thích hợp thưởng thức vào sáng sớm, ngày mưa lạnh hoặc sau bữa ăn. Cách pha tiện lợi: cho 8–10 g hỗn hợp vào ấm hoặc cốc 300 ml nước sôi 95 độ C, đậy nắp ủ 5–7 phút rồi thêm một thìa mật ong nguyên chất tùy khẩu vị. Sản phẩm không chứa caffeine, đóng gói túi khóa kéo hai lớp chống ẩm và giữ mùi bền lâu. Bảo quản nơi khô ráo, tránh nắng trực tiếp và hạn sử dụng 10 tháng từ ngày đóng gói.",
+      "images": [
+        "tra-ca-phe/tra-gung-chanh-1",
+        "tra-ca-phe/tra-gung-chanh-2",
+        "tra-ca-phe/tra-gung-chanh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-GS28-100",
+          "name": "Túi 100 g — Trà gừng lát sả chanh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi khóa kéo hai lớp"
+          },
+          "price_vnd": 105000,
+          "stock": 38,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/tra-gung-chanh-1"
+        },
+        {
+          "sku_code": "TCN-GS28-200",
+          "name": "Túi 200 g — Gia đình dùng hằng ngày",
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Đóng gói": "Túi khóa kéo hai lớp"
+          },
+          "price_vnd": 190000,
+          "stock": 19,
+          "weight_grams": 240,
+          "image": "tra-ca-phe/tra-gung-chanh-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-bac-ha-la-kho-nguyen-canh",
+      "name": "Trà lá bạc hà sấy lạnh thanh mát không caffeine",
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Lá bạc hà cay thu hoạch đúng thời điểm trước khi trổ bông để đạt hàm lượng tinh dầu menthol tự nhiên cao nhất, sau đó rửa sạch và sấy lạnh nguyên lá giữ trọn màu xanh tươi và hương thơm mát lạnh. Sản phẩm 100% lá thảo mộc nguyên chất không pha trà xanh, không chứa caffeine và không chất tạo mùi, mang lại cảm giác sảng khoái nhẹ nhàng khi uống nóng hoặc pha trà đá chanh bạc hà ngày hè. Cách dùng: cho 3–4 g lá khô (khoảng 1 thìa canh) vào 250 ml nước nóng 90 độ C, đậy nắp ủ 4–5 phút rồi lọc bã thưởng thức. Có hai lựa chọn lọ thủy tinh 50 g tiện đặt trên bàn làm việc và túi khóa kéo 100 g tiết kiệm. Đóng kín nắp sau khi lấy trà và bảo quản nơi thoáng mát, tránh ánh nắng trực tiếp.",
+      "images": [
+        "tra-ca-phe/tra-bac-ha-1",
+        "tra-ca-phe/tra-bac-ha-2",
+        "tra-ca-phe/tra-bac-ha-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-BH29-50",
+          "name": "Lọ thủy tinh 50 g — Lá bạc hà sấy lạnh",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lọ thủy tinh nắp kín"
+          },
+          "price_vnd": 115000,
+          "stock": 27,
+          "weight_grams": 230,
+          "image": "tra-ca-phe/tra-bac-ha-1"
+        },
+        {
+          "sku_code": "TCN-BH29-100",
+          "name": "Túi 100 g — Lá bạc hà sấy lạnh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
+          "price_vnd": 185000,
+          "stock": 16,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/tra-bac-ha-2"
+        }
+      ]
+    },
+    {
+      "key": "tra-hoa-oai-huong-lavender-say-kho",
+      "name": "Trà nụ hoa oải hương sấy khô thư giãn buổi tối",
+      "category_slug": "tra-hoa-thao-moc",
+      "description": "Nụ hoa oải hương (Lavender) dùng cho thực phẩm được tuyển chọn sạch cuống, sấy lạnh giữ nguyên sắc tím lam nhẹ và mùi hương thảo mộc đặc trưng thanh dịu. Thành phẩm hoàn toàn tự nhiên không chứa caffeine, không tẩm tinh dầu hóa học hay chất bảo quản, thích hợp nhâm nhi một tách trà ấm nhẹ nhàng vào buổi tối hoặc phối trộn cùng trà hoa cúc, trà đen Earl Grey. Lưu ý chỉ cần dùng lượng nhỏ 2–3 g (nửa thìa cà phê) cho 250 ml nước 85–90 độ C và ủ 3 phút để hương thơm vừa dịu, không bị nồng gắt; có thể thêm chút mật ong hoa nhãn. Sản phẩm đóng lọ thủy tinh 50 g hoặc túi khóa kéo cản sáng 100 g giữ hương ổn định suốt 12 tháng. Bảo quản nơi khô thoáng, tránh ánh sáng mạnh làm phai màu nụ hoa.",
+      "images": [
+        "tra-ca-phe/tra-oai-huong-1",
+        "tra-ca-phe/tra-oai-huong-2",
+        "tra-ca-phe/tra-oai-huong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-LV30-50",
+          "name": "Lọ thủy tinh 50 g — Nụ oải hương sấy khô",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lọ thủy tinh nắp kín"
+          },
+          "price_vnd": 145000,
+          "stock": 23,
+          "weight_grams": 230,
+          "image": "tra-ca-phe/tra-oai-huong-1"
+        },
+        {
+          "sku_code": "TCN-LV30-100",
+          "name": "Túi 100 g — Nụ oải hương sấy khô",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi khóa kéo cản sáng"
+          },
+          "price_vnd": 255000,
+          "stock": 0,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/tra-oai-huong-2"
+        }
+      ]
+    },
+    {
+      "key": "bot-cacao-nguyen-chat-dak-lak",
+      "name": "Bột cacao nguyên chất Đắk Lắk không đường ít béo",
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Bột cacao 100% nguyên chất chế biến từ hạt cacao lên men tự nhiên trồng tại Đắk Lắk, rang chậm kiểm soát nhiệt rồi ép tách bớt bơ cacao còn hàm lượng béo 10–12% và nghiền mịn đều. Bột có màu nâu đỏ trầm đặc trưng, không pha đường, không sữa bột, không hương liệu hay bột độn, nổi bật vị đắng thanh hài hòa cùng hậu chua trái cây rất nhẹ của cacao Việt Nam. Phù hợp pha cacao nóng, cacao sữa đá, rắc mặt bánh Tiramisu hoặc làm nguyên liệu nướng bánh brownies và sô cô la tươi tại nhà. Cách pha: khuấy đều 10–15 g bột với 40 ml nước nóng 85 độ C cho tan mịn rồi thêm 150 ml sữa tươi ấm hoặc sữa đặc tùy khẩu vị. Đóng gói túi thiếc khóa kéo cản ẩm kín khí; bảo quản nơi khô thoáng dưới 25 độ C.",
+      "images": [
+        "tra-ca-phe/bot-cacao-1",
+        "tra-ca-phe/bot-cacao-2",
+        "tra-ca-phe/bot-cacao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CC31-200",
+          "name": "Túi 200 g — Bột cacao nguyên chất 100%",
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Hàm lượng bơ": "10–12% (ít béo)"
+          },
+          "price_vnd": 115000,
+          "stock": 44,
+          "weight_grams": 230,
+          "image": "tra-ca-phe/bot-cacao-1"
+        },
+        {
+          "sku_code": "TCN-CC31-500",
+          "name": "Túi 500 g — Pha chế & làm bánh tiết kiệm",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Hàm lượng bơ": "10–12% (ít béo)"
+          },
+          "price_vnd": 245000,
+          "stock": 21,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/bot-cacao-2"
+        }
+      ]
+    },
+    {
+      "key": "bot-tra-chai-latte-thao-moc-rang",
+      "name": "Bột trà đen rang hương thảo mộc Chai Latte nghiền mịn",
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Bột trà đen rang kỹ nghiền siêu mịn phối trộn cùng quế thanh, bạch đậu khấu, gừng khô và hoa hồi theo tỷ lệ cân bằng, tạo nên thức uống Chai Latte thơm nồng ấm áp mà không cần đun nấu cầu kỳ. Sản phẩm không pha đường tinh luyện hay kem béo thực vật để người dùng chủ động điều chỉnh độ ngọt với mật ong, sữa tươi hoặc sữa hạt yến mạch. Cách pha rất nhanh: đánh tan 4–5 g bột với 50 ml nước nóng 85 độ C bằng phới lồng nhỏ hoặc chổi đánh trà, sau đó rót thêm 150 ml sữa nóng tạo bọt là có ngay ly trà sữa gia vị thơm dịu. Phù hợp thưởng thức buổi chiều se lạnh hoặc làm hương liệu cho bánh quy bơ và bánh bông lan. Đóng gói lon thiếc và túi thiếc kín khí chống vón cục; bảo quản nơi khô ráo, tránh hơi ẩm.",
+      "images": [
+        "tra-ca-phe/bot-chai-latte-1",
+        "tra-ca-phe/bot-chai-latte-2",
+        "tra-ca-phe/bot-chai-latte-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-HJ32-50",
+          "name": "Lon thiếc 50 g — Bột trà Chai Latte",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lon thiếc kín khí"
+          },
+          "price_vnd": 135000,
+          "stock": 25,
+          "weight_grams": 140,
+          "image": "tra-ca-phe/bot-chai-latte-1"
+        },
+        {
+          "sku_code": "TCN-HJ32-100",
+          "name": "Túi thiếc 100 g — Pha chế gia đình",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi thiếc khóa kéo"
+          },
+          "price_vnd": 235000,
+          "stock": 14,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/bot-chai-latte-2"
+        }
+      ]
+    },
+    {
+      "key": "bot-matcha-lam-banh-pha-che",
+      "name": "Bột trà xanh Matcha vụ thu chuyên pha chế và làm bánh",
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Bột trà xanh Matcha thu hoạch vụ thu (Culinary Grade) nghiền mịn đều từ lá trà xanh nguyên chất, có sắc xanh đậm bền màu dưới nhiệt độ lò nướng và vị trà đậm rõ nét không bị chìm khi pha cùng sữa tươi, kem tươi hay bột bánh. Thành phẩm 100% lá trà nghiền nguyên chất không pha đường, không phẩm màu và không chất chống đông vón, lý tưởng cho các món Matcha Latte đá, bánh crepe nghìn lớp, bánh quy bơ trà xanh, kem tươi và thạch tráng miệng. Định lượng khuyên dùng 4–5 g bột cho một ly Matcha Latte 300 ml hoặc 8–12 g cho mỗi 200 g bột làm bánh. Bao bì túi thiếc cản sáng khóa kéo chắc chắn giúp bột giữ màu xanh đẹp suốt 12 tháng. Sau khi mở túi nên ép hết khí, khóa chặt và cất ngăn mát tủ lạnh.",
+      "images": [
+        "tra-ca-phe/matcha-lam-banh-1",
+        "tra-ca-phe/matcha-lam-banh-2",
+        "tra-ca-phe/matcha-lam-banh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-MB33-100",
+          "name": "Túi 100 g — Matcha pha chế & làm bánh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Phân loại": "Vụ thu (Culinary)"
+          },
+          "price_vnd": 145000,
+          "stock": 48,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/matcha-lam-banh-1"
+        },
+        {
+          "sku_code": "TCN-MB33-250",
+          "name": "Túi 250 g — Matcha pha chế tiết kiệm",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Phân loại": "Vụ thu (Culinary)"
+          },
+          "price_vnd": 325000,
+          "stock": 23,
+          "weight_grams": 290,
+          "image": "tra-ca-phe/matcha-lam-banh-2"
+        },
+        {
+          "sku_code": "TCN-MB33-500",
+          "name": "Túi 500 g — Tiệm bánh & quán nhỏ",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Phân loại": "Vụ thu (Culinary)"
+          },
+          "price_vnd": 595000,
+          "stock": 5,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/matcha-lam-banh-3"
+        }
+      ]
+    },
+    {
+      "key": "bot-cacao-bo-sua-nong-it-duong",
+      "name": "Bột cacao nguyên chất pha nóng vị sô cô la đắng dịu",
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Hỗn hợp bột cacao pha nóng phối trộn 70% bột cacao Đắk Lắk hàm lượng bơ tự nhiên 20–22% cùng 30% đường mía thô nguyên chất xay mịn, cho ly sô cô la nóng sánh mịn, thơm ngậy tự nhiên và vị ngọt thanh không gắt cổ. Sản phẩm không chứa bột sữa tách béo công nghiệp, không chất tạo đặc hay hương liệu tổng hợp, phù hợp cho cả trẻ em trên 3 tuổi lẫn người lớn thưởng thức vào bữa sáng hay buổi tối se lạnh. Cách pha đơn giản: hòa tan 20 g bột (khoảng 2 thìa canh) vào 180–200 ml sữa tươi nóng hoặc nước nóng 80–85 độ C, khuấy đều và có thể rắc thêm chút bột quế hoặc kẹo dẻo mềm. Đóng gói hũ thiếc và túi khóa kéo hai lớp chống ẩm tốt. Bảo quản nơi khô mát, tránh ánh nắng trực tiếp và đậy nắp kín sau mỗi lần dùng.",
+      "images": [
+        "tra-ca-phe/cacao-pha-nong-1",
+        "tra-ca-phe/cacao-pha-nong-2",
+        "tra-ca-phe/cacao-pha-nong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CN34-250",
+          "name": "Túi 250 g — Cacao pha nóng ít đường",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Độ ngọt": "Ít đường mía thô (30%)"
+          },
+          "price_vnd": 125000,
+          "stock": 37,
+          "weight_grams": 280,
+          "image": "tra-ca-phe/cacao-pha-nong-1"
+        },
+        {
+          "sku_code": "TCN-CN34-500",
+          "name": "Túi 500 g — Cacao pha nóng gia đình",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Độ ngọt": "Ít đường mía thô (30%)"
+          },
+          "price_vnd": 230000,
+          "stock": 18,
+          "weight_grams": 540,
+          "image": "tra-ca-phe/cacao-pha-nong-2"
+        }
+      ]
+    },
+    {
+      "key": "bot-tra-xanh-sencha-hoa-tan-lanh",
+      "name": "Bột trà xanh lá non nghiền siêu mịn pha nước lạnh",
+      "category_slug": "bot-tra-matcha-cacao",
+      "description": "Bột trà xanh nghiền siêu mịn từ búp trà non hấp hơi giữ màu xanh lục tự nhiên và vị chát thanh mát, hòa tan nhanh ngay cả trong nước lọc nguội hoặc sữa lạnh mà không cần đánh chổi cầu kỳ. Sản phẩm 100% lá trà xanh nguyên chất không đường, giúp tận dụng trọn vẹn dưỡng chất trong lá trà thay vì chỉ uống nước hãm thông thường. Rất tiện lợi cho dân văn phòng và người tập thể thao: chỉ cần cho 2 g bột vào bình 300 ml nước mát, lắc đều 15 giây là có ngay ly trà xanh lạnh trong mát, hoặc khuấy cùng sữa tươi lạnh thêm đá viên. Bao bì lon thiếc cản sáng giúp hạn chế oxy hóa và giữ mùi trà tươi mới. Bảo quản trong ngăn mát tủ lạnh sau khi mở nắp và sử dụng ngon nhất trong vòng 60 ngày.",
+      "images": [
+        "tra-ca-phe/bot-sencha-1",
+        "tra-ca-phe/bot-sencha-2",
+        "tra-ca-phe/bot-sencha-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-SC35-50",
+          "name": "Lon thiếc 50 g — Bột trà xanh pha lạnh",
+          "attributes": {
+            "Khối lượng": "50 g",
+            "Đóng gói": "Lon thiếc kín khí"
+          },
+          "price_vnd": 145000,
+          "stock": 31,
+          "weight_grams": 140,
+          "image": "tra-ca-phe/bot-sencha-1"
+        },
+        {
+          "sku_code": "TCN-SC35-100",
+          "name": "Túi thiếc 100 g — Bột trà xanh pha lạnh",
+          "attributes": {
+            "Khối lượng": "100 g",
+            "Đóng gói": "Túi thiếc khóa kéo"
+          },
+          "price_vnd": 255000,
+          "stock": 16,
+          "weight_grams": 130,
+          "image": "tra-ca-phe/bot-sencha-3"
+        }
+      ]
+    },
+    {
+      "key": "phin-pha-ca-phe-inox-304-day-dan",
+      "name": "Phin pha cà phê inox 304 dày dặn nắp gài truyền thống",
+      "category_slug": "dung-cu-pha-che",
+      "description": "Phin pha cà phê truyền thống gia công từ thép không gỉ inox 304 dày 0,8 mm an toàn tiếp xúc thực phẩm, sáng bóng bền bỉ và giữ nhiệt ổn định trong suốt quá trình chiết xuất. Hệ thống lỗ lọc trên thân phin và nắp gài được đục đều bằng công nghệ CNC giúp nước cà phê nhỏ giọt chậm vừa phải, hạn chế tối đa cặn bột lọt xuống ly. Thiết kế gồm 4 chi tiết khớp kín gồm đĩa hứng, thân phin, lõi gài nén bột và nắp đậy giữ nhiệt, dễ tháo rời vệ sinh dưới vòi nước sạch hoặc máy rửa chén. Ba tùy chọn dung tích linh hoạt từ cỡ nhỏ 170 ml pha cá nhân đến cỡ lớn 450 ml pha cho cả gia đình hoặc văn phòng. Rửa sạch và lau khô ngay sau khi sử dụng; bảo hành đổi mới 12 tháng nếu gỉ sét hay bong mối hàn.",
+      "images": [
+        "tra-ca-phe/phin-inox-1",
+        "tra-ca-phe/phin-inox-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-PN36-170",
+          "name": "Cỡ nhỏ 170 ml — Pha 1 ly (20–25 g bột)",
+          "attributes": {
+            "Dung tích": "170 ml",
+            "Chất liệu": "Inox 304 dày 0,8 mm"
+          },
+          "price_vnd": 65000,
+          "stock": 68,
+          "weight_grams": 180,
+          "image": "tra-ca-phe/phin-inox-2"
+        },
+        {
+          "sku_code": "TCN-PN36-250",
+          "name": "Cỡ vừa 250 ml — Pha 1–2 ly (35 g bột)",
+          "attributes": {
+            "Dung tích": "250 ml",
+            "Chất liệu": "Inox 304 dày 0,8 mm"
+          },
+          "price_vnd": 89000,
+          "stock": 44,
+          "weight_grams": 240,
+          "image": "tra-ca-phe/phin-inox-1"
+        },
+        {
+          "sku_code": "TCN-PN36-450",
+          "name": "Cỡ lớn 450 ml — Pha gia đình (60–80 g bột)",
+          "attributes": {
+            "Dung tích": "450 ml",
+            "Chất liệu": "Inox 304 dày 0,8 mm"
+          },
+          "price_vnd": 135000,
+          "stock": 19,
+          "weight_grams": 360,
+          "image": "tra-ca-phe/phin-inox-1"
+        }
+      ]
+    },
+    {
+      "key": "binh-pha-ca-phe-french-press-thuy-tinh",
+      "name": "Bình pha cà phê ép kiểu Pháp French Press thủy tinh",
+      "category_slug": "dung-cu-pha-che",
+      "description": "Bình pha ép kiểu Pháp French Press sử dụng thân thủy tinh borosilicate chịu nhiệt dày 2,2 mm bọc khung nhựa cách nhiệt chắc chắn, kết hợp trục nhấn và lưới lọc mịn 2 lớp bằng thép không gỉ inox 304. Phương pháp ngâm ủ toàn phần rồi ép tách bã giúp giữ lại trọn vẹn lớp tinh dầu tự nhiên của hạt cà phê rang mộc, tạo ly cà phê đậm thân, thơm ngậy hơn so với lọc giấy. Ngoài pha cà phê xay thô, bình còn dùng để hãm trà lá rời, trà hoa thảo mộc hoặc đánh bọt sữa tươi ấm tại nhà rất tiện lợi. Cách dùng: cho 20 g cà phê xay thô vào bình 350 ml, rót 300 ml nước 92 độ C, đậy nắp ủ 4 phút rồi nhấn trục lọc xuống chậm rãi và rót ra tách. Dễ tháo rời lưới lọc để vệ sinh sạch sẽ sau mỗi lần pha; bảo hành phụ kiện lưới lọc 6 tháng.",
+      "images": [
+        "tra-ca-phe/french-press-1",
+        "tra-ca-phe/french-press-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-FP37-350",
+          "name": "Bình 350 ml — 1–2 tách cà phê",
+          "attributes": {
+            "Dung tích": "350 ml",
+            "Chất liệu": "Thủy tinh borosilicate & inox 304"
+          },
+          "price_vnd": 195000,
+          "stock": 31,
+          "weight_grams": 460,
+          "image": "tra-ca-phe/french-press-1"
+        },
+        {
+          "sku_code": "TCN-FP37-600",
+          "name": "Bình 600 ml — 3–4 tách gia đình",
+          "attributes": {
+            "Dung tích": "600 ml",
+            "Chất liệu": "Thủy tinh borosilicate & inox 304"
+          },
+          "price_vnd": 255000,
+          "stock": 22,
+          "weight_grams": 640,
+          "image": "tra-ca-phe/french-press-2"
+        },
+        {
+          "sku_code": "TCN-FP37-1000",
+          "name": "Bình 1.000 ml — Văn phòng & nhóm bạn",
+          "attributes": {
+            "Dung tích": "1.000 ml",
+            "Chất liệu": "Thủy tinh borosilicate & inox 304"
+          },
+          "price_vnd": 325000,
+          "stock": 4,
+          "weight_grams": 860,
+          "image": "tra-ca-phe/french-press-2"
+        }
+      ]
+    },
+    {
+      "key": "am-pha-ca-phe-moka-pot-nhom-duc",
+      "name": "Ấm pha cà phê Moka Pot hợp kim nhôm đúc cổ điển",
+      "category_slug": "dung-cu-pha-che",
+      "description": "Ấm pha cà phê Moka Pot thiết kế bát giác cổ điển đúc từ hợp kim nhôm nguyên khối dẫn nhiệt nhanh và đều, trang bị van xả áp bằng đồng an toàn cùng tay cầm nhựa chống nóng chắc tay. Ấm hoạt động theo nguyên lý áp suất hơi nước đẩy nước nóng đi xuyên qua phễu cà phê, tạo ra tách cà phê đậm đặc gần giống Espresso ngay trên bếp ga, bếp hồng ngoại hay bếp cồn dã ngoại mà không cần máy pha cồng kềnh. Cấu tạo 3 phần đơn giản gồm khoang chứa nước dưới, phễu đựng bột cà phê ở giữa và bình chứa cốt cà phê phía trên có gioăng silicon chịu nhiệt kín khít. Hướng dẫn vệ sinh: chỉ tráng rửa bằng nước ấm và lau khô tự nhiên, không dùng chất tẩy mạnh hoặc cho vào máy rửa chén để giữ bền bề mặt nhôm. Bảo hành van an toàn và gioăng thay thế 12 tháng.",
+      "images": [
+        "tra-ca-phe/moka-pot-1",
+        "tra-ca-phe/moka-pot-2",
+        "tra-ca-phe/moka-pot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-AM38-3CUP",
+          "name": "Cỡ 3 tách (150 ml) — Bạc nhôm cổ điển",
+          "attributes": {
+            "Dung tích": "150 ml (3 tách)",
+            "Màu sắc": "Bạc nhôm"
+          },
+          "price_vnd": 285000,
+          "stock": 26,
+          "weight_grams": 490,
+          "image": "tra-ca-phe/moka-pot-2"
+        },
+        {
+          "sku_code": "TCN-AM38-6CUP",
+          "name": "Cỡ 6 tách (300 ml) — Đen nhám hiện đại",
+          "attributes": {
+            "Dung tích": "300 ml (6 tách)",
+            "Màu sắc": "Đen nhám"
+          },
+          "price_vnd": 385000,
+          "stock": 15,
+          "weight_grams": 720,
+          "image": "tra-ca-phe/moka-pot-1"
+        }
+      ]
+    },
+    {
+      "key": "coi-xay-ca-phe-cam-tay-luoi-thep",
+      "name": "Cối xay cà phê cầm tay thân gỗ cổ điển chỉnh cỡ mịn",
+      "category_slug": "dung-cu-pha-che",
+      "description": "Cối xay cà phê quay tay thân gỗ tự nhiên đánh bóng mịn kết hợp phễu nạp kim loại và ngăn kéo hứng bột gỗ tháo rời tiện lợi, vừa là dụng cụ xay hạt tươi hằng ngày vừa tạo điểm nhấn ấm cúng cho góc pha cà phê. Lõi xay hình nón bằng gốm sứ và thép cứng cho phép điều chỉnh linh hoạt độ mịn từ cỡ xay thô cho Cold Brew, French Press đến cỡ xay vừa cho Pour-Over, phin truyền thống và ấm Moka Pot mà không sinh nhiệt làm khét mùi cà phê. Khoang nạp chứa khoảng 30–35 g hạt mỗi lần xay, tay quay dài giúp lực xoay nhẹ nhàng, êm tay. Vệ sinh định kỳ bằng cọ khô chuyên dụng đi kèm, hạn chế ngâm phần thân gỗ trong nước để gỗ không cong vênh. Bảo hành trục quay và bánh răng xay 12 tháng.",
+      "images": [
+        "tra-ca-phe/coi-xay-tay-1",
+        "tra-ca-phe/coi-xay-tay-2",
+        "tra-ca-phe/coi-xay-tay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CX39-GO",
+          "name": "Phiên bản gỗ sồi vàng — Hộc chứa 30 g",
+          "attributes": {
+            "Chất liệu thân": "Gỗ sồi vàng & đồng",
+            "Sức chứa": "30 g hạt"
+          },
+          "price_vnd": 420000,
+          "stock": 18,
+          "weight_grams": 690,
+          "image": "tra-ca-phe/coi-xay-tay-1"
+        },
+        {
+          "sku_code": "TCN-CX39-OCCHO",
+          "name": "Phiên bản gỗ óc chó nâu — Hộc chứa 35 g",
+          "attributes": {
+            "Chất liệu thân": "Gỗ óc chó nâu & thép",
+            "Sức chứa": "35 g hạt"
+          },
+          "price_vnd": 495000,
+          "stock": 3,
+          "weight_grams": 760,
+          "image": "tra-ca-phe/coi-xay-tay-2"
+        }
+      ]
+    },
+    {
+      "key": "am-rot-co-ngong-pha-pour-over",
+      "name": "Ấm rót cổ ngỗng inox 304 chuyên pha Pour-Over",
+      "category_slug": "dung-cu-pha-che",
+      "description": "Ấm rót cổ ngỗng gia công từ thép không gỉ inox 304 dày 1 mm với vòi rót thon cong góc chuẩn giúp điều tiết dòng nước mảnh, thẳng và ổn định từ đầu tới cuối quá trình chiết xuất Pour-Over. Nắp ấm có lỗ thoát hơi cân bằng áp suất, tay cầm thiết kế công thái học cách nhiệt tốt tạo cảm giác cầm chắc chắn ngay cả khi ấm đầy nước sôi. Đáy ấm phẳng truyền nhiệt đều, tương thích bếp ga, bếp hồng ngoại và cả bếp từ (với phiên bản inox bạc), phù hợp cho người pha cà phê thủ công lẫn thưởng trà đạo tại nhà. Dung tích thực dụng 600 ml và 800 ml đáp ứng thoải mái từ 1 đến 4 tách cà phê trong một lần rót. Lau khô bên ngoài sau khi rửa để bề mặt sơn tĩnh điện đen nhám hoặc inox luôn bền đẹp; bảo hành 12 tháng.",
+      "images": [
+        "tra-ca-phe/am-co-ngong-1",
+        "tra-ca-phe/am-co-ngong-2",
+        "tra-ca-phe/am-co-ngong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "TCN-CG40-600D",
+          "name": "Ấm 600 ml — Sơn đen nhám chống bám vân tay",
+          "attributes": {
+            "Dung tích": "600 ml",
+            "Màu sắc": "Đen nhám"
+          },
+          "price_vnd": 465000,
+          "stock": 20,
+          "weight_grams": 620,
+          "image": "tra-ca-phe/am-co-ngong-1"
+        },
+        {
+          "sku_code": "TCN-CG40-800B",
+          "name": "Ấm 800 ml — Inox bạc sóng vân dùng bếp từ",
+          "attributes": {
+            "Dung tích": "800 ml",
+            "Màu sắc": "Inox bạc"
+          },
+          "price_vnd": 545000,
+          "stock": 11,
+          "weight_grams": 780,
+          "image": "tra-ca-phe/am-co-ngong-2"
         }
       ]
     }
@@ -307,27 +1569,82 @@
     {
       "slug": "ca-phe-rang-moc-tay-nguyen",
       "title": "Cà Phê Rang Mộc Tây Nguyên",
-      "description": "Cà phê hạt Robusta Buôn Ma Thuột, Arabica rang vừa, cà phê bột pha phin và bộ phễu rót Pour-Over.",
+      "description": "Tuyển tập cà phê hạt Robusta, Culi, Honey Đắk Lắk, Arabica Cầu Đất, Moka và phối trộn Espresso rang mới hằng tuần.",
       "cover_image": "tra-ca-phe/banner",
       "product_keys": [
         "ca-phe-hat-robusta-buon-ma-thuot",
         "ca-phe-hat-arabica-rang-vua",
-        "ca-phe-bot-rang-xay-pha-phin",
-        "bo-pheu-pha-ca-phe-pour-over"
+        "ca-phe-hat-culi-robusta-rang-dam",
+        "ca-phe-hat-arabica-cau-dat-rang-sang",
+        "ca-phe-hat-espresso-phoi-tron-crema",
+        "ca-phe-hat-moka-cau-dat-thu-cong",
+        "ca-phe-hat-honey-dak-lak-rang-moc",
+        "ca-phe-bot-rang-xay-pha-phin"
       ]
     },
     {
       "slug": "tra-la-va-tra-hoa-thao-moc",
       "title": "Trà Lá & Trà Hoa Cao Nguyên",
-      "description": "Trà xanh cánh xoăn, trà ô long tứ quý, hồng trà lên men, trà hoa cúc, trà hoa nhài và bột trà xanh Matcha.",
+      "description": "Trà xanh cánh xoăn, Shan Tuyết cổ thụ, ô long tứ quý, ô long rang than, hồng trà, bạch trà cùng trà hoa cúc, hoa nhài, hoa hồng và oải hương.",
       "cover_image": "tra-ca-phe/tra-olong",
       "product_keys": [
         "tra-xanh-canh-xoan-thu-cong",
         "tra-o-long-tu-quy-cao-nguyen",
         "hong-tra-len-men-nuoc-ho-phach",
+        "tra-shan-tuyet-co-thu-bup-non",
+        "tra-o-long-rang-than-huong-khoi",
+        "bach-tra-bup-bac-say-tu-nhien",
+        "tra-den-earl-grey-vo-cam-bergamot",
         "tra-hoa-cuc-say-lanh-nguyen-bong",
         "tra-hoa-nhai-uop-huong-tu-nhien",
-        "bot-tra-xanh-matcha-nghien-min"
+        "tra-hoa-hong-nu-say-lanh-da-lat",
+        "tra-hoa-atiso-do-hibiscus-say-kho",
+        "tra-hoa-oai-huong-lavender-say-kho"
+      ]
+    },
+    {
+      "slug": "ca-phe-bot-va-tui-loc-tien-loi",
+      "title": "Cà Phê Bột, Phin Giấy & Cold Brew",
+      "description": "Các dòng cà phê xay sẵn đúng cỡ cho phin truyền thống, ấm Moka Pot, phin giấy văn phòng, túi lọc ủ lạnh và cà phê tách caffeine Decaf.",
+      "cover_image": "tra-ca-phe/cold-brew-1",
+      "product_keys": [
+        "ca-phe-bot-rang-xay-pha-phin",
+        "ca-phe-phin-giay-tui-loc-arabica",
+        "ca-phe-bot-cold-brew-tui-ngam-lanh",
+        "ca-phe-bot-robusta-rang-dam-truyen-thong",
+        "ca-phe-bot-moka-arabica-xay-moka-pot",
+        "ca-phe-bot-decaf-tach-caffeine",
+        "ca-phe-bot-phoi-tron-ca-phe-trung"
+      ]
+    },
+    {
+      "slug": "bot-matcha-va-cacao-pha-che",
+      "title": "Bột Matcha, Trà Nghiền & Cacao Đắk Lắk",
+      "description": "Bột trà xanh Matcha thưởng thức, Matcha làm bánh, bột sencha pha lạnh, bột trà Chai Latte và bột cacao nguyên chất Đắk Lắk.",
+      "cover_image": "tra-ca-phe/matcha-choi",
+      "product_keys": [
+        "bot-tra-xanh-matcha-nghien-min",
+        "bot-cacao-nguyen-chat-dak-lak",
+        "bot-tra-chai-latte-thao-moc-rang",
+        "bot-matcha-lam-banh-pha-che",
+        "bot-cacao-bo-sua-nong-it-duong",
+        "bot-tra-xanh-sencha-hoa-tan-lanh"
+      ]
+    },
+    {
+      "slug": "dung-cu-pha-ca-phe-thu-cong",
+      "title": "Dụng Cụ Pha Chế Thủ Công Tại Nhà",
+      "description": "Phin inox 304, bộ phễu rót Pour-Over, ấm rót cổ ngỗng, bình ép French Press, ấm Moka Pot và cối xay cầm tay chỉnh cỡ mịn.",
+      "cover_image": "tra-ca-phe/am-co-ngong-1",
+      "product_keys": [
+        "bo-pheu-pha-ca-phe-pour-over",
+        "phin-pha-ca-phe-inox-304-day-dan",
+        "binh-pha-ca-phe-french-press-thuy-tinh",
+        "am-pha-ca-phe-moka-pot-nhom-duc",
+        "coi-xay-ca-phe-cam-tay-luoi-thep",
+        "am-rot-co-ngong-pha-pour-over",
+        "ca-phe-hat-arabica-cau-dat-rang-sang",
+        "ca-phe-bot-moka-arabica-xay-moka-pot"
       ]
     }
   ],
@@ -351,6 +1668,16 @@
       "min_order_vnd": 180000,
       "quota": 200,
       "days": 365
+    },
+    {
+      "code": "CAONGUYEN60",
+      "name": "Giảm 60.000₫ cho đơn từ 500.000₫ tại Trà Cà Phê Cao Nguyên",
+      "discount_type": "FIXED",
+      "value": 60000,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 500000,
+      "quota": 150,
+      "days": 365
     }
   ],
   "site": {
@@ -368,7 +1695,7 @@
         "logo_url": "img:tra-ca-phe/logo",
         "banner_url": "img:tra-ca-phe/banner",
         "brand_name": "Trà Cà Phê Cao Nguyên",
-        "tagline": "Cà phê hạt rang mộc Đắk Lắk và trà lá cao nguyên đóng gói mới mỗi tuần",
+        "tagline": "Cà phê hạt rang mộc Đắk Lắk, trà lá cao nguyên và dụng cụ pha chế thủ công",
         "radius": "md",
         "density": "balanced"
       },
@@ -380,7 +1707,11 @@
         "card_style": "minimal",
         "show_announcement": true,
         "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Rang mẻ mới hằng tuần tại Buôn Ma Thuột",
-        "slots": { "search": true, "chat": true, "assistant": true }
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
       },
       "sections": [
         {
@@ -388,20 +1719,27 @@
           "type": "hero",
           "visible": true,
           "variant": "fullbleed",
-          "settings": { "surface": "bg", "padding": "generous" },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
           "props": {
             "eyebrow": "Cửa hàng mẫu · Buôn Ma Thuột, Đắk Lắk",
             "title": "Rang mộc nguyên bản từ nông trại cao nguyên",
-            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cà phê hạt rang mộc không tẩm và trà lá sấy chuẩn, đóng túi van một chiều giữ trọn hương thơm.",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cà phê hạt rang mộc, cà phê bột túi lọc, trà lá, trà hoa sấy lạnh, bột matcha, cacao Đắk Lắk và dụng cụ pha chế thủ công.",
             "image_url": "img:tra-ca-phe/banner",
-            "cta_label": "Chọn dòng cà phê & trà",
+            "cta_label": "Khám phá 40 sản phẩm trà & cà phê",
             "cta_href": "/products"
           },
           "blocks": [
             {
               "id": "tcn-h-b1",
               "type": "cta",
-              "props": { "label": "Xem chính sách giao nhận", "href": "/policies", "style": "secondary" }
+              "props": {
+                "label": "Xem chính sách giao nhận",
+                "href": "/policies",
+                "style": "secondary"
+              }
             }
           ]
         },
@@ -410,7 +1748,11 @@
           "type": "metrics_strip",
           "visible": true,
           "variant": "cards-3",
-          "settings": { "surface": "surface", "padding": "normal", "columns": 3 },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
           "props": {
             "title": "Quy chuẩn rang và đóng gói",
             "subtitle": ""
@@ -419,17 +1761,29 @@
             {
               "id": "tcn-m1",
               "type": "stat",
-              "props": { "value": "100%", "label": "Rang mộc nguyên chất", "note": "Không tẩm bơ hay hương liệu" }
+              "props": {
+                "value": "100%",
+                "label": "Rang mộc nguyên chất",
+                "note": "Không tẩm bơ hay hương liệu"
+              }
             },
             {
               "id": "tcn-m2",
               "type": "stat",
-              "props": { "value": "7 ngày", "label": "Mẻ rang mới hằng tuần", "note": "In rõ ngày rang trên túi" }
+              "props": {
+                "value": "7 ngày",
+                "label": "Mẻ rang mới hằng tuần",
+                "note": "In rõ ngày rang trên túi"
+              }
             },
             {
               "id": "tcn-m3",
               "type": "stat",
-              "props": { "value": "Van 1 chiều", "label": "Bao bì giữ hương", "note": "Chống ẩm và oxy hóa hạt" }
+              "props": {
+                "value": "6 nhóm",
+                "label": "Trà, cà phê & dụng cụ",
+                "note": "Đủ phân loại pha phin, Pour-Over, máy pha"
+              }
             }
           ]
         },
@@ -438,12 +1792,23 @@
           "type": "featured_products",
           "visible": true,
           "variant": "grid-3",
-          "settings": { "surface": "bg", "padding": "normal", "columns": 3 },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
           "props": {
-            "title": "Cà phê rang mộc và trà tuyển chọn",
-            "subtitle": "Từ Robusta pha phin đậm vị, Arabica pha rót đến trà ô long và trà hoa sấy lạnh.",
-            "product_ids": [],
-            "limit": 6
+            "title": "Cà phê rang mộc, trà lá và dụng cụ tiêu biểu",
+            "subtitle": "Từ Robusta Buôn Ma Thuột, Arabica Cầu Đất, Cold Brew đến Shan Tuyết, bột cacao và ấm rót cổ ngỗng.",
+            "limit": 6,
+            "product_ids": [
+              "ca-phe-hat-robusta-buon-ma-thuot",
+              "ca-phe-hat-arabica-cau-dat-rang-sang",
+              "ca-phe-bot-cold-brew-tui-ngam-lanh",
+              "tra-shan-tuyet-co-thu-bup-non",
+              "bot-cacao-nguyen-chat-dak-lak",
+              "am-rot-co-ngong-pha-pour-over"
+            ]
           }
         },
         {
@@ -451,7 +1816,10 @@
           "type": "voucher_strip",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "accent-soft", "padding": "normal" },
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "normal"
+          },
           "props": {
             "title": "Mã giảm giá Trà Cà Phê Cao Nguyên",
             "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng ngay trong bước thanh toán.",
@@ -463,10 +1831,13 @@
           "type": "text",
           "visible": true,
           "variant": "split",
-          "settings": { "surface": "surface", "padding": "generous" },
+          "settings": {
+            "surface": "surface",
+            "padding": "generous"
+          },
           "props": {
-            "title": "Từ đồi cà phê Đắk Lắk đến ly nước buổi sáng",
-            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Trà Cà Phê Cao Nguyên vận hành xưởng rang nhỏ tại phường Buôn Ma Thuột, tỉnh Đắk Lắk, chọn lọc hạt cà phê chín cây và búp trà cao nguyên thu hái theo vụ.\n\nToàn bộ sản phẩm đều đóng gói kín khí ngay sau khi làm nguội, ghi rõ ngày rang hoặc ngày đóng gói và giao toàn quốc từ 2 đến 3 ngày.\n\nẢnh minh hoạ: Pixabay.",
+            "title": "Từ đồi cà phê Đắk Lắk đến góc pha chế tại nhà",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Trà Cà Phê Cao Nguyên vận hành xưởng rang nhỏ tại phường Buôn Ma Thuột, tỉnh Đắk Lắk, tuyển chọn hạt cà phê chín cây, búp trà cao nguyên theo vụ cùng bột matcha, cacao và dụng cụ pha chế thủ công.\n\nToàn bộ cà phê và trà đều đóng gói kín khí ngay sau khi làm nguội, ghi rõ ngày rang hoặc ngày đóng gói và giao toàn quốc từ 2 đến 3 ngày.\n\nẢnh minh hoạ: Pixabay.",
             "align": "left"
           }
         },
@@ -475,17 +1846,21 @@
           "type": "policies",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "bg", "padding": "normal", "columns": 2 },
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 2
+          },
           "props": {
             "title": "Chính sách đóng gói và đổi trả",
             "items": [
               {
                 "heading": "Giao hàng từ Buôn Ma Thuột",
-                "detail": "Đóng gói thùng carton chống va đập, giao liên tỉnh 2–3 ngày trên toàn quốc."
+                "detail": "Đóng gói thùng carton chống va đập riêng cho bình thủy tinh và hộp thiếc, giao liên tỉnh 2–3 ngày trên toàn quốc."
               },
               {
                 "heading": "Đồng kiểm & đổi trả 7 ngày",
-                "detail": "Cho phép kiểm tra nguyên vẹn tem niêm phong và hỗ trợ đổi trả nếu giao sai cỡ xay hoặc khối lượng."
+                "detail": "Cho phép kiểm tra nguyên vẹn tem niêm phong và hỗ trợ trả hàng/hoàn tiền nếu bể vỡ, giao sai cỡ xay hoặc khối lượng."
               }
             ]
           }
@@ -498,8 +1873,8 @@
           "show_filters": true,
           "show_search": true,
           "show_sku_matrix": false,
-          "intro_title": "Danh mục cà phê & trà cao nguyên",
-          "intro_subtitle": "Hạt rang mộc, cà phê bột pha phin, trà xanh, ô long, hồng trà và trà hoa.",
+          "intro_title": "Danh mục trà, cà phê & dụng cụ pha chế",
+          "intro_subtitle": "40 sản phẩm trải đủ cà phê hạt, cà phê bột & túi lọc, trà lá, trà hoa thảo mộc, bột matcha, cacao và dụng cụ pha thủ công.",
           "sections": []
         },
         "pdp": {
@@ -527,8 +1902,8 @@
         }
       },
       "seo": {
-        "meta_title": "Trà Cà Phê Cao Nguyên — Cà phê rang mộc Đắk Lắk & trà lá",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cà phê Robusta, Arabica rang mộc và trà lá cao nguyên đóng gói mới hằng tuần.",
+        "meta_title": "Trà Cà Phê Cao Nguyên — Cà phê rang mộc Đắk Lắk, trà lá & dụng cụ pha",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cà phê Robusta, Arabica rang mộc, trà lá cao nguyên, trà hoa, bột matcha cacao và dụng cụ pha chế.",
         "og_image_url": "img:tra-ca-phe/banner"
       }
     }

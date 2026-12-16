@@ -1,9 +1,9 @@
 {
   "slug": "giay-do-so-tay-hue",
   "name": "Giấy Dó & Sổ Tay Huế",
-  "subdomain": "giay-do-so-tay-hue",
-  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng đóng sổ tay khâu gáy giấy dó thủ công, bút máy, dấu sáp niêm phong và thiệp hoa khô ép tại Huế.",
-  "tagline": "Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế",
+  "subdomain": "hue-paperworks",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng đóng sổ tay khâu gáy giấy dó thủ công, sổ kế hoạch, bút máy, họa cụ màu nước, dấu sáp niêm phong và thiệp hoa khô ép tại Huế.",
+  "tagline": "Sổ tay khâu gáy thủ công, bút viết, họa cụ và quà tặng giấy mộc mạc từ Huế",
   "seller": {
     "full_name": "Tôn Nữ Minh Châu",
     "phone": "0948215736",
@@ -22,27 +22,33 @@
     {
       "key": "so-tay-khau-gay-giay-do-thu-cong",
       "name": "Sổ tay khâu gáy mở phẳng giấy dó thủ công bìa mộc",
-      "category_slug": "so-tay-but-viet",
-      "description": "Sổ tay đóng gáy khâu chỉ thủ công cho phép mở phẳng 180 độ trên mặt bàn mà không bung trang. Ruột sổ gồm 160 trang giấy dó pha sợi bông tự nhiên sắc kem ngà êm mắt, bề mặt hơi nhám nhẹ ăn mực tốt với cả bút máy, bút mực gel lẫn bút chì phác thảo mà không thấm lem sang mặt sau. Bìa giấy bồi dày hoặc bìa da thực vật dập hoa văn cổ điển có dây cài gọn gàng, phù hợp ghi chép nhật ký, lưu bút du lịch hay phác họa màu nước nhẹ. Bảo quản nơi khô thoáng tránh ẩm mốc.",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Sổ tay đóng gáy khâu chỉ thủ công từng tệp tại xưởng Huế giúp cuốn sổ mở phẳng hoàn toàn 180 độ trên mặt bàn mà không bung trang hay gãy gáy. Ruột sổ gồm 160 đến 192 trang giấy dó pha sợi bông tự nhiên định lượng 120 gsm sắc kem ngà êm mắt, kích thước chuẩn khổ A5 (14,8 × 21 cm) hoặc khổ A6 (10,5 × 14,8 cm) gọn nhẹ. Bề mặt giấy có độ nhám nhẹ ăn mực tốt với cả bút máy ngòi F, bút mực gel lẫn bút chì phác thảo mà không thấm lem sang mặt sau. Bìa giấy bồi dày hoặc bìa dập nổi hoa văn cổ điển có dây cài chắc chắn, phù hợp ghi nhật ký, lưu bút du lịch và phác họa màu nước nhẹ. Bảo quản nơi khô thoáng, tránh để nước ngấm trực tiếp lên mép giấy; hỗ trợ đổi mới trong 7 ngày nếu gãy góc khi vận chuyển.",
       "images": [
-        "giay-do/so-khau-gay-1",
+        "giay-do/so-khau-gay-moc-1",
         "giay-do/so-khau-gay-2",
         "giay-do/so-khau-gay-3"
       ],
       "skus": [
         {
           "sku_code": "GDH-SK01-A5",
-          "name": "Khổ A5 (14,8×21 cm) — Bìa giấy dó mộc trơn",
-          "attributes": { "Khổ giấy": "A5 (160 trang)", "Loại ruột": "Giấy trơn 120 gsm" },
+          "name": "Khổ A5 (14,8 × 21 cm) — Bìa giấy dó mộc trơn",
+          "attributes": {
+            "Khổ giấy": "A5 (160 trang)",
+            "Loại ruột": "Giấy trơn 120 gsm"
+          },
           "price_vnd": 185000,
           "stock": 32,
           "weight_grams": 290,
-          "image": "giay-do/so-khau-gay-1"
+          "image": "giay-do/so-khau-gay-moc-1"
         },
         {
           "sku_code": "GDH-SK01-A6",
           "name": "Khổ A6 bỏ túi — Bìa cam đất khóa đồng",
-          "attributes": { "Khổ giấy": "A6 (160 trang)", "Loại ruột": "Giấy trơn 120 gsm" },
+          "attributes": {
+            "Khổ giấy": "A6 (160 trang)",
+            "Loại ruột": "Giấy trơn 120 gsm"
+          },
           "price_vnd": 155000,
           "stock": 21,
           "weight_grams": 210,
@@ -51,7 +57,10 @@
         {
           "sku_code": "GDH-SK01-HOA",
           "name": "Khổ A5 — Bìa nâu dập nổi hoa văn cổ điển",
-          "attributes": { "Khổ giấy": "A5 (192 trang)", "Loại ruột": "Giấy kem chấm bi 120 gsm" },
+          "attributes": {
+            "Khổ giấy": "A5 (192 trang)",
+            "Loại ruột": "Giấy kem chấm bi 120 gsm"
+          },
           "price_vnd": 265000,
           "stock": 14,
           "weight_grams": 380,
@@ -62,8 +71,8 @@
     {
       "key": "so-bia-da-may-tay-co-dien",
       "name": "Sổ bìa da bò sáp may tay thay ruột được kèm vòng cài bút",
-      "category_slug": "so-tay-but-viet",
-      "description": "Sổ tay bìa da bò thuộc thảo mộc dày 2 mm được cắt tay, đánh cạnh sáp ong và gắn dây thun giữ lõi giúp thay mới tập ruột sổ dễ dàng sau khi viết đầy. Càng sử dụng lâu, bề mặt da càng lên màu bóng ấm tự nhiên mang dấu ấn riêng của chủ nhân. Bên trong sẵn hai tập ruột giấy kem 100 gsm (một tập kẻ ngang và một tập chấm bi) cùng vòng da kẹp vừa hầu hết thân bút máy thông dụng. Thích hợp làm quà tặng đồng nghiệp hoặc bạn bè yêu viết tay.",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Sổ tay bìa da bò thuộc thảo mộc dày 2 mm được cắt tay, đục lỗ và đánh cạnh sáp ong tỉ mỉ, kết hợp hệ dây thun co giãn giữ lõi giúp thay mới tập ruột sổ dễ dàng sau khi viết đầy. Kích thước bìa khổ A5 (15,5 × 22 cm) hoặc khổ B6 (13,5 × 19 cm) kèm hai tập ruột giấy kem định lượng 100 gsm (một tập kẻ ngang 80 trang và một tập chấm bi 80 trang) cùng vòng da giữ vừa hầu hết thân bút máy thông dụng. Càng sử dụng lâu, lớp da bò sáp càng lên màu bóng ấm tự nhiên và lưu giữ dấu ấn riêng của người dùng. Lau bụi định kỳ bằng khăn vải mềm khô, tránh ngâm nước và tránh nắng gắt kéo dài; sản phẩm được bảo hành đường chỉ khâu tay trong 6 tháng.",
       "images": [
         "giay-do/so-bia-da-1",
         "giay-do/so-bia-da-2",
@@ -73,7 +82,10 @@
         {
           "sku_code": "GDH-SD02-NAU",
           "name": "Khổ A5 — Da bò nâu mật ong (kèm 2 ruột)",
-          "attributes": { "Màu da": "Nâu mật ong", "Khổ sổ": "A5 thay ruột" },
+          "attributes": {
+            "Màu da": "Nâu mật ong",
+            "Khổ sổ": "A5 thay ruột"
+          },
           "price_vnd": 465000,
           "stock": 19,
           "weight_grams": 450,
@@ -82,7 +94,10 @@
         {
           "sku_code": "GDH-SD02-B6",
           "name": "Khổ B6 gọn tay — Da nâu cà phê + ví kẹp thẻ",
-          "attributes": { "Màu da": "Nâu cà phê", "Khổ sổ": "B6 thay ruột" },
+          "attributes": {
+            "Màu da": "Nâu cà phê",
+            "Khổ sổ": "B6 thay ruột"
+          },
           "price_vnd": 420000,
           "stock": 12,
           "weight_grams": 390,
@@ -93,14 +108,21 @@
     {
       "key": "but-may-ngoi-f-va-bo-but-cham-muc",
       "name": "Bút máy ngòi thép mạ vàng nét F kèm ống bơm mực piston",
-      "category_slug": "so-tay-but-viet",
-      "description": "Bút máy thân kim loại phủ sơn mài bóng sâu đầm tay, nắp vặn kín chống bay hơi mực và ngòi thép mạ vàng cỡ F (0,5 mm) cho nét chữ thanh thoát, ra mực đều mượt trên giấy viết hằng ngày. Bút kèm sẵn ống bơm mực piston dùng với mọi lọ mực bút máy thông dụng và hai ống mực đen thay nhanh. Phiên bản bộ bút chấm mực lông vũ kèm lọ mực đen dành cho người luyện viết chữ nghệ thuật hoặc ký thiệp trang trọng. Vệ sinh ngòi bằng nước ấm sạch mỗi 1–2 tháng.",
-      "images": ["giay-do/but-may-1", "giay-do/but-may-2", "giay-do/but-cham-muc"],
+      "category_slug": "but-may-but-ky",
+      "description": "Bút máy thân kim loại phủ sơn mài bóng sâu dài 13,8 cm, nặng 32 g cho cảm giác cầm đầm tay và cân bằng khi viết lâu mà không mỏi cổ tay. Nắp vặn ren kín khí hạn chế bay hơi mực, đi kèm ngòi thép không gỉ mạ vàng cỡ EF (0,38 mm) hoặc F (0,5 mm) cho nét chữ thanh thoát, ra mực đều mượt trên giấy viết hằng ngày. Bút trang bị sẵn ống bơm mực piston dùng chung với mọi lọ mực bút máy thông dụng và hai ống mực đen thay nhanh; riêng phân loại bộ bút chấm mực đi kèm lọ mực đen 30 ml dành cho người luyện viết chữ cổ điển hoặc ký thiệp. Rửa sạch ngòi bằng nước ấm nhẹ mỗi 1 đến 2 tháng và đậy kín nắp sau khi viết để tránh khô mực ở rãnh dẫn.",
+      "images": [
+        "giay-do/but-may-1",
+        "giay-do/but-may-2",
+        "giay-do/but-cham-muc"
+      ],
       "skus": [
         {
           "sku_code": "GDH-BM03-F",
           "name": "Bút máy đen viền vàng — Ngòi F (0,5 mm)",
-          "attributes": { "Loại bút": "Bút máy piston", "Cỡ ngòi": "F (0,5 mm)" },
+          "attributes": {
+            "Loại bút": "Bút máy piston",
+            "Cỡ ngòi": "F (0,5 mm)"
+          },
           "price_vnd": 345000,
           "stock": 25,
           "weight_grams": 160,
@@ -109,7 +131,10 @@
         {
           "sku_code": "GDH-BM03-EF",
           "name": "Bút máy đen viền vàng — Ngòi EF (0,38 mm)",
-          "attributes": { "Loại bút": "Bút máy piston", "Cỡ ngòi": "EF (0,38 mm)" },
+          "attributes": {
+            "Loại bút": "Bút máy piston",
+            "Cỡ ngòi": "EF (0,38 mm)"
+          },
           "price_vnd": 345000,
           "stock": 17,
           "weight_grams": 160,
@@ -118,7 +143,10 @@
         {
           "sku_code": "GDH-BM03-CALLI",
           "name": "Bộ bút chấm mực cổ điển + lọ mực 30 ml",
-          "attributes": { "Loại bút": "Bút chấm mực", "Cỡ ngòi": "Ngòi nhọn luyện chữ" },
+          "attributes": {
+            "Loại bút": "Bút chấm mực",
+            "Cỡ ngòi": "Ngòi nhọn luyện chữ"
+          },
           "price_vnd": 295000,
           "stock": 4,
           "weight_grams": 320,
@@ -129,14 +157,20 @@
     {
       "key": "bo-co-va-giay-ve-mau-nuoc-van-tho",
       "name": "Bộ cọ vẽ cán gỗ 6 cỡ kèm tập giấy màu nước 300 gsm vân thô",
-      "category_slug": "dung-cu-hoc-tap-van-phong",
-      "description": "Bộ dụng cụ vẽ màu nước cho người mới bắt đầu và người vẽ ký họa phong cảnh, gồm 6 cây cọ đầu tròn và đầu dẹt sợi tổng hợp đàn hồi tốt, ngậm nước đều không rụng lông cùng 1 tập 20 tờ giấy vẽ cotton pha định lượng 300 gsm vân cold-press chịu nhiều lớp chồng màu mà ít cong vênh. Cán cọ gỗ sơn bóng vừa tay dễ điều khiển nét mảnh lẫn mảng loang rộng. Rửa cọ ngay bằng nước sạch sau khi vẽ và phơi nằm ngang để giữ dáng đầu lông bền lâu.",
-      "images": ["giay-do/co-mau-nuoc-1", "giay-do/co-mau-nuoc-2"],
+      "category_slug": "hoa-cu-giay-ve-my-thuat",
+      "description": "Bộ dụng cụ vẽ màu nước cơ bản dành cho người mới tập vẽ và người yêu ký họa phong cảnh, gồm 6 cây cọ đầu tròn và đầu dẹt dài 18 đến 21 cm làm từ sợi tổng hợp đàn hồi tốt, ngậm nước đều và hạn chế rụng lông. Kèm theo là tập 20 tờ giấy vẽ pha sợi cotton định lượng 300 gsm bề mặt vân thô (cold-press) khổ A5 (14,8 × 21 cm) hoặc A4 (21 × 29,7 cm) chịu được nhiều lớp loang màu mà ít bị cong vênh hay sờn giấy. Cán cọ gỗ sơn phủ chống thấm vừa tay giúp điều khiển linh hoạt từ nét tỉa mảnh đến mảng nền rộng. Rửa sạch cọ ngay bằng nước lạnh sau khi vẽ, thấm ráo bằng khăn giấy và phơi nằm ngang để giữ dáng đầu lông bền lâu.",
+      "images": [
+        "giay-do/co-mau-nuoc-1",
+        "giay-do/co-mau-nuoc-2"
+      ],
       "skus": [
         {
           "sku_code": "GDH-MN04-A5",
           "name": "6 cọ + tập 20 tờ giấy A5 (300 gsm)",
-          "attributes": { "Khổ giấy": "A5 — 300 gsm", "Số cọ": "6 cây nhiều cỡ" },
+          "attributes": {
+            "Khổ giấy": "A5 — 300 gsm",
+            "Số cọ": "6 cây nhiều cỡ"
+          },
           "price_vnd": 225000,
           "stock": 26,
           "weight_grams": 380,
@@ -145,7 +179,10 @@
         {
           "sku_code": "GDH-MN04-A4",
           "name": "6 cọ + tập 20 tờ giấy A4 (300 gsm) + khay pha",
-          "attributes": { "Khổ giấy": "A4 — 300 gsm", "Số cọ": "6 cây + khay pha" },
+          "attributes": {
+            "Khổ giấy": "A4 — 300 gsm",
+            "Số cọ": "6 cây + khay pha"
+          },
           "price_vnd": 315000,
           "stock": 14,
           "weight_grams": 620,
@@ -156,8 +193,8 @@
     {
       "key": "bo-giay-viet-thu-va-phong-bi-thu-cong",
       "name": "Bộ giấy viết thư xé mép tự nhiên và phong bì giấy thủ công",
-      "category_slug": "qua-tang-thu-cong",
-      "description": "Bộ giấy viết thư mang nét mộc mạc từ những tờ giấy thủ công định lượng 140 gsm có mép xé sợi tự nhiên, đi kèm phong bì gập tay cùng dây cói mảnh buộc trang trí. Bề mặt giấy có độ nhám nhẹ dịu tay, hợp viết thư tay gửi người thân, thư cảm ơn khách hàng hoặc làm thiệp mời sự kiện nhỏ ấm cúng. Không dùng chất tẩy trắng gắt nên giữ trọn sắc ngà ấm áp của sợi giấy thiên nhiên. Đóng hộp giấy kraft phẳng tránh gãy nếp khi vận chuyển.",
+      "category_slug": "thiep-giay-thu-cong",
+      "description": "Bộ giấy viết thư mang nét mộc mạc truyền thống từ những tờ giấy thủ công định lượng 140 gsm có mép xé sợi tự nhiên, đi kèm 10 phong bì gập tay kích thước 11,5 × 16,5 cm và 20 tờ giấy viết khổ A5 (14,8 × 21 cm) cùng dây cói mảnh buộc trang trí. Bề mặt giấy có độ nhám nhẹ dịu tay, bám mực bút máy và bút bi nước tốt, phù hợp viết thư tay gửi người thân, thư cảm ơn khách hàng hoặc làm thiệp mời sự kiện ấm cúng. Giấy không xử lý tẩy trắng gắt nên giữ trọn sắc kem mộc hay đỏ son trầm ấm theo từng phân loại. Bộ sản phẩm đóng phẳng trong hộp giấy kraft cứng hai lớp giúp chống cong nếp khi giao hàng; bảo quản nơi khô ráo tránh ẩm.",
       "images": [
         "giay-do/phong-bi-thu-cong-1",
         "giay-do/phong-bi-thu-cong-2",
@@ -167,7 +204,10 @@
         {
           "sku_code": "GDH-PB05-KEM",
           "name": "Bộ 10 phong bì + 20 tờ giấy thư — Sắc kem mộc",
-          "attributes": { "Tông màu": "Kem mộc", "Quy cách": "10 phong bì + 20 tờ A5" },
+          "attributes": {
+            "Tông màu": "Kem mộc",
+            "Quy cách": "10 phong bì + 20 tờ A5"
+          },
           "price_vnd": 145000,
           "stock": 38,
           "weight_grams": 260,
@@ -176,7 +216,10 @@
         {
           "sku_code": "GDH-PB05-DO",
           "name": "Bộ 10 phong bì + 20 tờ giấy thư — Đỏ son & vàng nghệ",
-          "attributes": { "Tông màu": "Đỏ son Huế", "Quy cách": "10 phong bì + 20 tờ A5" },
+          "attributes": {
+            "Tông màu": "Đỏ son Huế",
+            "Quy cách": "10 phong bì + 20 tờ A5"
+          },
           "price_vnd": 165000,
           "stock": 22,
           "weight_grams": 270,
@@ -187,14 +230,21 @@
     {
       "key": "bo-con-dau-sap-niem-phong-go-dong",
       "name": "Bộ con dấu sáp niêm phong mặt đồng cán gỗ kèm thanh sáp",
-      "category_slug": "qua-tang-thu-cong",
-      "description": "Bộ con dấu sáp cổ điển gồm đầu khắc bằng đồng thau nguyên khối đường kính 25 mm sắc nét, tay cầm gỗ hồng đào tiện tròn êm tay và bộ thanh sáp màu đỏ rượu vang dẻo bóng ít vỡ vụn khi gửi bưu điện. Đầu dấu vặn ren tháo rời dễ thay đổi nhiều họa tiết hoa sen, cành nguyệt quế hoặc chữ lồng khi đóng niêm phong thiệp mời, phong bì thư tay và hộp quà thủ công. Kèm muỗng đồng nung sáp tiện lợi để người mới thao tác gọn gàng ngay lần đầu.",
-      "images": ["giay-do/dau-sap-1", "giay-do/dau-sap-2", "giay-do/dau-sap-3"],
+      "category_slug": "con-dau-sap-phu-kien-thu-tin",
+      "description": "Bộ con dấu sáp niêm phong phong cách cổ điển gồm đầu khắc bằng đồng thau nguyên khối đường kính 25 mm khắc chìm sắc nét, tay cầm gỗ hồng đào tiện tròn dài 9 cm êm tay và bộ thanh sáp màu đỏ rượu vang dẻo bóng ít nứt vỡ khi gửi thư qua bưu điện. Đầu dấu gắn ren xoay tháo lắp dễ dàng để thay đổi nhiều mặt dấu họa tiết khi đóng niêm phong thiệp mời, phong bì thư tay và hộp quà thủ công. Phân loại hộp quà đầy đủ trang bị thêm muỗng đồng nung sáp, 5 thanh sáp nhiều màu và nến trà tiện lợi giúp người mới thao tác gọn gàng ngay từ lần đầu. Chờ sáp nguội khoảng 15 giây trước khi nhấc mặt dấu và lau sạch muỗng bằng khăn giấy khi sáp còn ấm.",
+      "images": [
+        "giay-do/dau-sap-1",
+        "giay-do/dau-sap-2",
+        "giay-do/dau-sap-3"
+      ],
       "skus": [
         {
           "sku_code": "GDH-DS06-COBAN",
           "name": "1 con dấu đồng 25 mm + 3 thanh sáp đỏ rượu",
-          "attributes": { "Quy cách": "1 dấu + 3 thanh sáp", "Đường kính mặt": "25 mm" },
+          "attributes": {
+            "Quy cách": "1 dấu + 3 thanh sáp",
+            "Đường kính mặt": "25 mm"
+          },
           "price_vnd": 195000,
           "stock": 29,
           "weight_grams": 240,
@@ -203,7 +253,10 @@
         {
           "sku_code": "GDH-DS06-HOPQUA",
           "name": "Hộp quà đầy đủ (1 dấu + muỗng nung + 5 thanh sáp + nến)",
-          "attributes": { "Quy cách": "Hộp quà đầy đủ 5 màu sáp", "Đường kính mặt": "25 mm" },
+          "attributes": {
+            "Quy cách": "Hộp quà đầy đủ 5 màu sáp",
+            "Đường kính mặt": "25 mm"
+          },
           "price_vnd": 325000,
           "stock": 15,
           "weight_grams": 460,
@@ -214,8 +267,8 @@
     {
       "key": "ong-cam-but-de-ban-kem-bo-chi-go",
       "name": "Ống cắm bút để bàn men gốm kèm bộ 24 bút chì gỗ tự nhiên",
-      "category_slug": "dung-cu-hoc-tap-van-phong",
-      "description": "Bộ trang trí góc học tập và làm việc gọn gàng gồm một ống cắm bút trụ đứng đầm chắc đi kèm 24 cây bút chì gỗ chuốt sẵn sắc nét. Phiên bản ống gốm men kem cổ điển có quai cầm chắc tay giữ được tới 30 cây bút, kéo và thước kẻ mà không nghiêng đổ; phiên bản ống lưới kim loại đen thoáng bụi hợp bàn làm việc tối giản. Ruột chì đều màu ít gãy vụn khi chuốt, thích hợp ghi chú đánh dấu trang sổ tay hoặc phác họa nhanh.",
+      "category_slug": "ong-cam-but-do-de-ban",
+      "description": "Bộ phụ kiện sắp xếp góc học tập và bàn làm việc gọn gàng gồm một ống cắm bút trụ đứng đầm chắc cao 10,5 cm, đường kính 8,5 cm đi kèm 24 cây bút chì gỗ chuốt sẵn sắc nét. Phân loại ống gốm tráng men kem có quai cầm chắc tay giữ gọn đến 30 cây bút, kéo và thước kẻ mà không nghiêng đổ; phân loại ống lưới thép sơn tĩnh điện đen thoáng bụi phù hợp không gian làm việc tối giản. Thân bút chì gỗ dễ chuốt, lõi chì đều màu hạn chế gãy vụn khi vẽ nháp, đánh dấu trang sổ tay hoặc ghi chú nhanh. Lau sạch ống bằng khăn ẩm mềm rồi để khô tự nhiên; hàng được bọc xốp chống va đập kỹ lưỡng trước khi xuất kho. Bộ sản phẩm phù hợp làm quà tặng học sinh, sinh viên, họa sĩ minh họa hoặc sắp xếp bàn làm việc gọn gàng ngay khi mở hộp.",
       "images": [
         "giay-do/ong-cam-but-1",
         "giay-do/ong-cam-but-2",
@@ -225,7 +278,10 @@
         {
           "sku_code": "GDH-OB07-GOM",
           "name": "Ống gốm men kem + 24 bút chì gỗ",
-          "attributes": { "Chất liệu ống": "Gốm tráng men", "Phụ kiện": "24 bút chì gỗ" },
+          "attributes": {
+            "Chất liệu ống": "Gốm tráng men",
+            "Phụ kiện": "24 bút chì gỗ"
+          },
           "price_vnd": 175000,
           "stock": 27,
           "weight_grams": 480,
@@ -234,7 +290,10 @@
         {
           "sku_code": "GDH-OB07-LUOI",
           "name": "Ống lưới kim loại đen + 24 bút chì gỗ + tập ghi chú",
-          "attributes": { "Chất liệu ống": "Lưới thép sơn tĩnh điện", "Phụ kiện": "24 chì + giấy nhớ" },
+          "attributes": {
+            "Chất liệu ống": "Lưới thép sơn tĩnh điện",
+            "Phụ kiện": "24 chì + giấy nhớ"
+          },
           "price_vnd": 155000,
           "stock": 31,
           "weight_grams": 390,
@@ -245,14 +304,21 @@
     {
       "key": "bang-kep-go-va-bo-kep-giay-van-phong",
       "name": "Bảng kẹp tài liệu gỗ ép A4 và bộ kẹp bướm thép sơn màu",
-      "category_slug": "dung-cu-hoc-tap-van-phong",
-      "description": "Bộ phụ kiện sắp xếp hồ sơ bàn làm việc gồm bảng kẹp gỗ ép bề mặt nhẵn mịn kèm lò xo kẹp thép chắc lực giữ gọn đến 80 tờ giấy khổ A4 khi đứng ghi chép, đi kèm hộp kẹp bướm thép sơn tĩnh điện nhiều màu sắc giúp phân nhóm chứng từ và tài liệu theo dự án rõ ràng. Móc treo ẩn trên đầu kẹp thuận tiện treo tường góc học tập hoặc xưởng thiết kế. Thép lò xo đàn hồi bền bỉ không để lại vết rỉ trên mép giấy.",
-      "images": ["giay-do/kep-giay-1", "giay-do/kep-giay-2", "giay-do/kep-giay-3"],
+      "category_slug": "kep-tai-lieu-phu-kien-van-phong",
+      "description": "Bộ phụ kiện sắp xếp hồ sơ bàn làm việc gồm bảng kẹp gỗ ép khổ A4 kích thước 22,5 × 31,5 cm dày 3 mm bề mặt nhẵn mịn, trang bị lò xo kẹp thép chắc lực giữ gọn đến 80 tờ giấy định lượng 80 gsm khi đứng ghi chép ngoài trời hoặc kiểm kê tài liệu. Kèm theo là hộp kẹp bướm thép sơn tĩnh điện nhiều màu sắc cỡ 19 mm và 25 mm giúp phân nhóm chứng từ, hóa đơn và bản vẽ theo từng dự án rõ ràng. Phía đầu kẹp bảng gỗ có móc treo ẩn tiện lợi để treo tường góc học tập hoặc xưởng thiết kế. Thép lò xo đàn hồi ổn định, hạn chế rỉ sét làm ố mép giấy; bảo quản nơi khô thoáng tránh ẩm ướt. Góc bảng gỗ được bo tròn nhẹ không gây cấn tay khi tựa viết lâu, đồng thời hộp thiếc đựng kẹp bướm giúp cất gọn sau mỗi ngày làm việc.",
+      "images": [
+        "giay-do/kep-giay-1",
+        "giay-do/kep-giay-2",
+        "giay-do/kep-giay-3"
+      ],
       "skus": [
         {
           "sku_code": "GDH-KG08-A4",
           "name": "Bảng kẹp gỗ A4 + hộp 24 kẹp bướm đủ cỡ",
-          "attributes": { "Quy cách": "1 bảng A4 + 24 kẹp", "Kích thước": "Khổ A4" },
+          "attributes": {
+            "Quy cách": "1 bảng A4 + 24 kẹp",
+            "Kích thước": "Khổ A4"
+          },
           "price_vnd": 135000,
           "stock": 40,
           "weight_grams": 420,
@@ -261,7 +327,10 @@
         {
           "sku_code": "GDH-KG08-KEP",
           "name": "Hộp 48 kẹp bướm thép nhiều màu (19 mm & 25 mm)",
-          "attributes": { "Quy cách": "48 kẹp thép hộp thiếc", "Kích thước": "19 mm & 25 mm" },
+          "attributes": {
+            "Quy cách": "48 kẹp thép hộp thiếc",
+            "Kích thước": "19 mm & 25 mm"
+          },
           "price_vnd": 95000,
           "stock": 45,
           "weight_grams": 280,
@@ -272,8 +341,8 @@
     {
       "key": "thiep-giay-thu-cong-ep-hoa-kho-tu-nhien",
       "name": "Bộ thiệp chúc mừng giấy thủ công đính hoa khô ép tự nhiên",
-      "category_slug": "qua-tang-thu-cong",
-      "description": "Thiệp chúc mừng làm hoàn toàn thủ công trên nền giấy kraft nâu ấm và giấy bông trắng định lượng 250 gsm, trang trí những cánh hoa khô sấy ép giữ nguyên sắc tím oải hương, hồng nhung và lá mảnh tự nhiên. Bên trong để trắng hoàn toàn để người tặng tự viết lời chúc chân thành cho dịp sinh nhật, ngày nhà giáo, lễ cưới hoặc kèm theo bó hoa quà tặng. Mỗi thiệp đi kèm phong bì đồng màu và bao giấy bóng kính bảo vệ cánh hoa khỏi độ ẩm.",
+      "category_slug": "thiep-giay-thu-cong",
+      "description": "Bộ thiệp chúc mừng làm thủ công trên nền giấy kraft nâu ấm và giấy bông trắng định lượng 250 gsm, kích thước gập đôi 11 × 16 cm, điểm xuyết những cánh hoa khô sấy ép tự nhiên giữ nguyên sắc tím oải hương, hồng nhung và lá mảnh. Mặt trong thiệp để trơn hoàn toàn giúp người tặng tự do viết lời chúc bằng bút máy hoặc bút gel mà không lem mực cho dịp sinh nhật, ngày nhà giáo, lễ cưới hoặc đính kèm hộp quà. Mỗi tấm thiệp đều đi kèm phong bì đồng tông và túi bảo vệ trong suốt giúp giữ cánh hoa nguyên vẹn khỏi bụi và độ ẩm. Tránh đặt nơi có ánh nắng trực tiếp gắt để cánh hoa giữ màu bền đẹp lâu dài. Xưởng nhận kèm sẵn tờ giấy lót mỏng bên trong để người viết thử mực trước khi ghi lời chúc chính thức, đảm bảo nét chữ luôn gọn đẹp.",
       "images": [
         "giay-do/thiep-hoa-kho-1",
         "giay-do/thiep-hoa-kho-2",
@@ -283,7 +352,10 @@
         {
           "sku_code": "GDH-TH09-SET5",
           "name": "Bộ 5 thiệp hoa khô + 5 phong bì (Ngẫu nhiên mẫu)",
-          "attributes": { "Quy cách": "5 thiệp + 5 phong bì", "Kích thước": "11×16 cm" },
+          "attributes": {
+            "Quy cách": "5 thiệp + 5 phong bì",
+            "Kích thước": "11 × 16 cm"
+          },
           "price_vnd": 145000,
           "stock": 34,
           "weight_grams": 180,
@@ -292,7 +364,10 @@
         {
           "sku_code": "GDH-TH09-SET10",
           "name": "Hộp quà 10 thiệp hoa khô + 10 phong bì",
-          "attributes": { "Quy cách": "10 thiệp + 10 phong bì", "Kích thước": "11×16 cm" },
+          "attributes": {
+            "Quy cách": "10 thiệp + 10 phong bì",
+            "Kích thước": "11 × 16 cm"
+          },
           "price_vnd": 265000,
           "stock": 0,
           "weight_grams": 340,
@@ -303,14 +378,20 @@
     {
       "key": "so-ke-hoach-tuan-gay-xoan-giay-kem",
       "name": "Sổ kế hoạch tuần không ghi sẵn ngày gáy lò xo giấy 120 gsm",
-      "category_slug": "so-tay-but-viet",
-      "description": "Sổ lập kế hoạch tuần dạng không điền sẵn thứ ngày giúp bạn bắt đầu sử dụng vào bất kỳ thời điểm nào trong năm mà không lãng phí trang trống. Bố cục gồm trang tổng quan mục tiêu tháng, 54 tuần chi tiết theo khung giờ và vùng ghi chú tự do cuối tuần, in sắc nét trên giấy kem chống lóa 120 gsm hạn chế in hằn mực bút đánh dấu. Gáy lò xo kép kim loại lật gọn 360 độ kết hợp bìa cứng chống thấm nhẹ bảo vệ trang sổ suốt cả năm làm việc.",
-      "images": ["giay-do/so-ke-hoach-1", "giay-do/so-ke-hoach-2"],
+      "category_slug": "so-ke-hoach-so-ghi-chep",
+      "description": "Sổ lập kế hoạch tuần dạng không điền sẵn thứ ngày giúp bạn bắt đầu sử dụng vào bất kỳ thời điểm nào trong năm mà không bỏ trống trang giấy. Bố cục khoa học gồm trang tổng quan mục tiêu 12 tháng, 54 tuần chi tiết chia cột việc ưu tiên và vùng ghi chú cuối tuần, in rõ nét trên 168 trang giấy kem chống lóa định lượng 120 gsm hạn chế in hằn mực bút đánh dấu. Phân loại khổ A5 (14,8 × 21 cm) đóng gáy lò xo kép kim loại lật gọn 360 độ; phân loại khổ B5 (17,6 × 25 cm) khâu chỉ mở phẳng bìa cứng chống thấm nhẹ. Sổ được lót bìa cứng hai mặt khi đóng gói giao hàng để giữ thẳng góc bìa. Cuối sổ bổ sung 12 trang chấm bi tự do để phác thảo ý tưởng, tổng kết tháng và ghi chú các mốc dự án quan trọng xuyên suốt cả năm.",
+      "images": [
+        "giay-do/so-ke-hoach-1",
+        "giay-do/so-ke-hoach-bia-cung-2"
+      ],
       "skus": [
         {
           "sku_code": "GDH-KH10-A5",
           "name": "Khổ A5 — Gáy lò xo kép (54 tuần)",
-          "attributes": { "Khổ sổ": "A5 — 168 trang", "Kiểu gáy": "Lò xo kép lật 360°" },
+          "attributes": {
+            "Khổ sổ": "A5 — 168 trang",
+            "Kiểu gáy": "Lò xo kép lật 360°"
+          },
           "price_vnd": 165000,
           "stock": 36,
           "weight_grams": 340,
@@ -319,11 +400,1460 @@
         {
           "sku_code": "GDH-KH10-B5",
           "name": "Khổ B5 rộng rãi — Bìa cứng tối giản (54 tuần)",
-          "attributes": { "Khổ sổ": "B5 — 168 trang", "Kiểu gáy": "Khâu chỉ mở phẳng" },
+          "attributes": {
+            "Khổ sổ": "B5 — 168 trang",
+            "Kiểu gáy": "Khâu chỉ mở phẳng"
+          },
           "price_vnd": 205000,
           "stock": 18,
           "weight_grams": 460,
-          "image": "giay-do/so-ke-hoach-2"
+          "image": "giay-do/so-ke-hoach-bia-cung-2"
+        }
+      ]
+    },
+    {
+      "key": "so-tay-bia-da-moc-buoc-day-charm-la-dong",
+      "name": "Sổ tay bìa da mộc buộc dây charm lá đồng cổ điển 180 trang",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Sổ tay thủ công bìa da mộc mềm dẻo có dây da mảnh quấn quanh thân sổ kết hợp phụ kiện charm lá và cỏ bốn lá bằng hợp kim đồng giả cổ tinh tế. Ruột sổ gồm 180 trang giấy kem không dòng kẻ định lượng 100 gsm kích thước khổ A5 (14,5 × 21 cm) hoặc B6 (12,5 × 17,5 cm), đóng thành từng tập rời cài dây chun để dễ dàng bổ sung hoặc thay mới sau khi dùng hết. Bề mặt giấy mịn dịu mắt, phù hợp viết nhật ký cá nhân, dán vé kỷ niệm du lịch và vẽ phác thảo nhanh bằng bút chì hay bút kim. Tránh để sổ tiếp xúc trực tiếp với hóa chất tẩy rửa và bảo quản nơi khô ráo thoáng mát. Từng đường cắt bìa và chốt dây da được kiểm tra kỹ trước khi đóng hộp kraft, sẵn sàng dùng làm quà tặng sinh nhật hay kỷ niệm đồng nghiệp.",
+      "images": [
+        "giay-do/so-day-charm-1",
+        "giay-do/so-day-charm-2",
+        "giay-do/so-day-charm-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-ST11-BE",
+          "name": "Khổ A5 — Màu nâu cát mộc charm lá đồng",
+          "attributes": {
+            "Màu sắc": "Nâu cát",
+            "Kích thước": "14,5 × 21 cm"
+          },
+          "price_vnd": 285000,
+          "stock": 24,
+          "weight_grams": 360,
+          "image": "giay-do/so-day-charm-1"
+        },
+        {
+          "sku_code": "GDH-ST11-NAU",
+          "name": "Khổ A5 — Màu nâu sẫm charm lá đồng",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm",
+            "Kích thước": "14,5 × 21 cm"
+          },
+          "price_vnd": 285000,
+          "stock": 19,
+          "weight_grams": 360,
+          "image": "giay-do/so-day-charm-2"
+        },
+        {
+          "sku_code": "GDH-ST11-DO",
+          "name": "Khổ B6 — Màu đỏ son cổ điển charm mỏ neo",
+          "attributes": {
+            "Màu sắc": "Đỏ son",
+            "Kích thước": "12,5 × 17,5 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 3,
+          "weight_grams": 290,
+          "image": "giay-do/so-day-charm-3"
+        }
+      ]
+    },
+    {
+      "key": "so-tay-giay-do-bia-van-cam-thach-ep-hoa",
+      "name": "Sổ tay giấy dó bìa vân cẩm thạch và giấy kraft thủ công 120 trang",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Dòng sổ tay nghệ thuật được xưởng đóng từng cuốn nhỏ bằng kỹ thuật bồi bìa giấy vân cẩm thạch loang màu thủ công kết hợp ruột giấy kraft nâu ấm hoặc giấy dó kem trắng pha sợi tự nhiên định lượng 130 gsm. Mỗi cuốn gồm 120 trang kích thước 14 × 20 cm có mép giấy cắt sắc gọn, độ dày tờ giấy cao giúp viết bút máy, bút mực trắng hoặc dán ảnh kỷ niệm không bị cong trang. Sổ đóng gáy khâu chỉ lộ gáy chắc chắn, mở phẳng tự nhiên để viết hết khổ giấy hai bên mà không cần đè tay giữ. Phù hợp làm sổ lưu niệm, sổ ép hoa khô hoặc quà tặng thủ công cho bạn bè yêu nghệ thuật giấy; bảo quản nơi khô thoáng. Vì họa tiết vân cẩm thạch được tạo màu từng tờ bằng tay, mỗi cuốn sổ sở hữu đường vân riêng biệt không trùng lặp hoàn toàn giữa các mẻ đóng.",
+      "images": [
+        "giay-do/so-van-cam-thach-1",
+        "giay-do/so-van-cam-thach-2",
+        "giay-do/so-van-cam-thach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-ST12-CT",
+          "name": "Bìa vân cẩm thạch đỏ đen — Ruột giấy dó kem 130 gsm",
+          "attributes": {
+            "Kiểu bìa": "Vân cẩm thạch",
+            "Loại giấy": "Giấy dó kem 130 gsm"
+          },
+          "price_vnd": 215000,
+          "stock": 28,
+          "weight_grams": 310,
+          "image": "giay-do/so-van-cam-thach-1"
+        },
+        {
+          "sku_code": "GDH-ST12-KR",
+          "name": "Bìa kraft ép hoa khô — Ruột giấy kraft nâu 130 gsm",
+          "attributes": {
+            "Kiểu bìa": "Kraft mộc",
+            "Loại giấy": "Giấy kraft nâu 130 gsm"
+          },
+          "price_vnd": 195000,
+          "stock": 22,
+          "weight_grams": 320,
+          "image": "giay-do/so-van-cam-thach-2"
+        },
+        {
+          "sku_code": "GDH-ST12-COMBO",
+          "name": "Bộ 2 cuốn (1 bìa vân cẩm thạch + 1 bìa kraft mộc)",
+          "attributes": {
+            "Kiểu bìa": "Bộ 2 bìa hỗn hợp",
+            "Loại giấy": "Giấy dó & kraft 130 gsm"
+          },
+          "price_vnd": 375000,
+          "stock": 0,
+          "weight_grams": 610,
+          "image": "giay-do/so-van-cam-thach-3"
+        }
+      ]
+    },
+    {
+      "key": "so-nhat-ky-du-hanh-bia-nau-buoc-day-thung",
+      "name": "Sổ nhật ký du hành bìa nâu cổ điển buộc dây thừng khổ B6",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Sổ nhật ký du hành mang phong cách hoài cổ với bìa da thuộc mềm dày 1,8 mm màu nâu đất và dây thừng bện tay buộc ngang thân sổ giữ các trang ghi chép, bưu thiếp và bản đồ kẹp bên trong không rơi rớt khi mang theo ba lô. Ruột sổ gồm 200 trang giấy kem ngà không dòng kẻ định lượng 100 gsm khổ B6 (12,5 × 18 cm) nhẹ gọn, dễ cho vào túi đeo chéo trong mỗi chuyến đi xa. Chỉ khâu gáy bền chắc cho phép trải phẳng cuốn sổ trên bàn cà phê hoặc đầu gối để ghi nhanh cảm nhận và phác thảo phong cảnh. Tránh ẩm ướt kéo dài và nên cất kèm túi vải rút khi bỏ chung hành lý để hạn chế trầy xước bề mặt bìa. Cuối sổ kèm ngăn giấy mỏng đựng cuống vé tàu xe và ảnh kỷ niệm kích thước 10 × 15 cm, giúp lưu trọn hành trình trong một cuốn sổ duy nhất.",
+      "images": [
+        "giay-do/so-du-hanh-1",
+        "giay-do/so-du-hanh-2",
+        "giay-do/so-du-hanh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-ST13-DAT",
+          "name": "Bìa nâu đất buộc dây thừng bện — 200 trang trơn",
+          "attributes": {
+            "Màu sắc": "Nâu đất",
+            "Quy cách": "Khổ B6 — 200 trang"
+          },
+          "price_vnd": 275000,
+          "stock": 17,
+          "weight_grams": 330,
+          "image": "giay-do/so-du-hanh-1"
+        },
+        {
+          "sku_code": "GDH-ST13-CAPHE",
+          "name": "Bìa nâu cà phê charm mỏ neo đồng — 200 trang trơn",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Quy cách": "Khổ B6 — 200 trang"
+          },
+          "price_vnd": 295000,
+          "stock": 23,
+          "weight_grams": 350,
+          "image": "giay-do/so-du-hanh-2"
+        }
+      ]
+    },
+    {
+      "key": "so-luu-but-bia-cung-dap-noi-co-dien-giay-kem",
+      "name": "Sổ lưu bút bìa cứng dập nổi họa tiết cổ điển ruột giấy kem 240 trang",
+      "category_slug": "so-tay-giay-thu-cong",
+      "description": "Cuốn sổ lưu bút cỡ trung khổ A5 (15 × 21,5 cm) nổi bật với phần bìa cứng bọc chất liệu giả da vân mịn tông nâu đen trầm, mặt trước dập chìm họa tiết hoa văn đối xứng tinh xảo theo phong cách sách đóng thủ công cổ điển. Bên trong là 240 trang giấy kem dày định lượng 110 gsm không in dòng kẻ, bề mặt êm mịn ăn mực bút máy, bút bi nước và bút chì mềm mà không hằn trang sau. Gáy sổ khâu chỉ gia cố vải gạc chắc chắn giúp sổ giữ dáng thẳng đẹp khi dựng trên kệ sách nhiều năm liền. Thích hợp làm sổ ký tên sự kiện, sổ ghi chép công thức gia truyền hoặc lưu giữ nhật ký dài hạn; bảo quản nơi khô ráo. Mép bìa bồi dày 2,5 mm kết hợp dây ruy băng lụa nâu đồng bộ giúp đánh dấu nhanh trang đang viết dở mà không cần gập góc giấy.",
+      "images": [
+        "giay-do/so-luu-but-1",
+        "giay-do/so-luu-but-2",
+        "giay-do/so-luu-but-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-ST14-240",
+          "name": "Khổ A5 — 240 trang giấy kem trơn 110 gsm",
+          "attributes": {
+            "Số trang": "240 trang",
+            "Loại ruột": "Giấy kem trơn 110 gsm"
+          },
+          "price_vnd": 235000,
+          "stock": 30,
+          "weight_grams": 470,
+          "image": "giay-do/so-luu-but-1"
+        },
+        {
+          "sku_code": "GDH-ST14-160",
+          "name": "Khổ A5 — 160 trang giấy kem mỏng nhẹ 100 gsm",
+          "attributes": {
+            "Số trang": "160 trang",
+            "Loại ruột": "Giấy kem trơn 100 gsm"
+          },
+          "price_vnd": 175000,
+          "stock": 26,
+          "weight_grams": 330,
+          "image": "giay-do/so-luu-but-2"
+        }
+      ]
+    },
+    {
+      "key": "so-cham-bi-bullet-journal-bia-cung-120gsm",
+      "name": "Sổ chấm bi bullet journal bìa cứng đánh số trang giấy 120 gsm",
+      "category_slug": "so-ke-hoach-so-ghi-chep",
+      "description": "Sổ chấm bi chuyên dụng cho phương pháp ghi chép bullet journal, kẻ lưới chấm cách đều 5 mm in nhạt màu xám tro giúp căn lề, vẽ bảng theo dõi thói quen và sơ đồ tư duy gọn gàng mà không rối mắt. Ruột sổ gồm 192 trang đánh số sẵn cùng 4 trang mục lục đầu sổ, dùng giấy kem định lượng 120 gsm dày dặn hạn chế thấm mực bút đánh dấu màu phấn và bút mực gel. Bìa cứng phủ mờ chống bám vân tay khổ A5 (14,8 × 21 cm), trang bị dây đai thun giữ sổ, hai sợi ruy băng đánh dấu trang và túi giấy mặt sau đựng giấy ghi chú. Đóng gói bọc màng co kèm bìa cứng chống cong góc khi giao toàn quốc. Sổ tương thích tốt với bút máy ngòi F, bút kim đi nét 0,3 đến 0,8 mm và màu nước nhẹ, phù hợp cả người mới tập viết bullet journal lẫn người dùng lâu năm.",
+      "images": [
+        "giay-do/so-cham-bi-1",
+        "giay-do/so-cham-bi-2",
+        "giay-do/so-cham-bi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KH15-DEN",
+          "name": "Khổ A5 — Bìa đen tối giản (192 trang chấm bi)",
+          "attributes": {
+            "Màu bìa": "Đen than",
+            "Định lượng giấy": "120 gsm (192 trang)"
+          },
+          "price_vnd": 175000,
+          "stock": 48,
+          "weight_grams": 390,
+          "image": "giay-do/so-cham-bi-1"
+        },
+        {
+          "sku_code": "GDH-KH15-VANG",
+          "name": "Khổ A5 — Bìa xám đai thun vàng (192 trang ô vuông)",
+          "attributes": {
+            "Màu bìa": "Xám ghi đai vàng",
+            "Định lượng giấy": "120 gsm (192 trang)"
+          },
+          "price_vnd": 185000,
+          "stock": 34,
+          "weight_grams": 395,
+          "image": "giay-do/so-cham-bi-2"
+        },
+        {
+          "sku_code": "GDH-KH15-XANH",
+          "name": "Khổ B5 — Bìa xanh băng (200 trang chấm bi)",
+          "attributes": {
+            "Màu bìa": "Xanh băng nhạt",
+            "Định lượng giấy": "120 gsm (200 trang)"
+          },
+          "price_vnd": 215000,
+          "stock": 5,
+          "weight_grams": 480,
+          "image": "giay-do/so-cham-bi-3"
+        }
+      ]
+    },
+    {
+      "key": "so-ghi-chep-bia-da-tong-hop-co-dai-cai",
+      "name": "Sổ ghi chép bìa da tổng hợp may viền có dây đai và ruy băng",
+      "category_slug": "so-ke-hoach-so-ghi-chep",
+      "description": "Sổ ghi chép công sở bìa da tổng hợp mềm mịn, may viền chỉ đều tỉ mỉ chống sờn mép trong quá trình mang đi họp hằng ngày. Ruột sổ gồm 200 trang giấy kem chống lóa định lượng 100 gsm kẻ dòng ngang khoảng cách 7 mm rõ ràng, khổ A5 tiêu chuẩn (14,8 × 21 cm) tích hợp ruy băng lụa đánh dấu trang tiện lợi. Thiết kế đóng sổ gọn gàng với lựa chọn đai thun đàn hồi hoặc khóa bấm nam châm chắc chắn giúp giấy tờ kẹp bên trong không bị xô lệch trong túi xách. Dễ lau sạch vết bẩn nhẹ trên bề mặt bìa bằng khăn ẩm vắt ráo; phù hợp dùng cá nhân hoặc làm quà tặng nhân sự mới. Gáy khâu chỉ gia cố giúp mở phẳng 180 độ trên mặt bàn họp, thuận tiện viết cả hai mặt trái phải mà không bị cộm tay hay bung rời tờ giấy.",
+      "images": [
+        "giay-do/so-dai-cai-1",
+        "giay-do/so-dai-cai-2",
+        "giay-do/so-dai-cai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KH16-CAM",
+          "name": "Khổ A5 — Màu cam đất đai thun đen",
+          "attributes": {
+            "Màu sắc": "Cam đất",
+            "Kiểu khóa": "Đai thun đàn hồi"
+          },
+          "price_vnd": 145000,
+          "stock": 42,
+          "weight_grams": 360,
+          "image": "giay-do/so-dai-cai-1"
+        },
+        {
+          "sku_code": "GDH-KH16-XANH",
+          "name": "Khổ A5 — Màu xanh khói may viền ruy băng trắng",
+          "attributes": {
+            "Màu sắc": "Xanh khói",
+            "Kiểu khóa": "Bìa gập mở phẳng"
+          },
+          "price_vnd": 155000,
+          "stock": 37,
+          "weight_grams": 365,
+          "image": "giay-do/so-dai-cai-2"
+        },
+        {
+          "sku_code": "GDH-KH16-NAU",
+          "name": "Khổ A5 — Màu nâu cánh gián khóa bấm nam châm",
+          "attributes": {
+            "Màu sắc": "Nâu cánh gián",
+            "Kiểu khóa": "Khóa bấm nam châm"
+          },
+          "price_vnd": 185000,
+          "stock": 3,
+          "weight_grams": 410,
+          "image": "giay-do/so-dai-cai-3"
+        }
+      ]
+    },
+    {
+      "key": "so-ke-hoach-gay-cong-6-lo-thay-ruot",
+      "name": "Sổ kế hoạch gáy còng 6 lỗ thay ruột linh hoạt khổ A5 giấy 100 gsm",
+      "category_slug": "so-ke-hoach-so-ghi-chep",
+      "description": "Sổ kế hoạch gáy còng inox 6 lỗ đường kính vòng 20 mm cho phép mở còng chỉ với một thao tác bấm hai đầu để thêm, bớt hoặc sắp xếp lại thứ tự từng tờ ghi chép theo dự án. Sổ đi kèm sẵn 100 tờ (200 trang) giấy kem 100 gsm chia sẵn bố cục kế hoạch tháng, lịch tuần và trang kẻ ngang kích thước chuẩn khổ A5 (17 × 23 cm tính cả bìa) có khe cài danh thiếp và vòng cài bút bên trong. Ngoài phân loại bìa gáy còng, cửa hàng còn có phân loại bộ 2 sổ gáy lò xo bìa kraft dày dặn cho nhu cầu ghi chép nhanh tại bàn làm việc. Bảo quản nơi khô ráo để còng thép sáng bóng và đóng mở trơn tru lâu dài. Khi viết hết giấy, bạn chỉ cần bổ sung tập ruột A5 đục 6 lỗ tiêu chuẩn mà vẫn giữ nguyên phần bìa ngoài bền đẹp, tiết kiệm chi phí về lâu dài.",
+      "images": [
+        "giay-do/so-gay-cong-1",
+        "giay-do/so-gay-cong-2",
+        "giay-do/so-gay-cong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KH17-CONG",
+          "name": "Sổ gáy còng 6 lỗ bìa đen kèm 100 tờ ruột A5",
+          "attributes": {
+            "Phiên bản": "Gáy còng 6 lỗ + 100 tờ",
+            "Khổ giấy": "A5 (100 gsm)"
+          },
+          "price_vnd": 235000,
+          "stock": 26,
+          "weight_grams": 490,
+          "image": "giay-do/so-gay-cong-1"
+        },
+        {
+          "sku_code": "GDH-KH17-LOXO",
+          "name": "Sổ gáy lò xo đôi bìa họa tiết cổ điển (160 trang)",
+          "attributes": {
+            "Phiên bản": "Gáy lò xo đôi",
+            "Khổ giấy": "A5 (100 gsm)"
+          },
+          "price_vnd": 115000,
+          "stock": 54,
+          "weight_grams": 310,
+          "image": "giay-do/so-gay-cong-2"
+        },
+        {
+          "sku_code": "GDH-KH17-COMBO",
+          "name": "Bộ 3 sổ ghi chép gáy lò xo & bìa cứng nhiều tông màu",
+          "attributes": {
+            "Phiên bản": "Bộ 3 cuốn hỗn hợp",
+            "Khổ giấy": "A5 (100 gsm)"
+          },
+          "price_vnd": 295000,
+          "stock": 15,
+          "weight_grams": 820,
+          "image": "giay-do/so-gay-cong-3"
+        }
+      ]
+    },
+    {
+      "key": "so-ghi-chep-cong-viec-bia-cung-mo-phang",
+      "name": "Sổ ghi chép công việc bìa cứng kẻ ngang mở phẳng 180 độ 200 trang",
+      "category_slug": "so-ke-hoach-so-ghi-chep",
+      "description": "Sổ ghi chép công việc thiết kế tối giản với gáy khâu chỉ mở phẳng 180 độ, giúp hai trang giấy nằm ngang bằng phẳng trên bàn khi ghi biên bản họp, học ngoại ngữ hay tổng hợp số liệu. Ruột sổ sử dụng 200 trang giấy trắng kem định lượng 100 gsm kẻ dòng mảnh 8 mm giảm chói mắt dưới ánh đèn văn phòng, kích thước khổ A5 (14,8 × 21 cm) đi kèm dây ruy băng dệt bản rộng đánh dấu trang nhanh chóng. Bìa cứng bọc giấy mỹ thuật vân vải mịn chống trầy nhẹ, có lựa chọn tông đen tối giản, đỏ rượu vang hoặc xanh lam đậm thanh lịch. Đóng gói chống ẩm bằng túi bảo vệ riêng từng cuốn trước khi gửi đi. Trang đầu sổ bố trí mục ghi thông tin liên hệ cá nhân và bảng lịch tham chiếu hai năm, hỗ trợ quản lý tiến độ công việc mạch lạc từng quý.",
+      "images": [
+        "giay-do/so-cong-viec-1",
+        "giay-do/so-cong-viec-2",
+        "giay-do/so-cong-viec-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KH18-DEN",
+          "name": "Khổ A5 — Bìa đen tối giản (200 trang kẻ ngang)",
+          "attributes": {
+            "Màu bìa": "Đen tuyền",
+            "Loại ruột": "Kẻ ngang 100 gsm"
+          },
+          "price_vnd": 135000,
+          "stock": 60,
+          "weight_grams": 350,
+          "image": "giay-do/so-cong-viec-1"
+        },
+        {
+          "sku_code": "GDH-KH18-DO",
+          "name": "Khổ A5 — Bìa đỏ rượu vang may chỉ viền (200 trang)",
+          "attributes": {
+            "Màu bìa": "Đỏ rượu vang",
+            "Loại ruột": "Kẻ ngang 100 gsm"
+          },
+          "price_vnd": 145000,
+          "stock": 41,
+          "weight_grams": 360,
+          "image": "giay-do/so-cong-viec-2"
+        },
+        {
+          "sku_code": "GDH-KH18-XANH",
+          "name": "Khổ A5 — Bìa xanh lam ruy băng ngọc (200 trang)",
+          "attributes": {
+            "Màu bìa": "Xanh lam đậm",
+            "Loại ruột": "Kẻ ngang 100 gsm"
+          },
+          "price_vnd": 145000,
+          "stock": 0,
+          "weight_grams": 360,
+          "image": "giay-do/so-cong-viec-3"
+        }
+      ]
+    },
+    {
+      "key": "but-may-than-go-tu-nhien-tien-tron-ngoi-vang",
+      "name": "Bút máy thân gỗ tự nhiên tiện tròn ngòi thép mạ vàng kèm bơm mực",
+      "category_slug": "but-may-but-ky",
+      "description": "Bút máy chế tác thủ công với phần thân tiện từ gỗ tự nhiên vân mịn, đánh dầu thực vật lên màu nâu đỏ ấm áp và giữ cảm giác cầm êm tay, không lạnh tay khi viết lâu. Chiều dài bút khi đậy nắp 14 cm, đường kính thân 12 mm, nặng 36 g cân bằng tốt; ngòi thép mạ vàng cỡ F (0,5 mm) hoặc M (0,7 mm) ra mực đều, phù hợp ký văn bản, viết thư tay và ghi sổ nhật ký hằng ngày. Bút đi kèm sẵn ống bơm mực dạng xoay dung tích 0,8 ml tương thích các loại mực bút máy phổ thông. Vệ sinh ngòi bằng nước ấm định kỳ, tránh ngâm phần thân gỗ trong nước để bề mặt vân gỗ luôn bền đẹp. Sản phẩm đặt trong hộp giấy cứng lót đệm êm kèm hướng dẫn bơm mực chi tiết, thích hợp làm quà biếu thầy cô, cấp trên hoặc người yêu viết chữ tay.",
+      "images": [
+        "giay-do/but-may-go-1",
+        "giay-do/but-may-go-2",
+        "giay-do/but-may-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-BM19-F",
+          "name": "Thân gỗ hương nâu đỏ — Ngòi F (0,5 mm)",
+          "attributes": {
+            "Chất liệu thân": "Gỗ hương tự nhiên",
+            "Cỡ ngòi": "F (0,5 mm)"
+          },
+          "price_vnd": 485000,
+          "stock": 18,
+          "weight_grams": 190,
+          "image": "giay-do/but-may-go-1"
+        },
+        {
+          "sku_code": "GDH-BM19-M",
+          "name": "Thân gỗ hương nâu đỏ — Ngòi M (0,7 mm) ký tên",
+          "attributes": {
+            "Chất liệu thân": "Gỗ hương tự nhiên",
+            "Cỡ ngòi": "M (0,7 mm)"
+          },
+          "price_vnd": 495000,
+          "stock": 14,
+          "weight_grams": 190,
+          "image": "giay-do/but-may-go-2"
+        },
+        {
+          "sku_code": "GDH-BM19-HOP",
+          "name": "Bộ quà bút máy gỗ + lọ mực xanh đen 30 ml",
+          "attributes": {
+            "Chất liệu thân": "Gỗ hương tự nhiên",
+            "Cỡ ngòi": "F (0,5 mm) + lọ mực"
+          },
+          "price_vnd": 595000,
+          "stock": 4,
+          "weight_grams": 340,
+          "image": "giay-do/but-may-go-3"
+        }
+      ]
+    },
+    {
+      "key": "but-ky-than-kim-loai-bac-xuoc-mo-ngoi-em",
+      "name": "Bút máy thân kim loại bạc xước mờ ngòi thép trắng kèm hộp đựng",
+      "category_slug": "but-may-but-ky",
+      "description": "Bút máy phong cách hiện đại với thân hợp kim nhôm và thép không gỉ hoàn thiện bề mặt xước mờ hạn chế bám dấu vân tay, chiều dài 13,6 cm, nặng 28 g nhẹ nhàng cho người ghi chép liên tục trong nhiều giờ. Ngòi thép không gỉ đánh bóng mượt cho nét chữ mảnh rõ cỡ EF (0,38 mm) hoặc F (0,5 mm), kết hợp rãnh dẫn mực ổn định giúp hạn chế tắc mực ngay cả khi đặt bút nghỉ vài ngày. Bút sử dụng linh hoạt cả ống mực rời tiện thay nhanh lẫn piston bơm mực đi kèm trong hộp quà tối giản. Bảo hành lỗi rò mực do lắp ráp trong 30 ngày; không dùng mực viết thư pháp gốc keo cho bút máy. Phần kẹp cài áo bằng thép đàn hồi chắc chắn giúp gài gọn bút trên bìa sổ tay hoặc túi áo sơ mi mà không lỏng lẻo sau thời gian dài sử dụng.",
+      "images": [
+        "giay-do/but-ky-bac-1",
+        "giay-do/but-ky-bac-2",
+        "giay-do/but-ky-bac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-BM20-GO",
+          "name": "Thân gỗ óc chó phối viền bạc — Ngòi F (0,5 mm)",
+          "attributes": {
+            "Phiên bản": "Gỗ óc chó phối bạc",
+            "Cỡ ngòi": "F (0,5 mm)"
+          },
+          "price_vnd": 395000,
+          "stock": 22,
+          "weight_grams": 170,
+          "image": "giay-do/but-ky-bac-1"
+        },
+        {
+          "sku_code": "GDH-BM20-BAC",
+          "name": "Thân thép bạc xước mờ toàn phần — Ngòi F (0,5 mm)",
+          "attributes": {
+            "Phiên bản": "Bạc xước mờ",
+            "Cỡ ngòi": "F (0,5 mm)"
+          },
+          "price_vnd": 355000,
+          "stock": 29,
+          "weight_grams": 165,
+          "image": "giay-do/but-ky-bac-2"
+        },
+        {
+          "sku_code": "GDH-BM20-EF",
+          "name": "Thân thép bạc xước mờ toàn phần — Ngòi EF (0,38 mm)",
+          "attributes": {
+            "Phiên bản": "Bạc xước mờ",
+            "Cỡ ngòi": "EF (0,38 mm)"
+          },
+          "price_vnd": 355000,
+          "stock": 0,
+          "weight_grams": 165,
+          "image": "giay-do/but-ky-bac-3"
+        }
+      ]
+    },
+    {
+      "key": "lo-muc-but-may-thuy-tinh-co-dien-30ml",
+      "name": "Lọ mực bút máy thủy tinh cổ điển dung tích 30 ml và bộ bút lông vũ",
+      "category_slug": "but-may-but-ky",
+      "description": "Lọ mực bút máy đựng trong chai thủy tinh đế dày dung tích 30 ml miệng rộng dễ bơm trực tiếp cho mọi dòng bút máy piston và bút chấm mực. Công thức mực gốc nước độ pH trung tính cho màu mực đậm đều, khô nhanh trên giấy sổ tay 100 đến 120 gsm mà không gây đóng cặn trong ống dẫn ngòi. Ngoài phân loại lọ mực lẻ màu đen than và nâu trầm, cửa hàng còn có bộ bút chấm mực lông vũ gắn đầu hợp kim khắc hoa văn kèm lọ mực thủy tinh đóng hộp thích hợp làm quà tặng sưu tầm. Vặn chặt nắp ngay sau khi bơm mực và bảo quản nơi râm mát tránh ánh nắng trực tiếp. Mực được kiểm tra độ lắng cặn trước khi chiết chai và đóng gói bọc hai lớp xốp khí dày nhằm hạn chế tối đa va đập vỡ thủy tinh khi giao liên tỉnh.",
+      "images": [
+        "giay-do/lo-muc-co-dien-1",
+        "giay-do/lo-muc-co-dien-2",
+        "giay-do/lo-muc-co-dien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-BM21-DEN",
+          "name": "Lọ mực thủy tinh 30 ml — Màu đen than cổ điển",
+          "attributes": {
+            "Quy cách": "Lọ mực lẻ 30 ml",
+            "Màu mực": "Đen than"
+          },
+          "price_vnd": 115000,
+          "stock": 46,
+          "weight_grams": 210,
+          "image": "giay-do/lo-muc-co-dien-1"
+        },
+        {
+          "sku_code": "GDH-BM21-LV",
+          "name": "Bộ bút lông vũ chấm mực + lọ mực 30 ml đen than",
+          "attributes": {
+            "Quy cách": "Bộ bút lông vũ + mực",
+            "Màu mực": "Đen than"
+          },
+          "price_vnd": 315000,
+          "stock": 16,
+          "weight_grams": 360,
+          "image": "giay-do/lo-muc-co-dien-2"
+        },
+        {
+          "sku_code": "GDH-BM21-NAU",
+          "name": "Bộ bút lông vũ cổ điển + lọ mực nâu trầm 30 ml",
+          "attributes": {
+            "Quy cách": "Bộ bút lông vũ + mực",
+            "Màu mực": "Nâu trầm"
+          },
+          "price_vnd": 325000,
+          "stock": 2,
+          "weight_grams": 360,
+          "image": "giay-do/lo-muc-co-dien-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-but-cham-muc-thu-phap-va-but-thuy-tinh",
+      "name": "Bộ bút chấm mực thư pháp cán gỗ và bút thủy tinh xoắn nghệ thuật",
+      "category_slug": "but-may-but-ky",
+      "description": "Bộ dụng cụ luyện chữ nghệ thuật và ký thiệp thủ công gồm hai lựa chọn là bút chấm mực cán gỗ tiện thon dài 17 cm gắn ngòi sắt thanh đậm đàn hồi và bút thủy tinh borosilicate thổi thủ công rãnh xoắn giữ mực đều. Một lần chấm mực của bút thủy tinh có thể viết liền mạch khoảng 40 đến 60 từ trước khi chấm lại, đồng thời rửa sạch chỉ trong vài giây bằng nước lọc nên rất tiện thử nhiều màu mực khác nhau. Cán gỗ phủ bóng nhẹ vừa tay giúp kiểm soát độ nghiêng ngòi dễ dàng khi luyện nét thanh nét đậm. Rửa sạch và lau khô ngòi thép ngay sau buổi viết để chống oxy hóa; bảo quản bút thủy tinh trong hộp lót mút đi kèm.",
+      "images": [
+        "giay-do/but-thu-phap-1",
+        "giay-do/but-thu-phap-2",
+        "giay-do/but-thu-phap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-BM22-GO",
+          "name": "Cán gỗ đen + 3 ngòi sắt luyện chữ thanh đậm",
+          "attributes": {
+            "Chất liệu": "Cán gỗ + ngòi thép",
+            "Quy cách": "1 cán + 3 ngòi rời"
+          },
+          "price_vnd": 165000,
+          "stock": 31,
+          "weight_grams": 140,
+          "image": "giay-do/but-thu-phap-2"
+        },
+        {
+          "sku_code": "GDH-BM22-TT",
+          "name": "Bút chấm mực thủy tinh xoắn thủ công kèm đế gác",
+          "attributes": {
+            "Chất liệu": "Thủy tinh borosilicate",
+            "Quy cách": "1 bút + 1 đế gác"
+          },
+          "price_vnd": 245000,
+          "stock": 21,
+          "weight_grams": 190,
+          "image": "giay-do/but-thu-phap-3"
+        },
+        {
+          "sku_code": "GDH-BM22-FULL",
+          "name": "Bộ đầy đủ (1 bút gỗ + 1 bút thủy tinh + 3 ngòi)",
+          "attributes": {
+            "Chất liệu": "Gỗ & thủy tinh",
+            "Quy cách": "2 bút + 3 ngòi rời"
+          },
+          "price_vnd": 375000,
+          "stock": 13,
+          "weight_grams": 290,
+          "image": "giay-do/but-thu-phap-1"
+        }
+      ]
+    },
+    {
+      "key": "bo-but-chi-mau-go-24-va-36-mau-hop-trung-bay",
+      "name": "Bộ bút chì màu gỗ 24 và 36 tông sắc nét cho tô màu và ký họa",
+      "category_slug": "but-chi-but-mau-but-gel",
+      "description": "Bộ bút chì màu gốc sáp mềm với lõi màu đường kính 3,3 mm giàu sắc tố, dễ chồng lớp chuyển sắc mượt mà trên giấy vẽ định lượng từ 120 gsm trở lên mà không cần ấn mạnh tay. Thân bút bằng gỗ bồ đề nhẹ, sơn màu đồng nhất theo lõi giúp chọn nhanh đúng sắc độ khi tô minh họa thực vật, thiết kế thời trang hay vẽ trang trí sổ tay. Hộp đóng gói nhiều tầng gọn gàng giữ từng cây chì ngay ngắn theo dải sắc cầu vồng, thuận tiện mang theo lớp vẽ hoặc cất gọn trên bàn học. Nên dùng đồ chuốt lưỡi sắc chuyên cho chì màu và tránh làm rơi mạnh từ trên cao để bảo vệ lõi chì bên trong. Các sắc độ đậm nhạt được sắp xếp liên tiếp theo nhóm nóng lạnh giúp người mới dễ phối màu chuyển sắc mượt mà mà không cần thử lại nhiều lần.",
+      "images": [
+        "giay-do/chi-mau-hop-1",
+        "giay-do/chi-mau-hop-2",
+        "giay-do/chi-mau-hop-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CM23-24",
+          "name": "Bộ 24 bút chì màu gỗ tiêu chuẩn",
+          "attributes": {
+            "Số màu": "24 màu",
+            "Đường kính lõi": "3,3 mm"
+          },
+          "price_vnd": 145000,
+          "stock": 44,
+          "weight_grams": 280,
+          "image": "giay-do/chi-mau-hop-1"
+        },
+        {
+          "sku_code": "GDH-CM23-36",
+          "name": "Bộ 36 bút chì màu gỗ dải sắc mở rộng",
+          "attributes": {
+            "Số màu": "36 màu",
+            "Đường kính lõi": "3,3 mm"
+          },
+          "price_vnd": 215000,
+          "stock": 31,
+          "weight_grams": 410,
+          "image": "giay-do/chi-mau-hop-3"
+        },
+        {
+          "sku_code": "GDH-CM23-72",
+          "name": "Hộp trưng bày 72 bút chì màu chuyên sâu",
+          "attributes": {
+            "Số màu": "72 màu",
+            "Đường kính lõi": "3,3 mm"
+          },
+          "price_vnd": 425000,
+          "stock": 4,
+          "weight_grams": 780,
+          "image": "giay-do/chi-mau-hop-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-but-chi-mau-than-go-moc-ong-kraft",
+      "name": "Bộ bút chì màu thân gỗ mộc tự nhiên không sơn kèm ống giấy kraft",
+      "category_slug": "but-chi-but-mau-but-gel",
+      "description": "Bộ bút chì màu phong cách tối giản với thân gỗ tự nhiên để mộc không phủ sơn bóng, giữ cảm giác nhám nhẹ chống trơn mồ hôi tay khi cầm vẽ lâu. Mỗi cây bút dài 17,5 cm chuốt sẵn đầu gọn gàng, lõi màu bền lực ít gãy vụn cho nét tô mịn đều khi phác thảo ý tưởng, tô bản đồ tư duy hoặc làm sổ tay sáng tạo. Sản phẩm đóng gọn trong ống giấy kraft tròn có nắp đậy chắc chắn vừa bảo vệ đầu chì trong ba lô vừa có thể tận dụng làm ống cắm bút trên bàn học. Giữ ống kraft ở nơi khô ráo để bìa luôn cứng cáp và không làm ẩm thân gỗ. Chì có độ bám giấy tốt trên cả giấy trắng định lượng 100 gsm lẫn giấy kraft nâu mộc, tạo hiệu ứng màu dịu mắt phù hợp phong cách minh họa tối giản. Hỗ trợ đổi mới trong 7 ngày nếu gãy hỏng do vận chuyển.",
+      "images": [
+        "giay-do/chi-go-moc-1",
+        "giay-do/chi-go-moc-2",
+        "giay-do/chi-go-moc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CM24-12",
+          "name": "Ống kraft 12 bút chì màu gỗ mộc cơ bản",
+          "attributes": {
+            "Số màu": "12 màu",
+            "Bao bì": "Ống giấy kraft nắp rời"
+          },
+          "price_vnd": 65000,
+          "stock": 68,
+          "weight_grams": 130,
+          "image": "giay-do/chi-go-moc-1"
+        },
+        {
+          "sku_code": "GDH-CM24-24",
+          "name": "Ống kraft 24 bút chì màu gỗ mộc mở rộng",
+          "attributes": {
+            "Số màu": "24 màu",
+            "Bao bì": "Ống giấy kraft nắp rời"
+          },
+          "price_vnd": 115000,
+          "stock": 42,
+          "weight_grams": 240,
+          "image": "giay-do/chi-go-moc-2"
+        },
+        {
+          "sku_code": "GDH-CM24-36",
+          "name": "Bộ 36 bút chì màu gỗ mộc + đồ chuốt kim loại",
+          "attributes": {
+            "Số màu": "36 màu",
+            "Bao bì": "Hộp kraft + đồ chuốt"
+          },
+          "price_vnd": 165000,
+          "stock": 25,
+          "weight_grams": 350,
+          "image": "giay-do/chi-go-moc-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-but-chi-than-va-phan-tien-phac-thao",
+      "name": "Bộ bút chì than và thanh phấn tiên phác thảo đủ độ cứng 2H đến 8B",
+      "category_slug": "but-chi-but-mau-but-gel",
+      "description": "Bộ dụng cụ ký họa và vẽ hình họa đen trắng dành cho sinh viên mỹ thuật, kiến trúc và người yêu tranh phác thảo, gồm 12 bút chì than chì trải đều độ cứng từ 2H, HB đến 6B và 8B đi kèm thanh phấn tiên nén tông đất tự nhiên, cây di chì giấy và tẩy dẻo. Lõi than mịn bám chắc lên bề mặt giấy vẽ vân nhẹ định lượng 140 đến 200 gsm, dễ tạo khối sáng tối từ nét mảnh dựng hình đến mảng bóng sâu. Phân loại nâng cao đi kèm thêm tập sổ phác thảo giấy kraft 60 trang giúp bạn mang trọn bộ ra ngoài ký họa ngay lập tức. Nên xịt lớp phủ định hình tranh sau khi hoàn thiện để hạn chế lem bụi than khi lật trang. Hộp đựng phân khay riêng giữ thanh phấn và đầu chì luôn sạch sẽ, không bám bụi than sang các dụng cụ khác trong túi vẽ khi mang đi học.",
+      "images": [
+        "giay-do/chi-than-phac-thao-1",
+        "giay-do/chi-than-phac-thao-2",
+        "giay-do/chi-than-phac-thao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CM25-12",
+          "name": "Bộ 12 bút chì phác thảo 2H–8B + tẩy dẻo",
+          "attributes": {
+            "Phiên bản": "12 bút chì + tẩy dẻo",
+            "Độ cứng": "2H đến 8B"
+          },
+          "price_vnd": 125000,
+          "stock": 39,
+          "weight_grams": 210,
+          "image": "giay-do/chi-than-phac-thao-3"
+        },
+        {
+          "sku_code": "GDH-CM25-PHAN",
+          "name": "Khay 12 thanh phấn tiên tông đất + 2 cây di chì",
+          "attributes": {
+            "Phiên bản": "12 thanh phấn + di chì",
+            "Độ cứng": "Mềm & trung bình"
+          },
+          "price_vnd": 165000,
+          "stock": 27,
+          "weight_grams": 260,
+          "image": "giay-do/chi-than-phac-thao-2"
+        },
+        {
+          "sku_code": "GDH-CM25-FULL",
+          "name": "Bộ ký họa đầy đủ (chì than + phấn tiên + sổ kraft A5)",
+          "attributes": {
+            "Phiên bản": "Trọn bộ + sổ phác thảo A5",
+            "Độ cứng": "2H đến 8B"
+          },
+          "price_vnd": 285000,
+          "stock": 16,
+          "weight_grams": 540,
+          "image": "giay-do/chi-than-phac-thao-1"
+        }
+      ]
+    },
+    {
+      "key": "bo-but-muc-gel-nhieu-mau-net-manh-05mm",
+      "name": "Bộ bút mực gel nhiều màu nét mảnh 0,5 mm mực khô nhanh cho sổ tay",
+      "category_slug": "but-chi-but-mau-but-gel",
+      "description": "Bộ bút mực gel ngòi kim 0,5 mm thiết kế thân trong suốt giúp quan sát lượng mực còn lại dễ dàng, đầu bi hợp kim trơn mượt cho nét viết đều đặn không đứt quãng. Mực gel khô nhanh chỉ trong 2 đến 3 giây trên giấy sổ tay 100 đến 120 gsm, hạn chế tối đa tình trạng lem tay với người viết nhanh hoặc viết tay trái. Bảng màu tươi sáng gồm các tông cơ bản đến pastel rực rỡ rất phù hợp phân loại đầu mục bài học, ghi lịch tuần, vẽ khung trang trí bullet journal và ghi chú đọc sách. Luôn đậy kín nắp hoặc bấm thu ngòi sau khi sử dụng để tránh khô đầu bi; tránh bảo quản ở nơi nhiệt độ cao. Mực gel gốc nước có độ che phủ đều, không có mùi hắc khó chịu khi viết trong phòng kín và có thể thay ruột mới khi hết mực để tái sử dụng vỏ bút.",
+      "images": [
+        "giay-do/but-gel-mau-1",
+        "giay-do/but-gel-mau-2",
+        "giay-do/but-gel-mau-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CM26-12",
+          "name": "Bộ 12 bút gel màu tươi sáng ngòi 0,5 mm",
+          "attributes": {
+            "Số lượng": "12 cây",
+            "Cỡ ngòi": "0,5 mm"
+          },
+          "price_vnd": 75000,
+          "stock": 72,
+          "weight_grams": 160,
+          "image": "giay-do/but-gel-mau-1"
+        },
+        {
+          "sku_code": "GDH-CM26-24",
+          "name": "Bộ 24 bút gel đa sắc + túi nhựa bấm gọn",
+          "attributes": {
+            "Số lượng": "24 cây",
+            "Cỡ ngòi": "0,5 mm"
+          },
+          "price_vnd": 135000,
+          "stock": 46,
+          "weight_grams": 310,
+          "image": "giay-do/but-gel-mau-3"
+        },
+        {
+          "sku_code": "GDH-CM26-BAM",
+          "name": "Bộ 6 bút gel bấm cao cấp tông văn phòng (đen & xanh)",
+          "attributes": {
+            "Số lượng": "6 cây bấm",
+            "Cỡ ngòi": "0,5 mm"
+          },
+          "price_vnd": 65000,
+          "stock": 58,
+          "weight_grams": 120,
+          "image": "giay-do/but-gel-mau-2"
+        }
+      ]
+    },
+    {
+      "key": "hop-mau-nuoc-dang-nen-24-va-36-o-kem-co",
+      "name": "Hộp màu nước dạng nén 24 và 36 ô sắc tố trong suốt kèm khay pha",
+      "category_slug": "hoa-cu-giay-ve-my-thuat",
+      "description": "Hộp màu nước dạng nén nhỏ gọn phù hợp mang theo ký họa ngoài trời lẫn vẽ minh họa tại nhà, gồm 24 hoặc 36 ô màu được tuyển chọn cân đối từ tông ấm rực rỡ đến các gam đất và xanh lá tự nhiên. Sắc tố nghiền mịn hòa tan nhanh ngay khi chạm đầu cọ ướt, cho lớp màu trong trẻo dễ loang ướt trên ướt và ít để lại bột cặn khi khô. Phần nắp hộp tích hợp nhiều ô lõm tiện lợi dùng làm khay pha màu trực tiếp, đi kèm cọ vẽ đầu tròn dễ thao tác. Để hộp mở thoáng cho khô mặt màu sau khi vẽ rồi mới đậy nắp cất giữ nơi khô ráo. Khay màu nén tiêu hao chậm, chỉ cần chấm nhẹ đầu cọ ẩm là đủ lên sắc tươi rõ, đáp ứng tốt cả nhu cầu học vẽ căn bản của học sinh lẫn ký họa phong cảnh du lịch của người chơi màu nước lâu năm.",
+      "images": [
+        "giay-do/mau-nuoc-nen-1",
+        "giay-do/mau-nuoc-nen-2",
+        "giay-do/mau-nuoc-nen-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-HC27-24",
+          "name": "Hộp 24 ô màu nén + 2 cọ vẽ cơ bản",
+          "attributes": {
+            "Số ô màu": "24 ô nén",
+            "Chất liệu hộp": "Hộp nhựa cứng kèm khay pha"
+          },
+          "price_vnd": 185000,
+          "stock": 34,
+          "weight_grams": 290,
+          "image": "giay-do/mau-nuoc-nen-3"
+        },
+        {
+          "sku_code": "GDH-HC27-36",
+          "name": "Hộp thiếc 36 ô màu nén chuyên sâu + cọ tròn",
+          "attributes": {
+            "Số ô màu": "36 ô nén",
+            "Chất liệu hộp": "Hộp thiếc sơn tĩnh điện"
+          },
+          "price_vnd": 295000,
+          "stock": 21,
+          "weight_grams": 430,
+          "image": "giay-do/mau-nuoc-nen-2"
+        },
+        {
+          "sku_code": "GDH-HC27-12",
+          "name": "Hộp bỏ túi 12 ô màu nén du lịch + cọ nhỏ",
+          "attributes": {
+            "Số ô màu": "12 ô nén",
+            "Chất liệu hộp": "Hộp bỏ túi gọn nhẹ"
+          },
+          "price_vnd": 125000,
+          "stock": 4,
+          "weight_grams": 180,
+          "image": "giay-do/mau-nuoc-nen-1"
+        }
+      ]
+    },
+    {
+      "key": "bo-co-ve-my-thuat-8-co-kem-cuon-vai-bo",
+      "name": "Bộ cọ vẽ mỹ thuật 8 cỡ đầu dẹt và đầu tròn kèm cuộn vải bố đựng cọ",
+      "category_slug": "hoa-cu-giay-ve-my-thuat",
+      "description": "Bộ 8 cây cọ vẽ mỹ thuật đa dụng gồm các cỡ đầu dẹt, đầu tròn nhọn và đầu vát từ số 2 đến số 12, đáp ứng tốt cả nhu cầu đi mảng nền rộng lẫn tỉa chi tiết mảnh trên tranh màu nước, gouache và acrylic. Đầu lông sợi tổng hợp mật độ cao giữ dáng sắc nét, cố định chắc bằng ống kẹp kim loại không gỉ vào thân cán gỗ dài 19 đến 22 cm sơn phủ mịn tay. Kèm theo là cuộn đựng cọ bằng vải bố thô may chia từng ngăn riêng và dây buộc gọn giúp bảo vệ đầu lông không bị cong gãy khi di chuyển. Rửa sạch cọ ngay sau khi vẽ, đặc biệt với màu acrylic trước khi màu khô cứng trên lông cọ. Cuộn vải bố có thể giặt tay nhẹ bằng xà phòng loãng khi bám màu và phơi thoáng gió, giúp bộ cọ luôn gọn gàng, sạch sẽ trên bàn vẽ hoặc trong ba lô ký họa.",
+      "images": [
+        "giay-do/bo-co-vai-bo-1",
+        "giay-do/bo-co-vai-bo-2",
+        "giay-do/bo-co-vai-bo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-HC28-8CO",
+          "name": "Bộ 8 cọ tổng hợp kèm cuộn vải bố trắng ngà",
+          "attributes": {
+            "Số lượng": "8 cây nhiều cỡ",
+            "Phụ kiện": "Cuộn vải bố 10 ngăn"
+          },
+          "price_vnd": 195000,
+          "stock": 33,
+          "weight_grams": 260,
+          "image": "giay-do/bo-co-vai-bo-1"
+        },
+        {
+          "sku_code": "GDH-HC28-DET",
+          "name": "Bộ 6 cọ đầu dẹt tô nền và sơn acrylic",
+          "attributes": {
+            "Số lượng": "6 cây đầu dẹt",
+            "Phụ kiện": "Túi vải rút bảo vệ"
+          },
+          "price_vnd": 145000,
+          "stock": 29,
+          "weight_grams": 190,
+          "image": "giay-do/bo-co-vai-bo-2"
+        },
+        {
+          "sku_code": "GDH-HC28-12CO",
+          "name": "Bộ 12 cọ xưởng vẽ tổng hợp (đầu tròn, dẹt, quạt)",
+          "attributes": {
+            "Số lượng": "12 cây đủ dáng",
+            "Phụ kiện": "Cuộn vải bố 14 ngăn"
+          },
+          "price_vnd": 275000,
+          "stock": 15,
+          "weight_grams": 340,
+          "image": "giay-do/bo-co-vai-bo-3"
+        }
+      ]
+    },
+    {
+      "key": "khay-pha-mau-gom-su-hinh-hoa-kem-co",
+      "name": "Khay pha màu gốm sứ tráng men hình hoa nhiều ngăn kèm cọ ký họa",
+      "category_slug": "hoa-cu-giay-ve-my-thuat",
+      "description": "Khay pha màu làm từ gốm sứ tráng men trắng bóng đường kính 15 cm hoặc 18 cm với 7 đến 10 ngăn cánh hoa sâu lòng bao quanh khoang pha trung tâm rộng rãi. Ưu điểm vượt trội của chất liệu gốm sứ so với khay nhựa là không bám ố màu sau thời gian dài sử dụng, giúp người vẽ quan sát chính xác sắc độ thật của màu nước và gouache khi pha loãng trên nền men trắng. Khay có trọng lượng đầm tay khoảng 320 g nên không bị xê dịch khi nhúng cọ liên tục, đồng thời dễ rửa sạch hoàn toàn chỉ dưới vòi nước lạnh. Sản phẩm được bọc hai lớp xốp khí và hộp carton dày chống vỡ trong quá trình vận chuyển. Bề mặt men nhẵn mịn giúp nước màu không bị gom giọt như khay nhựa mới, nhờ đó bạn dễ kiểm soát lượng nước khi pha lớp loang mỏng cho tranh hoa lá.",
+      "images": [
+        "giay-do/khay-pha-mau-gom-1",
+        "giay-do/khay-pha-mau-gom-2",
+        "giay-do/khay-pha-mau-gom-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-HC29-7NGAN",
+          "name": "Khay gốm hình hoa 7 ngăn đường kính 15 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 15 cm",
+            "Số ngăn": "7 ngăn cánh hoa"
+          },
+          "price_vnd": 135000,
+          "stock": 36,
+          "weight_grams": 410,
+          "image": "giay-do/khay-pha-mau-gom-1"
+        },
+        {
+          "sku_code": "GDH-HC29-10NGAN",
+          "name": "Khay gốm hình hoa 10 ngăn 18 cm + 3 cọ tròn",
+          "attributes": {
+            "Kích thước": "Đường kính 18 cm",
+            "Số ngăn": "10 ngăn + 3 cọ"
+          },
+          "price_vnd": 225000,
+          "stock": 22,
+          "weight_grams": 540,
+          "image": "giay-do/khay-pha-mau-gom-2"
+        },
+        {
+          "sku_code": "GDH-HC29-COMBO",
+          "name": "Bộ bàn vẽ màu nước (khay gốm + 2 cọ + tập 10 tờ 300 gsm)",
+          "attributes": {
+            "Kích thước": "Đường kính 18 cm",
+            "Số ngăn": "10 ngăn + cọ + giấy"
+          },
+          "price_vnd": 295000,
+          "stock": 0,
+          "weight_grams": 680,
+          "image": "giay-do/khay-pha-mau-gom-3"
+        }
+      ]
+    },
+    {
+      "key": "so-ve-mau-nuoc-gay-lo-xo-giay-day-300gsm",
+      "name": "Sổ vẽ màu nước gáy lò xo giấy dày 300 gsm 24 tờ khổ A5 và A4",
+      "category_slug": "hoa-cu-giay-ve-my-thuat",
+      "description": "Sổ vẽ chuyên dụng cho màu nước, màu gouache và ký họa mực nước với 24 tờ giấy không chứa axit định lượng 300 gsm dày dặn, bề mặt vân nhẹ hai mặt giúp giữ sắc tố tươi tắn và hạn chế ố vàng theo thời gian. Gáy lò xo kép chắc chắn kết hợp tấm bìa bồi lót cứng dày 2 mm phía sau đóng vai trò như bảng kê di động để bạn thoải mái vẽ ngoài trời hoặc tại quán cà phê. Mép giấy có rãnh xé gọn giúp tách rời bức tranh hoàn thiện để lồng khung trưng bày mà không rách lề. Bảo quản sổ phẳng trong túi chống ẩm khi chưa dùng hết để mặt giấy luôn đạt độ thấm nước đồng đều. Bìa ngoài tông trung tính lịch sự bảo vệ tốt các tác phẩm hoàn thiện, thích hợp lưu trữ theo từng chủ đề vẽ hoặc mang theo trong những chuyến đi thực tế.",
+      "images": [
+        "giay-do/so-ve-mau-nuoc-1",
+        "giay-do/so-ve-mau-nuoc-2",
+        "giay-do/so-ve-mau-nuoc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-HC30-A5",
+          "name": "Sổ lò xo khổ A5 (14,8 × 21 cm) — 24 tờ 300 gsm",
+          "attributes": {
+            "Khổ giấy": "A5 (24 tờ)",
+            "Định lượng": "300 gsm vân vừa"
+          },
+          "price_vnd": 125000,
+          "stock": 48,
+          "weight_grams": 340,
+          "image": "giay-do/so-ve-mau-nuoc-1"
+        },
+        {
+          "sku_code": "GDH-HC30-A4",
+          "name": "Sổ lò xo khổ A4 (21 × 29,7 cm) — 24 tờ 300 gsm",
+          "attributes": {
+            "Khổ giấy": "A4 (24 tờ)",
+            "Định lượng": "300 gsm vân vừa"
+          },
+          "price_vnd": 195000,
+          "stock": 29,
+          "weight_grams": 610,
+          "image": "giay-do/so-ve-mau-nuoc-2"
+        },
+        {
+          "sku_code": "GDH-HC30-SET",
+          "name": "Bộ sổ A5 300 gsm + hộp màu nén 12 ô du lịch",
+          "attributes": {
+            "Khổ giấy": "A5 + hộp màu 12 ô",
+            "Định lượng": "300 gsm vân vừa"
+          },
+          "price_vnd": 245000,
+          "stock": 19,
+          "weight_grams": 510,
+          "image": "giay-do/so-ve-mau-nuoc-3"
+        }
+      ]
+    },
+    {
+      "key": "ong-cam-but-hoa-van-kim-loai-va-xi-mang",
+      "name": "Ống cắm bút để bàn cắt hoa văn kim loại và ống xi măng tối giản",
+      "category_slug": "ong-cam-but-do-de-ban",
+      "description": "Ống cắm bút để bàn đa phong cách giúp gom gọn bút viết, thước kẻ, kéo thủ công và cọ vẽ trên bàn học hay góc làm việc tại nhà. Phân loại cặp ống kim loại sơn tĩnh điện trắng cắt họa tiết hoa văn tinh tế cao 11 cm thoáng bụi và nhẹ nhàng; phân loại ống khối vuông đổ xi măng thủ công mài mịn cao 10 cm nặng 420 g đầm chắc tuyệt đối, chống lật kể cả khi cắm nhiều cọ và thước dài; phân loại ống lưới thép đen thanh mảnh hiện đại. Đáy ống đều dán đệm xốp mềm chống trầy xước mặt bàn gỗ hoặc kính. Lau sạch bằng khăn khô mềm, tránh va đập mạnh với phiên bản xi măng. Kiểu dáng gọn gàng chiếm ít diện tích mặt bàn nhưng vẫn chứa đủ dụng cụ viết hằng ngày, dễ kết hợp hài hòa với bàn gỗ mộc, bàn trắng tối giản và kệ sách.",
+      "images": [
+        "giay-do/ong-but-hoa-van-1",
+        "giay-do/ong-but-hoa-van-2",
+        "giay-do/ong-but-hoa-van-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-OB31-TRANG",
+          "name": "Cặp 2 ống kim loại trắng cắt hoa văn tinh tế",
+          "attributes": {
+            "Chất liệu": "Kim loại sơn trắng",
+            "Quy cách": "Bộ 2 ống trụ"
+          },
+          "price_vnd": 115000,
+          "stock": 44,
+          "weight_grams": 310,
+          "image": "giay-do/ong-but-hoa-van-1"
+        },
+        {
+          "sku_code": "GDH-OB31-XM",
+          "name": "Ống cắm bút xi măng thủ công khối vuông màu xám",
+          "attributes": {
+            "Chất liệu": "Xi măng mài mịn",
+            "Quy cách": "1 ống vuông 8 × 8 × 10 cm"
+          },
+          "price_vnd": 135000,
+          "stock": 5,
+          "weight_grams": 520,
+          "image": "giay-do/ong-but-hoa-van-2"
+        },
+        {
+          "sku_code": "GDH-OB31-LUOI",
+          "name": "Ống lưới thép đen tối giản + 12 bút chì màu pastel",
+          "attributes": {
+            "Chất liệu": "Lưới thép sơn đen",
+            "Quy cách": "1 ống + 12 chì pastel"
+          },
+          "price_vnd": 95000,
+          "stock": 38,
+          "weight_grams": 260,
+          "image": "giay-do/ong-but-hoa-van-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-luoi-thep-va-hop-kraft-dung-giay-ghi-chu",
+      "name": "Hộp đựng giấy ghi chú để bàn lưới thép và hộp giấy kraft kèm bút",
+      "category_slug": "ong-cam-but-do-de-ban",
+      "description": "Hộp đựng giấy ghi chú để bàn kích thước chuẩn 9,5 × 9,5 cm giúp giữ xấp giấy nháp luôn vuông vắn, không bị cong mép hay rơi tản mác dưới quạt gió. Phân loại hộp lưới thép sơn tĩnh điện đen thiết kế khe hở mặt trước tiện rút từng tờ bằng một tay, kèm sẵn 400 tờ giấy ghi chú vuông nhiều sắc pastel; phân loại hộp bìa kraft cứng mộc mạc tích hợp lỗ cắm bút bi giấy kraft đồng bộ mang vẻ ấm áp thân thiện cho bàn làm việc. Phù hợp đặt cạnh máy tính, quầy lễ tân hoặc góc đọc sách để ghi nhanh số điện thoại và việc cần làm trong ngày. Bảo quản nơi khô ráo tránh ẩm ướt làm mềm giấy. Giấy ghi chú đi kèm định lượng 80 gsm viết êm tay bằng bút bi, bút chì lẫn bút gel mà không bị nhòe mực sang tờ phía dưới khi ghi nhanh thông tin.",
+      "images": [
+        "giay-do/hop-giay-ghi-chu-1",
+        "giay-do/hop-giay-ghi-chu-2",
+        "giay-do/hop-giay-ghi-chu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-OB32-LUOI",
+          "name": "Hộp lưới thép đen + 400 tờ giấy ghi chú vuông 9 × 9 cm",
+          "attributes": {
+            "Chất liệu": "Lưới thép sơn đen",
+            "Quy cách": "1 hộp + 400 tờ"
+          },
+          "price_vnd": 95000,
+          "stock": 52,
+          "weight_grams": 340,
+          "image": "giay-do/hop-giay-ghi-chu-1"
+        },
+        {
+          "sku_code": "GDH-OB32-KRAFT",
+          "name": "Hộp giấy kraft mộc + 300 tờ ghi chú + 1 bút kraft",
+          "attributes": {
+            "Chất liệu": "Bìa giấy kraft cứng",
+            "Quy cách": "1 hộp + 300 tờ + 1 bút"
+          },
+          "price_vnd": 75000,
+          "stock": 61,
+          "weight_grams": 260,
+          "image": "giay-do/hop-giay-ghi-chu-2"
+        },
+        {
+          "sku_code": "GDH-OB32-REFILL",
+          "name": "Bộ 3 tập giấy ghi chú kem kẻ ngang & vuông bổ sung",
+          "attributes": {
+            "Chất liệu": "Giấy kem 100 gsm",
+            "Quy cách": "3 tập (300 tờ)"
+          },
+          "price_vnd": 55000,
+          "stock": 74,
+          "weight_grams": 230,
+          "image": "giay-do/hop-giay-ghi-chu-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-phu-kien-sap-xep-ban-viet-go-moc-va-so-xe",
+      "name": "Bộ phụ kiện sắp xếp bàn viết tối giản gồm tập giấy viết và bút ký",
+      "category_slug": "ong-cam-but-do-de-ban",
+      "description": "Bộ trang trí và sắp xếp bàn viết theo phong cách mộc mạc tinh gọn dành cho góc làm việc tại nhà hoặc studio sáng tạo. Sản phẩm kết hợp tập giấy viết mỹ thuật xé tờ khổ A4 (21 × 29,7 cm) định lượng 120 gsm bề mặt trắng ngà mịn mượt cùng bút ký kim loại tông nâu đồng đầm tay và phụ kiện sắp xếp bàn gọn gàng. Phân loại bộ lớn bổ sung thêm ống cắm bút gỗ mộc và tập giấy ghi chú dán tường tông kraft giúp bạn phân khu rõ ràng giữa khu vực viết, khu vực sổ sách và dụng cụ cắt dán. Toàn bộ chi tiết được đóng gói hộp carton phẳng bảo vệ tối đa trong quá trình giao hàng toàn quốc. Thiết kế đồng bộ tông màu ấm giúp góc học tập và làm việc gọn mắt hơn ngay lập tức, thích hợp làm quà tân gia bàn làm việc hoặc tặng bạn bè yêu văn phòng phẩm.",
+      "images": [
+        "giay-do/bo-ban-viet-go-1",
+        "giay-do/bo-ban-viet-go-2",
+        "giay-do/bo-ban-viet-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-OB33-COBAN",
+          "name": "Bộ bàn viết cơ bản (tập 50 tờ A4 120 gsm + bút ký nâu đồng)",
+          "attributes": {
+            "Phiên bản": "Bộ cơ bản 2 món",
+            "Khổ giấy": "A4 (120 gsm)"
+          },
+          "price_vnd": 165000,
+          "stock": 31,
+          "weight_grams": 460,
+          "image": "giay-do/bo-ban-viet-go-3"
+        },
+        {
+          "sku_code": "GDH-OB33-DAYDU",
+          "name": "Bộ góc bàn sáng tạo (tập A4 + ống cắm bút + 12 chì màu)",
+          "attributes": {
+            "Phiên bản": "Bộ sáng tạo 3 món",
+            "Khổ giấy": "A4 (120 gsm)"
+          },
+          "price_vnd": 245000,
+          "stock": 22,
+          "weight_grams": 640,
+          "image": "giay-do/bo-ban-viet-go-2"
+        },
+        {
+          "sku_code": "GDH-OB33-DECOR",
+          "name": "Bộ sắp xếp kệ bàn gỗ (3 sổ bìa cứng + tập ghi chú kraft)",
+          "attributes": {
+            "Phiên bản": "Bộ kệ sổ + ghi chú",
+            "Khổ giấy": "A5 & vuông 8 cm"
+          },
+          "price_vnd": 295000,
+          "stock": 14,
+          "weight_grams": 790,
+          "image": "giay-do/bo-ban-viet-go-1"
+        }
+      ]
+    },
+    {
+      "key": "bo-giay-ghi-chu-dan-5-mau-pastel-400-to",
+      "name": "Khối giấy ghi chú dán 5 màu pastel 400 tờ kích thước 7,6 × 7,6 cm",
+      "category_slug": "kep-tai-lieu-phu-kien-van-phong",
+      "description": "Khối giấy ghi chú tự dính gồm 400 tờ chia 5 tầng màu hồng đào, vàng chanh, xanh bạc hà, xanh da trời và cam nhạt kích thước tiêu chuẩn 7,6 × 7,6 cm. Giấy định lượng 80 gsm bề mặt mịn ăn mực bút bi, bút gel và bút chì mà không bị quăn mép khi bóc ngang theo chiều keo. Dải keo dán gốc nước bám chắc trên mặt giấy sổ tay, bìa sách, mặt bàn và vách kính nhưng có thể gỡ ra dán lại nhiều lần mà không để lại vết keo hay rách trang giấy bên dưới. Thích hợp ghi chú đọc sách, đánh dấu công việc ưu tiên và học thuộc từ vựng; bảo quản nơi thoáng mát tránh bụi dính vào mép keo. Nhờ phân tách năm tông màu rõ rệt trong cùng một khối, bạn có thể quy ước riêng từng màu cho công việc khẩn cấp, lịch hẹn, ghi chú sách và danh sách mua sắm.",
+      "images": [
+        "giay-do/giay-dan-pastel-1",
+        "giay-do/giay-dan-pastel-2",
+        "giay-do/giay-dan-pastel-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KG34-400",
+          "name": "1 khối 400 tờ 5 màu pastel (7,6 × 7,6 cm)",
+          "attributes": {
+            "Quy cách": "1 khối (400 tờ)",
+            "Kích thước": "7,6 × 7,6 cm"
+          },
+          "price_vnd": 45000,
+          "stock": 96,
+          "weight_grams": 190,
+          "image": "giay-do/giay-dan-pastel-1"
+        },
+        {
+          "sku_code": "GDH-KG34-800",
+          "name": "Bộ 2 khối 800 tờ 5 màu rực rỡ (7,6 × 7,6 cm)",
+          "attributes": {
+            "Quy cách": "2 khối (800 tờ)",
+            "Kích thước": "7,6 × 7,6 cm"
+          },
+          "price_vnd": 85000,
+          "stock": 64,
+          "weight_grams": 370,
+          "image": "giay-do/giay-dan-pastel-2"
+        },
+        {
+          "sku_code": "GDH-KG34-COMBO",
+          "name": "Bộ 2 khối pastel + 1 bút bi kim loại ghi chú",
+          "attributes": {
+            "Quy cách": "2 khối + 1 bút bi",
+            "Kích thước": "7,6 × 7,6 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 38,
+          "weight_grams": 410,
+          "image": "giay-do/giay-dan-pastel-3"
+        }
+      ]
+    },
+    {
+      "key": "so-ghi-chu-bia-kraft-kem-dai-phan-trang-mau",
+      "name": "Sổ ghi chú bìa kraft gáy lò xo tích hợp tập giấy phân trang 5 màu",
+      "category_slug": "kep-tai-lieu-phu-kien-van-phong",
+      "description": "Sổ ghi chú văn phòng tiện lợi thiết kế 2 trong 1 gồm 120 trang giấy kẻ ô ly định lượng 100 gsm đóng gáy lò xo kép kích thước 13 × 18 cm đi kèm trực tiếp một xấp giấy ghi chú vàng vuông và 5 dải giấy phân trang đánh dấu màu nổi bật ngay phía bìa trong. Bìa ngoài làm từ giấy kraft bồi cứng dày 1,5 mm có vòng cài kèm bút bi giấy kraft giúp bạn mang đi họp, khảo sát thực địa hoặc học nhóm mà không cần mang theo hộp bút cồng kềnh. Các dải phân trang mảnh rất tiện đánh dấu mục lục hợp đồng và trang sách quan trọng. Tránh để nước dính lên bề mặt bìa kraft để giữ phom sổ cứng cáp. Gáy lò xo kim loại cứng cáp cho phép lật gập hẳn ra sau để cầm một tay đứng ghi chép gọn gàng khi kiểm tra hàng hóa, dự hội thảo hoặc đi thực địa.",
+      "images": [
+        "giay-do/so-phan-trang-1",
+        "giay-do/so-phan-trang-2",
+        "giay-do/so-phan-trang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KG35-KRAFT",
+          "name": "Sổ bìa kraft 13 × 18 cm kèm giấy dán + bút kraft",
+          "attributes": {
+            "Phiên bản": "Bìa kraft có giấy phân trang",
+            "Số trang": "120 trang"
+          },
+          "price_vnd": 85000,
+          "stock": 56,
+          "weight_grams": 260,
+          "image": "giay-do/so-phan-trang-1"
+        },
+        {
+          "sku_code": "GDH-KG35-TRANG",
+          "name": "Sổ lò xo bìa trắng tối giản + khối ghi chú xanh",
+          "attributes": {
+            "Phiên bản": "Bìa trắng + khối ghi chú",
+            "Số trang": "120 trang"
+          },
+          "price_vnd": 75000,
+          "stock": 47,
+          "weight_grams": 250,
+          "image": "giay-do/so-phan-trang-2"
+        },
+        {
+          "sku_code": "GDH-KG35-GRID",
+          "name": "Bộ 2 sổ lò xo kẻ ô vuông 5 mm kèm bút kim loại",
+          "attributes": {
+            "Phiên bản": "Bộ 2 sổ ô vuông + bút",
+            "Số trang": "240 trang"
+          },
+          "price_vnd": 145000,
+          "stock": 28,
+          "weight_grams": 470,
+          "image": "giay-do/so-phan-trang-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-kep-buom-kep-ghim-mau-va-keo-cat-giay",
+      "name": "Bộ phụ kiện văn phòng gồm kéo cắt giấy, kẹp bướm và kẹp ghim màu",
+      "category_slug": "kep-tai-lieu-phu-kien-van-phong",
+      "description": "Bộ phụ kiện văn phòng tổng hợp giúp hoàn thiện ngăn kéo bàn làm việc chỉ trong một lần sắm, gồm kéo cắt giấy lưỡi thép không gỉ dài 17 cm cắt ngọt giấy bìa 250 gsm, hộp kẹp bướm thép cỡ 19 mm và 25 mm, 100 kẹp ghim bọc nhựa nhiều màu, đinh ghim bảng bần và tập thẻ mũi tên đánh dấu trang. Lưỡi kéo mài sắc đều kết hợp tay cầm bọc đệm êm giúp cắt giấy thủ công, cắt ảnh dán sổ tay thoải mái không đau ngón tay. Các chi tiết nhỏ đựng gọn trong hộp phân ngăn tiện bảo quản và tìm kiếm nhanh khi cần. Lau khô lưỡi kéo sau khi cắt băng dính và để xa tầm tay trẻ nhỏ. Bộ sản phẩm đáp ứng đầy đủ nhu cầu phân loại hồ sơ, ghim tài liệu và cắt dán sổ tay hằng ngày tại văn phòng nhỏ, lớp học hay bàn làm việc tại nhà.",
+      "images": [
+        "giay-do/bo-kep-keo-1",
+        "giay-do/bo-kep-keo-2",
+        "giay-do/bo-kep-keo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-KG36-KEP",
+          "name": "Bộ phụ kiện kẹp bướm, kẹp ghim màu, đinh ghim & 3 bút bi",
+          "attributes": {
+            "Quy cách": "Bộ phụ kiện kẹp + bút",
+            "Chất liệu": "Thép sơn & nhựa bọc"
+          },
+          "price_vnd": 85000,
+          "stock": 62,
+          "weight_grams": 270,
+          "image": "giay-do/bo-kep-keo-1"
+        },
+        {
+          "sku_code": "GDH-KG36-KEO",
+          "name": "Bộ kéo thép 17 cm + kẹp ghim + tập ghi chú 3 màu",
+          "attributes": {
+            "Quy cách": "Kéo 17 cm + kẹp + ghi chú",
+            "Chất liệu": "Thép không gỉ"
+          },
+          "price_vnd": 105000,
+          "stock": 44,
+          "weight_grams": 290,
+          "image": "giay-do/bo-kep-keo-2"
+        },
+        {
+          "sku_code": "GDH-KG36-TAB",
+          "name": "Bộ thẻ mũi tên đánh dấu 5 màu + sổ lò xo mini + bút",
+          "attributes": {
+            "Quy cách": "Thẻ đánh dấu + sổ mini",
+            "Chất liệu": "Giấy & nhựa PET mờ"
+          },
+          "price_vnd": 95000,
+          "stock": 3,
+          "weight_grams": 220,
+          "image": "giay-do/bo-kep-keo-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-phong-bi-thu-my-thuat-pastel-kem-tem-hoa",
+      "name": "Bộ phong bì thư giấy mỹ thuật màu pastel 160 gsm kèm nhãn tem hoa",
+      "category_slug": "thiep-giay-thu-cong",
+      "description": "Bộ phong bì thư mỹ thuật mang tông màu dịu nhẹ gồm xanh da trời nhạt, kem sữa và xám khói được cắt gấp thủ công từ giấy mỹ thuật định lượng 160 gsm kích thước 11,5 × 16,5 cm và 16 × 22 cm. Bộ sản phẩm đi kèm tờ nhãn dán họa tiết tem bưu chính thực vật in sắc nét trên giấy mờ để niêm phong nắp phong bì hoặc trang trí góc thư tay, thiệp mời và sổ lưu niệm du lịch. Phân loại hộp quà thư tín bổ sung thêm tờ giấy thư định lượng 120 gsm đồng bộ giúp bạn sẵn sàng viết lời nhắn trang trọng gửi tặng người thân. Đóng túi kính phẳng kèm bìa cứng hai mặt chống cong mép khi giao hàng. Nắp phong bì cắt vát tam giác cổ điển dễ kết hợp thêm dấu sáp niêm phong hoặc dây cói mảnh, tạo điểm nhấn trang trọng cho thư tay và thiệp mời.",
+      "images": [
+        "giay-do/phong-bi-tem-hoa-1",
+        "giay-do/phong-bi-tem-hoa-2",
+        "giay-do/phong-bi-tem-hoa-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-TH37-12PB",
+          "name": "Bộ 12 phong bì pastel 3 màu + 24 nhãn tem thực vật",
+          "attributes": {
+            "Quy cách": "12 phong bì + 24 nhãn tem",
+            "Định lượng": "160 gsm"
+          },
+          "price_vnd": 115000,
+          "stock": 49,
+          "weight_grams": 220,
+          "image": "giay-do/phong-bi-tem-hoa-1"
+        },
+        {
+          "sku_code": "GDH-TH37-THU",
+          "name": "Bộ 10 thiệp thư cổ điển + 10 phong bì + nhãn tem hoa",
+          "attributes": {
+            "Quy cách": "10 thiệp + 10 phong bì",
+            "Định lượng": "160 gsm"
+          },
+          "price_vnd": 155000,
+          "stock": 33,
+          "weight_grams": 270,
+          "image": "giay-do/phong-bi-tem-hoa-2"
+        },
+        {
+          "sku_code": "GDH-TH37-HOP",
+          "name": "Hộp quà thư tín (giấy thư + phong bì + nến & bút chấm)",
+          "attributes": {
+            "Quy cách": "Hộp quà thư tín đầy đủ",
+            "Định lượng": "160 gsm"
+          },
+          "price_vnd": 365000,
+          "stock": 11,
+          "weight_grams": 540,
+          "image": "giay-do/phong-bi-tem-hoa-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-giay-goi-qua-kraft-hoa-tiet-kem-keo-thu-cong",
+      "name": "Bộ giấy gói quà kraft họa tiết thảo mộc kèm dây cói và kéo thủ công",
+      "category_slug": "thiep-giay-thu-cong",
+      "description": "Bộ phụ kiện gói quà phong cách thủ công mộc mạc gồm 6 tờ giấy gói quà khổ lớn 50 × 70 cm định lượng 100 gsm in họa tiết cành lá mảnh và hoa lam cổ điển trên nền giấy kraft nâu ấm hoặc giấy mỹ thuật trắng kem. Đi kèm mỗi bộ là cuộn dây cói tự nhiên dài 10 m, thẻ ghi lời chúc đục lỗ sẵn và tùy chọn kéo thủ công tay cầm đồng cổ điển sắc bén để cắt giấy và ruy băng gọn đẹp. Chất giấy dai chắc không rách khi gấp nếp góc vuông, thích hợp bọc sổ tay, sách văn học, hộp trà hay quà tặng sinh nhật mang dấu ấn cá nhân. Cuộn gọn trong ống bìa cứng khi giao hàng để giữ phẳng giấy. Kéo thủ công đi kèm trong bộ cao cấp có mũi nhọn sắc gọn giúp cắt chính xác góc giấy, tua ruy băng và thẻ quà tặng mà không làm xơ mép vải hay giấy.",
+      "images": [
+        "giay-do/giay-goi-qua-1",
+        "giay-do/giay-goi-qua-2",
+        "giay-do/giay-goi-qua-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-TH38-KRAFT",
+          "name": "6 tờ giấy kraft họa tiết lá + dây cói 10 m + 6 thẻ quà",
+          "attributes": {
+            "Phiên bản": "Kraft họa tiết lá",
+            "Quy cách": "6 tờ 50 × 70 cm + dây cói"
+          },
+          "price_vnd": 115000,
+          "stock": 45,
+          "weight_grams": 310,
+          "image": "giay-do/giay-goi-qua-1"
+        },
+        {
+          "sku_code": "GDH-TH38-HOALAM",
+          "name": "6 tờ giấy hoa lam cổ điển + kéo thủ công tay đồng",
+          "attributes": {
+            "Phiên bản": "Hoa lam + kéo tay đồng",
+            "Quy cách": "6 tờ 50 × 70 cm + kéo"
+          },
+          "price_vnd": 235000,
+          "stock": 23,
+          "weight_grams": 420,
+          "image": "giay-do/giay-goi-qua-2"
+        },
+        {
+          "sku_code": "GDH-TH38-RUYBANG",
+          "name": "6 tờ kraft trơn + ruy băng đỏ & xám + kéo cắt giấy",
+          "attributes": {
+            "Phiên bản": "Kraft trơn + ruy băng + kéo",
+            "Quy cách": "6 tờ 50 × 70 cm + phụ kiện"
+          },
+          "price_vnd": 185000,
+          "stock": 0,
+          "weight_grams": 390,
+          "image": "giay-do/giay-goi-qua-3"
+        }
+      ]
+    },
+    {
+      "key": "dau-dau-dong-thau-niem-phong-kem-phong-bi-sap",
+      "name": "Bộ dấu sáp mặt đồng thau 25 mm kèm phong bì lót màu và thanh sáp",
+      "category_slug": "con-dau-sap-phu-kien-thu-tin",
+      "description": "Bộ niêm phong thư tín hoàn chỉnh gồm một con dấu sáp cán gỗ sồi tự nhiên tiện vân mịn kết hợp đầu khắc đồng thau đường kính 25 mm, đi kèm 5 phong bì giấy mỹ thuật lót màu đỏ rượu hoặc xanh xám và 2 thanh sáp niêm phong dẻo mịn không khói. Mặt đồng dày 12 mm giữ nhiệt vừa phải, cho đường nổi họa tiết trái tim hoặc biểu tượng cổ điển sắc nét khi ấn nhẹ lên giọt sáp nóng chảy. Rất phù hợp đóng niêm phong thiệp cưới, thư cảm ơn đối tác, hộp quà lễ Tết hoặc trang trí sổ tay sưu tầm. Nên đặt mặt dấu lên miếng đá lạnh vài giây giữa các lần đóng liên tiếp để sáp không bám vào đồng. Hộp đóng gói gọn gàng kèm hướng dẫn cách căn lượng sáp vừa đủ cho một mặt dấu tròn đều 25 mm, giúp người mới thực hiện đẹp ngay từ những phong bì đầu tiên.",
+      "images": [
+        "giay-do/dau-dong-sap-1",
+        "giay-do/dau-dong-sap-2",
+        "giay-do/dau-dong-sap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CD39-TIM",
+          "name": "Dấu đồng họa tiết trái tim + 5 phong bì đỏ rượu + 2 sáp",
+          "attributes": {
+            "Họa tiết mặt dấu": "Trái tim tối giản",
+            "Quy cách": "1 dấu + 5 phong bì + 2 sáp"
+          },
+          "price_vnd": 215000,
+          "stock": 32,
+          "weight_grams": 280,
+          "image": "giay-do/dau-dong-sap-1"
+        },
+        {
+          "sku_code": "GDH-CD39-CODIEN",
+          "name": "Dấu đồng biểu tượng cổ điển + 5 phong bì xanh xám + 2 sáp",
+          "attributes": {
+            "Họa tiết mặt dấu": "Huy hiệu cổ điển",
+            "Quy cách": "1 dấu + 5 phong bì + 2 sáp"
+          },
+          "price_vnd": 225000,
+          "stock": 24,
+          "weight_grams": 290,
+          "image": "giay-do/dau-dong-sap-2"
+        },
+        {
+          "sku_code": "GDH-CD39-SAP",
+          "name": "Bộ 6 thanh sáp đỏ rượu vang bổ sung (đóng ~60 dấu)",
+          "attributes": {
+            "Họa tiết mặt dấu": "Thanh sáp bổ sung",
+            "Quy cách": "6 thanh sáp đỏ rượu"
+          },
+          "price_vnd": 95000,
+          "stock": 51,
+          "weight_grams": 180,
+          "image": "giay-do/dau-dong-sap-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-con-dau-go-thu-cong-mat-tron-va-chu-nhat",
+      "name": "Con dấu gỗ tự nhiên mặt cao su thủ công kèm hộp mực đóng dấu",
+      "category_slug": "con-dau-sap-phu-kien-thu-tin",
+      "description": "Con dấu thủ công làm từ gỗ dẻ gai và gỗ sồi tự nhiên tiện tròn êm tay, gắn mặt cao su khắc chìm độ đàn hồi tốt giúp in rõ nét đều mực trên giấy dó, giấy kraft, phong bì, thẻ quà tặng và túi giấy đóng hàng. Sản phẩm có ba kích cỡ thông dụng gồm mặt tròn đường kính 40 mm, mặt tròn lớn 50 mm và mặt chữ nhật 30 × 60 mm đi kèm hộp mực đóng dấu gốc dầu nhanh khô trên nhiều chất liệu giấy. Thích hợp cho người yêu làm sổ tay trang trí, xưởng thủ công đóng dấu bao bì và người sưu tầm dụng cụ thư tín. Sau khi dùng, chấm nhẹ mặt cao su lên khăn giấy ẩm rồi để khô trước khi cất giữ. Kích thước cán cầm thiết kế vừa lòng bàn tay giúp phân bố lực ấn đều khắp mặt dấu, cho hình in rõ nét ngay cả trên bề mặt giấy dó và giấy kraft có vân nhẹ.",
+      "images": [
+        "giay-do/con-dau-go-1",
+        "giay-do/con-dau-go-2",
+        "giay-do/con-dau-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-CD40-TRON40",
+          "name": "Con dấu gỗ mặt tròn 40 mm + hộp mực đen",
+          "attributes": {
+            "Dáng mặt dấu": "Tròn 40 mm",
+            "Phụ kiện": "Kèm 1 hộp mực đen"
+          },
+          "price_vnd": 125000,
+          "stock": 37,
+          "weight_grams": 190,
+          "image": "giay-do/con-dau-go-1"
+        },
+        {
+          "sku_code": "GDH-CD40-TRON50",
+          "name": "Con dấu gỗ mặt tròn lớn 50 mm + hộp mực nâu cổ điển",
+          "attributes": {
+            "Dáng mặt dấu": "Tròn 50 mm",
+            "Phụ kiện": "Kèm 1 hộp mực nâu"
+          },
+          "price_vnd": 145000,
+          "stock": 28,
+          "weight_grams": 220,
+          "image": "giay-do/con-dau-go-2"
+        },
+        {
+          "sku_code": "GDH-CD40-CHUNHAT",
+          "name": "Con dấu gỗ chữ nhật 30 × 60 mm + hộp mực xanh đen",
+          "attributes": {
+            "Dáng mặt dấu": "Chữ nhật 30 × 60 mm",
+            "Phụ kiện": "Kèm 1 hộp mực xanh đen"
+          },
+          "price_vnd": 155000,
+          "stock": 4,
+          "weight_grams": 240,
+          "image": "giay-do/con-dau-go-3"
         }
       ]
     }
@@ -332,27 +1862,84 @@
     {
       "slug": "so-tay-thu-cong-va-but-viet",
       "title": "Sổ Tay Thủ Công & Bút Viết",
-      "description": "Sổ khâu gáy giấy dó, sổ bìa da may tay thay ruột, sổ kế hoạch tuần 120 gsm và bút máy ngòi F.",
-      "cover_image": "giay-do/so-khau-gay-1",
+      "description": "Sổ khâu gáy giấy dó mở phẳng, sổ bìa da may tay thay ruột, sổ buộc dây charm đồng và sổ lưu bút cổ điển từ xưởng Huế.",
+      "cover_image": "giay-do/so-khau-gay-moc-1",
       "product_keys": [
         "so-tay-khau-gay-giay-do-thu-cong",
         "so-bia-da-may-tay-co-dien",
+        "so-tay-bia-da-moc-buoc-day-charm-la-dong",
+        "so-tay-giay-do-bia-van-cam-thach-ep-hoa",
+        "so-nhat-ky-du-hanh-bia-nau-buoc-day-thung",
+        "so-luu-but-bia-cung-dap-noi-co-dien-giay-kem",
         "but-may-ngoi-f-va-bo-but-cham-muc",
-        "so-ke-hoach-tuan-gay-xoan-giay-kem"
+        "but-may-than-go-tu-nhien-tien-tron-ngoi-vang"
       ]
     },
     {
       "slug": "qua-tang-giay-va-goc-ban-viet",
-      "title": "Quà Tặng Giấy & Góc Bàn Viết",
-      "description": "Giấy viết thư xé mép, con dấu sáp đồng, thiệp hoa khô ép, bộ cọ màu nước, ống cắm bút và bảng kẹp gỗ.",
+      "title": "Quà Tặng Giấy & Dấu Sáp Thư Tín",
+      "description": "Giấy viết thư xé mép, phong bì tem hoa pastel, thiệp hoa khô ép, giấy gói quà kraft và bộ con dấu sáp đồng, dấu gỗ thủ công.",
       "cover_image": "giay-do/dau-sap-1",
       "product_keys": [
-        "bo-co-va-giay-ve-mau-nuoc-van-tho",
         "bo-giay-viet-thu-va-phong-bi-thu-cong",
+        "thiep-giay-thu-cong-ep-hoa-kho-tu-nhien",
+        "bo-phong-bi-thu-my-thuat-pastel-kem-tem-hoa",
+        "bo-giay-goi-qua-kraft-hoa-tiet-kem-keo-thu-cong",
         "bo-con-dau-sap-niem-phong-go-dong",
+        "dau-dau-dong-thau-niem-phong-kem-phong-bi-sap",
+        "bo-con-dau-go-thu-cong-mat-tron-va-chu-nhat"
+      ]
+    },
+    {
+      "slug": "but-ky-va-thu-phap-co-dien",
+      "title": "Bút Máy, Mực Viết & Bút Chì Màu",
+      "description": "Bút máy thân gỗ, bút ký kim loại bạc mờ, lọ mực thủy tinh 30 ml, bút chấm mực thư pháp, bút chì màu gỗ mộc và bút gel 0,5 mm.",
+      "cover_image": "giay-do/but-may-go-1",
+      "product_keys": [
+        "but-may-ngoi-f-va-bo-but-cham-muc",
+        "but-may-than-go-tu-nhien-tien-tron-ngoi-vang",
+        "but-ky-than-kim-loai-bac-xuoc-mo-ngoi-em",
+        "lo-muc-but-may-thuy-tinh-co-dien-30ml",
+        "bo-but-cham-muc-thu-phap-va-but-thuy-tinh",
+        "bo-but-chi-mau-go-24-va-36-mau-hop-trung-bay",
+        "bo-but-chi-mau-than-go-moc-ong-kraft",
+        "bo-but-chi-than-va-phan-tien-phac-thao",
+        "bo-but-muc-gel-nhieu-mau-net-manh-05mm"
+      ]
+    },
+    {
+      "slug": "hoa-cu-va-giay-ve-my-thuat",
+      "title": "Họa Cụ & Giấy Vẽ Màu Nước",
+      "description": "Giấy màu nước 300 gsm vân thô, hộp màu nước dạng nén 24–36 ô, bộ cọ vẽ cuộn vải bố, khay pha màu gốm sứ và bộ chì than phác thảo.",
+      "cover_image": "giay-do/mau-nuoc-nen-1",
+      "product_keys": [
+        "bo-co-va-giay-ve-mau-nuoc-van-tho",
+        "hop-mau-nuoc-dang-nen-24-va-36-o-kem-co",
+        "bo-co-ve-my-thuat-8-co-kem-cuon-vai-bo",
+        "khay-pha-mau-gom-su-hinh-hoa-kem-co",
+        "so-ve-mau-nuoc-gay-lo-xo-giay-day-300gsm",
+        "bo-but-chi-than-va-phan-tien-phac-thao",
+        "bo-but-chi-mau-go-24-va-36-mau-hop-trung-bay"
+      ]
+    },
+    {
+      "slug": "sap-xep-ban-viet-va-so-ke-hoach",
+      "title": "Sổ Kế Hoạch & Sắp Xếp Bàn Viết",
+      "description": "Sổ kế hoạch tuần không ghi sẵn ngày, bullet journal chấm bi 120 gsm, sổ gáy còng 6 lỗ, ống cắm bút, giấy ghi chú dán và bảng kẹp gỗ.",
+      "cover_image": "giay-do/so-cham-bi-1",
+      "product_keys": [
+        "so-ke-hoach-tuan-gay-xoan-giay-kem",
+        "so-cham-bi-bullet-journal-bia-cung-120gsm",
+        "so-ghi-chep-bia-da-tong-hop-co-dai-cai",
+        "so-ke-hoach-gay-cong-6-lo-thay-ruot",
+        "so-ghi-chep-cong-viec-bia-cung-mo-phang",
         "ong-cam-but-de-ban-kem-bo-chi-go",
+        "ong-cam-but-hoa-van-kim-loai-va-xi-mang",
+        "hop-luoi-thep-va-hop-kraft-dung-giay-ghi-chu",
+        "bo-phu-kien-sap-xep-ban-viet-go-moc-va-so-xe",
         "bang-kep-go-va-bo-kep-giay-van-phong",
-        "thiep-giay-thu-cong-ep-hoa-kho-tu-nhien"
+        "bo-giay-ghi-chu-dan-5-mau-pastel-400-to",
+        "so-ghi-chu-bia-kraft-kem-dai-phan-trang-mau"
       ]
     }
   ],
@@ -376,6 +1963,16 @@
       "min_order_vnd": 150000,
       "quota": 200,
       "days": 365
+    },
+    {
+      "code": "HOACUHUE35",
+      "name": "Giảm 35.000₫ cho đơn sổ tay, bút ký & họa cụ từ 320.000₫",
+      "discount_type": "FIXED",
+      "value": 35000,
+      "max_discount_vnd": 35000,
+      "min_order_vnd": 320000,
+      "quota": 150,
+      "days": 365
     }
   ],
   "site": {
@@ -393,7 +1990,7 @@
         "logo_url": "img:giay-do/logo",
         "banner_url": "img:giay-do/banner",
         "brand_name": "Giấy Dó & Sổ Tay Huế",
-        "tagline": "Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế",
+        "tagline": "Sổ tay khâu gáy thủ công, bút viết, họa cụ và quà tặng giấy mộc mạc từ Huế",
         "radius": "none",
         "density": "airy"
       },
@@ -404,8 +2001,12 @@
         "container_width": "standard",
         "card_style": "editorial",
         "show_announcement": true,
-        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Xưởng đóng sổ khâu gáy thủ công tại Huế",
-        "slots": { "search": true, "chat": true, "assistant": true }
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Xưởng đóng sổ khâu gáy thủ công & họa cụ tại Huế",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
       },
       "sections": [
         {
@@ -413,13 +2014,16 @@
           "type": "hero",
           "visible": true,
           "variant": "editorial",
-          "settings": { "surface": "bg", "padding": "generous" },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
           "props": {
             "eyebrow": "Cửa hàng mẫu · Thuận Hóa, Huế",
             "title": "Nét mực chậm rãi trên trang giấy thủ công xứ Huế",
-            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay khâu chỉ mở phẳng, bìa da may tay, con dấu sáp đồng và thiệp hoa khô ép từng tờ tại xưởng nhỏ bên sông Hương.",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay khâu chỉ mở phẳng, sổ kế hoạch 120 gsm, bút máy thân gỗ, họa cụ màu nước, con dấu sáp đồng và thiệp hoa khô ép từng tờ tại xưởng nhỏ bên sông Hương.",
             "image_url": "img:giay-do/banner",
-            "cta_label": "Mở danh mục sổ & giấy",
+            "cta_label": "Mở danh mục sổ & họa cụ",
             "cta_href": "/products"
           }
         },
@@ -428,10 +2032,13 @@
           "type": "lookbook",
           "visible": true,
           "variant": "asym-3",
-          "settings": { "surface": "surface", "padding": "generous" },
+          "settings": {
+            "surface": "surface",
+            "padding": "generous"
+          },
           "props": {
             "title": "Từ bàn đóng sổ đến góc viết mỗi ngày",
-            "subtitle": "Chất giấy mộc định lượng cao, dấu sáp thủ công và họa cụ chọn lọc cho người yêu viết tay.",
+            "subtitle": "Chất giấy mộc định lượng cao, bút viết cân tay, dấu sáp thủ công và họa cụ chọn lọc cho người yêu viết tay và vẽ ký họa.",
             "cta_label": "Câu chuyện xưởng giấy",
             "cta_href": "/about"
           },
@@ -440,9 +2047,9 @@
               "id": "gdh-lb-1",
               "type": "image",
               "props": {
-                "image_url": "img:giay-do/so-khau-gay-1",
+                "image_url": "img:giay-do/so-khau-gay-moc-1",
                 "alt": "Sổ tay giấy dó khâu gáy thủ công đặt trên bàn gỗ",
-                "caption": "Sổ khâu gáy mở phẳng 180 độ không lem mực",
+                "caption": "Sổ khâu gáy giấy dó mở phẳng 180 độ không lem mực",
                 "aspect": "3:4"
               }
             },
@@ -450,9 +2057,9 @@
               "id": "gdh-lb-2",
               "type": "image",
               "props": {
-                "image_url": "img:giay-do/dau-sap-1",
-                "alt": "Bộ con dấu sáp đồng và phong bì thư thủ công",
-                "caption": "Con dấu sáp đồng và giấy viết thư xé mép tự nhiên",
+                "image_url": "img:giay-do/but-may-go-1",
+                "alt": "Bút máy thân gỗ tự nhiên ngòi mạ vàng đặt trên giấy thủ công",
+                "caption": "Bút máy thân gỗ, lọ mực thủy tinh và bộ thư pháp cổ điển",
                 "aspect": "3:4"
               }
             },
@@ -460,9 +2067,9 @@
               "id": "gdh-lb-3",
               "type": "image",
               "props": {
-                "image_url": "img:giay-do/co-mau-nuoc-1",
-                "alt": "Bộ cọ gỗ và giấy vẽ màu nước 300 gsm trên bàn",
-                "caption": "Giấy màu nước vân thô 300 gsm cho tranh ký họa",
+                "image_url": "img:giay-do/mau-nuoc-nen-1",
+                "alt": "Hộp màu nước dạng nén và cọ vẽ trên bàn họa cụ",
+                "caption": "Màu nước dạng nén, khay pha gốm và giấy vẽ 300 gsm",
                 "aspect": "3:4"
               }
             }
@@ -473,11 +2080,22 @@
           "type": "featured_products",
           "visible": true,
           "variant": "editorial-asym",
-          "settings": { "surface": "bg", "padding": "generous", "columns": 2 },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "columns": 2
+          },
           "props": {
-            "title": "Tuyển chọn cho bàn viết & quà tặng",
-            "subtitle": "Sổ tay thủ công, bút máy ngòi F, bộ dấu sáp và thiệp hoa khô ép.",
-            "product_ids": [],
+            "title": "Tuyển chọn cho bàn viết, họa cụ & quà tặng",
+            "subtitle": "Sổ tay khâu gáy, bullet journal 120 gsm, bút máy thân gỗ, màu nước dạng nén, dấu sáp đồng và thiệp hoa khô ép.",
+            "product_ids": [
+              "so-tay-khau-gay-giay-do-thu-cong",
+              "so-cham-bi-bullet-journal-bia-cung-120gsm",
+              "but-may-than-go-tu-nhien-tien-tron-ngoi-vang",
+              "hop-mau-nuoc-dang-nen-24-va-36-o-kem-co",
+              "dau-dau-dong-thau-niem-phong-kem-phong-bi-sap",
+              "bo-giay-goi-qua-kraft-hoa-tiet-kem-keo-thu-cong"
+            ],
             "limit": 6
           }
         },
@@ -486,7 +2104,10 @@
           "type": "voucher_strip",
           "visible": true,
           "variant": "cards",
-          "settings": { "surface": "surface", "padding": "normal" },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
           "props": {
             "title": "Mã giảm giá Giấy Dó & Sổ Tay Huế",
             "subtitle": "Lưu mã giảm giá cửa hàng trước khi đặt hàng.",
@@ -498,10 +2119,13 @@
           "type": "text",
           "visible": true,
           "variant": "pullquote",
-          "settings": { "surface": "bg", "padding": "generous" },
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
           "props": {
             "title": "Gìn giữ cảm giác chạm giấy mộc trong từng trang ghi chép",
-            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giấy Dó & Sổ Tay Huế là xưởng đóng sổ nhỏ tại phường Thuận Hóa, thành phố Huế, thực hiện thủ công các công đoạn gấp tệp, khâu chỉ gáy, ép bìa và làm thiệp hoa khô theo từng mẻ nhỏ.\n\nMỗi đơn hàng đều được lót bìa cứng chống cong góc, bọc giấy chống ẩm và gửi kèm hướng dẫn bảo quản giấy thủ công.\n\nẢnh minh hoạ: Pixabay.",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giấy Dó & Sổ Tay Huế là xưởng đóng sổ nhỏ tại phường Thuận Hóa, thành phố Huế, thực hiện thủ công các công đoạn gấp tệp, khâu chỉ gáy, ép bìa, tuyển chọn bút viết, họa cụ màu nước và làm thiệp hoa khô theo từng mẻ nhỏ.\n\nMỗi đơn hàng đều được lót bìa cứng chống cong góc, bọc giấy chống ẩm, chèn xốp bảo vệ lọ mực cùng khay gốm và gửi kèm hướng dẫn bảo quản giấy thủ công.\n\nẢnh minh hoạ: Pixabay.",
             "align": "left"
           }
         },
@@ -510,17 +2134,21 @@
           "type": "policies",
           "visible": true,
           "variant": "grid",
-          "settings": { "surface": "surface", "padding": "normal", "columns": 2 },
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 2
+          },
           "props": {
             "title": "Đóng gói chống cong góc & đổi trả",
             "items": [
               {
-                "heading": "Đóng hộp phẳng bảo vệ gáy sổ",
-                "detail": "Mọi cuốn sổ và bộ thiệp đều kẹp carton cứng hai mặt, giao toàn quốc 2–3 ngày."
+                "heading": "Đóng hộp phẳng bảo vệ gáy sổ & họa cụ",
+                "detail": "Mọi cuốn sổ, tập giấy 300 gsm và bộ thiệp đều kẹp bìa cứng hai mặt; khay gốm và lọ mực bọc xốp chống sốc, giao toàn quốc 2–3 ngày."
               },
               {
                 "heading": "Đổi trả trong 7 ngày",
-                "detail": "Hỗ trợ đổi mới nếu giấy bị ẩm, gãy góc do vận chuyển hoặc sai phân loại đặt mua."
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nếu giấy bị ẩm, gãy góc, vỡ khay gốm do vận chuyển hoặc sai phân loại đặt mua."
               }
             ]
           }
@@ -533,8 +2161,8 @@
           "show_filters": true,
           "show_search": true,
           "show_sku_matrix": false,
-          "intro_title": "Danh mục sổ tay & quà tặng giấy",
-          "intro_subtitle": "Sổ khâu gáy, sổ bìa da, bút máy, họa cụ màu nước và thiệp hoa khô ép.",
+          "intro_title": "Danh mục sổ tay, bút viết & họa cụ",
+          "intro_subtitle": "40 sản phẩm sổ khâu gáy, sổ kế hoạch, bút máy, bút chì màu, họa cụ màu nước, dấu sáp và quà tặng giấy thủ công.",
           "sections": []
         },
         "pdp": {
@@ -550,7 +2178,7 @@
           "layout": "editorial-ledger",
           "show_vouchers": true,
           "show_addons": true,
-          "trust_note": "Đóng gói bìa cứng chống cong góc, kèm giấy lụa bọc sổ.",
+          "trust_note": "Đóng gói bìa cứng chống cong góc, bọc chống ẩm cho sổ và họa cụ.",
           "sections": []
         },
         "info": {
@@ -562,8 +2190,8 @@
         }
       },
       "seo": {
-        "meta_title": "Giấy Dó & Sổ Tay Huế — Sổ khâu gáy thủ công & quà tặng giấy",
-        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay giấy dó khâu gáy, sổ bìa da may tay, bút máy, dấu sáp đồng và thiệp hoa khô tại Huế.",
+        "meta_title": "Giấy Dó & Sổ Tay Huế — Sổ khâu gáy thủ công, bút viết & họa cụ",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay giấy dó khâu gáy, sổ kế hoạch, bút máy thân gỗ, họa cụ màu nước, dấu sáp đồng và thiệp hoa khô tại Huế.",
         "og_image_url": "img:giay-do/banner"
       }
     }

@@ -1,0 +1,2566 @@
+{
+  "slug": "giay-thu-cong-cho-lon",
+  "name": "Giày Thủ Công Chợ Lớn",
+  "subdomain": "cholon-footwear",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng đóng giày thủ công tại khu vực Chợ Lớn, TP.HCM chuyên giày da công sở Oxford, Derby, Chelsea Boot, giày lười da thật, sneaker vải canvas, sandal dép thủ công và phụ kiện chăm sóc giày.",
+  "tagline": "Giày da khâu tay, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày từ xưởng Chợ Lớn, TP.HCM",
+  "seller": {
+    "full_name": "Huỳnh Tấn Tài",
+    "phone": "0908472615",
+    "email_local": "giay-thu-cong-cho-lon"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Giày Thủ Công Chợ Lớn",
+    "phone": "0908472615",
+    "province": "Thành phố Hồ Chí Minh",
+    "ward": "Phường Chợ Lớn",
+    "street": "Số 248 đường Trần Hưng Đạo"
+  },
+  "logo_image": "giay-dep/logo",
+  "banner_image": "giay-dep/banner",
+  "products": [
+    {
+      "key": "giay-oxford-da-bo-phoi-vien-xanh-than",
+      "name": "Giày Oxford da bò nguyên tấm phối viền xanh than đế khâu thủ công",
+      "category_slug": "giay-da-cong-so",
+      "description": "Giày Oxford cổ điển đóng thủ công tại xưởng Chợ Lớn từ da bò nguyên tấm dày 1,6 mm màu nâu cánh gián, nhấn viền cổ giày da xanh than tinh tế giúp tổng thể gọn gàng và lịch thiệp. Mũi giày đóng phom thon vừa vặn bàn chân người Việt, lót trong bằng da cừu mềm thoáng khí cùng lớp đệm gót dày 4 mm giảm mỏi khi đi lại cả ngày nơi công sở. Đế ngoài cao su đúc liền phíp gỗ cao 2,8 cm được khâu viền chắc chắn giúp chống bong keo và bám đường ổn định trên sàn gạch lẫn mặt đường ẩm. Khối lượng trung bình khoảng 860 g mỗi đôi tùy kích cỡ, dễ phối cùng quần âu, quần kaki hay vest công sở. Lau bụi bằng khăn cotton khô sau khi sử dụng, thoa xi kem dưỡng ẩm mỗi 2 tuần và lồng cây giữ phom để tránh nhăn mũi da. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành keo chỉ 12 tháng.",
+      "images": [
+        "giay-dep/oxford-vien-xanh-1",
+        "giay-dep/oxford-vien-xanh-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-OX01-39",
+          "name": "Nâu cánh gián phối xanh than — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cánh gián phối xanh than",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 1450000,
+          "stock": 18,
+          "weight_grams": 1120,
+          "image": "giay-dep/oxford-vien-xanh-1"
+        },
+        {
+          "sku_code": "GCL-OX01-40",
+          "name": "Nâu cánh gián phối xanh than — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cánh gián phối xanh than",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1450000,
+          "stock": 26,
+          "weight_grams": 1150,
+          "image": "giay-dep/oxford-vien-xanh-1"
+        },
+        {
+          "sku_code": "GCL-OX01-41",
+          "name": "Nâu cánh gián phối xanh than — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cánh gián phối xanh than",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1450000,
+          "stock": 19,
+          "weight_grams": 1180,
+          "image": "giay-dep/oxford-vien-xanh-2"
+        },
+        {
+          "sku_code": "GCL-OX01-42",
+          "name": "Nâu cánh gián phối xanh than — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cánh gián phối xanh than",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1450000,
+          "stock": 4,
+          "weight_grams": 1210,
+          "image": "giay-dep/oxford-vien-xanh-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-oxford-cap-toe-da-be-nau-patina",
+      "name": "Giày Oxford mũi Cap-Toe da bê nâu đánh màu Patina thủ công",
+      "category_slug": "giay-da-cong-so",
+      "description": "Mẫu giày Oxford mũi ngang Cap-Toe dành cho môi trường công sở trang trọng và sự kiện ký kết, chế tác từ da bê mặt cật mềm dẻo dày 1,5 mm được nghệ nhân đánh chuyển sắc Patina tối dần ở phần mũi và gót. Thiết kế mui kín 5 lỗ xỏ dây kèm dây tròn tẩm sáp dài 80 cm ôm gọn mu bàn chân, tạo dáng đứng thanh lịch mà không gây cấn ngang. Bên trong lót hoàn toàn bằng da thuộc thực vật thấm hút mồ hôi tốt, đế cao su phíp gỗ cao 3 cm khâu cấu trúc McKay cho bước chân vững vàng và có thể thay đế sau nhiều năm sử dụng. Sản phẩm thích hợp mang cùng âu phục màu xanh than, xám tro hoặc nâu đất. Tránh ngâm nước mưa kéo dài; nếu giày ẩm hãy nhét giấy hút ẩm và để khô tự nhiên nơi râm mát. Xưởng bảo hành đường khâu đế và hỗ trợ đánh bóng định kỳ tại cửa hàng trong 12 tháng.",
+      "images": [
+        "giay-dep/oxford-captoe-1",
+        "giay-dep/oxford-captoe-2",
+        "giay-dep/oxford-captoe-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-OX02-40",
+          "name": "Nâu Patina — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina thủ công",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1650000,
+          "stock": 22,
+          "weight_grams": 1180,
+          "image": "giay-dep/oxford-captoe-1"
+        },
+        {
+          "sku_code": "GCL-OX02-41",
+          "name": "Nâu Patina — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina thủ công",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1650000,
+          "stock": 15,
+          "weight_grams": 1210,
+          "image": "giay-dep/oxford-captoe-2"
+        },
+        {
+          "sku_code": "GCL-OX02-42",
+          "name": "Nâu Patina — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina thủ công",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1650000,
+          "stock": 11,
+          "weight_grams": 1240,
+          "image": "giay-dep/oxford-captoe-3"
+        },
+        {
+          "sku_code": "GCL-OX02-43",
+          "name": "Nâu Patina — Cỡ 43 (27,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina thủ công",
+            "Kích cỡ": "Cỡ 43"
+          },
+          "price_vnd": 1650000,
+          "stock": 0,
+          "weight_grams": 1270,
+          "image": "giay-dep/oxford-captoe-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-wingtip-brogue-da-bo-duc-lo-co-dien",
+      "name": "Giày Wingtip Brogue da bò đục lỗ cổ điển đế khâu Goodyear",
+      "category_slug": "giay-da-cong-so",
+      "description": "Giày Wingtip Brogue nổi bật với đường cắt cánh chim chữ W cùng hàng lỗ đục răng cưa sắc nét chạy dọc thân giày, hoàn thiện thủ công trên nền da bò mặt hạt mịn dày 1,8 mm cho độ đứng phom cao. Điểm nhấn của dòng sản phẩm là cấu trúc khâu đế Goodyear có lớp lõi bần ép tự nhiên ở giữa, giúp mặt lót dần định hình theo vòm bàn chân người mang sau 1–2 tuần sử dụng. Chiều cao gót 3 cm cân đối, mặt đế dán sẵn nửa miếng cao su chống trượt giúp bước đi chắc chắn cả trong văn phòng lẫn ngoài trời. Cửa hàng cung cấp hai màu cơ bản là nâu mật ong lịch lãm và đen tuyền trang trọng, dễ dàng phối với quần tây ống đứng hay quần vải chinos. Chải sạch bụi trong các rãnh lỗ đục bằng bàn chải lông mềm trước khi đánh xi dưỡng. Sản phẩm đi kèm hộp giấy cứng, túi vải bảo quản và bảo hành khâu đế 18 tháng.",
+      "images": [
+        "giay-dep/wingtip-brogue-1",
+        "giay-dep/wingtip-brogue-2",
+        "giay-dep/wingtip-brogue-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-WB03-NAU40",
+          "name": "Nâu mật ong — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu mật ong",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1950000,
+          "stock": 14,
+          "weight_grams": 1320,
+          "image": "giay-dep/wingtip-brogue-1"
+        },
+        {
+          "sku_code": "GCL-WB03-NAU41",
+          "name": "Nâu mật ong — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu mật ong",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1950000,
+          "stock": 17,
+          "weight_grams": 1350,
+          "image": "giay-dep/wingtip-brogue-3"
+        },
+        {
+          "sku_code": "GCL-WB03-DEN41",
+          "name": "Đen tuyền — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1950000,
+          "stock": 12,
+          "weight_grams": 1350,
+          "image": "giay-dep/wingtip-brogue-2"
+        },
+        {
+          "sku_code": "GCL-WB03-DEN42",
+          "name": "Đen tuyền — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1950000,
+          "stock": 3,
+          "weight_grams": 1390,
+          "image": "giay-dep/wingtip-brogue-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-derby-da-bo-hat-pebble-nau-ho-phach",
+      "name": "Giày Derby da bò vân hạt Pebble nâu hổ phách đế cao su chống trượt",
+      "category_slug": "giay-da-cong-so",
+      "description": "Giày Derby mui mở chế tác từ da bò dập vân hạt Pebble nổi tự nhiên dày 1,7 mm, ưu điểm nổi trội là rất ít lộ nếp gấp và khó trầy xước khi di chuyển nhiều trong ngày. Cấu trúc mui mở 4 lỗ xỏ dây linh hoạt giúp người có mu bàn chân đầy hoặc bè ngang dễ dàng điều chỉnh độ rộng mà không bị bó tức. Bên trong lót da bò thuộc êm, kết hợp đế cao su nguyên khối nhẹ cao 2,6 cm có vân bám nước phù hợp thời tiết mưa nắng thất thường tại TP.HCM. Tông nâu hổ phách ấm áp dễ kết hợp từ quần âu đi làm đến quần jeans tối màu dạo phố cuối tuần. Sau khi đi mưa, chỉ cần lau khô bằng khăn mềm, phơi nơi thoáng gió cách xa nguồn nhiệt cao và dưỡng thêm một lớp kem không màu mỗi tháng. Đổi kích cỡ miễn phí trong 7 ngày nếu chưa mang ra ngoài trời.",
+      "images": [
+        "giay-dep/derby-pebble-1",
+        "giay-dep/derby-pebble-2",
+        "giay-dep/derby-pebble-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DB04-39",
+          "name": "Nâu hổ phách — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hổ phách vân hạt",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 1290000,
+          "stock": 24,
+          "weight_grams": 1100,
+          "image": "giay-dep/derby-pebble-1"
+        },
+        {
+          "sku_code": "GCL-DB04-40",
+          "name": "Nâu hổ phách — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hổ phách vân hạt",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1290000,
+          "stock": 31,
+          "weight_grams": 1130,
+          "image": "giay-dep/derby-pebble-2"
+        },
+        {
+          "sku_code": "GCL-DB04-41",
+          "name": "Nâu hổ phách — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hổ phách vân hạt",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1290000,
+          "stock": 27,
+          "weight_grams": 1160,
+          "image": "giay-dep/derby-pebble-3"
+        },
+        {
+          "sku_code": "GCL-DB04-42",
+          "name": "Nâu hổ phách — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu hổ phách vân hạt",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1290000,
+          "stock": 16,
+          "weight_grams": 1190,
+          "image": "giay-dep/derby-pebble-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-derby-da-bo-tron-den-tuyen-cong-so",
+      "name": "Giày Derby da bò trơn đen tuyền công sở mũi tròn đế êm",
+      "category_slug": "giay-da-cong-so",
+      "description": "Đôi giày Derby đen trơn cơ bản không thể thiếu trong tủ đồ đi làm hằng ngày, sử dụng da bò nhuộm xuyên tâm dày 1,5 mm mềm ngay từ lần mang đầu tiên mà vẫn giữ đứng phom mũi tròn thanh lịch. Cổ giày lót vòng đệm mỏng ôm gót chống phồng rộp, kết hợp tấm lót bọc da có lớp mút đàn hồi 5 mm nâng đỡ gan bàn chân khi đứng họp hoặc di chuyển liên tục 8 giờ. Đế cao su đúc nhẹ cao 2,8 cm giảm ồn khi bước trên nền gạch và hạn chế trơn trượt trong mùa mưa. Sản phẩm dễ dàng phối cùng mọi tông quần âu, vest công sở, đồng phục văn phòng hay lễ phục trang trọng. Vệ sinh bằng khăn ẩm vắt kiệt và đánh bóng định kỳ bằng xi sáp đen để giữ sắc da sâu mượt. Bảo hành đường chỉ khâu đế và bong keo 12 tháng tại xưởng Chợ Lớn.",
+      "images": [
+        "giay-dep/derby-den-1",
+        "giay-dep/derby-den-2",
+        "giay-dep/derby-den-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DB05-39",
+          "name": "Đen tuyền — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 1090000,
+          "stock": 36,
+          "weight_grams": 1060,
+          "image": "giay-dep/derby-den-1"
+        },
+        {
+          "sku_code": "GCL-DB05-40",
+          "name": "Đen tuyền — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1090000,
+          "stock": 44,
+          "weight_grams": 1090,
+          "image": "giay-dep/derby-den-1"
+        },
+        {
+          "sku_code": "GCL-DB05-41",
+          "name": "Đen tuyền — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1090000,
+          "stock": 38,
+          "weight_grams": 1120,
+          "image": "giay-dep/derby-den-2"
+        },
+        {
+          "sku_code": "GCL-DB05-42",
+          "name": "Đen tuyền — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1090000,
+          "stock": 21,
+          "weight_grams": 1150,
+          "image": "giay-dep/derby-den-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-oxford-da-bong-den-du-tiec-chuan-phom",
+      "name": "Giày Oxford da bê đánh bóng gương đen tuyền dự tiệc và lễ cưới",
+      "category_slug": "giay-da-cong-so",
+      "description": "Giày Oxford mui kín dáng thuôn dài được hoàn thiện bề mặt bóng gương sâu màu trên nền da bê cao cấp dày 1,5 mm, thiết kế riêng cho tiệc tối, lễ cưới và những dịp diện lễ phục trang trọng. Đường cắt tối giản hạn chế mối nối rườm rà giúp phom giày gọn sắc nét, lót trong da thuộc màu rượu vang thoáng khí giúp hạn chế hầm bí chân trong không gian tiệc kéo dài. Đế phíp thanh mảnh cao 2,5 cm khâu rãnh ẩn sạch sẽ ở mặt dưới, cân bằng độ chắc chắn và sự nhẹ nhàng chỉ khoảng 820 g mỗi đôi. Nên sử dụng đón gót mỗi khi xỏ giày để tránh gãy hậu da và dùng khăn sợi siêu mịn lau bụi để giữ độ bóng sáng tự nhiên. Không dùng dung môi chứa cồn hoặc bàn chải lông cứng lên bề mặt da bóng. Tặng kèm túi rút bảo quản chống bụi và bảo hành keo chỉ 12 tháng.",
+      "images": [
+        "giay-dep/oxford-bong-1",
+        "giay-dep/oxford-bong-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-OX06-40",
+          "name": "Đen bóng gương — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đen bóng gương",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1550000,
+          "stock": 19,
+          "weight_grams": 1120,
+          "image": "giay-dep/oxford-bong-1"
+        },
+        {
+          "sku_code": "GCL-OX06-41",
+          "name": "Đen bóng gương — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đen bóng gương",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1550000,
+          "stock": 16,
+          "weight_grams": 1150,
+          "image": "giay-dep/oxford-bong-2"
+        },
+        {
+          "sku_code": "GCL-OX06-42",
+          "name": "Đen bóng gương — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen bóng gương",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1550000,
+          "stock": 4,
+          "weight_grams": 1180,
+          "image": "giay-dep/oxford-bong-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-derby-da-bo-do-ruou-vang-va-nau-ca-phe",
+      "name": "Giày Derby da bò công sở mũi trơn màu đỏ rượu vang và nâu cà phê",
+      "category_slug": "giay-da-cong-so",
+      "description": "Dòng giày Derby mũi trơn thanh thoát kết hợp độ linh hoạt của cấu trúc mui mở với đường may ghép thân tinh tế, phù hợp cho nhân viên văn phòng di chuyển nhiều và gặp gỡ đối tác hằng ngày. Thân giày cắt từ da bò mặt cật dày 1,6 mm hoàn thiện hai sắc màu chiều sâu là đỏ rượu vang nổi bật và nâu cà phê dễ phối đồ, đi kèm dây tròn tẩm sáp chắc chắn ít tuột nút. Lót trong da mềm kết hợp đệm vòm nhẹ nâng đỡ bàn chân suốt 8–10 giờ làm việc, còn đế cao su phíp cao 2,8 cm tạo độ bám ổn định và giảm chấn cho gót chân. Nên để giày nghỉ xen kẽ 24 giờ sau mỗi ngày mang và đặt cây giữ phom gỗ bên trong để hút ẩm tự nhiên. Xưởng hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành bong keo, đứt chỉ 12 tháng.",
+      "images": [
+        "giay-dep/derby-burgundy-1",
+        "giay-dep/derby-burgundy-2",
+        "giay-dep/derby-burgundy-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DB07-DO40",
+          "name": "Đỏ rượu vang — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu vang",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1350000,
+          "stock": 15,
+          "weight_grams": 1140,
+          "image": "giay-dep/derby-burgundy-1"
+        },
+        {
+          "sku_code": "GCL-DB07-DO41",
+          "name": "Đỏ rượu vang — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ rượu vang",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1350000,
+          "stock": 12,
+          "weight_grams": 1170,
+          "image": "giay-dep/derby-burgundy-1"
+        },
+        {
+          "sku_code": "GCL-DB07-NAU40",
+          "name": "Nâu cà phê — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1350000,
+          "stock": 23,
+          "weight_grams": 1140,
+          "image": "giay-dep/derby-burgundy-2"
+        },
+        {
+          "sku_code": "GCL-DB07-NAU42",
+          "name": "Nâu cà phê — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cà phê",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1350000,
+          "stock": 18,
+          "weight_grams": 1200,
+          "image": "giay-dep/derby-burgundy-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-oxford-brogue-hai-tong-mau-co-dien",
+      "name": "Giày Oxford Brogue hai tông màu cổ điển phối da lộn và da trơn",
+      "category_slug": "giay-da-cong-so",
+      "description": "Lấy cảm hứng từ phong cách giày Spectator cổ điển thập niên 1930, mẫu Oxford Brogue hai tông màu được thợ xưởng Chợ Lớn ráp thủ công tỉ mỉ từng mảng da tương phản cùng hàng lỗ đục trang trí đều tay. Phiên bản nâu bò phối da lộn xanh rêu sử dụng đế EVA phối viền da nhẹ thoáng cho phong cách công sở sáng tạo, còn phiên bản đen phối trắng da bê trơn dùng đế phíp cao 2,8 cm lịch lãm cho các buổi tiệc nghệ thuật hoặc chụp ảnh sự kiện. Lót giày bọc da mềm dày 4 mm giúp hạn chế chai sạn lòng bàn chân khi đứng lâu. Với phiên bản có da lộn, cần dùng bàn chải gôm chuyên dụng chải khô nhẹ nhàng, tránh đánh xi sáp trực tiếp lên vùng da lộn. Đóng hộp giấy cứng kèm túi bảo quản riêng cho từng chiếc giày, hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/oxford-spectator-1",
+        "giay-dep/oxford-spectator-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-OS08-REU40",
+          "name": "Nâu phối da lộn xanh rêu — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu phối xanh rêu",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1590000,
+          "stock": 11,
+          "weight_grams": 1080,
+          "image": "giay-dep/oxford-spectator-1"
+        },
+        {
+          "sku_code": "GCL-OS08-REU41",
+          "name": "Nâu phối da lộn xanh rêu — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu phối xanh rêu",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1590000,
+          "stock": 8,
+          "weight_grams": 1110,
+          "image": "giay-dep/oxford-spectator-1"
+        },
+        {
+          "sku_code": "GCL-OS08-DT41",
+          "name": "Đen phối trắng cổ điển — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đen phối trắng",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1690000,
+          "stock": 9,
+          "weight_grams": 1160,
+          "image": "giay-dep/oxford-spectator-2"
+        },
+        {
+          "sku_code": "GCL-OS08-DT42",
+          "name": "Đen phối trắng cổ điển — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen phối trắng",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1690000,
+          "stock": 0,
+          "weight_grams": 1190,
+          "image": "giay-dep/oxford-spectator-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-cao-got-mui-nhon-da-mem-cong-so-nu",
+      "name": "Giày cao gót mũi nhọn da bê mềm công sở nữ gót thanh 7 cm",
+      "category_slug": "giay-da-cong-so",
+      "description": "Giày cao gót công sở nữ dáng mũi nhọn cổ điển được gò thủ công từ da bê mềm dày 1,2 mm giúp ôm bàn chân êm ái mà ít gây cọ xát cổ chân trong những ngày đầu mang. Trụ gót cao 7 cm có lõi thép chịu lực đặt đúng trọng tâm gót giúp dáng đi thăng bằng và tôn chiều cao tự nhiên, phối cùng đế cao su mỏng chống trượt và giảm tiếng gõ khi đi trên sàn gỗ hay đá hoa. Lòng giày tích hợp lớp mút êm 4 mm tại phần ức bàn chân nhằm giảm áp lực dồn về phía mũi suốt ca làm việc. Hai màu đen tuyền và trắng kem thanh nhã phù hợp đầm công sở, quần âu ống suông lẫn áo dài dự tiệc. Lau sạch bằng khăn ẩm mềm, tránh để mũi giày va quẹt bề mặt nhám và cất trong hộp kèm gói hút ẩm. Bảo hành dán đế và thay nút gót miễn phí lần đầu trong 6 tháng.",
+      "images": [
+        "giay-dep/cao-got-cong-so-1",
+        "giay-dep/cao-got-cong-so-2",
+        "giay-dep/cao-got-cong-so-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CG09-DEN36",
+          "name": "Đen tuyền — Cỡ 36 (23 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 36"
+          },
+          "price_vnd": 890000,
+          "stock": 25,
+          "weight_grams": 740,
+          "image": "giay-dep/cao-got-cong-so-1"
+        },
+        {
+          "sku_code": "GCL-CG09-DEN37",
+          "name": "Đen tuyền — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 890000,
+          "stock": 32,
+          "weight_grams": 760,
+          "image": "giay-dep/cao-got-cong-so-2"
+        },
+        {
+          "sku_code": "GCL-CG09-KEM37",
+          "name": "Trắng kem — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 890000,
+          "stock": 19,
+          "weight_grams": 760,
+          "image": "giay-dep/cao-got-cong-so-3"
+        },
+        {
+          "sku_code": "GCL-CG09-KEM38",
+          "name": "Trắng kem — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 890000,
+          "stock": 14,
+          "weight_grams": 780,
+          "image": "giay-dep/cao-got-cong-so-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-chelsea-boot-da-bo-patina-co-thun",
+      "name": "Giày Chelsea Boot da bò đánh màu Patina cổ thun đàn hồi thủ công",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Chelsea Boot dáng cổ điển cao cổ 14 cm được gò thủ công trên phom thon gọn từ da bò nguyên tấm dày 1,7 mm, đánh màu Patina nâu hổ phách trầm dần ở mũi và gót tạo chiều sâu sang trọng. Hai mảng thun dệt mật độ cao bên hông co giãn bền bỉ kết hợp quai kéo gót phía sau giúp xỏ và tháo giày chỉ trong 3 giây mà không cần buộc dây. Đế phíp gỗ ép bọc cao su cao 3 cm được khâu xuyên chắc chắn, kết hợp lót da cừu thoáng khí mang êm suốt ngày dài đi làm hay du lịch xứ lạnh. Thiết kế tinh giản dễ phối cùng quần tây ôm gọn, quần jeans đen hay áo khoác dạ. Bảo quản nơi khô thoáng, đánh xi kem dưỡng định kỳ mỗi 3 tuần và tránh kéo mạnh dây thun khi không cần thiết. Bảo hành keo, chỉ khâu đế 12 tháng tại xưởng.",
+      "images": [
+        "giay-dep/chelsea-patina-1",
+        "giay-dep/chelsea-patina-2",
+        "giay-dep/chelsea-patina-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CB10-40",
+          "name": "Nâu Patina — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1850000,
+          "stock": 16,
+          "weight_grams": 1380,
+          "image": "giay-dep/chelsea-patina-1"
+        },
+        {
+          "sku_code": "GCL-CB10-41",
+          "name": "Nâu Patina — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1850000,
+          "stock": 21,
+          "weight_grams": 1420,
+          "image": "giay-dep/chelsea-patina-2"
+        },
+        {
+          "sku_code": "GCL-CB10-42",
+          "name": "Nâu Patina — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1850000,
+          "stock": 13,
+          "weight_grams": 1460,
+          "image": "giay-dep/chelsea-patina-3"
+        },
+        {
+          "sku_code": "GCL-CB10-43",
+          "name": "Nâu Patina — Cỡ 43 (27,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu Patina",
+            "Kích cỡ": "Cỡ 43"
+          },
+          "price_vnd": 1850000,
+          "stock": 3,
+          "weight_grams": 1500,
+          "image": "giay-dep/chelsea-patina-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-zipper-boot-da-bo-khoa-keo-hong",
+      "name": "Giày Zipper Boot da bò khóa kéo hông cổ lửng dáng ôm công sở",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Mẫu Zipper Boot cổ lửng cao 13 cm dành cho người yêu thích vẻ sắc sảo của giày Boot da nhưng cần thao tác xỏ gọn nhanh hằng ngày. Thân giày cắt từ da bò mặt cật dày 1,6 mm màu nâu cháy đánh chuyển sắc thủ công, trang bị khóa kéo hợp kim răng mịn bên má trong có nẹp da che bên trong để không cọ vào mắt cá chân hay tất. Phần mũi thon nhẹ điểm đường may trang trí gọn mắt, đế phíp cao 3 cm khâu viền chắc chắn kết hợp đệm lót mút bọc da êm ái. Rất hợp kết hợp quần âu ống đứng, quần chinos hoặc trang phục đi tiệc buổi tối. Lau sạch bụi quanh răng khóa định kỳ bằng bàn chải khô và thoa sáp dưỡng da mỗi tháng một lần để bề mặt mềm bóng tự nhiên. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành khóa kéo, đường khâu 12 tháng.",
+      "images": [
+        "giay-dep/zipper-boot-1",
+        "giay-dep/zipper-boot-2",
+        "giay-dep/zipper-boot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-ZB11-40",
+          "name": "Nâu cháy khóa kéo hông — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cháy Patina",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1920000,
+          "stock": 14,
+          "weight_grams": 1360,
+          "image": "giay-dep/zipper-boot-1"
+        },
+        {
+          "sku_code": "GCL-ZB11-41",
+          "name": "Nâu cháy khóa kéo hông — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cháy Patina",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1920000,
+          "stock": 18,
+          "weight_grams": 1400,
+          "image": "giay-dep/zipper-boot-2"
+        },
+        {
+          "sku_code": "GCL-ZB11-42",
+          "name": "Nâu cháy khóa kéo hông — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu cháy Patina",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1920000,
+          "stock": 9,
+          "weight_grams": 1440,
+          "image": "giay-dep/zipper-boot-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-chelsea-boot-co-thap-da-bo-va-da-lon",
+      "name": "Giày Chelsea Boot cổ thấp da bò vàng bò, nâu sẫm và da lộn xanh than",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Bộ ba phiên bản Chelsea Boot cổ thấp cao 12 cm mang tinh thần trẻ trung, dễ ứng dụng hằng ngày cho cả nam và nữ yêu phong cách gọn gàng. Phiên bản da bò vàng bò sáng mượt phù hợp trang phục mùa thu đông, phiên bản da lộn xanh than phối đế cao su màu kem dày 2,6 cm nổi bật cá tính dạo phố, còn phiên bản nâu sẫm mũi vuông cổ điển tôn nét chững chạc. Mọi phiên bản đều sử dụng thân da thật dày 1,6 mm, lót da thoáng khí và hai dải thun ôm sát cổ chân hạn chế bai dão sau thời gian dài sử dụng. Người có bàn chân hơi bè nên chọn đúng kích cỡ thường mang vì phom giày đã được tinh chỉnh thoải mái phần mũi. Chăm sóc bằng xi kem dưỡng cho bản da trơn và bàn chải khô kết hợp xịt chống thấm nhẹ cho bản da lộn. Bảo hành 12 tháng lỗi kỹ thuật.",
+      "images": [
+        "giay-dep/chelsea-thap-1",
+        "giay-dep/chelsea-thap-2",
+        "giay-dep/chelsea-thap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CT12-VANG38",
+          "name": "Da bò vàng bò — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng bò da trơn",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 1490000,
+          "stock": 17,
+          "weight_grams": 1180,
+          "image": "giay-dep/chelsea-thap-1"
+        },
+        {
+          "sku_code": "GCL-CT12-XANH40",
+          "name": "Da lộn xanh than đế kem — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh than da lộn",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1550000,
+          "stock": 15,
+          "weight_grams": 1260,
+          "image": "giay-dep/chelsea-thap-2"
+        },
+        {
+          "sku_code": "GCL-CT12-NAU41",
+          "name": "Nâu sẫm mũi vuông — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm mũi vuông",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1590000,
+          "stock": 12,
+          "weight_grams": 1320,
+          "image": "giay-dep/chelsea-thap-3"
+        },
+        {
+          "sku_code": "GCL-CT12-NAU42",
+          "name": "Nâu sẫm mũi vuông — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sẫm mũi vuông",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1590000,
+          "stock": 0,
+          "weight_grams": 1360,
+          "image": "giay-dep/chelsea-thap-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-chukka-boot-da-bo-sap-co-lung",
+      "name": "Giày Chukka Boot da bò sáp cổ lửng 3 lỗ xỏ dây tối giản",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Chukka Boot là kiểu giày cổ lửng cao khoảng 11,5 cm dung hòa hoàn hảo giữa sự lịch sự của giày công sở và nét phóng khoáng của giày dạo phố. Thân giày cắt từ hai mảnh da bò sáp mềm dày 1,7 mm với hàng 3 lỗ xỏ dây gọn gàng, bề mặt da xử lý dầu sáp tự nhiên càng mang lâu càng lên vân bóng mờ đặc trưng. Bên cạnh bản nâu hạt dẻ buộc dây cổ điển, xưởng còn có bản nâu đất phối khóa kéo phụ bên hông tiện xỏ tháo nhanh cho người bận rộn. Đế cao su đúc liền rãnh chống trượt cao 2,8 cm êm nhẹ, giảm chấn tốt khi đi bộ đường dài hoặc đi du lịch Đà Lạt, Sa Pa. Vệ sinh bằng bàn chải lông ngựa và thoa dầu chồn hoặc sáp dưỡng chuyên dụng cho da sáp mỗi 1–2 tháng. Bảo hành keo và đường chỉ khâu 12 tháng.",
+      "images": [
+        "giay-dep/chukka-boot-1",
+        "giay-dep/chukka-boot-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CK13-NAU40",
+          "name": "Nâu hạt dẻ buộc dây — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Phiên bản": "Nâu hạt dẻ cổ điển",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1520000,
+          "stock": 20,
+          "weight_grams": 1240,
+          "image": "giay-dep/chukka-boot-1"
+        },
+        {
+          "sku_code": "GCL-CK13-NAU41",
+          "name": "Nâu hạt dẻ buộc dây — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Nâu hạt dẻ cổ điển",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1520000,
+          "stock": 24,
+          "weight_grams": 1280,
+          "image": "giay-dep/chukka-boot-1"
+        },
+        {
+          "sku_code": "GCL-CK13-KH41",
+          "name": "Nâu đất kèm khóa kéo hông — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Nâu đất có khóa kéo",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1620000,
+          "stock": 11,
+          "weight_grams": 1310,
+          "image": "giay-dep/chukka-boot-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-boot-da-bo-co-lung-moc-toe-de-ranh",
+      "name": "Giày Boot da bò cổ lửng mũi Moc-Toe buộc dây đế rãnh chống trượt",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Lấy cảm hứng từ những đôi giày bảo hộ thủ công bền bỉ, mẫu Boot cổ lửng mũi Moc-Toe được khâu nổi đường gân chữ U sắc nét bằng chỉ dù sáp dày trên nền da bò sáp dầu và da nubuck dày 2,0 mm. Cổ giày cao 13,5 cm có vòng đệm cổ êm bảo vệ cổ chân, hệ khoen kim loại chống gỉ chịu lực siết mạnh cùng dây dù tròn dài 120 cm chắc chắn. Đế cao su đúc rãnh sâu 4 mm tạo độ bám vượt trội trên đường đất, sỏi đá lẫn mặt đường ướt, phù hợp đi phượt, dã ngoại cuối tuần hoặc phối đồ phong cách bụi bặm hằng ngày. Giày có phom rộng rãi ở phần mũi để mang vừa tất cotton dày vào mùa lạnh. Chải sạch bùn đất khi khô rồi dưỡng sáp ong mỏng để tăng khả năng kháng nước nhẹ. Bảo hành đường may đế 18 tháng.",
+      "images": [
+        "giay-dep/boot-moctoe-1",
+        "giay-dep/boot-moctoe-2",
+        "giay-dep/boot-moctoe-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-MT14-VANG40",
+          "name": "Vàng bò nubuck — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng bò nubuck",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1790000,
+          "stock": 13,
+          "weight_grams": 1520,
+          "image": "giay-dep/boot-moctoe-1"
+        },
+        {
+          "sku_code": "GCL-MT14-NAU41",
+          "name": "Nâu sáp dầu — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sáp dầu",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1850000,
+          "stock": 16,
+          "weight_grams": 1560,
+          "image": "giay-dep/boot-moctoe-2"
+        },
+        {
+          "sku_code": "GCL-MT14-NAU42",
+          "name": "Nâu sáp dầu — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sáp dầu",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1850000,
+          "stock": 5,
+          "weight_grams": 1600,
+          "image": "giay-dep/boot-moctoe-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-ankle-boot-da-bo-buoc-day-co-dien",
+      "name": "Giày Ankle Boot da bò buộc dây 7 lỗ đế cao su bám đường",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Mẫu Ankle Boot buộc dây 7 lỗ dáng cổ cao 15 cm ôm gọn cổ chân, chế tác từ da bò thật dày 1,8 mm đã qua xử lý làm mềm giúp di chuyển linh hoạt mà không gây cứng gót. Đường chỉ may viền đế chắc chắn kết hợp đế cao su nguyên khối dày 3,2 cm chống mài mòn tốt và hạn chế thấm nước khi gặp cơn mưa bất chợt. Xưởng cung cấp ba sắc da dễ phối gồm đen tuyền mạnh mẽ, nâu đất cổ điển và nâu đỏ rượu ấm áp, phù hợp cho cả nam và nữ yêu phong cách tối giản hoặc hay di chuyển đường xa. Lót trong bằng vải nỉ thoáng pha da ở phần gót giúp giữ chân khô ráo và êm nhẹ. Sau khi sử dụng, nới rộng dây để tháo giày nhẹ nhàng, lau bụi bằng khăn ẩm và dưỡng xi mỡ mỗi tháng một lần. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/ankle-boot-1",
+        "giay-dep/ankle-boot-2",
+        "giay-dep/ankle-boot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-AB15-DEN40",
+          "name": "Đen tuyền — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1690000,
+          "stock": 19,
+          "weight_grams": 1450,
+          "image": "giay-dep/ankle-boot-1"
+        },
+        {
+          "sku_code": "GCL-AB15-NAU41",
+          "name": "Nâu đất cổ điển — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu đất cổ điển",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1690000,
+          "stock": 14,
+          "weight_grams": 1490,
+          "image": "giay-dep/ankle-boot-2"
+        },
+        {
+          "sku_code": "GCL-AB15-DO38",
+          "name": "Nâu đỏ rượu — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu đỏ rượu",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 1650000,
+          "stock": 11,
+          "weight_grams": 1320,
+          "image": "giay-dep/ankle-boot-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-boot-nu-co-thap-da-bo-mem-va-lot-long",
+      "name": "Giày Boot nữ cổ thấp da bò mềm gót 5 cm và phiên bản lót lông giữ ấm",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Dòng Boot cổ thấp dành riêng cho phái nữ với hai thiết kế tối ưu cho hai nhu cầu khác nhau: bản gót vuông 5 cm da bò đen phối cổ da lộn thanh lịch mặc đi làm hay dự tiệc, và bản đế bằng cổ lót lông cừu tổng hợp dày ấm áp dành cho chuyến du lịch xứ lạnh hoặc mùa đông miền Bắc. Cả hai phiên bản đều dùng da bò mềm dày 1,4 mm được tuyển chọn kỹ bề mặt mịn đều, kết hợp đế cao su chống trượt nhẹ khoảng 780–950 g mỗi đôi giúp bước đi vững vàng suốt ngày dài. Mũi giày bo tròn tự nhiên không chèn ép ngón chân, phù hợp phối cùng chân váy midi, quần jeans ống ôm hoặc áo khoác dài. Lau sạch bằng khăn ẩm vắt ráo, phơi nơi thoáng gió và nhét giấy giữ dáng cổ giày khi cất tủ qua mùa. Bảo hành dán đế và đường may 12 tháng.",
+      "images": [
+        "giay-dep/boot-nu-1",
+        "giay-dep/boot-nu-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-BN16-GOT36",
+          "name": "Đen gót 5 cm thanh lịch — Cỡ 36 (23 cm)",
+          "attributes": {
+            "Phiên bản": "Đen gót 5 cm cổ da lộn",
+            "Kích cỡ": "Cỡ 36"
+          },
+          "price_vnd": 1190000,
+          "stock": 22,
+          "weight_grams": 920,
+          "image": "giay-dep/boot-nu-1"
+        },
+        {
+          "sku_code": "GCL-BN16-GOT37",
+          "name": "Đen gót 5 cm thanh lịch — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Đen gót 5 cm cổ da lộn",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 1190000,
+          "stock": 28,
+          "weight_grams": 950,
+          "image": "giay-dep/boot-nu-1"
+        },
+        {
+          "sku_code": "GCL-BN16-LONG37",
+          "name": "Đen đế bằng lót lông giữ ấm — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Đen đế bằng lót lông ấm",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 1290000,
+          "stock": 15,
+          "weight_grams": 1120,
+          "image": "giay-dep/boot-nu-2"
+        },
+        {
+          "sku_code": "GCL-BN16-LONG38",
+          "name": "Đen đế bằng lót lông giữ ấm — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Đen đế bằng lót lông ấm",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 1290000,
+          "stock": 4,
+          "weight_grams": 1150,
+          "image": "giay-dep/boot-nu-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-luoi-moccasin-da-lon-khoa-kim-loai",
+      "name": "Giày lười Moccasin da lộn khóa kim loại đế gai lái xe êm nhẹ",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Giày lười Moccasin phong cách lái xe đóng thủ công từ da lộn mềm mịn dày 1,4 mm với đường khâu viền mũi nổi tay đều đặn và thanh khóa hợp kim sáng bền màu trên mu giày. Phần đế gồm các hạt gai cao su dẻo đúc liền kéo lên gót giúp chống trầy gót giày khi đạp bàn đạp ô tô, đồng thời tạo độ uốn dẻo linh hoạt và cảm giác nhẹ chân chỉ khoảng 620 g mỗi đôi. Lót trong bằng da cừu mềm thấm hút tốt cho phép mang thoải mái cả khi đi tất ẩn cổ thấp vào những ngày nắng nóng. Ba tông màu nổi bật gồm xanh denim, xám khói và đỏ gạch dễ dàng tạo điểm nhấn cho quần kaki, quần short linen hay trang phục dạo phố cuối tuần. Chải sạch bụi bằng bàn chải da lộn khô và tránh đi dưới mưa lớn. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/moccasin-khoa-1",
+        "giay-dep/moccasin-khoa-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-MC17-XANH40",
+          "name": "Xanh denim da lộn — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh denim",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 980000,
+          "stock": 27,
+          "weight_grams": 820,
+          "image": "giay-dep/moccasin-khoa-1"
+        },
+        {
+          "sku_code": "GCL-MC17-XAM41",
+          "name": "Xám khói da lộn — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Xám khói",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 980000,
+          "stock": 22,
+          "weight_grams": 850,
+          "image": "giay-dep/moccasin-khoa-2"
+        },
+        {
+          "sku_code": "GCL-MC17-DO41",
+          "name": "Đỏ gạch da lộn — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ gạch",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 980000,
+          "stock": 16,
+          "weight_grams": 850,
+          "image": "giay-dep/moccasin-khoa-2"
+        },
+        {
+          "sku_code": "GCL-MC17-XANH42",
+          "name": "Xanh denim da lộn — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh denim",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 980000,
+          "stock": 0,
+          "weight_grams": 880,
+          "image": "giay-dep/moccasin-khoa-1"
+        }
+      ]
+    },
+    {
+      "key": "giay-luoi-penny-loafer-da-be-tron-toi-gian",
+      "name": "Giày lười Penny Loafer da bê trơn khâu viền tối giản công sở",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Giày lười Penny Loafer thiết kế tối giản với đai ngang cổ điển vắt qua mu bàn chân, cho phép xỏ gọn trong một nhịp mà vẫn giữ trọn vẻ lịch lãm của giày da công sở. Thân giày sử dụng da bê trơn mềm dày 1,5 mm, đường khâu mũi kín đáo giúp phom giày thon gọn, không cồng kềnh khi phối cùng quần âu ống lửng hoặc quần kaki văn phòng. Đế cao su phíp mỏng cao 2,4 cm nhẹ nhàng và êm bước, bên trong lót da tự nhiên thoáng khí giảm mùi hiệu quả suốt ngày làm việc. Xưởng cung cấp đầy đủ lựa chọn cho nam với màu đen tuyền và nâu vàng sáng, cùng cỡ nhỏ 37–38 màu đen tối giản dành cho nữ công sở. Luôn dùng đón gót khi xỏ giày để giữ gót đứng phom lâu dài và thoa xi kem dưỡng ẩm mỗi 2–3 tuần. Bảo hành keo chỉ 12 tháng tại xưởng Chợ Lớn.",
+      "images": [
+        "giay-dep/penny-loafer-1",
+        "giay-dep/penny-loafer-2",
+        "giay-dep/penny-loafer-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-PL18-DEN40",
+          "name": "Đen tuyền — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1250000,
+          "stock": 29,
+          "weight_grams": 980,
+          "image": "giay-dep/penny-loafer-1"
+        },
+        {
+          "sku_code": "GCL-PL18-NAU41",
+          "name": "Nâu vàng sáng — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu vàng sáng",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1250000,
+          "stock": 21,
+          "weight_grams": 1010,
+          "image": "giay-dep/penny-loafer-2"
+        },
+        {
+          "sku_code": "GCL-PL18-DEN37",
+          "name": "Đen tối giản phom nữ — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tối giản",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 1050000,
+          "stock": 18,
+          "weight_grams": 780,
+          "image": "giay-dep/penny-loafer-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-boat-shoe-da-bo-sap-khau-tay-de-cao-su",
+      "name": "Giày Boat Shoe da bò sáp khâu tay 3 lỗ dây đế cao su rãnh sâu",
+      "category_slug": "giay-luoi-boot-da",
+      "description": "Giày Boat Shoe phong cách hàng hải được thợ Chợ Lớn khâu viền mũi nổi bằng tay từng mũi chỉ dù sáp dày, sử dụng da bò sáp dầu màu nâu sô cô la dày 1,8 mm có khả năng kháng nước nhẹ và hạn chế trầy xước. Hệ dây da thật xỏ vòng 360 độ quanh cổ giày qua các khoen đồng chống oxy hóa giúp ôm khít mu và cổ chân mà không cần buộc quá chặt. Đế cao su đúc khối dày 3 cm với rãnh bám sâu mang lại sự vững chắc trên sàn tàu gỗ, đường phố ướt mưa hay chuyến đi biển cuối tuần. Lòng giày lót da bò nhuộm tự nhiên thấm hút mồ hôi tốt, có thể mang cùng tất cổ ẩn hoặc đi chân trần đều êm thoáng. Vệ sinh bằng khăn ẩm mềm rồi lau khô, dưỡng định kỳ bằng kem dầu sáp không màu mỗi 4 tuần. Bảo hành keo chỉ khâu tay 12 tháng tại xưởng.",
+      "images": [
+        "giay-dep/boat-shoe-1",
+        "giay-dep/boat-shoe-2",
+        "giay-dep/boat-shoe-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-BS19-40",
+          "name": "Nâu sô cô la — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sô cô la da sáp",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 1390000,
+          "stock": 21,
+          "weight_grams": 1220,
+          "image": "giay-dep/boat-shoe-1"
+        },
+        {
+          "sku_code": "GCL-BS19-41",
+          "name": "Nâu sô cô la — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sô cô la da sáp",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 1390000,
+          "stock": 25,
+          "weight_grams": 1260,
+          "image": "giay-dep/boat-shoe-2"
+        },
+        {
+          "sku_code": "GCL-BS19-42",
+          "name": "Nâu sô cô la — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu sô cô la da sáp",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 1390000,
+          "stock": 14,
+          "weight_grams": 1300,
+          "image": "giay-dep/boat-shoe-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-vai-canvas-co-thap-toi-gian",
+      "name": "Giày Sneaker vải Canvas cổ thấp mũi cao su lưu hóa tối giản",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Mẫu Sneaker vải Canvas cổ thấp tối giản được may từ vải bố cotton định lượng 380 gsm dệt chặt, thoáng khí tốt và giữ phom ổn định qua nhiều lần giặt. Phần mũi bọc cao su trắng ngà kết hợp đế cao su lưu hóa dày 2,6 cm ép nhiệt trực tiếp vào thân vải, hạn chế tối đa tình trạng hở keo khi đi mưa hoặc vận động thường xuyên. Lót trong bằng đệm mút EVA dày 6 mm phủ vải cotton thấm mồ hôi êm ái, khối lượng chỉ khoảng 680 g mỗi đôi giúp di chuyển nhẹ nhàng suốt ngày đi học, đi làm hay dạo phố. Ba sắc màu cơ bản trắng kem, nâu than và xanh cô ban dễ phối cùng quần jeans, quần short kaki hay chân váy năng động. Nên giặt tay bằng bàn chải lông mềm với xà phòng trung tính, không ngâm thuốc tẩy và phơi nơi râm gió. Hỗ trợ đổi kích cỡ miễn phí trong 7 ngày.",
+      "images": [
+        "giay-dep/canvas-thap-1",
+        "giay-dep/canvas-thap-2",
+        "giay-dep/canvas-thap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CV20-TRG38",
+          "name": "Trắng kem — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 490000,
+          "stock": 48,
+          "weight_grams": 820,
+          "image": "giay-dep/canvas-thap-1"
+        },
+        {
+          "sku_code": "GCL-CV20-NAU40",
+          "name": "Nâu than — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu than",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 490000,
+          "stock": 36,
+          "weight_grams": 860,
+          "image": "giay-dep/canvas-thap-2"
+        },
+        {
+          "sku_code": "GCL-CV20-XNH41",
+          "name": "Xanh cô ban — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh cô ban",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 490000,
+          "stock": 29,
+          "weight_grams": 890,
+          "image": "giay-dep/canvas-thap-3"
+        },
+        {
+          "sku_code": "GCL-CV20-TRG42",
+          "name": "Trắng kem — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 490000,
+          "stock": 3,
+          "weight_grams": 910,
+          "image": "giay-dep/canvas-thap-1"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-vai-canvas-co-cao-co-dien",
+      "name": "Giày Sneaker vải Canvas cổ cao 7 lỗ dây đế cao su vân tổ ong",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Sneaker vải Canvas cổ cao dáng cổ điển cao cổ 13 cm ôm gọn mắt cá chân, sử dụng vải bố cotton dày 400 gsm phối hai lỗ thoáng khí kim loại bên má trong giúp hạn chế hầm bí khi mang cả ngày. Thân giày may hai lớp chỉ chắc chắn, đi kèm dây dệt cotton bản dẹt dài 135 cm màu trắng ngà và đế cao su lưu hóa dày 2,8 cm mặt dưới tạo vân tổ ong tăng độ ma sát trên nền gạch lẫn mặt đường nhựa. Lót đệm êm có thể tháo rời thuận tiện phơi khô hoặc thay thế khi cần vệ sinh sâu. Ba phiên bản màu đỏ tươi nổi bật, đen tuyền cá tính và xanh tím than dễ phối đồ đường phố cho cả nam và nữ. Vệ sinh vết bẩn trên viền cao su bằng khăn ẩm thấm nước rửa nhẹ và không sấy ở nhiệt độ cao. Bảo hành keo đế 6 tháng.",
+      "images": [
+        "giay-dep/canvas-cao-1",
+        "giay-dep/canvas-cao-2",
+        "giay-dep/canvas-cao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CC21-DO38",
+          "name": "Đỏ cổ điển — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ cổ điển",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 560000,
+          "stock": 34,
+          "weight_grams": 920,
+          "image": "giay-dep/canvas-cao-1"
+        },
+        {
+          "sku_code": "GCL-CC21-DEN40",
+          "name": "Đen tuyền — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 560000,
+          "stock": 42,
+          "weight_grams": 960,
+          "image": "giay-dep/canvas-cao-2"
+        },
+        {
+          "sku_code": "GCL-CC21-XNH41",
+          "name": "Xanh tím than — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh tím than",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 560000,
+          "stock": 27,
+          "weight_grams": 990,
+          "image": "giay-dep/canvas-cao-3"
+        },
+        {
+          "sku_code": "GCL-CC21-DEN42",
+          "name": "Đen tuyền — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 560000,
+          "stock": 0,
+          "weight_grams": 1020,
+          "image": "giay-dep/canvas-cao-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-vai-bo-de-coi-espadrille-mau-tron",
+      "name": "Giày Sneaker vải bố đế cói bện Espadrille buộc dây thừng màu trơn",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Dòng Sneaker vải bố Espadrille mang hơi hướng nghỉ dưỡng nhẹ nhàng, kết hợp thân vải cotton dệt mộc thoáng mát với phần viền đế bện sợi đay tự nhiên khâu thủ công tỉ mỉ. Bên dưới lớp cói bện là mặt đế cao su lưu hóa dày 2 cm chống trượt và ngăn ẩm thấm ngược từ mặt đất, cho tổng trọng lượng siêu nhẹ chỉ khoảng 520 g mỗi đôi. Thiết kế 3 lỗ xỏ dây dùng dây thừng sợi đay mềm dẻo tạo điểm nhấn mộc mạc, rất hợp đi dạo biển, cà phê cuối tuần hay du lịch mùa hè cùng váy linen, quần ống rộng. Cửa hàng có ba sắc màu tươi tắn gồm vàng nghệ, hồng phấn và đỏ son dễ chọn theo sở thích. Hạn chế đi trực tiếp xuống nước hoặc ngâm giặt toàn bộ phần đế cói; khi dính bụi chỉ cần dùng bàn chải khô chải nhẹ và lau ẩm phần vải thân.",
+      "images": [
+        "giay-dep/espad-tron-1",
+        "giay-dep/espad-tron-2",
+        "giay-dep/espad-tron-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-ES22-VNG37",
+          "name": "Vàng nghệ — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng nghệ",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 480000,
+          "stock": 31,
+          "weight_grams": 680,
+          "image": "giay-dep/espad-tron-1"
+        },
+        {
+          "sku_code": "GCL-ES22-HNG38",
+          "name": "Hồng phấn — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Hồng phấn",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 480000,
+          "stock": 26,
+          "weight_grams": 700,
+          "image": "giay-dep/espad-tron-2"
+        },
+        {
+          "sku_code": "GCL-ES22-DO38",
+          "name": "Đỏ son — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ son",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 480000,
+          "stock": 22,
+          "weight_grams": 700,
+          "image": "giay-dep/espad-tron-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-vai-bo-de-coi-espadrille-hoa-tiet",
+      "name": "Giày Sneaker vải bố đế cói Espadrille in họa tiết thiên nhiên",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Phiên bản Sneaker vải bố đế cói in họa tiết thiên nhiên rực rỡ, may từ vải canvas cotton thoáng khí kết hợp chỉ khâu gia cố chạy dọc viền đế sợi đay tự nhiên chắc chắn. Đế cao su mỏng chống trượt ép kín phía dưới lớp cói cao tổng cộng 2,2 cm, giúp bảo vệ phần sợi đay không bị mài mòn nhanh khi di chuyển trên vỉa hè. Lòng giày lót vải bông thấm mồ hôi êm chân, không gây nóng bí trong thời tiết nắng ấm phương Nam. Ba họa tiết nổi bật gồm hoa cúc trắng nền nâu kem, lá thu đa sắc và họa tiết sinh vật biển nền be phù hợp cho các chuyến dã ngoại, chụp ảnh du lịch hoặc phối cùng trang phục sáng màu đơn giản. Vệ sinh bằng khăn ẩm vắt khô và bàn chải mềm, tránh giặt máy để giữ sắc in bền đẹp và không bung sợi cói.",
+      "images": [
+        "giay-dep/espad-hoa-1",
+        "giay-dep/espad-hoa-2",
+        "giay-dep/espad-hoa-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-EH23-CUC37",
+          "name": "Hoa cúc trắng — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Họa tiết": "Hoa cúc trắng",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 520000,
+          "stock": 24,
+          "weight_grams": 690,
+          "image": "giay-dep/espad-hoa-1"
+        },
+        {
+          "sku_code": "GCL-EH23-LA38",
+          "name": "Lá thu đa sắc — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Họa tiết": "Lá thu đa sắc",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 520000,
+          "stock": 19,
+          "weight_grams": 710,
+          "image": "giay-dep/espad-hoa-2"
+        },
+        {
+          "sku_code": "GCL-EH23-BIEN39",
+          "name": "Họa tiết biển nền be — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Họa tiết": "Sinh vật biển nền be",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 520000,
+          "stock": 4,
+          "weight_grams": 730,
+          "image": "giay-dep/espad-hoa-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-da-lon-de-coi-buoc-day-nhe",
+      "name": "Giày Sneaker da lộn nâu bò đế cói phối gót dệt đay nhẹ thoáng",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Mẫu Sneaker lai thủ công kết hợp vẻ ấm áp của da lộn màu nâu bò mềm mịn dày 1,3 mm với chi tiết gót dệt sợi đay mộc mạc và viền đế cói khâu tay tinh xảo. Nhờ dáng mũi tròn gọn cùng hệ 3 lỗ xỏ dây thừng mảnh, đôi giày lên chân thanh thoát và dễ phối với cả quần kaki ống suông, quần jeans lẫn váy suông công sở năng động. Lớp đệm lót mút mềm dày 5 mm bọc vải cotton giảm áp lực bàn chân khi đi bộ lâu, kết hợp mặt đế cao su lưu hóa dày 2 cm bám nền ổn định. Khối lượng nhẹ khoảng 580 g mỗi đôi giúp mang theo gọn gàng trong va li du lịch. Khi vệ sinh chỉ cần dùng bàn chải khô chải nhẹ theo chiều tuyết da lộn, tránh giặt nước và cất nơi khô ráo có gói hút ẩm. Bảo hành keo đế 6 tháng.",
+      "images": [
+        "giay-dep/espad-dalon-1",
+        "giay-dep/espad-dalon-2",
+        "giay-dep/espad-dalon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-ED24-37",
+          "name": "Nâu bò da lộn — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu bò da lộn",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 690000,
+          "stock": 23,
+          "weight_grams": 760,
+          "image": "giay-dep/espad-dalon-1"
+        },
+        {
+          "sku_code": "GCL-ED24-38",
+          "name": "Nâu bò da lộn — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu bò da lộn",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 690000,
+          "stock": 28,
+          "weight_grams": 780,
+          "image": "giay-dep/espad-dalon-2"
+        },
+        {
+          "sku_code": "GCL-ED24-39",
+          "name": "Nâu bò da lộn — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu bò da lộn",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 690000,
+          "stock": 17,
+          "weight_grams": 800,
+          "image": "giay-dep/espad-dalon-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-the-thao-de-don-chunky-phoi-luoi-thoang-khi",
+      "name": "Giày thể thao đế độn Chunky phối vải lưới thoáng khí cao 4,5 cm",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Giày thể thao dáng Chunky năng động sở hữu phần đế EVA đúc nguyên khối dày 4,5 cm tạo độ đàn hồi rõ rệt và tăng chiều cao tự nhiên mà vẫn giữ trọng lượng nhẹ khoảng 720 g mỗi đôi. Thân giày phối lớp vải lưới mắt nhỏ thoát khí cùng các mảng da tổng hợp và da lộn gia cường quanh mũi và gót, giúp ôm chắc bàn chân khi đi bộ nhanh, tập thể dục nhẹ hoặc dạo phố cuối tuần. Cổ giày lót mút dày êm ái kèm quai kéo gót tiện xỏ tháo, mặt đế khắc rãnh uốn cong theo chuyển động tự nhiên của lòng bàn chân. Hai phối màu nổi bật vàng chanh và đỏ rực giúp bộ trang phục thể thao hoặc tối giản thêm điểm nhấn trẻ trung. Giặt sạch bằng bàn chải lông mềm cùng dung dịch vệ sinh giày chuyên dụng và phơi nơi râm gió. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/chunky-sport-1",
+        "giay-dep/chunky-sport-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CK25-VNG38",
+          "name": "Vàng chanh — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng chanh",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 790000,
+          "stock": 26,
+          "weight_grams": 920,
+          "image": "giay-dep/chunky-sport-1"
+        },
+        {
+          "sku_code": "GCL-CK25-VNG40",
+          "name": "Vàng chanh — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng chanh",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 790000,
+          "stock": 19,
+          "weight_grams": 960,
+          "image": "giay-dep/chunky-sport-1"
+        },
+        {
+          "sku_code": "GCL-CK25-DO39",
+          "name": "Đỏ rực — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ rực",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 790000,
+          "stock": 21,
+          "weight_grams": 940,
+          "image": "giay-dep/chunky-sport-2"
+        },
+        {
+          "sku_code": "GCL-CK25-DO41",
+          "name": "Đỏ rực — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đỏ rực",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 790000,
+          "stock": 4,
+          "weight_grams": 980,
+          "image": "giay-dep/chunky-sport-2"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-da-mem-di-bo-hang-ngay-de-em",
+      "name": "Giày Sneaker da mềm đi bộ hằng ngày đế cao su chia rãnh chống mỏi",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Dòng Sneaker đi bộ thiết kế ưu tiên sự êm ái cho người phải đứng nhiều hoặc di chuyển trên 8.000 bước mỗi ngày. Thân giày may từ da bò mềm và da nubuck dày 1,5 mm với đường chỉ khâu trang trí khỏe khoắn, cổ giày bọc đệm dày ôm khít mà không cọ xước gót chân. Điểm nổi bật nằm ở phần đế PU phối cao su dày 3 cm được chia rãnh uốn ngang linh hoạt giúp phân tán đều lực dội lên gót và khớp gối khi sải bước. Ba lựa chọn trung tính dễ phối gồm kem sáng da trơn, nâu xám da bò sáp và vàng cát da lộn, phù hợp mang đi làm môi trường thoải mái, đi công tác hoặc tặng người lớn tuổi cần đôi giày vững vàng. Lau bụi bằng khăn ẩm mềm, bảo quản nơi khô thoáng và tránh ngâm nước xà phòng quá lâu. Bảo hành keo đế 12 tháng.",
+      "images": [
+        "giay-dep/sneaker-dibo-1",
+        "giay-dep/sneaker-dibo-2",
+        "giay-dep/sneaker-dibo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DB26-KEM40",
+          "name": "Kem sáng da trơn — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Kem sáng da trơn",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 950000,
+          "stock": 28,
+          "weight_grams": 980,
+          "image": "giay-dep/sneaker-dibo-1"
+        },
+        {
+          "sku_code": "GCL-DB26-NAU41",
+          "name": "Nâu xám da sáp — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu xám da sáp",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 980000,
+          "stock": 22,
+          "weight_grams": 1020,
+          "image": "giay-dep/sneaker-dibo-2"
+        },
+        {
+          "sku_code": "GCL-DB26-CAT42",
+          "name": "Vàng cát da lộn — Cỡ 42 (26,5 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng cát da lộn",
+            "Kích cỡ": "Cỡ 42"
+          },
+          "price_vnd": 980000,
+          "stock": 15,
+          "weight_grams": 1050,
+          "image": "giay-dep/sneaker-dibo-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-chay-bo-vai-luoi-thoang-khi-de-giam-chan",
+      "name": "Giày chạy bộ vải lưới thoáng khí siêu nhẹ đế EVA giảm chấn",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Giày chạy bộ và tập luyện hằng ngày sử dụng thân vải lưới dệt kỹ thuật đa lớp thoáng khí, tản nhiệt nhanh trong thời tiết oi nóng và chỉ nặng khoảng 540 g mỗi đôi. Phần đế giữa bằng bọt EVA mật độ kép dày 3,2 cm ở gót và 2,2 cm ở mũi tạo độ dốc 10 mm hỗ trợ chuyển lực mượt mà từ gót đến mũi chân khi chạy công viên, tập máy chạy bộ hay đi bộ nhanh. Mặt đế ngoài gia cố các miếng cao su chịu mài mòn tại điểm tiếp đất chính giúp kéo dài tuổi thọ và chống trượt trên mặt đường nhựa ẩm. Cửa hàng có hai phối màu trẻ trung là trắng phối xanh biển cho nam nữ và hồng san hô cho nữ. Tháo lót giày để hong khô tự nhiên sau buổi tập ra nhiều mồ hôi, vệ sinh nhẹ bằng nước mát và bàn chải mềm. Đổi kích cỡ miễn phí trong 7 ngày.",
+      "images": [
+        "giay-dep/chay-bo-luoi-1",
+        "giay-dep/chay-bo-luoi-2",
+        "giay-dep/chay-bo-luoi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-CB27-XNH40",
+          "name": "Trắng phối xanh biển — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng phối xanh biển",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 850000,
+          "stock": 35,
+          "weight_grams": 780,
+          "image": "giay-dep/chay-bo-luoi-1"
+        },
+        {
+          "sku_code": "GCL-CB27-XNH41",
+          "name": "Trắng phối xanh biển — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng phối xanh biển",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 850000,
+          "stock": 29,
+          "weight_grams": 810,
+          "image": "giay-dep/chay-bo-luoi-2"
+        },
+        {
+          "sku_code": "GCL-CB27-HNG37",
+          "name": "Hồng san hô — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Hồng san hô",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 820000,
+          "stock": 24,
+          "weight_grams": 710,
+          "image": "giay-dep/chay-bo-luoi-3"
+        },
+        {
+          "sku_code": "GCL-CB27-HNG38",
+          "name": "Hồng san hô — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Hồng san hô",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 820000,
+          "stock": 0,
+          "weight_grams": 730,
+          "image": "giay-dep/chay-bo-luoi-3"
+        }
+      ]
+    },
+    {
+      "key": "giay-sneaker-toi-gian-de-trang-van-dong-hang-ngay",
+      "name": "Giày Sneaker tối giản phối đen và xanh than đế trắng êm nhẹ",
+      "category_slug": "giay-the-thao-sneaker",
+      "description": "Dòng Sneaker tối giản linh hoạt cho mọi hoạt động từ đi làm năng động, dạo phố cuối tuần đến di chuyển đường xa. Xưởng hoàn thiện ba phiên bản gồm bản đen vải lưới kỹ thuật thoáng khí đế EVA trắng đàn hồi cao 3 cm, bản đen da trơn mũi tròn cổ điển đế trắng ngà và bản xanh than da bò phối sọc trắng khỏe khoắn. Mọi phiên bản đều sở hữu cổ giày lót mút mềm chống trầy gót, đệm lòng bàn chân dày 6 mm tháo rời vệ sinh dễ dàng và trọng lượng nhẹ chỉ khoảng 640–780 g mỗi đôi. Mặt đế khắc rãnh bám đa hướng hạn chế trơn trượt khi trời mưa nhẹ. Nên lau sạch phần đế trắng ngay sau khi dính bùn bằng khăn ẩm pha xà phòng nhẹ để giữ sắc sáng bền lâu; phơi nơi râm gió và tránh phơi trực tiếp dưới nắng trưa gắt. Bảo hành keo đế 6 tháng.",
+      "images": [
+        "giay-dep/sneaker-toigian-1",
+        "giay-dep/sneaker-toigian-2",
+        "giay-dep/sneaker-toigian-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-ST28-LUOI40",
+          "name": "Đen vải lưới đế trắng — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Phiên bản": "Đen vải lưới đế trắng",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 740000,
+          "stock": 38,
+          "weight_grams": 820,
+          "image": "giay-dep/sneaker-toigian-1"
+        },
+        {
+          "sku_code": "GCL-ST28-DA41",
+          "name": "Đen da trơn đế trắng ngà — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Đen da trơn đế trắng ngà",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 890000,
+          "stock": 26,
+          "weight_grams": 940,
+          "image": "giay-dep/sneaker-toigian-2"
+        },
+        {
+          "sku_code": "GCL-ST28-XNH41",
+          "name": "Xanh than da phối sọc trắng — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Xanh than phối sọc trắng",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 920000,
+          "stock": 19,
+          "weight_grams": 960,
+          "image": "giay-dep/sneaker-toigian-3"
+        }
+      ]
+    },
+    {
+      "key": "dep-da-bo-quai-ngang-khau-vien-thu-cong",
+      "name": "Dép da bò nguyên tấm quai ngang khâu viền đế bằng thủ công",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Dép lê da bò thủ công chế tác tại xưởng Chợ Lớn từ da bò nguyên tấm dày 1,8 mm, mặt trên khâu viền chỉ dù chắc chắn cùng các chi tiết nhấn gọn gàng cho vẻ ngoài lịch sự hơn hẳn dép nhựa thông thường. Lòng dép lót da thuộc mềm có đệm mút mỏng 4 mm êm chân, hạn chế trơn trượt khi bàn chân đổ mồ hôi trong mùa nóng. Đế cao su tổng hợp cao 1,8 cm bền nhẹ, chống mài mòn tốt và không gây tiếng lẹp xẹp lớn khi di chuyển. Ba phiên bản màu gồm trắng kem bản quai khóa trang trí, xanh chàm thêu chỉ nổi thủ công và đen tuyền quai đôi tối giản phù hợp mang dạo phố, đi cà phê hoặc đi du lịch nghỉ dưỡng. Tránh ngâm dép lâu trong nước mưa; sau khi dùng lau bằng khăn ẩm vắt kiệt và dưỡng kem da mỗi tháng một lần. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/dep-quai-ngang-1",
+        "giay-dep/dep-quai-ngang-2",
+        "giay-dep/dep-quai-ngang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DP29-TRG40",
+          "name": "Trắng kem quai khóa — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Màu sắc": "Trắng kem quai khóa",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 590000,
+          "stock": 28,
+          "weight_grams": 680,
+          "image": "giay-dep/dep-quai-ngang-1"
+        },
+        {
+          "sku_code": "GCL-DP29-XNH41",
+          "name": "Xanh chàm thêu chỉ thủ công — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh chàm thêu chỉ",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 550000,
+          "stock": 21,
+          "weight_grams": 660,
+          "image": "giay-dep/dep-quai-ngang-2"
+        },
+        {
+          "sku_code": "GCL-DP29-DEN41",
+          "name": "Đen tuyền quai đôi — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Màu sắc": "Đen tuyền quai đôi",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 520000,
+          "stock": 34,
+          "weight_grams": 690,
+          "image": "giay-dep/dep-quai-ngang-3"
+        }
+      ]
+    },
+    {
+      "key": "sandal-da-bo-quai-manh-thu-cong-de-bet",
+      "name": "Sandal da bò thuộc mộc quai mảnh khâu viền đế bệt thoáng chân",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Mẫu sandal đế bệt mang đậm dấu ấn nghề da thủ công truyền thống với các dây quai cắt thẳng từ da bò thuộc thảo mộc dày 2,0 mm, mài mịn cạnh sơn sáp tự nhiên để không cạ xước mu bàn chân. Viền đế được khâu trực tiếp xuyên qua lớp lót da thật và mặt đế cao su mỏng 1,2 cm giúp sandal mềm dẻo theo từng nhịp bước và không bong hở keo. Trọng lượng siêu nhẹ khoảng 420 g mỗi đôi, cực kỳ thoáng mát cho mùa hè nóng ẩm hoặc các chuyến du lịch biển, dạo phố cổ. Ba lựa chọn gồm sandal quai hậu nâu hạt dẻ có khóa cài đồng, dép kẹp xỏ ngón nâu trầm và bản quai vàng nghệ nổi bật. Khi mới mang, da thuộc mộc sẽ dần mềm ôm chân sau 3–4 ngày và lên màu mật ong đẹp mắt theo thời gian. Tránh ngâm nước muối biển kéo dài, lau khô ngay sau khi dính ẩm.",
+      "images": [
+        "giay-dep/sandal-da-bet-1",
+        "giay-dep/sandal-da-bet-2",
+        "giay-dep/sandal-da-bet-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-SD30-NAU37",
+          "name": "Nâu hạt dẻ quai hậu — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Nâu hạt dẻ quai hậu",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 490000,
+          "stock": 32,
+          "weight_grams": 560,
+          "image": "giay-dep/sandal-da-bet-1"
+        },
+        {
+          "sku_code": "GCL-SD30-VNG38",
+          "name": "Vàng nghệ quai mảnh — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Vàng nghệ quai mảnh",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 460000,
+          "stock": 25,
+          "weight_grams": 540,
+          "image": "giay-dep/sandal-da-bet-2"
+        },
+        {
+          "sku_code": "GCL-SD30-BO38",
+          "name": "Nâu bò sáng dây chéo — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Nâu bò sáng dây chéo",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 490000,
+          "stock": 19,
+          "weight_grams": 560,
+          "image": "giay-dep/sandal-da-bet-3"
+        }
+      ]
+    },
+    {
+      "key": "sandal-de-xuong-coi-ben-espadrille-cao-6cm",
+      "name": "Sandal đế xuồng cói bện Espadrille thủ công cao 6 cm tôn dáng",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Sandal đế xuồng nữ cao 6 cm với phần thân đế bọc sợi đay bện xoắn thủ công tạo cảm giác chắc chân, giảm dốc bàn chân rõ rệt so với giày gót nhọn cùng chiều cao. Phần mũi và hậu ôm gọn gàng bằng vải canvas dệt chắc kết hợp lót vải cotton êm thoáng, phía dưới ép đế cao su vân gợn chống trượt trên nền gạch và vỉa hè. Xưởng cung cấp hai thiết kế thanh lịch là bản mũi hở xanh than phối kem có dây cài mắt cá tinh gọn và bản bít mũi màu xanh ô liu kèm dây ruy băng cotton buộc cổ chân duyên dáng. Rất phù hợp phối cùng đầm maxi, váy chữ A hay quần ống rộng đi làm mùa hè và du lịch nghỉ dưỡng. Bảo quản nơi khô thoáng, không giặt ngâm nước để phần cói bện luôn sạch đẹp và giữ kết cấu bền chặt. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/sandal-xuong-1",
+        "giay-dep/sandal-xuong-2",
+        "giay-dep/sandal-xuong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-SX31-XNH36",
+          "name": "Xanh than phối kem hở mũi — Cỡ 36 (23 cm)",
+          "attributes": {
+            "Phiên bản": "Xanh than phối kem",
+            "Kích cỡ": "Cỡ 36"
+          },
+          "price_vnd": 620000,
+          "stock": 22,
+          "weight_grams": 740,
+          "image": "giay-dep/sandal-xuong-1"
+        },
+        {
+          "sku_code": "GCL-SX31-OLU37",
+          "name": "Xanh ô liu dây buộc cổ chân — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Xanh ô liu bít mũi",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 650000,
+          "stock": 27,
+          "weight_grams": 760,
+          "image": "giay-dep/sandal-xuong-2"
+        },
+        {
+          "sku_code": "GCL-SX31-OLU38",
+          "name": "Xanh ô liu dây buộc cổ chân — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Xanh ô liu bít mũi",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 650000,
+          "stock": 4,
+          "weight_grams": 780,
+          "image": "giay-dep/sandal-xuong-3"
+        }
+      ]
+    },
+    {
+      "key": "sandal-cao-got-quai-manh-da-lon-va-da-tron-nu",
+      "name": "Sandal cao gót quai mảnh da lộn đỏ và da trơn đen cài cổ chân",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Bộ đôi sandal cao gót nữ thiết kế tôn dáng thanh thoát cho các buổi tiệc tối, sự kiện hoặc trang phục công sở chỉn chu. Phiên bản đỏ rượu da lộn bít mũi phối gót trụ vuông cao 6,5 cm và dây đan chéo ôm cổ chân mang lại độ vững vàng cao khi đứng lâu, còn phiên bản đen tuyền da bò trơn hở mũi gót thanh 8 cm tối giản giúp kéo dài đôi chân tự nhiên. Cả hai mẫu đều sử dụng khóa cài kim loại 5 nấc dễ điều chỉnh theo độ rộng cổ chân, kết hợp lớp đệm mút êm 4 mm dưới lòng bàn chân giảm áp lực khi bước đi. Đế cao su mỏng chống trượt và giảm tiếng gõ trên sàn gỗ. Dùng bàn chải mềm chải khô với bản da lộn và khăn ẩm lau nhẹ với bản da trơn; cất kèm giấy giữ phom khi không sử dụng. Bảo hành keo dán 6 tháng.",
+      "images": [
+        "giay-dep/sandal-got-nu-1",
+        "giay-dep/sandal-got-nu-2",
+        "giay-dep/sandal-got-nu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-SG32-DO36",
+          "name": "Đỏ rượu da lộn gót trụ 6,5 cm — Cỡ 36 (23 cm)",
+          "attributes": {
+            "Phiên bản": "Đỏ rượu da lộn gót trụ",
+            "Kích cỡ": "Cỡ 36"
+          },
+          "price_vnd": 780000,
+          "stock": 19,
+          "weight_grams": 720,
+          "image": "giay-dep/sandal-got-nu-1"
+        },
+        {
+          "sku_code": "GCL-SG32-DO37",
+          "name": "Đỏ rượu da lộn gót trụ 6,5 cm — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Đỏ rượu da lộn gót trụ",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 780000,
+          "stock": 23,
+          "weight_grams": 740,
+          "image": "giay-dep/sandal-got-nu-2"
+        },
+        {
+          "sku_code": "GCL-SG32-DEN37",
+          "name": "Đen tuyền da trơn gót 8 cm — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Phiên bản": "Đen tuyền gót thanh 8 cm",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 750000,
+          "stock": 21,
+          "weight_grams": 700,
+          "image": "giay-dep/sandal-got-nu-3"
+        }
+      ]
+    },
+    {
+      "key": "sandal-quai-hau-got-vuong-da-mem-thanh-lich",
+      "name": "Sandal quai hậu gót vuông 5 cm da bò mềm dễ đi công sở và dạo phố",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Mẫu sandal quai hậu gót vuông cao 5 cm là lựa chọn an toàn và thanh lịch cho phụ nữ làm việc văn phòng hoặc hay di chuyển ngoài trời nhờ chiều cao vừa phải, không gây dốc mỏi cổ chân. Dây quai da bò mềm dày 1,3 mm được lót mặt trong mịn màng tránh hằn đỏ mu bàn chân, kết hợp khóa gài cổ chân chắc chắn và miếng đệm gót êm ái. Ba sắc màu thời thượng gồm nâu da bò ấm áp, vàng sâm panh nhã nhặn và xanh cô ban nổi bật dễ kết hợp cùng váy liền, quần tây ống suông hoặc trang phục dự tiệc nhẹ. Mặt đế có vân nhám chống trượt giúp tự tin bước đi trên nền gạch men hay đá ngoài trời. Lau sạch bụi bằng khăn ẩm mềm sau khi mang, không phơi trực tiếp dưới ánh nắng mạnh để tránh khô cứng dây quai. Bảo hành dán đế và khóa gài 6 tháng.",
+      "images": [
+        "giay-dep/sandal-vuong-1",
+        "giay-dep/sandal-vuong-2",
+        "giay-dep/sandal-vuong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-SV33-NAU36",
+          "name": "Nâu da bò — Cỡ 36 (23 cm)",
+          "attributes": {
+            "Màu sắc": "Nâu da bò",
+            "Kích cỡ": "Cỡ 36"
+          },
+          "price_vnd": 680000,
+          "stock": 24,
+          "weight_grams": 680,
+          "image": "giay-dep/sandal-vuong-1"
+        },
+        {
+          "sku_code": "GCL-SV33-BE37",
+          "name": "Vàng sâm panh — Cỡ 37 (23,5 cm)",
+          "attributes": {
+            "Màu sắc": "Vàng sâm panh",
+            "Kích cỡ": "Cỡ 37"
+          },
+          "price_vnd": 680000,
+          "stock": 29,
+          "weight_grams": 700,
+          "image": "giay-dep/sandal-vuong-2"
+        },
+        {
+          "sku_code": "GCL-SV33-XNH38",
+          "name": "Xanh cô ban — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Màu sắc": "Xanh cô ban",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 690000,
+          "stock": 0,
+          "weight_grams": 720,
+          "image": "giay-dep/sandal-vuong-3"
+        }
+      ]
+    },
+    {
+      "key": "dep-suc-da-lon-bit-mui-khoa-dong-va-lot-long",
+      "name": "Dép sục da lộn bít mũi khóa đồng đế bần và bản lót lông đi trong nhà",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Dòng dép sục bít mũi thủ công mang lại sự tiện lợi tối đa cho những ngày cần xỏ nhanh ra phố hoặc giữ ấm đôi chân trong nhà máy lạnh. Phiên bản sục da bò sáp khóa đồng màu nâu xám sử dụng đế bần ép pha cao su dày 2,5 cm uốn lượn nhẹ theo lòng bàn chân, quai khóa bên hông có thể nới chỉnh độ ôm mu bàn chân dễ dàng. Phiên bản sục da lộn màu nâu hạt dẻ lót lông cừu tổng hợp dày 10 mm cực kỳ mềm ấm, đế cao su mỏng chống trượt dành riêng cho phòng ngủ, sàn gỗ hoặc mùa se lạnh. Trọng lượng nhẹ khoảng 520–680 g mỗi đôi, phù hợp mang cho cả nam và nữ. Vệ sinh bề mặt da lộn bằng bàn chải khô chuyên dụng, tuyệt đối không ngâm nước giặt máy và bảo quản nơi khô ráo. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "giay-dep/dep-suc-da-1",
+        "giay-dep/dep-suc-da-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-SC34-BAN40",
+          "name": "Sục da sáp khóa đồng đế bần — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Phiên bản": "Da sáp khóa đồng đế bần",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 740000,
+          "stock": 21,
+          "weight_grams": 760,
+          "image": "giay-dep/dep-suc-da-1"
+        },
+        {
+          "sku_code": "GCL-SC34-BAN41",
+          "name": "Sục da sáp khóa đồng đế bần — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Da sáp khóa đồng đế bần",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 740000,
+          "stock": 17,
+          "weight_grams": 790,
+          "image": "giay-dep/dep-suc-da-1"
+        },
+        {
+          "sku_code": "GCL-SC34-LNG38",
+          "name": "Sục da lộn lót lông trong nhà — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Da lộn lót lông ấm",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 490000,
+          "stock": 30,
+          "weight_grams": 620,
+          "image": "giay-dep/dep-suc-da-2"
+        },
+        {
+          "sku_code": "GCL-SC34-LNG40",
+          "name": "Sục da lộn lót lông trong nhà — Cỡ 40 (25 cm)",
+          "attributes": {
+            "Phiên bản": "Da lộn lót lông ấm",
+            "Kích cỡ": "Cỡ 40"
+          },
+          "price_vnd": 490000,
+          "stock": 4,
+          "weight_grams": 660,
+          "image": "giay-dep/dep-suc-da-2"
+        }
+      ]
+    },
+    {
+      "key": "dep-kep-di-bien-va-sandal-chu-t-de-eva-mem",
+      "name": "Dép kẹp đi biển và dép chữ T đế EVA mềm chống trượt siêu nhẹ",
+      "category_slug": "sandal-dep-thu-cong",
+      "description": "Dòng dép đi biển và đi mưa hằng ngày thiết kế gọn nhẹ chỉ khoảng 340 g mỗi đôi, dễ dàng bỏ gọn vào ba lô du lịch mà không chiếm diện tích. Đế đúc từ chất liệu EVA mật độ cao dày 1,8 cm êm đàn hồi, chống thấm nước hoàn toàn, mau khô chỉ sau vài phút và mặt dưới xẻ rãnh chống trượt trên nền gạch ướt hoặc bờ hồ bơi. Cửa hàng có ba kiểu chọn lựa gồm bản dép chữ T màu ghi đá mặt nhám khâu viền sang trọng, bản dép kẹp đen nhám tối giản cho nam nữ và bản trắng viền xanh biển tươi sáng. Quai xỏ mềm dẻo hạn chế cọ rát kẽ ngón chân khi đi bộ dài trên cát hay vỉa hè. Sau khi đi biển chỉ cần xối lại bằng nước ngọt sạch và để ráo nơi thoáng mát, tránh để quên trong cốp xe quá nóng gây biến dạng đế EVA.",
+      "images": [
+        "giay-dep/dep-bien-1",
+        "giay-dep/dep-bien-2",
+        "giay-dep/dep-bien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DB35-GHI38",
+          "name": "Ghi đá quai chữ T — Cỡ 38 (24 cm)",
+          "attributes": {
+            "Phiên bản": "Ghi đá quai chữ T",
+            "Kích cỡ": "Cỡ 38"
+          },
+          "price_vnd": 340000,
+          "stock": 45,
+          "weight_grams": 460,
+          "image": "giay-dep/dep-bien-1"
+        },
+        {
+          "sku_code": "GCL-DB35-DEN41",
+          "name": "Đen nhám tối giản — Cỡ 41 (26 cm)",
+          "attributes": {
+            "Phiên bản": "Đen nhám tối giản",
+            "Kích cỡ": "Cỡ 41"
+          },
+          "price_vnd": 290000,
+          "stock": 62,
+          "weight_grams": 480,
+          "image": "giay-dep/dep-bien-2"
+        },
+        {
+          "sku_code": "GCL-DB35-TRG39",
+          "name": "Trắng viền xanh biển — Cỡ 39 (24,5 cm)",
+          "attributes": {
+            "Phiên bản": "Trắng viền xanh biển",
+            "Kích cỡ": "Cỡ 39"
+          },
+          "price_vnd": 290000,
+          "stock": 54,
+          "weight_grams": 470,
+          "image": "giay-dep/dep-bien-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-xi-sap-duong-da-va-ban-chai-danh-bong-giay",
+      "name": "Bộ xi sáp ong dưỡng da hộp thiếc kèm bàn chải thoa và đánh bóng giày",
+      "category_slug": "phu-kien-cham-soc-giay",
+      "description": "Bộ chăm sóc giày da cơ bản gồm hộp xi sáp ong tự nhiên pha dầu dưỡng 75 ml đóng hộp thiếc có khóa vặn mở tiện lợi, giúp phục hồi sắc màu, cấp ẩm ngăn nứt gãy nếp nhăn và tạo lớp màng bóng mịn kháng nước nhẹ cho giày da trơn. Công thức sáp mềm không chứa dung môi bay hơi gắt, an toàn với da bò nguyên tấm, da bê và đồ da công sở. Cửa hàng cung cấp lựa chọn mua lẻ hộp xi màu đen hoặc nâu trung tính kèm cọ thoa đầu tròn, cùng bộ đầy đủ gồm hộp xi sáp, bàn chải thoa và bàn chải đánh bóng cán gỗ gọn gàng trong túi vải. Cách dùng: phủi sạch bụi đất trên bề mặt giày, thoa đều một lớp xi mỏng, đợi khô 5 phút rồi chải nhanh tay để lên độ bóng tự nhiên. Đậy kín nắp hộp thiếc ngay sau khi dùng và cất nơi thoáng mát dưới 30 độ C.",
+      "images": [
+        "giay-dep/xi-sap-giay-1",
+        "giay-dep/xi-sap-giay-2",
+        "giay-dep/xi-sap-giay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-XS36-DEN",
+          "name": "Hộp xi sáp đen 75 ml + cọ thoa gỗ",
+          "attributes": {
+            "Màu xi": "Đen tuyền",
+            "Quy cách": "Xi 75 ml + 1 cọ thoa"
+          },
+          "price_vnd": 135000,
+          "stock": 64,
+          "weight_grams": 220,
+          "image": "giay-dep/xi-sap-giay-2"
+        },
+        {
+          "sku_code": "GCL-XS36-NAU",
+          "name": "Hộp xi sáp nâu trung tính 75 ml + cọ thoa gỗ",
+          "attributes": {
+            "Màu xi": "Nâu trung tính",
+            "Quy cách": "Xi 75 ml + 1 cọ thoa"
+          },
+          "price_vnd": 135000,
+          "stock": 52,
+          "weight_grams": 220,
+          "image": "giay-dep/xi-sap-giay-3"
+        },
+        {
+          "sku_code": "GCL-XS36-BO3",
+          "name": "Bộ 3 món (xi sáp 75 ml + bàn chải thoa + bàn chải bóng)",
+          "attributes": {
+            "Màu xi": "Không màu (dùng mọi màu da)",
+            "Quy cách": "Bộ 3 món hoàn chỉnh"
+          },
+          "price_vnd": 265000,
+          "stock": 38,
+          "weight_grams": 460,
+          "image": "giay-dep/xi-sap-giay-1"
+        }
+      ]
+    },
+    {
+      "key": "ban-chai-long-ngua-va-long-de-can-go-danh-giay",
+      "name": "Bàn chải lông ngựa và lông dê cán gỗ tự nhiên đánh bóng giày da",
+      "category_slug": "phu-kien-cham-soc-giay",
+      "description": "Bàn chải đánh giày thủ công sử dụng sợi lông tự nhiên mềm dẻo cấy dày trên thân gỗ sồi chà nhám mịn bo tròn hai cạnh, cầm chắc tay và không gây trầy xước bề mặt da bê hay da đánh màu Patina. Phiên bản bàn chải lông ngựa dài 15 cm và 17 cm có độ đàn hồi vừa phải, thích hợp phủi sạch bụi bám hằng ngày và chải tản đều lớp xi kem lên thân giày. Phiên bản bàn chải lông dê mềm mịn dài 16 cm có cán cầm dài dùng ở bước hoàn thiện cuối cùng để tạo độ bóng sâu mượt như gương mà không cần chà lực mạnh. Nên chuẩn bị bàn chải riêng cho giày màu đen và giày màu nâu để tránh lem màu xi giữa các đôi. Gõ nhẹ phần lông để rơi bụi sau khi dùng, không ngâm nước nóng phần cán gỗ.",
+      "images": [
+        "giay-dep/ban-chai-giay-1",
+        "giay-dep/ban-chai-giay-2",
+        "giay-dep/ban-chai-giay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-BC37-NG15",
+          "name": "Bàn chải lông ngựa cán gỗ 15 cm",
+          "attributes": {
+            "Loại lông": "Lông ngựa tự nhiên",
+            "Kích thước": "15 × 4,5 cm"
+          },
+          "price_vnd": 125000,
+          "stock": 72,
+          "weight_grams": 180,
+          "image": "giay-dep/ban-chai-giay-1"
+        },
+        {
+          "sku_code": "GCL-BC37-NG17",
+          "name": "Bàn chải lông ngựa bản lớn 17 cm",
+          "attributes": {
+            "Loại lông": "Lông ngựa dày 25 mm",
+            "Kích thước": "17 × 5,2 cm"
+          },
+          "price_vnd": 165000,
+          "stock": 46,
+          "weight_grams": 230,
+          "image": "giay-dep/ban-chai-giay-2"
+        },
+        {
+          "sku_code": "GCL-BC37-DE16",
+          "name": "Bàn chải lông dê cán dài đánh bóng gương",
+          "attributes": {
+            "Loại lông": "Lông dê siêu mềm",
+            "Kích thước": "16 × 4,8 cm"
+          },
+          "price_vnd": 195000,
+          "stock": 4,
+          "weight_grams": 210,
+          "image": "giay-dep/ban-chai-giay-3"
+        }
+      ]
+    },
+    {
+      "key": "cay-giu-phom-giay-go-soi-lo-xo-doi",
+      "name": "Cây giữ phom giày gỗ sồi tự nhiên lò xo đôi chống nhăn mũi giày",
+      "category_slug": "phu-kien-cham-soc-giay",
+      "description": "Cây giữ phom giày (Shoe Tree) tiện từ gỗ sồi tự nhiên để mộc không sơn bóng giúp hấp thụ trực tiếp hơi ẩm và giảm mùi hôi bên trong giày sau mỗi ngày sử dụng. Thiết kế mũi tách đôi có khe co giãn ngang kết hợp hai ống lò xo thép mạ kẽm đẩy đều lực về cả mũi và gót giày, giữ phẳng các nếp gấp ngang mu bàn chân và chống cong vểnh mũi cho giày Oxford, Derby, Loafer lẫn Chelsea Boot. Mỗi cặp nặng khoảng 680–760 g, bề mặt gỗ đánh nhám mịn không dăm xước tránh làm sờn lớp lót da bên trong. Hai dải kích cỡ phổ thông gồm cỡ M (cho giày 39–41) và cỡ L (cho giày 42–44). Nên lồng cây giữ phom vào giày trong vòng 15 phút sau khi tháo giày khi da còn ấm để cố định phom hiệu quả nhất. Để nơi khô thoáng và đánh nhám nhẹ lại mặt gỗ sau 12 tháng nếu cần làm mới khả năng hút ẩm.",
+      "images": [
+        "giay-dep/cay-giu-phom-1",
+        "giay-dep/cay-giu-phom-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-GP38-M",
+          "name": "Cỡ M — Phù hợp giày cỡ 39–41 (1 cặp)",
+          "attributes": {
+            "Chất liệu": "Gỗ sồi mộc tự nhiên",
+            "Phạm vi cỡ": "Cỡ 39–41"
+          },
+          "price_vnd": 360000,
+          "stock": 41,
+          "weight_grams": 780,
+          "image": "giay-dep/cay-giu-phom-1"
+        },
+        {
+          "sku_code": "GCL-GP38-L",
+          "name": "Cỡ L — Phù hợp giày cỡ 42–44 (1 cặp)",
+          "attributes": {
+            "Chất liệu": "Gỗ sồi mộc tự nhiên",
+            "Phạm vi cỡ": "Cỡ 42–44"
+          },
+          "price_vnd": 380000,
+          "stock": 33,
+          "weight_grams": 850,
+          "image": "giay-dep/cay-giu-phom-2"
+        },
+        {
+          "sku_code": "GCL-GP38-COMBO2",
+          "name": "Combo 2 cặp cây giữ phom gỗ sồi (cỡ 39–44)",
+          "attributes": {
+            "Chất liệu": "Gỗ sồi mộc tự nhiên",
+            "Phạm vi cỡ": "Combo 2 cặp (M + L)"
+          },
+          "price_vnd": 690000,
+          "stock": 0,
+          "weight_grams": 1620,
+          "image": "giay-dep/cay-giu-phom-1"
+        }
+      ]
+    },
+    {
+      "key": "lot-giay-giam-chan-the-thao-va-dem-got-nhung-mem",
+      "name": "Lót giày thể thao giảm chấn đàn hồi và đệm gót nhung mềm chống tụt",
+      "category_slug": "phu-kien-cham-soc-giay",
+      "description": "Bộ giải pháp nâng tầm độ êm cho mọi đôi giày gồm miếng lót cả bàn chân cho giày thể thao, sneaker và miếng đệm gót chữ T bọc nhung mềm chống phồng rộp, chống tụt gót cho giày da công sở và giày cao gót. Lót giày thể thao làm từ bọt PU đàn hồi dày 5 mm ở mũi và 9 mm ở gót, có rãnh nâng nhẹ vòm bàn chân cùng đường kẻ vạch cắt sẵn giúp dễ dàng cắt vừa khít kích cỡ 36–43. Miếng đệm gót chữ T bọc vải nhung đen êm ái tích hợp băng keo bám chắc vào hậu giày, giúp giảm 0,5 cỡ cho đôi giày hơi rộng và bảo vệ da gót chân khi đi giày mới. Nên tháo lót giặt nhẹ bằng tay với xà phòng dịu mỗi 2–3 tuần và phơi khô tự nhiên nơi râm mát; không sấy nóng để tránh biến dạng bọt đệm.",
+      "images": [
+        "giay-dep/lot-giay-em-1",
+        "giay-dep/lot-giay-em-2",
+        "giay-dep/lot-giay-em-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-LG39-GOT",
+          "name": "Bộ 2 cặp đệm gót nhung mềm chữ T chống tụt",
+          "attributes": {
+            "Loại lót": "Đệm gót chữ T bọc nhung",
+            "Phạm vi cỡ": "Dùng chung cỡ 35–43"
+          },
+          "price_vnd": 85000,
+          "stock": 96,
+          "weight_grams": 120,
+          "image": "giay-dep/lot-giay-em-1"
+        },
+        {
+          "sku_code": "GCL-LG39-TT36",
+          "name": "Lót giày thể thao giảm chấn PU — Cắt cỡ 36–40",
+          "attributes": {
+            "Loại lót": "Lót nguyên bàn chân PU",
+            "Phạm vi cỡ": "Cỡ 36–40"
+          },
+          "price_vnd": 120000,
+          "stock": 68,
+          "weight_grams": 160,
+          "image": "giay-dep/lot-giay-em-2"
+        },
+        {
+          "sku_code": "GCL-LG39-TT41",
+          "name": "Lót giày thể thao giảm chấn PU — Cắt cỡ 41–44",
+          "attributes": {
+            "Loại lót": "Lót nguyên bàn chân PU",
+            "Phạm vi cỡ": "Cỡ 41–44"
+          },
+          "price_vnd": 120000,
+          "stock": 54,
+          "weight_grams": 180,
+          "image": "giay-dep/lot-giay-em-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-day-giay-sap-tron-va-day-det-cotton-thay-the",
+      "name": "Bộ 2 cặp dây giày sáp tròn cho giày da công sở và dây dệt cotton chắc chắn",
+      "category_slug": "phu-kien-cham-soc-giay",
+      "description": "Bộ 2 cặp dây giày thay thế hoàn thiện đầu bấm chắc chắn không tưa sợi, giúp làm mới nhanh diện mạo cho đôi giày da công sở, giày da lộn hay Boot cổ lửng. Phiên bản dây tròn đường kính 2,5 mm dệt từ sợi cotton tẩm sáp ong nhẹ có độ bám nút cao nên ít bị tuột khi đi lại cả ngày, chiều dài 80 cm chuẩn cho giày Oxford và Derby 4–5 lỗ xỏ. Phiên bản dây 120 cm bản tròn chắc chắn phù hợp cho Chukka Boot, Ankle Boot và Sneaker 6–7 lỗ xỏ. Ba màu cơ bản gồm nâu sô cô la, xanh than cổ điển và nâu sáng dễ dàng thay đổi điểm nhấn phối màu cho từng đôi giày. Giặt nhẹ bằng nước mát nếu dây dính bụi bẩn, không dùng bàn là ủi trực tiếp lên dây có phủ sáp. Đóng gói gọn gàng trong túi giấy bảo vệ từng cặp dây.",
+      "images": [
+        "giay-dep/day-giay-sap-1",
+        "giay-dep/day-giay-sap-2",
+        "giay-dep/day-giay-sap-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GCL-DG40-NAU80",
+          "name": "Bộ 2 cặp dây sáp tròn nâu sô cô la — Dài 80 cm",
+          "attributes": {
+            "Màu sắc": "Nâu sô cô la",
+            "Chiều dài": "80 cm (giày 4–5 lỗ)"
+          },
+          "price_vnd": 75000,
+          "stock": 112,
+          "weight_grams": 90,
+          "image": "giay-dep/day-giay-sap-1"
+        },
+        {
+          "sku_code": "GCL-DG40-XNH80",
+          "name": "Bộ 2 cặp dây sáp tròn xanh than — Dài 80 cm",
+          "attributes": {
+            "Màu sắc": "Xanh than",
+            "Chiều dài": "80 cm (giày 4–5 lỗ)"
+          },
+          "price_vnd": 75000,
+          "stock": 84,
+          "weight_grams": 90,
+          "image": "giay-dep/day-giay-sap-2"
+        },
+        {
+          "sku_code": "GCL-DG40-NAU120",
+          "name": "Bộ 2 cặp dây tròn nâu sáng cho Boot — Dài 120 cm",
+          "attributes": {
+            "Màu sắc": "Nâu sáng",
+            "Chiều dài": "120 cm (Boot 6–7 lỗ)"
+          },
+          "price_vnd": 90000,
+          "stock": 5,
+          "weight_grams": 110,
+          "image": "giay-dep/day-giay-sap-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "giay-da-cong-so-thu-cong",
+      "title": "Giày Da Công Sở Thủ Công",
+      "description": "Oxford mũi Cap-Toe, Wingtip Brogue đế khâu Goodyear, Derby da hạt Pebble, da đánh bóng dự tiệc và giày cao gót da bê công sở.",
+      "cover_image": "giay-dep/oxford-vien-xanh-1",
+      "product_keys": [
+        "giay-oxford-da-bo-phoi-vien-xanh-than",
+        "giay-oxford-cap-toe-da-be-nau-patina",
+        "giay-wingtip-brogue-da-bo-duc-lo-co-dien",
+        "giay-derby-da-bo-hat-pebble-nau-ho-phach",
+        "giay-derby-da-bo-tron-den-tuyen-cong-so",
+        "giay-oxford-da-bong-den-du-tiec-chuan-phom",
+        "giay-derby-da-bo-do-ruou-vang-va-nau-ca-phe",
+        "giay-oxford-brogue-hai-tong-mau-co-dien",
+        "giay-cao-got-mui-nhon-da-mem-cong-so-nu"
+      ]
+    },
+    {
+      "slug": "chelsea-boot-va-giay-luoi-da",
+      "title": "Chelsea Boot & Giày Lười Da Thật",
+      "description": "Chelsea Boot đánh màu Patina, Zipper Boot khóa hông, Chukka Boot, Moc-Toe, Penny Loafer, Moccasin da lộn và Boat Shoe khâu tay.",
+      "cover_image": "giay-dep/chelsea-patina-1",
+      "product_keys": [
+        "giay-chelsea-boot-da-bo-patina-co-thun",
+        "giay-zipper-boot-da-bo-khoa-keo-hong",
+        "giay-chelsea-boot-co-thap-da-bo-va-da-lon",
+        "giay-chukka-boot-da-bo-sap-co-lung",
+        "giay-boot-da-bo-co-lung-moc-toe-de-ranh",
+        "giay-ankle-boot-da-bo-buoc-day-co-dien",
+        "giay-boot-nu-co-thap-da-bo-mem-va-lot-long",
+        "giay-luoi-moccasin-da-lon-khoa-kim-loai",
+        "giay-luoi-penny-loafer-da-be-tron-toi-gian",
+        "giay-boat-shoe-da-bo-sap-khau-tay-de-cao-su"
+      ]
+    },
+    {
+      "slug": "sneaker-vai-va-giay-van-dong",
+      "title": "Sneaker Vải & Giày Vận Động Hằng Ngày",
+      "description": "Sneaker vải Canvas cổ thấp và cổ cao, giày vải đế cói Espadrille, giày Chunky thoáng khí, sneaker đi bộ êm chân và giày chạy bộ lưới nhẹ.",
+      "cover_image": "giay-dep/espad-dalon-1",
+      "product_keys": [
+        "giay-sneaker-vai-canvas-co-thap-toi-gian",
+        "giay-sneaker-vai-canvas-co-cao-co-dien",
+        "giay-sneaker-vai-bo-de-coi-espadrille-mau-tron",
+        "giay-sneaker-vai-bo-de-coi-espadrille-hoa-tiet",
+        "giay-sneaker-da-lon-de-coi-buoc-day-nhe",
+        "giay-the-thao-de-don-chunky-phoi-luoi-thoang-khi",
+        "giay-sneaker-da-mem-di-bo-hang-ngay-de-em",
+        "giay-chay-bo-vai-luoi-thoang-khi-de-giam-chan",
+        "giay-sneaker-toi-gian-de-trang-van-dong-hang-ngay"
+      ]
+    },
+    {
+      "slug": "sandal-dep-thu-cong-mua-he",
+      "title": "Sandal & Dép Thủ Công Thoáng Nhẹ",
+      "description": "Dép da bò quai ngang khâu viền, sandal da thuộc mộc đế bệt, sandal đế xuồng cói bện, sandal gót vuông thanh lịch, dép sục và dép đi biển.",
+      "cover_image": "giay-dep/dep-quai-ngang-1",
+      "product_keys": [
+        "dep-da-bo-quai-ngang-khau-vien-thu-cong",
+        "sandal-da-bo-quai-manh-thu-cong-de-bet",
+        "sandal-de-xuong-coi-ben-espadrille-cao-6cm",
+        "sandal-cao-got-quai-manh-da-lon-va-da-tron-nu",
+        "sandal-quai-hau-got-vuong-da-mem-thanh-lich",
+        "dep-suc-da-lon-bit-mui-khoa-dong-va-lot-long",
+        "dep-kep-di-bien-va-sandal-chu-t-de-eva-mem"
+      ]
+    },
+    {
+      "slug": "cham-soc-va-bao-quan-giay-da",
+      "title": "Chăm Sóc & Bảo Quản Giày Da",
+      "description": "Xi sáp ong dưỡng da, bàn chải lông ngựa và lông dê cán gỗ, cây giữ phom gỗ sồi, lót giày êm chân, dây giày sáp cùng các mẫu giày da chủ lực.",
+      "cover_image": "giay-dep/xi-sap-giay-1",
+      "product_keys": [
+        "bo-xi-sap-duong-da-va-ban-chai-danh-bong-giay",
+        "ban-chai-long-ngua-va-long-de-can-go-danh-giay",
+        "cay-giu-phom-giay-go-soi-lo-xo-doi",
+        "lot-giay-giam-chan-the-thao-va-dem-got-nhung-mem",
+        "bo-day-giay-sap-tron-va-day-det-cotton-thay-the",
+        "giay-wingtip-brogue-da-bo-duc-lo-co-dien",
+        "giay-chelsea-boot-da-bo-patina-co-thun"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "CHOLON10",
+      "name": "Giảm 10% tối đa 150.000₫ cho đơn giày dép từ 500.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 150000,
+      "min_order_vnd": 500000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "GIAYDEP40",
+      "name": "Giảm 40.000₫ cho đơn từ 350.000₫ tại Giày Thủ Công Chợ Lớn",
+      "discount_type": "FIXED",
+      "value": 40000,
+      "max_discount_vnd": 40000,
+      "min_order_vnd": 350000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "GIAYDA120",
+      "name": "Giảm 120.000₫ cho đơn giày da công sở và boot từ 1.400.000₫",
+      "discount_type": "FIXED",
+      "value": 120000,
+      "max_discount_vnd": 120000,
+      "min_order_vnd": 1400000,
+      "quota": 150,
+      "days": 365
+    },
+    {
+      "code": "PHUKIEN20",
+      "name": "Giảm 20.000₫ cho đơn phụ kiện chăm sóc giày từ 150.000₫",
+      "discount_type": "FIXED",
+      "value": 20000,
+      "max_discount_vnd": 20000,
+      "min_order_vnd": 150000,
+      "quota": 300,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "editorial",
+    "config": {
+      "schema_version": 2,
+      "template_id": "editorial",
+      "theme": {
+        "bg_color": "#F7F4EF",
+        "surface_color": "#FFFFFF",
+        "text_color": "#1E1915",
+        "accent_color": "#7C3A1D",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:giay-dep/logo",
+        "banner_url": "img:giay-dep/banner",
+        "brand_name": "Giày Thủ Công Chợ Lớn",
+        "tagline": "Giày da khâu tay, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày từ xưởng Chợ Lớn, TP.HCM",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "editorial",
+        "header_style": "centered-masthead",
+        "footer_style": "editorial-cols",
+        "container_width": "wide",
+        "card_style": "editorial",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hỗ trợ đổi kích cỡ trong 7 ngày và bảo hành keo chỉ 12 tháng cho giày da thủ công.",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "cl-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "editorial",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Xưởng giày Chợ Lớn",
+            "title": "Đóng phom vừa chân, bền bỉ từng đường khâu",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu giày da công sở, Chelsea Boot, giày lười, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày hoàn thiện tại Chợ Lớn, TP.HCM.",
+            "image_url": "img:giay-dep/banner",
+            "cta_label": "Khám phá 40 sản phẩm",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "cl-h-b1",
+              "type": "feature",
+              "props": {
+                "tag": "Xưởng thủ công",
+                "title": "Gò phom và khâu đế trực tiếp tại xưởng",
+                "detail": "Kiểm tra độ dày da, đường chỉ viền đế và độ cân bằng gót trên từng đôi trước khi đóng hộp xuất xưởng."
+              }
+            }
+          ]
+        },
+        {
+          "id": "cl-metrics",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "bar-4",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 4
+          },
+          "props": {
+            "title": "Chuẩn hoàn thiện tại xưởng Chợ Lớn",
+            "subtitle": "Kiểm soát nguyên liệu da thuộc, phom bàn chân Việt và đóng gói hộp cứng kỹ lưỡng."
+          },
+          "blocks": [
+            {
+              "id": "cl-m1",
+              "type": "stat",
+              "props": {
+                "value": "40 mẫu",
+                "label": "Danh mục giày dép & phụ kiện",
+                "note": "Trải đều 5 nhóm sản phẩm chủ lực"
+              }
+            },
+            {
+              "id": "cl-m2",
+              "type": "stat",
+              "props": {
+                "value": "1,5–2,0 mm",
+                "label": "Độ dày da bò nguyên tấm",
+                "note": "Mềm chân và giữ đứng phom lâu dài"
+              }
+            },
+            {
+              "id": "cl-m3",
+              "type": "stat",
+              "props": {
+                "value": "12 tháng",
+                "label": "Bảo hành keo và chỉ khâu",
+                "note": "Áp dụng cho dòng giày da thủ công"
+              }
+            },
+            {
+              "id": "cl-m4",
+              "type": "stat",
+              "props": {
+                "value": "7 ngày",
+                "label": "Hỗ trợ đổi kích cỡ",
+                "note": "Kiểm hàng trước khi nhận toàn quốc"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cl-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "editorial-asym",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "columns": 3
+          },
+          "props": {
+            "title": "Tuyển chọn xuất xưởng tiêu biểu",
+            "subtitle": "Những thiết kế giày da khâu tay, Chelsea Boot Patina, sneaker vải đế cói, sandal da và bộ chăm sóc giày được lựa chọn nhiều nhất.",
+            "limit": 6,
+            "product_ids": [
+              "giay-oxford-da-bo-phoi-vien-xanh-than",
+              "giay-wingtip-brogue-da-bo-duc-lo-co-dien",
+              "giay-chelsea-boot-da-bo-patina-co-thun",
+              "giay-sneaker-da-lon-de-coi-buoc-day-nhe",
+              "dep-da-bo-quai-ngang-khau-vien-thu-cong",
+              "bo-xi-sap-duong-da-va-ban-chai-danh-bong-giay"
+            ]
+          }
+        },
+        {
+          "id": "cl-banner",
+          "type": "banner",
+          "visible": true,
+          "variant": "split-image",
+          "settings": {
+            "surface": "band",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Từ phôi da tuyển chọn đến đôi giày êm bước",
+            "subtitle": "Mỗi đôi giày da được cắt rập, gò phom thủ công, khâu viền đế và đánh màu hoàn thiện từng chiếc tại xưởng ở Phường Chợ Lớn.",
+            "image_url": "img:giay-dep/xuong-che-tac",
+            "cta_label": "Xem giới thiệu xưởng",
+            "cta_href": "/about"
+          }
+        },
+        {
+          "id": "cl-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Giày Thủ Công Chợ Lớn",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "cl-story",
+          "type": "text",
+          "visible": true,
+          "variant": "pullquote",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "title": "Nghề đóng giày thủ công giữa lòng Chợ Lớn",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giày Thủ Công Chợ Lớn đặt xưởng tại đường Trần Hưng Đạo, Phường Chợ Lớn, Thành phố Hồ Chí Minh, phát triển 40 dòng sản phẩm gồm giày da công sở, Chelsea Boot, giày lười da thật, sneaker vải canvas, sandal dép thủ công và phụ kiện chăm sóc giày.\n\nTừng đôi giày được căn chỉnh phom theo độ bè bàn chân người Việt, kiểm tra đường may, độ cân bằng đế và đóng gói kèm giấy giữ dáng trong hộp cứng trước khi gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "cl-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 2
+          },
+          "props": {
+            "title": "Quy trình hoàn thiện và chính sách tại xưởng",
+            "items": [
+              {
+                "heading": "Tuyển chọn da thuộc và vải dệt",
+                "detail": "Kiểm tra bề mặt da bò nguyên tấm, da lộn, vải canvas 380–400 gsm và đế cao su trước khi cắt rập."
+              },
+              {
+                "heading": "Gò phom và khâu đế chắc chắn",
+                "detail": "Áp dụng cấu trúc khâu Goodyear, McKay hoặc lưu hóa nhiệt nhằm hạn chế bong keo khi sử dụng lâu dài."
+              },
+              {
+                "heading": "Đóng gói hộp cứng bảo vệ phom",
+                "detail": "Chèn giấy giữ mũi giày, bọc túi chống bụi và đóng hộp cứng gọn gàng trước khi bàn giao đơn vị vận chuyển."
+              },
+              {
+                "heading": "Đổi kích cỡ và bảo hành minh bạch",
+                "detail": "Hỗ trợ đổi kích cỡ trong 7 ngày với sản phẩm chưa mang ngoài trời và bảo hành keo chỉ 12 tháng cho giày da."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "editorial-magazine",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục Giày Thủ Công Chợ Lớn",
+          "intro_subtitle": "40 mẫu giày da công sở, giày lười, boot da, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "editorial-tall",
+          "gallery_style": "stacked",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "editorial-ledger",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng hộp cứng chống móp phom giày, cho phép kiểm hàng trước khi nhận và hỗ trợ đổi kích cỡ trong 7 ngày.",
+          "sections": []
+        },
+        "info": {
+          "layout": "editorial-essay",
+          "show_factory_profile": true,
+          "show_toc": true,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Giày Thủ Công Chợ Lớn — Giày da, sneaker vải & sandal thủ công",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu giày da công sở, boot da, sneaker vải, sandal thủ công và phụ kiện chăm sóc giày Chợ Lớn.",
+        "og_image_url": "img:giay-dep/banner"
+      }
+    }
+  }
+}

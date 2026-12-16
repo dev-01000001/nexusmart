@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 import { findMissingImageKeys } from "./media.mjs";
 import {
+  buildVerticalProductUpdatePayload,
+  collectImageTokens,
   collectShopImageKeys,
   ensureShopVouchers,
   loadImagesManifest,
@@ -1464,11 +1466,11 @@ test("T33: empty imageDir in dev profile uses unique fallback PNGs, skips 0 shop
     assert.equal(cachedMock.mediaUploads.length, allKeys.length);
     assert.ok(cachedMock.mediaUploads.every((u) => u.contentType === "image/webp"));
 
-    // 4. All 10 real vertical shop specs pass pre-flight check in dev with empty imageDir
+    // 4. All real vertical shop specs pass pre-flight check in dev with empty imageDir
     //    and fail pre-flight check in prod with empty imageDir.
     const realSpecs = loadVerticalShopSpecs(resolve(__dirname, "../data/shops"));
     const realManifest = loadImagesManifest(resolve(__dirname, "../data/images.json"));
-    assert.equal(realSpecs.length, 10);
+    assert.ok(realSpecs.length >= 10, `expected >= 10 vertical shop specs, got ${realSpecs.length}`);
     for (const spec of realSpecs) {
       const keys = collectShopImageKeys(spec);
       const devCheck = findMissingImageKeys(keys, realManifest, emptyDir, { allowFallback: true });
@@ -1482,5 +1484,592 @@ test("T33: empty imageDir in dev profile uses unique fallback PNGs, skips 0 shop
   } finally {
     rmSync(emptyDir, { recursive: true, force: true });
     rmSync(cachedDir, { recursive: true, force: true });
+  }
+});
+
+function createConvergenceHarness({ existingBackendProduct, demoteToPendingOnPut = false }) {
+  const dir = mkdtempSync(join(tmpdir(), "nm-vert-conv-"));
+  const imageKeys = [
+    "gom-men-lam/logo",
+    "gom-men-lam/banner",
+    "gom-men-lam/binh-hoa-1",
+    "gom-men-lam/binh-hoa-2",
+    "gom-men-lam/hero",
+  ];
+  mkdirSync(join(dir, "gom-men-lam"), { recursive: true });
+  const manifest = {};
+  const expectedUrlByKey = new Map();
+  for (const key of imageKeys) {
+    manifest[key] = { source: "pixabay", id: 100 };
+    const buf = Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${key}`);
+    writeFileSync(join(dir, `${key}.webp`), buf);
+    const hash = crypto.createHash("sha256").update(buf).digest("hex");
+    expectedUrlByKey.set(key, `/media/shops/shop-gml-conv/${hash}.webp`);
+  }
+
+  let currentProduct = structuredClone(existingBackendProduct);
+  const putCalls = [];
+  const reviewCalls = [];
+  const createProductCalls = [];
+  let skuSeq = 100;
+  let storedSite = null;
+
+  const existingShop = {
+    id: "shop-gml-conv",
+    slug: "gom-men-lam-bat-trang",
+    name: "Gốm Men Lam Bát Tràng",
+    owner_user_id: "u-gml-conv",
+    status: "ACTIVE",
+  };
+
+  const apiFn = async (method, path, { body, rawBody } = {}) => {
+    if (method === "POST" && path === "/api/v1/seller/media") {
+      const hash = crypto.createHash("sha256").update(rawBody).digest("hex");
+      return {
+        status: 201,
+        ok: true,
+        data: { media: { url: `/media/shops/shop-gml-conv/${hash}.webp` } },
+      };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/seller/products")) {
+      return { status: 200, ok: true, data: { items: [currentProduct], total: 1 } };
+    }
+    if (method === "POST" && path === "/api/v1/seller/products") {
+      createProductCalls.push(structuredClone(body));
+      return { status: 201, ok: true, data: { product: { id: "prod-new", status: "PENDING", ...body } } };
+    }
+    if (method === "PUT" && path === `/api/v1/seller/products/${currentProduct.id}`) {
+      putCalls.push(structuredClone(body));
+      // Mirror backend UpdateProduct semantics: active SKUs matched by id; new SKUs created; omitted SKUs deactivated.
+      const prevActiveById = new Map(
+        (currentProduct.skus || []).filter((s) => s.is_active !== false).map((s) => [s.id, s])
+      );
+      const nextSkus = (body.skus || []).map((inSku) => {
+        if (inSku.id) {
+          assert.ok(prevActiveById.has(inSku.id), `PUT referenced unknown sku id ${inSku.id}`);
+          return {
+            ...prevActiveById.get(inSku.id),
+            sku_code: inSku.sku_code,
+            name: inSku.name,
+            attributes: inSku.attributes || {},
+            price_vnd: inSku.price_vnd,
+            stock: inSku.stock,
+            weight_grams: inSku.weight_grams,
+            image_url: inSku.image_url,
+            is_active: true,
+          };
+        }
+        skuSeq += 1;
+        return {
+          id: `sku-created-${skuSeq}`,
+          sku_code: inSku.sku_code,
+          name: inSku.name,
+          attributes: inSku.attributes || {},
+          price_vnd: inSku.price_vnd,
+          stock: inSku.stock,
+          weight_grams: inSku.weight_grams,
+          image_url: inSku.image_url,
+          is_active: true,
+        };
+      });
+      currentProduct = {
+        ...currentProduct,
+        category_id: body.category_id,
+        name: body.name,
+        description: body.description,
+        images: [...body.images],
+        skus: nextSkus,
+        status: demoteToPendingOnPut ? "PENDING" : currentProduct.status,
+      };
+      return { status: 200, ok: true, data: { product: structuredClone(currentProduct) } };
+    }
+    if (method === "POST" && path === `/api/v1/admin/products/${currentProduct.id}/review`) {
+      reviewCalls.push(structuredClone(body));
+      currentProduct = { ...currentProduct, status: "APPROVED" };
+      return { status: 200, ok: true, data: { product: structuredClone(currentProduct) } };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/seller/collections")) {
+      return { status: 200, ok: true, data: { items: [], total: 0 } };
+    }
+    if (method === "POST" && path === "/api/v1/seller/collections") {
+      return { status: 201, ok: true, data: { collection: { id: "col-1", ...body, product_count: 1 } } };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/seller/vouchers")) {
+      return { status: 200, ok: true, data: { vouchers: [] } };
+    }
+    if (method === "GET" && path === "/api/v1/seller/site") {
+      return storedSite ? { status: 200, ok: true, data: { site: storedSite } } : { status: 404, ok: false, data: null };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/sites/by-host")) {
+      return storedSite?.status === "PUBLISHED"
+        ? { status: 200, ok: true, data: { site: storedSite } }
+        : { status: 404, ok: false, data: null };
+    }
+    if (method === "PUT" && path === "/api/v1/seller/site/draft") {
+      storedSite = { ...(storedSite || {}), subdomain: body.subdomain, config: body.config, status: storedSite?.status || "DRAFT" };
+      return { status: 200, ok: true, data: { site: storedSite } };
+    }
+    if (method === "POST" && path === "/api/v1/seller/site/publish") {
+      storedSite.status = "PUBLISHED";
+      storedSite.primary_host = `${storedSite.subdomain}.nexusmart.localhost`;
+      return { status: 200, ok: true, data: { site: storedSite } };
+    }
+    throw new Error(`unexpected convergence mock call: ${method} ${path}`);
+  };
+
+  const runShop = (shopSpec, categoryBySlug) =>
+    seedVerticalShop({
+      shopSpec,
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: dir,
+      profile: "prod",
+      categoryBySlug,
+      shippingDir: {},
+      existingShops: [existingShop],
+      templatesByKey: new Map(),
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: async () => ({
+        created: false,
+        token: "tok-seller-conv",
+        user: {
+          id: "u-gml-conv",
+          email: "gom-men-lam@shop-mau.nexusmart.invalid",
+          role: "seller",
+          shop_id: "shop-gml-conv",
+        },
+      }),
+      loginFn: async () => ({
+        token: "tok-seller-conv",
+        user: {
+          id: "u-gml-conv",
+          email: "gom-men-lam@shop-mau.nexusmart.invalid",
+          role: "seller",
+          shop_id: "shop-gml-conv",
+        },
+      }),
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn,
+      siteRootDomain: "nexusmart.localhost",
+    });
+
+  return {
+    dir,
+    expectedUrlByKey,
+    putCalls,
+    reviewCalls,
+    createProductCalls,
+    get currentProduct() {
+      return currentProduct;
+    },
+    runShop,
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+test("verticals convergence (a): differing category and images triggers 1 PUT preserving backend SKU stock", async () => {
+  const shopSpec = makeFixtureShop({
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam vẽ sen",
+        category_slug: "binh-hoa-gom",
+        description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+        images: ["gom-men-lam/binh-hoa-1", "gom-men-lam/binh-hoa-2"],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm", "Màu sắc": "Men lam" },
+            price_vnd: 480000,
+            stock: 50, // Spec stock must NEVER overwrite backend stock (17)
+            weight_grams: 1200,
+            image: "gom-men-lam/binh-hoa-1",
+          },
+        ],
+      },
+    ],
+  });
+
+  const harness = createConvergenceHarness({
+    existingBackendProduct: {
+      id: "prod-existing-1",
+      shop_id: "shop-gml-conv",
+      category_id: "cat-old-level2",
+      slug: "binh-hoa-men-lam",
+      name: "Bình hoa men lam vẽ sen",
+      description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+      images: ["/media/shops/shop-gml-conv/old-logo-as-product.webp"],
+      status: "APPROVED",
+      skus: [
+        {
+          id: "sku-existing-m",
+          sku_code: "GML-BH01-M",
+          name: "Cỡ vừa 25cm",
+          attributes: { "Màu sắc": "Men lam", "Kích thước": "Cao 25cm" },
+          price_vnd: 480000,
+          stock: 17, // Real prod stock after buyer orders
+          weight_grams: 1200,
+          image_url: "/media/shops/shop-gml-conv/old-logo-as-product.webp",
+          is_active: true,
+        },
+      ],
+    },
+  });
+
+  try {
+    const res = await harness.runShop(
+      shopSpec,
+      new Map([["binh-hoa-gom", { id: "cat-new-level3", slug: "binh-hoa-gom" }]])
+    );
+    assert.equal(res.aborted, false);
+    assert.equal(harness.createProductCalls.length, 0);
+    assert.equal(harness.putCalls.length, 1, "must issue exactly 1 PUT when category & images differ");
+    assert.equal(harness.reviewCalls.length, 0, "still APPROVED after PUT -> no review call");
+    assert.deepEqual(res.products, { created: 0, existing: 1, updated: 1 });
+
+    const putBody = harness.putCalls[0];
+    assert.equal(putBody.category_id, "cat-new-level3");
+    assert.deepEqual(putBody.images, [
+      harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1"),
+      harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-2"),
+    ]);
+    assert.equal(putBody.skus.length, 1);
+    assert.equal(putBody.skus[0].id, "sku-existing-m");
+    assert.equal(putBody.skus[0].stock, 17, "PUT payload must keep backend stock (17), never spec stock (50)");
+    assert.equal(putBody.skus[0].image_url, harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1"));
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("verticals convergence (b): rerun with matching backend issues 0 PUT calls", async () => {
+  const shopSpec = makeFixtureShop({
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam vẽ sen",
+        category_slug: "binh-hoa-gom",
+        description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+        images: ["gom-men-lam/binh-hoa-1", "gom-men-lam/binh-hoa-2"],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm", "Màu sắc": "Men lam" },
+            price_vnd: 480000,
+            stock: 50,
+            weight_grams: 1200,
+            image: "gom-men-lam/binh-hoa-1",
+          },
+        ],
+      },
+    ],
+  });
+
+  const harness = createConvergenceHarness({
+    existingBackendProduct: {
+      id: "prod-existing-2",
+      shop_id: "shop-gml-conv",
+      category_id: "cat-old-level2",
+      slug: "binh-hoa-men-lam",
+      name: "Bình hoa men lam vẽ sen",
+      description: "Mô tả cũ",
+      images: ["/media/shops/shop-gml-conv/old.webp"],
+      status: "APPROVED",
+      skus: [
+        {
+          id: "sku-existing-m",
+          sku_code: "GML-BH01-M",
+          name: "Cỡ vừa 25cm",
+          attributes: { "Màu sắc": "Men lam", "Kích thước": "Cao 25cm" },
+          price_vnd: 480000,
+          stock: 9,
+          weight_grams: 1200,
+          image_url: "/media/shops/shop-gml-conv/old.webp",
+          is_active: true,
+        },
+      ],
+    },
+  });
+
+  try {
+    const cats = new Map([["binh-hoa-gom", { id: "cat-level3", slug: "binh-hoa-gom" }]]);
+    const run1 = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1);
+    assert.deepEqual(run1.products, { created: 0, existing: 1, updated: 1 });
+
+    // Even though backend stock (9) differs from spec stock (50), rerun must make 0 PUT calls.
+    const run2 = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1, "rerun on converged product must make 0 PUT calls");
+    assert.deepEqual(run2.products, { created: 0, existing: 1, updated: 0 });
+    assert.equal(harness.currentProduct.skus[0].stock, 9);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("verticals convergence (c): new SKU in spec is added with spec stock while keeping existing SKU backend stock", async () => {
+  const shopSpec = makeFixtureShop({
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam vẽ sen",
+        category_slug: "binh-hoa-gom",
+        description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+        images: ["gom-men-lam/binh-hoa-1", "gom-men-lam/binh-hoa-2"],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm" },
+            price_vnd: 480000,
+            stock: 40,
+            weight_grams: 1200,
+            image: "gom-men-lam/binh-hoa-1",
+          },
+          {
+            sku_code: "GML-BH01-L",
+            name: "Cỡ lớn 32cm",
+            attributes: { "Kích thước": "Cao 32cm" },
+            price_vnd: 620000,
+            stock: 25,
+            weight_grams: 1650,
+            image: "gom-men-lam/binh-hoa-2",
+          },
+        ],
+      },
+    ],
+  });
+
+  const harness = createConvergenceHarness({
+    existingBackendProduct: {
+      id: "prod-existing-3",
+      shop_id: "shop-gml-conv",
+      category_id: "cat-level3",
+      slug: "binh-hoa-men-lam",
+      name: "Bình hoa men lam vẽ sen",
+      description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+      images: [],
+      status: "APPROVED",
+      skus: [],
+    },
+  });
+  // Align images & existing SKU with uploaded URLs so ONLY the new SKU differs.
+  harness.currentProduct.images = [
+    harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1"),
+    harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-2"),
+  ];
+  harness.currentProduct.skus = [
+    {
+      id: "sku-existing-m",
+      sku_code: "GML-BH01-M",
+      name: "Cỡ vừa 25cm",
+      attributes: { "Kích thước": "Cao 25cm" },
+      price_vnd: 480000,
+      stock: 11,
+      weight_grams: 1200,
+      image_url: harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1"),
+      is_active: true,
+    },
+  ];
+
+  try {
+    const cats = new Map([["binh-hoa-gom", { id: "cat-level3", slug: "binh-hoa-gom" }]]);
+    const res = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1);
+    assert.deepEqual(res.products, { created: 0, existing: 1, updated: 1 });
+
+    const sentSkus = harness.putCalls[0].skus;
+    assert.equal(sentSkus.length, 2);
+    const existingSent = sentSkus.find((s) => s.sku_code === "GML-BH01-M");
+    const addedSent = sentSkus.find((s) => s.sku_code === "GML-BH01-L");
+    assert.equal(existingSent.id, "sku-existing-m");
+    assert.equal(existingSent.stock, 11, "existing SKU keeps backend stock");
+    assert.equal("id" in addedSent, false, "new SKU must omit id so backend creates it");
+    assert.equal(addedSent.stock, 25, "new SKU uses spec stock");
+    assert.equal(addedSent.price_vnd, 620000);
+
+    // Rerun after adding SKU makes 0 PUTs.
+    const rerun = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1);
+    assert.deepEqual(rerun.products, { created: 0, existing: 1, updated: 0 });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("verticals convergence (d): backend SKU absent from spec is preserved in PUT payload and never deactivated", async () => {
+  const shopSpec = makeFixtureShop({
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam vẽ sen (bản mới)",
+        category_slug: "binh-hoa-gom",
+        description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+        images: ["gom-men-lam/binh-hoa-1"],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm" },
+            price_vnd: 490000,
+            stock: 30,
+            weight_grams: 1200,
+            image: "gom-men-lam/binh-hoa-1",
+          },
+        ],
+      },
+    ],
+  });
+
+  const harness = createConvergenceHarness({
+    existingBackendProduct: {
+      id: "prod-existing-4",
+      shop_id: "shop-gml-conv",
+      category_id: "cat-level3",
+      slug: "binh-hoa-men-lam",
+      name: "Bình hoa men lam vẽ sen",
+      description: "Bình hoa gốm Bát Tràng men lam cao cấp vẽ tay.",
+      images: ["/media/shops/shop-gml-conv/legacy.webp"],
+      status: "APPROVED",
+      skus: [
+        {
+          id: "sku-existing-m",
+          sku_code: "GML-BH01-M",
+          name: "Cỡ vừa 25cm",
+          attributes: { "Kích thước": "Cao 25cm" },
+          price_vnd: 480000,
+          stock: 8,
+          weight_grams: 1200,
+          image_url: "/media/shops/shop-gml-conv/legacy.webp",
+          is_active: true,
+        },
+        {
+          id: "sku-legacy-extra",
+          sku_code: "GML-BH01-LIMITED",
+          name: "Phiên bản cũ đặt riêng",
+          attributes: { "Kích thước": "Cao 28cm" },
+          price_vnd: 550000,
+          stock: 3,
+          weight_grams: 1400,
+          image_url: "/media/shops/shop-gml-conv/legacy.webp",
+          is_active: true,
+        },
+      ],
+    },
+  });
+
+  try {
+    const cats = new Map([["binh-hoa-gom", { id: "cat-level3", slug: "binh-hoa-gom" }]]);
+    const res = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1);
+    assert.deepEqual(res.products, { created: 0, existing: 1, updated: 1 });
+
+    const sentSkus = harness.putCalls[0].skus;
+    assert.equal(sentSkus.length, 2, "must include extra backend SKU so backend does not deactivate it");
+    const extraSent = sentSkus.find((s) => s.sku_code === "GML-BH01-LIMITED");
+    assert.ok(extraSent, "extra backend SKU must be preserved in PUT payload");
+    assert.equal(extraSent.id, "sku-legacy-extra");
+    assert.equal(extraSent.stock, 3);
+    assert.equal(extraSent.price_vnd, 550000);
+    assert.equal(harness.currentProduct.skus.length, 2);
+
+    // Extra backend SKU alone must NOT trigger PUT on rerun.
+    const rerun = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1, "extra backend SKU must not trigger PUT on rerun");
+    assert.deepEqual(rerun.products, { created: 0, existing: 1, updated: 0 });
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("verticals convergence (e): product demoted to PENDING after PUT is re-approved by admin", async () => {
+  const shopSpec = makeFixtureShop({
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam vẽ tay mới",
+        category_slug: "binh-hoa-gom",
+        description: "Mô tả cập nhật mới.",
+        images: ["gom-men-lam/binh-hoa-1"],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm" },
+            price_vnd: 480000,
+            stock: 30,
+            weight_grams: 1200,
+            image: "gom-men-lam/binh-hoa-1",
+          },
+        ],
+      },
+    ],
+  });
+
+  const harness = createConvergenceHarness({
+    demoteToPendingOnPut: true,
+    existingBackendProduct: {
+      id: "prod-existing-5",
+      shop_id: "shop-gml-conv",
+      category_id: "cat-old",
+      slug: "binh-hoa-men-lam",
+      name: "Bình hoa men lam cũ",
+      description: "Mô tả cũ.",
+      images: ["/media/shops/shop-gml-conv/old.webp"],
+      status: "APPROVED",
+      skus: [
+        {
+          id: "sku-existing-m",
+          sku_code: "GML-BH01-M",
+          name: "Cỡ vừa 25cm",
+          attributes: { "Kích thước": "Cao 25cm" },
+          price_vnd: 480000,
+          stock: 14,
+          weight_grams: 1200,
+          image_url: "/media/shops/shop-gml-conv/old.webp",
+          is_active: true,
+        },
+      ],
+    },
+  });
+
+  try {
+    const cats = new Map([["binh-hoa-gom", { id: "cat-level3", slug: "binh-hoa-gom" }]]);
+    const res = await harness.runShop(shopSpec, cats);
+    assert.equal(harness.putCalls.length, 1);
+    assert.equal(harness.reviewCalls.length, 1, "product demoted to PENDING after PUT must be re-approved");
+    assert.equal(harness.reviewCalls[0].decision, "APPROVE");
+    assert.equal(harness.currentProduct.status, "APPROVED");
+    assert.deepEqual(res.products, { created: 0, existing: 1, updated: 1 });
+
+    // Confirm helpers are exported and work as pure functions.
+    assert.equal(
+      buildVerticalProductUpdatePayload(harness.currentProduct, {
+        category_id: "cat-level3",
+        name: "Bình hoa men lam vẽ tay mới",
+        description: "Mô tả cập nhật mới.",
+        images: [harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1")],
+        skus: [
+          {
+            sku_code: "GML-BH01-M",
+            name: "Cỡ vừa 25cm",
+            attributes: { "Kích thước": "Cao 25cm" },
+            price_vnd: 480000,
+            stock: 999,
+            weight_grams: 1200,
+            image_url: harness.expectedUrlByKey.get("gom-men-lam/binh-hoa-1"),
+          },
+        ],
+      }),
+      null
+    );
+    assert.deepEqual(collectImageTokens({ a: "img:apparel/x", b: ["img:apparel/y", "/products/z.png"] }), [
+      "apparel/x",
+      "apparel/y",
+    ]);
+  } finally {
+    harness.cleanup();
   }
 });

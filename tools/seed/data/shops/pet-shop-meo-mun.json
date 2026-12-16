@@ -1,0 +1,2228 @@
+{
+  "slug": "pet-shop-meo-mun",
+  "name": "Pet Shop Mèo Mun",
+  "subdomain": "meomun-pets",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cửa hàng đồ dùng thú cưng tại Hà Nội chuyên hạt khô, pate, bánh thưởng dinh dưỡng, cát vệ sinh, sữa tắm, lược chải lông, ổ nệm, dây dắt, bát ăn và đồ chơi cho chó mèo.",
+  "tagline": "Thức ăn dinh dưỡng, cát vệ sinh, ổ nệm êm ái và đồ chơi an toàn cho chó mèo mỗi ngày",
+  "seller": {
+    "full_name": "Trần Minh Hạnh",
+    "phone": "0974218653",
+    "email_local": "pet-shop-meo-mun"
+  },
+  "pickup_address": {
+    "recipient_name": "Kho Cửa Hàng Pet Shop Mèo Mun",
+    "phone": "0974218653",
+    "province": "Thành phố Hà Nội",
+    "ward": "Phường Láng",
+    "street": "Số 54 phố Chùa Láng"
+  },
+  "logo_image": "thu-cung/logo",
+  "banner_image": "thu-cung/banner",
+  "products": [
+    {
+      "key": "hat-kho-meo-truong-thanh-ca-hoi-thit-ga",
+      "name": "Hạt khô cho mèo trưởng thành vị cá hồi và thịt gà túi 1,5 kg",
+      "category_slug": "hat-kho-cho-meo",
+      "description": "Hạt khô cho mèo trưởng thành từ 12 tháng tuổi trở lên với công thức giàu đạm từ bột thịt cá hồi biển và thịt gà sấy tươi, cung cấp 34% đạm thô, 15% chất béo thô cùng taurine 0,18% và axit béo Omega-3, Omega-6 cân bằng cho bộ lông bóng mượt. Kích thước viên hạt đường kính 7 mm hình tam giác bo cạnh giòn vừa phải, hỗ trợ mèo nhai kỹ và hạn chế mảng bám răng trong bữa ăn hằng ngày. Thành phần bổ sung chất xơ hòa tan từ củ cải đường và chiết xuất cây ngọc giá giúp phân thành khuôn, giảm mùi khay cát khi nuôi mèo trong căn hộ. Khẩu phần gợi ý từ 50 đến 75 g mỗi ngày cho mèo nặng 3–5 kg, chia làm 2–3 bữa và luôn chuẩn bị sẵn nước sạch bên cạnh. Đóng túi khóa kéo kín khí chắn sáng; bảo quản nơi khô ráo dưới 30 độ C, dùng tốt nhất trong 45 ngày sau khi mở miệng túi.",
+      "images": [
+        "thu-cung/hat-meo-ca-hoi-1",
+        "thu-cung/hat-meo-ca-hoi-2",
+        "thu-cung/hat-meo-ca-hoi-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-HM01-500G",
+          "name": "Túi 500 g — Vị cá hồi và thịt gà",
+          "attributes": {
+            "Khối lượng": "500 g",
+            "Độ tuổi thú cưng": "Mèo từ 12 tháng"
+          },
+          "price_vnd": 95000,
+          "stock": 64,
+          "weight_grams": 540,
+          "image": "thu-cung/hat-meo-ca-hoi-1"
+        },
+        {
+          "sku_code": "PMM-HM01-1500G",
+          "name": "Túi 1,5 kg — Vị cá hồi và thịt gà",
+          "attributes": {
+            "Khối lượng": "1,5 kg",
+            "Độ tuổi thú cưng": "Mèo từ 12 tháng"
+          },
+          "price_vnd": 245000,
+          "stock": 42,
+          "weight_grams": 1580,
+          "image": "thu-cung/hat-meo-ca-hoi-2"
+        },
+        {
+          "sku_code": "PMM-HM01-5KG",
+          "name": "Bao 5 kg — Tiết kiệm cho gia đình nhiều mèo",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Độ tuổi thú cưng": "Mèo từ 12 tháng"
+          },
+          "price_vnd": 720000,
+          "stock": 15,
+          "weight_grams": 5150,
+          "image": "thu-cung/hat-meo-ca-hoi-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-kho-meo-trong-nha-giam-bui-long-ca-ngu",
+      "name": "Hạt khô cho mèo nuôi trong nhà vị cá ngừ và rau củ hỗ trợ tiêu búi lông",
+      "category_slug": "hat-kho-cho-meo",
+      "description": "Dòng hạt khô cân bằng năng lượng thiết kế riêng cho mèo nuôi hoàn toàn trong nhà ít vận động, phối trộn bột cá ngừ đại dương, gạo lứt, đậu Hà Lan và bí đỏ sấy khô với mức đạm 32%, chất béo kiểm soát 12% và chất xơ thô 6%. Hàm lượng chất xơ tự nhiên từ vỏ hạt mã đề và xenlulo thực vật hỗ trợ đẩy lông nuốt phải qua đường tiêu hóa đều đặn, đồng thời kiểm soát mức calo ổn định ở 3.550 kcal/kg. Viên hạt đường kính 8 mm bề mặt khô ráo, không phủ dầu thừa, phù hợp cả mèo lông dài lẫn mèo lông ngắn đã triệt sản. Khi đổi từ loại hạt cũ sang sản phẩm mới, nên trộn tăng dần tỷ lệ trong 7 ngày liên tiếp để mèo thích nghi êm bụng. Đóng gói túi màng nhôm có khóa kéo chống ẩm; bảo quản nơi thoáng mát, tránh ánh nắng trực tiếp và đóng kín sau mỗi lần múc.",
+      "images": [
+        "thu-cung/hat-meo-indoor-1",
+        "thu-cung/hat-meo-indoor-2",
+        "thu-cung/hat-meo-indoor-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-HM02-1KG",
+          "name": "Túi 1 kg — Vị cá ngừ và rau củ",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Công thức": "Mèo trong nhà"
+          },
+          "price_vnd": 185000,
+          "stock": 52,
+          "weight_grams": 1060,
+          "image": "thu-cung/hat-meo-indoor-1"
+        },
+        {
+          "sku_code": "PMM-HM02-2KG",
+          "name": "Túi 2 kg — Vị cá ngừ và rau củ",
+          "attributes": {
+            "Khối lượng": "2 kg",
+            "Công thức": "Mèo trong nhà"
+          },
+          "price_vnd": 345000,
+          "stock": 28,
+          "weight_grams": 2100,
+          "image": "thu-cung/hat-meo-indoor-2"
+        },
+        {
+          "sku_code": "PMM-HM02-5KG",
+          "name": "Bao 5 kg — Vị cá ngừ và rau củ",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Công thức": "Mèo trong nhà"
+          },
+          "price_vnd": 790000,
+          "stock": 4,
+          "weight_grams": 5160,
+          "image": "thu-cung/hat-meo-indoor-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-kho-cho-truong-thanh-thit-bo-gao-lut",
+      "name": "Hạt khô cho chó trưởng thành vị thịt bò và khoai lang không lúa mì",
+      "category_slug": "hat-kho-cho-meo",
+      "description": "Hạt khô hoàn chỉnh dành cho chó trưởng thành từ 1 đến 7 tuổi, chế biến từ bột thịt bò nạc, khoai lang mật, cà rốt và dầu cá biển, đạt hàm lượng đạm thô 28%, chất béo 14% và canxi 1,2% đáp ứng nhu cầu vận động hằng ngày. Công thức không dùng lúa mì, ngô biến đổi hay phẩm màu nhân tạo, phù hợp cả những giống chó dễ nhạy cảm với ngũ cốc truyền thống. Sản phẩm có hai kích cỡ viên hạt: cỡ nhỏ 8 mm cho chó giống nhỏ dưới 10 kg và cỡ trung 12 mm cho chó từ 10 đến 25 kg giúp nhai giòn sạch răng. Cho ăn từ 120 đến 320 g mỗi ngày tùy cân nặng và mức độ vận động, chia làm 2 bữa sáng tối kèm nước uống sạch. Bảo quản túi có khóa kéo ở nơi khô ráo, tránh ẩm mốc và côn trùng, sử dụng trong vòng 60 ngày kể từ khi mở túi.",
+      "images": [
+        "thu-cung/hat-cho-bo-gao-lut-1",
+        "thu-cung/hat-cho-bo-gao-lut-2",
+        "thu-cung/hat-cho-bo-gao-lut-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-HC03-15KG-NHO",
+          "name": "Túi 1,5 kg — Hạt cỡ nhỏ (chó dưới 10 kg)",
+          "attributes": {
+            "Khối lượng": "1,5 kg",
+            "Cỡ hạt": "Hạt nhỏ 8 mm"
+          },
+          "price_vnd": 215000,
+          "stock": 48,
+          "weight_grams": 1580,
+          "image": "thu-cung/hat-cho-bo-gao-lut-1"
+        },
+        {
+          "sku_code": "PMM-HC03-3KG-NHO",
+          "name": "Túi 3 kg — Hạt cỡ nhỏ (chó dưới 10 kg)",
+          "attributes": {
+            "Khối lượng": "3 kg",
+            "Cỡ hạt": "Hạt nhỏ 8 mm"
+          },
+          "price_vnd": 395000,
+          "stock": 25,
+          "weight_grams": 3120,
+          "image": "thu-cung/hat-cho-bo-gao-lut-2"
+        },
+        {
+          "sku_code": "PMM-HC03-3KG-TRUNG",
+          "name": "Túi 3 kg — Hạt cỡ trung (chó 10–25 kg)",
+          "attributes": {
+            "Khối lượng": "3 kg",
+            "Cỡ hạt": "Hạt trung 12 mm"
+          },
+          "price_vnd": 395000,
+          "stock": 31,
+          "weight_grams": 3120,
+          "image": "thu-cung/hat-cho-bo-gao-lut-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-kho-cho-con-thit-ga-sua-de-de-tieu",
+      "name": "Hạt khô cho chó con dưới 12 tháng vị thịt gà và sữa dê dễ tiêu hóa",
+      "category_slug": "hat-kho-cho-meo",
+      "description": "Thức ăn hạt khô giàu dinh dưỡng dành riêng cho chó con từ 2 đến 12 tháng tuổi, sử dụng nguồn đạm dễ hấp thu từ thịt gà không xương, bột sữa dê nguyên kem, trứng sấy và yến mạch, cung cấp 30% đạm thô, 16% chất béo cùng tỷ lệ canxi/phốt pho 1,3:1 hỗ trợ giai đoạn phát triển khung xương và răng. Viên hạt đường kính nhỏ 6 mm có kết cấu xốp nhẹ, dễ dàng ngâm mềm với nước ấm 40 độ C trong 5 phút cho chó con mới tập ăn dặm hoặc ăn khô trực tiếp khi đã cứng răng. Công thức bổ sung chất xơ prebiotic FOS và dầu cá giàu DHA hỗ trợ hệ tiêu hóa non nớt. Chia khẩu phần thành 3–4 bữa nhỏ mỗi ngày theo cân nặng hướng dẫn trên bao bì. Đóng gói túi khóa kéo kín khí chống ẩm; bảo quản nơi khô thoáng, tránh nắng nóng trực tiếp.",
+      "images": [
+        "thu-cung/hat-cho-con-ga-sua-1",
+        "thu-cung/hat-cho-con-ga-sua-2",
+        "thu-cung/hat-cho-con-ga-sua-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-HC04-1KG",
+          "name": "Túi 1 kg — Vị thịt gà và sữa dê",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Độ tuổi thú cưng": "Chó 2–12 tháng"
+          },
+          "price_vnd": 175000,
+          "stock": 56,
+          "weight_grams": 1060,
+          "image": "thu-cung/hat-cho-con-ga-sua-1"
+        },
+        {
+          "sku_code": "PMM-HC04-25KG",
+          "name": "Túi 2,5 kg — Vị thịt gà và sữa dê",
+          "attributes": {
+            "Khối lượng": "2,5 kg",
+            "Độ tuổi thú cưng": "Chó 2–12 tháng"
+          },
+          "price_vnd": 390000,
+          "stock": 19,
+          "weight_grams": 2620,
+          "image": "thu-cung/hat-cho-con-ga-sua-2"
+        },
+        {
+          "sku_code": "PMM-HC04-5KG",
+          "name": "Bao 5 kg — Tiết kiệm cho chó giống lớn",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Độ tuổi thú cưng": "Chó 2–12 tháng"
+          },
+          "price_vnd": 740000,
+          "stock": 0,
+          "weight_grams": 5150,
+          "image": "thu-cung/hat-cho-con-ga-sua-3"
+        }
+      ]
+    },
+    {
+      "key": "banh-quy-xuong-nuong-gion-gan-ga-bi-do-cho",
+      "name": "Bánh quy hình xương nướng giòn vị gan gà và bí đỏ thưởng huấn luyện chó",
+      "category_slug": "banh-thuong-dinh-duong-thu-cung",
+      "description": "Bánh quy nướng giòn hình xương nhỏ dành cho chó từ 4 tháng tuổi trở lên, chế biến từ bột mì nguyên cám, gan gà sấy, bí đỏ nghiền và dầu dừa ép lạnh, nướng chậm ở 150 độ C để giữ mùi thơm tự nhiên mà không thêm muối, đường hay phẩm màu tổng hợp. Mỗi chiếc bánh dài 4 cm, giòn nhẹ dễ bẻ đôi khi huấn luyện các lệnh cơ bản như ngồi, nằm, bắt tay hoặc dùng làm bữa phụ thưởng sau giờ dạo chơi. Hàm lượng đạm thô đạt 18%, chất béo thấp 6% giúp kiểm soát cân nặng ổn định cho cả chó giống nhỏ và giống trung bình. Khẩu phần gợi ý từ 3 đến 8 chiếc mỗi ngày tùy trọng lượng cơ thể, kết hợp nước uống sạch bên cạnh. Đóng gói hũ nhựa thực phẩm nắp vặn kín hoặc túi khóa kéo chống ẩm; bảo quản nơi khô ráo thoáng mát và dùng trong 60 ngày sau khi mở nắp.",
+      "images": [
+        "thu-cung/banh-xuong-gan-ga-1",
+        "thu-cung/banh-xuong-gan-ga-2",
+        "thu-cung/banh-xuong-gan-ga-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BT05-200G",
+          "name": "Túi 200 g — Bánh xương nhỏ 4 cm",
+          "attributes": {
+            "Khối lượng": "200 g",
+            "Hương vị": "Gan gà và bí đỏ"
+          },
+          "price_vnd": 65000,
+          "stock": 82,
+          "weight_grams": 230,
+          "image": "thu-cung/banh-xuong-gan-ga-1"
+        },
+        {
+          "sku_code": "PMM-BT05-450G",
+          "name": "Hũ 450 g — Bánh xương nướng giòn",
+          "attributes": {
+            "Khối lượng": "450 g",
+            "Hương vị": "Gan gà và bí đỏ"
+          },
+          "price_vnd": 125000,
+          "stock": 46,
+          "weight_grams": 540,
+          "image": "thu-cung/banh-xuong-gan-ga-2"
+        },
+        {
+          "sku_code": "PMM-BT05-900G",
+          "name": "Hũ 900 g — Tiết kiệm huấn luyện",
+          "attributes": {
+            "Khối lượng": "900 g",
+            "Hương vị": "Gan gà và bí đỏ"
+          },
+          "price_vnd": 220000,
+          "stock": 14,
+          "weight_grams": 1020,
+          "image": "thu-cung/banh-xuong-gan-ga-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-xuong-gam-da-bo-cuon-va-banh-thuong-cho",
+      "name": "Bộ xương gặm da bò cuộn và bánh thưởng nhiều vị sạch răng cho chó",
+      "category_slug": "banh-thuong-dinh-duong-thu-cung",
+      "description": "Bộ kết hợp xương gặm da bò tự nhiên ép cuộn chắc tay cùng bánh thưởng giòn nhiều vị thịt bò, gan gà và rau bina dành cho chó từ 6 tháng tuổi yêu thích gặm nhấm. Bề mặt da bò sấy khô dẻo dai giúp thỏa mãn bản năng nhai, hỗ trợ ma sát làm sạch mảng bám cơ học trên bề mặt răng và giảm tình trạng cắn phá đồ đạc trong nhà khi thú cưng ở một mình. Xương có hai cỡ chiều dài 10 cm cho chó dưới 10 kg và 15 cm cho chó từ 10 đến 25 kg, không tẩy trắng bằng hóa chất độc hại. Khi cho thú cưng gặm, nên quan sát trong lần đầu và thu lại mảnh quá nhỏ để tránh nuốt vội. Đóng túi hút ẩm khóa kéo kín khí; bảo quản nơi khô thoáng, tránh nơi ẩm ướt làm mềm xương.",
+      "images": [
+        "thu-cung/xuong-gam-da-bo-cuon-1",
+        "thu-cung/xuong-gam-da-bo-cuon-2",
+        "thu-cung/xuong-gam-da-bo-cuon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BT06-S",
+          "name": "Gói 250 g — Xương cỡ nhỏ 10 cm + bánh thưởng",
+          "attributes": {
+            "Khối lượng": "250 g",
+            "Kích thước xương": "Dài 10 cm"
+          },
+          "price_vnd": 85000,
+          "stock": 54,
+          "weight_grams": 280,
+          "image": "thu-cung/xuong-gam-da-bo-cuon-1"
+        },
+        {
+          "sku_code": "PMM-BT06-M",
+          "name": "Gói 450 g — Xương cỡ vừa 15 cm + bánh thưởng",
+          "attributes": {
+            "Khối lượng": "450 g",
+            "Kích thước xương": "Dài 15 cm"
+          },
+          "price_vnd": 145000,
+          "stock": 32,
+          "weight_grams": 490,
+          "image": "thu-cung/xuong-gam-da-bo-cuon-2"
+        },
+        {
+          "sku_code": "PMM-BT06-L",
+          "name": "Gói 600 g — Xương gặm dày cho chó lớn",
+          "attributes": {
+            "Khối lượng": "600 g",
+            "Kích thước xương": "Dài 18 cm"
+          },
+          "price_vnd": 185000,
+          "stock": 3,
+          "weight_grams": 650,
+          "image": "thu-cung/xuong-gam-da-bo-cuon-3"
+        }
+      ]
+    },
+    {
+      "key": "que-gam-da-bo-tu-nhien-lam-sach-rang-cho",
+      "name": "Que gặm da bò cuộn mảnh dài 12 cm hỗ trợ sạch răng cho chó",
+      "category_slug": "banh-thuong-dinh-duong-thu-cung",
+      "description": "Que gặm da bò tự nhiên đường kính 8–10 mm, dài 12 cm được sấy khô ở nhiệt độ ổn định tạo kết cấu dẻo dai vừa miệng cho chó con thay răng từ 4 tháng tuổi và chó trưởng thành cỡ nhỏ đến trung bình. Khi chó nhai đều mỗi ngày 1–2 que, lực ma sát dịu nhẹ dọc theo thân que hỗ trợ làm sạch thức ăn thừa ở kẽ răng, massage nướu và giữ hơi thở thơm tho hơn mà không gây thừa năng lượng. Sản phẩm làm từ 100% da bò sơ chế sạch, không tẩm đường hay hương liệu nhân tạo, hàm lượng đạm tự nhiên đạt 75% và chất béo dưới 3%. Nên cho chó uống đủ nước sau khi gặm và bảo quản gói que trong túi khóa kéo nơi khô ráo, tránh nắng nóng. Không sử dụng thay thế bữa ăn chính hằng ngày.",
+      "images": [
+        "thu-cung/que-gam-sach-rang-1",
+        "thu-cung/que-gam-sach-rang-2",
+        "thu-cung/que-gam-sach-rang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BT07-20Q",
+          "name": "Túi 20 que (180 g) — Que dài 12 cm",
+          "attributes": {
+            "Quy cách": "20 que (180 g)",
+            "Đường kính": "8–10 mm"
+          },
+          "price_vnd": 75000,
+          "stock": 68,
+          "weight_grams": 210,
+          "image": "thu-cung/que-gam-sach-rang-1"
+        },
+        {
+          "sku_code": "PMM-BT07-50Q",
+          "name": "Túi 50 que (450 g) — Que dài 12 cm",
+          "attributes": {
+            "Quy cách": "50 que (450 g)",
+            "Đường kính": "8–10 mm"
+          },
+          "price_vnd": 165000,
+          "stock": 35,
+          "weight_grams": 490,
+          "image": "thu-cung/que-gam-sach-rang-2"
+        }
+      ]
+    },
+    {
+      "key": "vien-dau-ca-hoi-omega-3-duong-long-cho-meo",
+      "name": "Viên nang mềm dầu cá hồi Omega-3 bổ sung dưỡng da lông cho chó mèo",
+      "category_slug": "banh-thuong-dinh-duong-thu-cung",
+      "description": "Thực phẩm bổ sung dạng viên nang mềm chứa 1.000 mg dầu cá hồi tinh luyện ép lạnh mỗi viên, cung cấp 180 mg EPA, 120 mg DHA cùng vitamin E tự nhiên giúp bổ sung axit béo Omega-3 hằng ngày cho chế độ ăn của chó và mèo từ 3 tháng tuổi trở lên. Sản phẩm hỗ trợ duy trì độ ẩm da và độ bóng mượt của bộ lông, đặc biệt phù hợp với giống thú cưng lông dài hoặc vào mùa thay lông. Cách dùng linh hoạt: cho thú cưng nuốt nguyên viên hoặc chích nhẹ đầu viên nang để trộn trực tiếp phần dầu thơm vào hạt khô hay pate, liều gợi ý 1 viên mỗi ngày cho thú cưng dưới 10 kg và 2 viên cho chó trên 10 kg. Sản phẩm là thực phẩm bổ sung dinh dưỡng, không phải là thuốc và không có tác dụng thay thế thuốc thú y. Bảo quản lọ nắp kín nơi khô mát dưới 25 độ C, tránh ánh nắng trực tiếp.",
+      "images": [
+        "thu-cung/dau-ca-hoi-omega-1",
+        "thu-cung/dau-ca-hoi-omega-2",
+        "thu-cung/dau-ca-hoi-omega-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DD08-60V",
+          "name": "Lọ 60 viên nang mềm 1.000 mg",
+          "attributes": {
+            "Quy cách": "Lọ 60 viên",
+            "Hàm lượng": "1.000 mg/viên"
+          },
+          "price_vnd": 145000,
+          "stock": 48,
+          "weight_grams": 160,
+          "image": "thu-cung/dau-ca-hoi-omega-1"
+        },
+        {
+          "sku_code": "PMM-DD08-120V",
+          "name": "Lọ 120 viên nang mềm 1.000 mg",
+          "attributes": {
+            "Quy cách": "Lọ 120 viên",
+            "Hàm lượng": "1.000 mg/viên"
+          },
+          "price_vnd": 265000,
+          "stock": 22,
+          "weight_grams": 280,
+          "image": "thu-cung/dau-ca-hoi-omega-2"
+        }
+      ]
+    },
+    {
+      "key": "pate-ca-moi-va-ca-trich-dong-lon-cho-meo",
+      "name": "Pate cá mòi và cá trích hấp nguyên miếng đóng lon 160 g cho mèo",
+      "category_slug": "pate-thuc-an-uot-thu-cung",
+      "description": "Thức ăn ướt đóng lon chế biến từ cá mòi và cá trích tươi hấp chín mềm trong nước dùng cá tự nhiên, giữ nguyên độ ẩm 80% giúp bổ sung nước thiết yếu mỗi ngày cho mèo lười uống nước. Mỗi lon khối lượng tịnh 160 g đạt hàm lượng đạm thô tối thiểu 12%, không thêm muối ăn, không chất tạo đặc công nghiệp hay phẩm màu tổng hợp, phù hợp cho mèo từ 4 tháng tuổi trở lên. Kết cấu thịt cá mềm tơi dễ dầm nhỏ để mèo ăn trực tiếp hoặc trộn cùng hạt khô tăng hương vị cho bữa chính. Khẩu phần khuyến nghị từ nửa lon đến một lon mỗi ngày tùy cân nặng và lượng hạt ăn kèm. Lon thiếc nắp giật tiện mở không cần dụng cụ; sau khi khui nếu chưa dùng hết nên đậy nắp silicon, bảo quản ngăn mát tủ lạnh ở 2–6 độ C và dùng hết trong 48 giờ.",
+      "images": [
+        "thu-cung/pate-ca-moi-lon-1",
+        "thu-cung/pate-ca-moi-lon-2",
+        "thu-cung/pate-ca-moi-lon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-PT09-LO3",
+          "name": "Lốc 3 lon × 160 g — Cá mòi và cá trích",
+          "attributes": {
+            "Quy cách": "Lốc 3 lon × 160 g",
+            "Hương vị": "Cá mòi và cá trích"
+          },
+          "price_vnd": 99000,
+          "stock": 74,
+          "weight_grams": 610,
+          "image": "thu-cung/pate-ca-moi-lon-1"
+        },
+        {
+          "sku_code": "PMM-PT09-LO6",
+          "name": "Lốc 6 lon × 160 g — Cá mòi và cá trích",
+          "attributes": {
+            "Quy cách": "Lốc 6 lon × 160 g",
+            "Hương vị": "Cá mòi và cá trích"
+          },
+          "price_vnd": 189000,
+          "stock": 38,
+          "weight_grams": 1200,
+          "image": "thu-cung/pate-ca-moi-lon-2"
+        },
+        {
+          "sku_code": "PMM-PT09-TH12",
+          "name": "Thùng 12 lon × 160 g — Tiết kiệm cả tháng",
+          "attributes": {
+            "Quy cách": "Thùng 12 lon × 160 g",
+            "Hương vị": "Cá mòi và cá trích"
+          },
+          "price_vnd": 360000,
+          "stock": 16,
+          "weight_grams": 2380,
+          "image": "thu-cung/pate-ca-moi-lon-3"
+        }
+      ]
+    },
+    {
+      "key": "pate-ca-thu-hap-mem-bo-sung-nuoc-cho-meo",
+      "name": "Pate cá thu biển hấp mềm và cà rốt bổ sung nước lon 150 g cho mèo",
+      "category_slug": "pate-thuc-an-uot-thu-cung",
+      "description": "Pate thức ăn ướt chế biến từ phi lê cá thu biển tách xương kỹ kết hợp cà rốt thái hạt lựu nấu chín nhừ và nước hầm thanh nhẹ, giúp cung cấp độ ẩm 78% cùng taurine và vitamin A tự nhiên cho mèo trưởng thành. Thớ thịt cá mềm ẩm, dậy mùi thơm tự nhiên kích thích vị giác cho những chú mèo kén ăn hoặc mới đổi thực đơn, đồng thời không chứa ngũ cốc độn hay phụ gia tạo mùi nhân tạo. Mỗi lon 150 g phù hợp chia làm 2 bữa phụ hoặc dùng trộn cùng 40–50 g hạt khô hằng ngày. Nên phục vụ thức ăn ở nhiệt độ phòng để giữ trọn hương vị hấp dẫn. Bảo quản lon chưa mở nơi khô mát dưới 30 độ C; phần còn thừa sau khi mở cần cho vào hộp kín để ngăn mát tủ lạnh và sử dụng trong vòng 2 ngày.",
+      "images": [
+        "thu-cung/pate-ca-thu-meo-1",
+        "thu-cung/pate-ca-thu-meo-2",
+        "thu-cung/pate-ca-thu-meo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-PT10-LO4",
+          "name": "Lốc 4 lon × 150 g — Cá thu và cà rốt",
+          "attributes": {
+            "Quy cách": "Lốc 4 lon × 150 g",
+            "Hương vị": "Cá thu và cà rốt"
+          },
+          "price_vnd": 128000,
+          "stock": 58,
+          "weight_grams": 760,
+          "image": "thu-cung/pate-ca-thu-meo-1"
+        },
+        {
+          "sku_code": "PMM-PT10-LO8",
+          "name": "Lốc 8 lon × 150 g — Cá thu và cà rốt",
+          "attributes": {
+            "Quy cách": "Lốc 8 lon × 150 g",
+            "Hương vị": "Cá thu và cà rốt"
+          },
+          "price_vnd": 245000,
+          "stock": 27,
+          "weight_grams": 1500,
+          "image": "thu-cung/pate-ca-thu-meo-2"
+        }
+      ]
+    },
+    {
+      "key": "thuc-an-uot-thit-ga-xe-sot-nuoc-dung-meo-con",
+      "name": "Thức ăn ướt thịt gà xé mềm sốt nước dùng túi 85 g cho mèo con",
+      "category_slug": "pate-thuc-an-uot-thu-cung",
+      "description": "Thức ăn ướt đóng túi 85 g dành riêng cho mèo con từ 2 đến 12 tháng tuổi và mèo đang mang thai, sử dụng ức gà tươi xé sợi nhỏ nấu chín mềm trong sốt nước dùng thanh dịu giàu độ ẩm 82%. Miếng thịt nhỏ mềm giúp mèo con đang tập ăn dặm dễ nhai nuốt mà không bị nghẹn, đồng thời bổ sung đạm dễ tiêu 11%, taurine và khoáng chất thiết yếu hỗ trợ giai đoạn tăng trưởng khỏe mạnh. Công thức không muối, không chất bảo quản hóa học và không phẩm màu nhân tạo. Cách dùng tiện lợi: xé miệng túi, trút ra bát sạch ở nhiệt độ phòng cho ăn trực tiếp 1–2 túi mỗi ngày hoặc trộn kèm hạt khô đã làm mềm. Bảo quản hộp túi nơi thoáng mát, tránh ánh nắng trực tiếp; túi đã mở dùng hết trong ngày hoặc bảo quản mát tối đa 24 giờ.",
+      "images": [
+        "thu-cung/thuc-an-uot-ga-xe-1",
+        "thu-cung/thuc-an-uot-ga-xe-2",
+        "thu-cung/thuc-an-uot-ga-xe-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-PT11-H6",
+          "name": "Set 6 túi × 85 g — Gà xé sốt nước dùng",
+          "attributes": {
+            "Quy cách": "Set 6 túi × 85 g",
+            "Đối tượng": "Mèo con 2–12 tháng"
+          },
+          "price_vnd": 108000,
+          "stock": 66,
+          "weight_grams": 580,
+          "image": "thu-cung/thuc-an-uot-ga-xe-1"
+        },
+        {
+          "sku_code": "PMM-PT11-H12",
+          "name": "Hộp 12 túi × 85 g — Gà xé sốt nước dùng",
+          "attributes": {
+            "Quy cách": "Hộp 12 túi × 85 g",
+            "Đối tượng": "Mèo con 2–12 tháng"
+          },
+          "price_vnd": 205000,
+          "stock": 31,
+          "weight_grams": 1140,
+          "image": "thu-cung/thuc-an-uot-ga-xe-2"
+        },
+        {
+          "sku_code": "PMM-PT11-H24",
+          "name": "Thùng 24 túi × 85 g — Tiết kiệm",
+          "attributes": {
+            "Quy cách": "Thùng 24 túi × 85 g",
+            "Đối tượng": "Mèo con 2–12 tháng"
+          },
+          "price_vnd": 390000,
+          "stock": 4,
+          "weight_grams": 2250,
+          "image": "thu-cung/thuc-an-uot-ga-xe-3"
+        }
+      ]
+    },
+    {
+      "key": "pate-thit-bo-va-gan-ga-ham-nhu-cho-meo",
+      "name": "Pate thịt bò và gan gà hầm nhừ đóng khay 100 g dùng cho cả chó và mèo",
+      "category_slug": "pate-thuc-an-uot-thu-cung",
+      "description": "Pate đóng khay nhôm 100 g chế biến từ thịt bò nạc, gan gà tươi và bí đỏ nghiền mịn, tiệt trùng bằng công nghệ hấp áp suất giúp giữ nguyên hương vị thơm ngọt tự nhiên mà không cần dùng chất bảo quản nhân tạo. Kết cấu pate mịn dẻo, độ ẩm 79%, đạm thô 10,5% và không chứa tinh bột biến tính, phù hợp làm bữa ăn phụ hoặc trộn cơm, trộn hạt khô cho cả chó cỡ nhỏ và mèo trưởng thành kén ăn. Khay nhôm có nắp bóc gọn nhẹ, tiện mang theo khi đi du lịch hoặc gửi thú cưng ngắn ngày mà không cần mang đồ khui hộp. Khẩu phần gợi ý 1 khay mỗi ngày cho mèo 3–4 kg hoặc 1–2 khay cho chó dưới 8 kg. Bảo quản nơi khô ráo thoáng mát; phần ăn dở cần bọc kín đặt trong ngăn mát tủ lạnh và dùng hết trong 24 giờ.",
+      "images": [
+        "thu-cung/pate-thit-bo-rau-cu-1",
+        "thu-cung/pate-thit-bo-rau-cu-2",
+        "thu-cung/pate-thit-bo-rau-cu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-PT12-K6",
+          "name": "Lốc 6 khay × 100 g — Thịt bò và gan gà",
+          "attributes": {
+            "Quy cách": "Lốc 6 khay × 100 g",
+            "Hương vị": "Thịt bò và gan gà"
+          },
+          "price_vnd": 135000,
+          "stock": 50,
+          "weight_grams": 700,
+          "image": "thu-cung/pate-thit-bo-rau-cu-1"
+        },
+        {
+          "sku_code": "PMM-PT12-K12",
+          "name": "Thùng 12 khay × 100 g — Thịt bò và gan gà",
+          "attributes": {
+            "Quy cách": "Thùng 12 khay × 100 g",
+            "Hương vị": "Thịt bò và gan gà"
+          },
+          "price_vnd": 255000,
+          "stock": 23,
+          "weight_grams": 1380,
+          "image": "thu-cung/pate-thit-bo-rau-cu-2"
+        }
+      ]
+    },
+    {
+      "key": "sua-tam-tao-bot-yen-mach-diu-nhe-cho-cho-con",
+      "name": "Sữa tắm tạo bọt chiết xuất yến mạch dịu nhẹ độ pH cân bằng cho chó",
+      "category_slug": "sua-tam-khu-mui-thu-cung",
+      "description": "Sữa tắm chuyên dụng cho chó con từ 2 tháng tuổi và chó có làn da dễ kích ứng, công thức cân bằng độ pH 6,8–7,2 phù hợp sinh lý da chó kết hợp chiết xuất bột yến mạch, lô hội và vitamin B5 giúp làm sạch bụi bẩn, bã nhờn mà không làm khô xơ lớp lông. Lớp bọt mịn dịu nhẹ không gây cay mắt, không chứa sunfat mạnh, paraben hay hương liệu tổng hợp nồng gắt, để lại mùi thơm thanh mát nhẹ nhàng sau khi sấy khô. Cách dùng: làm ướt đều lông bằng nước ấm 35–37 độ C, lấy 15–30 ml sữa tắm pha loãng nhẹ với nước, xoa đều massage 3–5 phút rồi xả sạch hoàn toàn và sấy khô kỹ. Nên tắm định kỳ 1–2 tuần một lần tùy mức độ vận động ngoài trời. Đậy kín nắp chai sau khi dùng, để nơi râm mát tránh ánh nắng trực tiếp.",
+      "images": [
+        "thu-cung/sua-tam-yen-mach-1",
+        "thu-cung/sua-tam-yen-mach-2",
+        "thu-cung/sua-tam-yen-mach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ST13-300ML",
+          "name": "Chai 300 ml — Chiết xuất yến mạch lô hội",
+          "attributes": {
+            "Dung tích": "300 ml",
+            "Dòng công thức": "Dịu nhẹ cho da nhạy cảm"
+          },
+          "price_vnd": 135000,
+          "stock": 46,
+          "weight_grams": 360,
+          "image": "thu-cung/sua-tam-yen-mach-1"
+        },
+        {
+          "sku_code": "PMM-ST13-500ML",
+          "name": "Chai 500 ml — Chiết xuất yến mạch lô hội",
+          "attributes": {
+            "Dung tích": "500 ml",
+            "Dòng công thức": "Dịu nhẹ cho da nhạy cảm"
+          },
+          "price_vnd": 195000,
+          "stock": 29,
+          "weight_grams": 580,
+          "image": "thu-cung/sua-tam-yen-mach-2"
+        },
+        {
+          "sku_code": "PMM-ST13-1L",
+          "name": "Chai 1.000 ml — Vòi nhấn tiết kiệm",
+          "attributes": {
+            "Dung tích": "1.000 ml",
+            "Dòng công thức": "Dịu nhẹ cho da nhạy cảm"
+          },
+          "price_vnd": 345000,
+          "stock": 11,
+          "weight_grams": 1120,
+          "image": "thu-cung/sua-tam-yen-mach-3"
+        }
+      ]
+    },
+    {
+      "key": "sua-tam-duong-long-mem-muot-khu-mui-cho-meo",
+      "name": "Sữa tắm dưỡng lông mềm mượt và khử mùi hôi dịu nhẹ cho chó mèo",
+      "category_slug": "sua-tam-khu-mui-thu-cung",
+      "description": "Sữa tắm kết hợp dầu xả 2 trong 1 dành cho chó và mèo lông dài hoặc lông xoăn, bổ sung tinh dầu jojoba, chiết xuất hoa cúc La Mã và thành phần khử mùi nguồn gốc thực vật giúp trung hòa mùi hôi cơ thể tự nhiên thay vì chỉ che mùi tạm thời. Công thức độ pH trung tính êm dịu giúp gỡ rối lông dễ dàng khi chải sấy, giảm hiện tượng vón cục ở vùng cổ, bụng và sau tai, giữ bộ lông tơi bồng và mềm mại suốt nhiều ngày. Phiên bản chai nhựa mờ nắp bật kín chống đổ, gồm hai lựa chọn hương hoa cúc dịu nhẹ và hương trà xanh thanh mát. Hướng dẫn sử dụng: làm ướt toàn bộ lớp lông, thoa lượng vừa đủ tạo bọt nhẹ nhàng tránh vùng mắt và trong tai, xả sạch với nước ấm rồi lau khô. Bảo quản nơi thoáng mát, tránh xa tầm tay trẻ em.",
+      "images": [
+        "thu-cung/sua-tam-duong-long-1",
+        "thu-cung/sua-tam-duong-long-2",
+        "thu-cung/sua-tam-duong-long-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ST14-CUC400",
+          "name": "Chai 400 ml — Hương hoa cúc dịu nhẹ",
+          "attributes": {
+            "Dung tích": "400 ml",
+            "Mùi hương": "Hoa cúc dịu nhẹ"
+          },
+          "price_vnd": 155000,
+          "stock": 41,
+          "weight_grams": 470,
+          "image": "thu-cung/sua-tam-duong-long-2"
+        },
+        {
+          "sku_code": "PMM-ST14-TRA400",
+          "name": "Chai 400 ml — Hương trà xanh khử mùi",
+          "attributes": {
+            "Dung tích": "400 ml",
+            "Mùi hương": "Trà xanh khử mùi"
+          },
+          "price_vnd": 155000,
+          "stock": 36,
+          "weight_grams": 470,
+          "image": "thu-cung/sua-tam-duong-long-3"
+        },
+        {
+          "sku_code": "PMM-ST14-BO2",
+          "name": "Bộ 2 chai 400 ml — Kèm bông tạo bọt",
+          "attributes": {
+            "Dung tích": "800 ml (2 × 400 ml)",
+            "Mùi hương": "Hoa cúc và trà xanh"
+          },
+          "price_vnd": 285000,
+          "stock": 15,
+          "weight_grams": 950,
+          "image": "thu-cung/sua-tam-duong-long-1"
+        }
+      ]
+    },
+    {
+      "key": "xa-phong-banh-thao-moc-tam-khu-mui-cho-cho",
+      "name": "Xà phòng bánh thủ công thảo mộc dầu dừa và neem tắm sạch lông cho chó",
+      "category_slug": "sua-tam-khu-mui-thu-cung",
+      "description": "Xà phòng bánh làm lạnh thủ công từ dầu dừa ép lạnh, dầu ô liu, bơ hạt mỡ, bột yến mạch và tinh dầu lá neem nồng độ dịu nhẹ an toàn cho chó từ 4 tháng tuổi. Mỗi bánh nặng 100 g tạo bọt kem mịn dễ xả sạch nhanh bằng nước ấm, tiết kiệm nước và rút ngắn thời gian tắm đối với các chú chó hiếu động không thích đứng lâu trong nhà tắm. Thành phần hoàn toàn không dùng chất tẩy rửa tổng hợp, không phẩm màu công nghiệp và giảm rác thải chai nhựa cho gia đình. Cách sử dụng: làm ướt lông chó, chà trực tiếp bánh xà phòng dọc sống lưng và bốn chân để tạo bọt, xoa đều rồi xả sạch kỹ lưỡng. Không dùng cho mèo do mèo nhạy cảm với tinh dầu thảo mộc. Đặt bánh xà phòng trên khay thoát nước khô ráo sau mỗi lần tắm để bánh không bị nhão.",
+      "images": [
+        "thu-cung/xa-phong-thao-moc-cho-1",
+        "thu-cung/xa-phong-thao-moc-cho-2",
+        "thu-cung/xa-phong-thao-moc-cho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ST15-1B",
+          "name": "Bánh đơn 100 g — Thảo mộc dầu dừa lá neem",
+          "attributes": {
+            "Quy cách": "1 bánh 100 g",
+            "Loại da lông": "Chó trưởng thành"
+          },
+          "price_vnd": 75000,
+          "stock": 62,
+          "weight_grams": 125,
+          "image": "thu-cung/xa-phong-thao-moc-cho-1"
+        },
+        {
+          "sku_code": "PMM-ST15-2B",
+          "name": "Bộ 2 bánh × 100 g — Kèm túi lưới tạo bọt",
+          "attributes": {
+            "Quy cách": "2 bánh × 100 g",
+            "Loại da lông": "Chó trưởng thành"
+          },
+          "price_vnd": 139000,
+          "stock": 28,
+          "weight_grams": 250,
+          "image": "thu-cung/xa-phong-thao-moc-cho-2"
+        }
+      ]
+    },
+    {
+      "key": "luoc-chai-go-long-rung-nut-bam-tu-day-long",
+      "name": "Lược chải gỡ lông rụng đầu bọc hạt tròn có nút bấm tự đẩy lông cho chó mèo",
+      "category_slug": "luoc-chai-cat-mong-thu-cung",
+      "description": "Lược chải lông rụng chuyên dụng cho cả chó và mèo lông ngắn lẫn lông dài, trang bị 180 đầu kim thép không gỉ uốn cong góc 135 độ có bọc hạt nhựa tròn li ti giúp nhẹ nhàng luồn sâu vào lớp lông lót lấy đi lông chết mà không làm trầy xước làn da nhạy cảm. Điểm nổi bật là nút bấm phía sau mặt lược chỉ cần nhấn một lần sẽ đẩy toàn bộ mảng lông vừa chải bật gọn khỏi chân kim, vệ sinh nhanh trong 3 giây mà không phải gỡ tay từng sợi. Tay cầm nhựa ABS bọc đệm cao su chống trượt dài 19 cm, chiều rộng mặt lược 10 cm, trọng lượng nhẹ 115 g giúp chải lâu không mỏi cổ tay. Nên chải xuôi theo chiều mọc của lông 2–3 lần mỗi tuần để hạn chế lông bay trong nhà và giảm mèo nuốt búi lông. Rửa đầu lược bằng nước ấm và lau khô sau khi dùng.",
+      "images": [
+        "thu-cung/luoc-chai-nut-bam-1",
+        "thu-cung/luoc-chai-nut-bam-2",
+        "thu-cung/luoc-chai-nut-bam-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-LC16-HONG",
+          "name": "Màu hồng phấn — Mặt lược 10 × 6,5 cm",
+          "attributes": {
+            "Màu sắc": "Hồng phấn",
+            "Kích thước mặt lược": "10 × 6,5 cm"
+          },
+          "price_vnd": 95000,
+          "stock": 72,
+          "weight_grams": 165,
+          "image": "thu-cung/luoc-chai-nut-bam-1"
+        },
+        {
+          "sku_code": "PMM-LC16-XANH",
+          "name": "Màu xanh lam — Mặt lược 10 × 6,5 cm",
+          "attributes": {
+            "Màu sắc": "Xanh lam",
+            "Kích thước mặt lược": "10 × 6,5 cm"
+          },
+          "price_vnd": 95000,
+          "stock": 44,
+          "weight_grams": 165,
+          "image": "thu-cung/luoc-chai-nut-bam-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-keo-tia-long-thep-khong-gi-cho-thu-cung",
+      "name": "Bộ kéo cắt tỉa lông thép không gỉ đầu bo tròn kèm lược chải cho chó mèo",
+      "category_slug": "luoc-chai-cat-mong-thu-cung",
+      "description": "Bộ dụng cụ cắt tỉa lông thú cưng tại nhà gia công từ thép không gỉ 4CR độ cứng cao, lưỡi mài sắc gọn không kéo giật sợi lông, kết hợp thiết kế đầu mũi bo tròn an toàn khi tỉa các vùng nhạy cảm quanh mắt, tai, bàn chân và vùng bụng. Phiên bản tiêu chuẩn gồm kéo thẳng dài 17 cm, kéo tỉa răng cưa tạo độ tự nhiên, lược răng thép hai mật độ và túi da kéo khóa gọn gàng; bản nâng cao bổ sung thêm kéo cong uốn theo dáng mặt và vòng chân thú cưng. Khớp ốc điều chỉnh độ khít lưỡi kèm đệm cao su giảm tiếng va chạm kim loại giúp thú cưng không bị giật mình khi cắt tỉa. Luôn chải thẳng gỡ rối lông trước khi tỉa để đường cắt đều đẹp. Sau khi dùng, lau sạch lông bám trên lưỡi, nhỏ 1 giọt dầu máy nhẹ vào trục ốc và cất trong túi đựng khô ráo.",
+      "images": [
+        "thu-cung/bo-keo-tia-long-1",
+        "thu-cung/bo-keo-tia-long-2",
+        "thu-cung/bo-keo-tia-long-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-LC17-BO3",
+          "name": "Bộ 3 món — Kéo thẳng + kéo tỉa + lược thép",
+          "attributes": {
+            "Quy cách": "Bộ 3 món + túi đựng",
+            "Chiều dài kéo": "17 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 34,
+          "weight_grams": 310,
+          "image": "thu-cung/bo-keo-tia-long-1"
+        },
+        {
+          "sku_code": "PMM-LC17-BO5",
+          "name": "Bộ 5 món — Thêm kéo cong trên dưới + khăn lau",
+          "attributes": {
+            "Quy cách": "Bộ 5 món + túi đựng",
+            "Chiều dài kéo": "17 cm"
+          },
+          "price_vnd": 345000,
+          "stock": 16,
+          "weight_grams": 460,
+          "image": "thu-cung/bo-keo-tia-long-2"
+        },
+        {
+          "sku_code": "PMM-LC17-DON",
+          "name": "Kéo tỉa đầu tròn lẻ 15 cm — Chuyên tỉa mặt chân",
+          "attributes": {
+            "Quy cách": "1 kéo đầu tròn",
+            "Chiều dài kéo": "15 cm"
+          },
+          "price_vnd": 115000,
+          "stock": 0,
+          "weight_grams": 130,
+          "image": "thu-cung/bo-keo-tia-long-3"
+        }
+      ]
+    },
+    {
+      "key": "tong-do-cat-tia-long-khong-day-em-ai-thu-cung",
+      "name": "Tông đơ cắt tỉa lông thú cưng không dây lưỡi sứ độ ồn thấp dưới 50 dB",
+      "category_slug": "luoc-chai-cat-mong-thu-cung",
+      "description": "Tông đơ cắt tỉa lông không dây thiết kế riêng cho chó mèo nuôi tại nhà với động cơ xoay độ ồn thấp dưới 50 dB và độ rung nhẹ, giúp thú cưng bình tĩnh hợp tác trong suốt quá trình cắt tỉa. Lưỡi cắt cố định bằng hợp kim titan kết hợp lưỡi di động bằng gốm sứ ít sinh nhiệt, góc răng tù chống cắt phạm vào da, kèm núm chỉnh 5 nấc từ 0,8 mm đến 2,0 mm và 4 lược cữ định cỡ 3 mm, 6 mm, 9 mm, 12 mm. Pin sạc lithium dung lượng 2.000 mAh sạc đầy trong 3 giờ qua cổng USB-C, hoạt động liên tục lên tới 150 phút đủ tỉa hoàn chỉnh cho cả chó lông dày cỡ lớn. Bộ sản phẩm gồm thân máy, 4 lược cữ, kéo tỉa hỗ trợ, chổi phủi lông, lọ dầu tra lưỡi và cáp sạc. Tháo rời đầu lưỡi quét sạch và tra 1 giọt dầu bôi trơn sau mỗi lần sử dụng; bảo hành động cơ 6 tháng.",
+      "images": [
+        "thu-cung/tong-do-cat-long-1",
+        "thu-cung/tong-do-cat-long-2",
+        "thu-cung/tong-do-cat-long-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-LC18-TIEUCHUAN",
+          "name": "Bộ tiêu chuẩn — Tông đơ + 4 lược cữ + cáp USB-C",
+          "attributes": {
+            "Phiên bản": "Bộ tiêu chuẩn",
+            "Thời lượng pin": "150 phút"
+          },
+          "price_vnd": 365000,
+          "stock": 29,
+          "weight_grams": 480,
+          "image": "thu-cung/tong-do-cat-long-1"
+        },
+        {
+          "sku_code": "PMM-LC18-PRO",
+          "name": "Bộ đầy đủ — Thêm lưỡi thay thế + kéo và túi đựng",
+          "attributes": {
+            "Phiên bản": "Bộ đầy đủ + túi đựng",
+            "Thời lượng pin": "150 phút"
+          },
+          "price_vnd": 485000,
+          "stock": 5,
+          "weight_grams": 690,
+          "image": "thu-cung/tong-do-cat-long-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-luoc-rang-thep-va-ban-chai-go-massage-long",
+      "name": "Bộ lược răng thép hai mật độ và bàn chải gỗ tự nhiên massage lông thú cưng",
+      "category_slug": "luoc-chai-cat-mong-thu-cung",
+      "description": "Bộ đôi chăm sóc lông hằng ngày gồm một bàn chải lưng gỗ sồi tự nhiên sợi lông mềm giúp chải bóng lớp lông ngoài, kích thích tuần hoàn nhẹ dưới da và một cây lược thanh inox dài 19 cm thiết kế nửa răng thưa gỡ rối, nửa răng dày chải mịn vùng mặt, tai và đuôi. Đầu răng lược thép được bo tròn đánh bóng kỹ, cầm đầm tay không tích điện khi chải vào mùa đông khô hanh ở miền Bắc, rất thích hợp cho các giống chó Poodle, Bichon, Phốc Sóc và mèo Anh lông dài. Bàn chải gỗ kích thước 11 × 6 cm vừa lòng bàn tay, giúp người nuôi vừa vuốt ve thư giãn vừa thu gom bụi mịn bám trên bề mặt lông sau khi đi dạo. Nên chải nhẹ từng lớp lông từ ngọn vào gốc mỗi ngày 5 phút. Vệ sinh khô bằng khăn ẩm, không ngâm ngập phần cán gỗ trong nước.",
+      "images": [
+        "thu-cung/luoc-thep-ban-chai-go-1",
+        "thu-cung/luoc-thep-ban-chai-go-2",
+        "thu-cung/luoc-thep-ban-chai-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-LC19-BAN",
+          "name": "Bàn chải gỗ lông mềm lẻ — 11 × 6 cm",
+          "attributes": {
+            "Quy cách": "Bàn chải gỗ lẻ",
+            "Chất liệu": "Gỗ tự nhiên + sợi mềm"
+          },
+          "price_vnd": 85000,
+          "stock": 53,
+          "weight_grams": 140,
+          "image": "thu-cung/luoc-thep-ban-chai-go-1"
+        },
+        {
+          "sku_code": "PMM-LC19-COMBO",
+          "name": "Bộ đôi — Bàn chải gỗ + lược răng thép 19 cm",
+          "attributes": {
+            "Quy cách": "Bàn chải gỗ + lược thép",
+            "Chất liệu": "Gỗ tự nhiên + inox 304"
+          },
+          "price_vnd": 145000,
+          "stock": 37,
+          "weight_grams": 230,
+          "image": "thu-cung/luoc-thep-ban-chai-go-2"
+        }
+      ]
+    },
+    {
+      "key": "nem-chu-nhat-thanh-cao-vo-thao-giat-cho-cho",
+      "name": "Nệm chữ nhật thành cao có khóa kéo tháo vỏ giặt máy cho chó cỡ vừa và lớn",
+      "category_slug": "o-nem-nha-thu-cung",
+      "description": "Nệm ngủ chữ nhật kiểu sofa 3 cạnh thành cao kết hợp lối bước hạ thấp phía trước giúp chó con, chó trưởng thành và chó lớn tuổi dễ dàng ra vào mà không phải nhảy cao. Phần đáy sử dụng lõi mút xốp mật độ cao dày 7 cm hạn chế xẹp lún theo thời gian, kết hợp 3 thành gối tựa nhồi bông sợi êm nâng đỡ sống lưng và khớp hông khi nằm nghiêng. Áo bọc ngoài làm từ vải canvas dệt dày chống cào xước nhẹ kết hợp mặt nằm vải nỉ mềm, trang bị khóa kéo ẩn dọc cạnh đáy để tháo toàn bộ vỏ nệm đem giặt sạch dễ dàng mỗi tuần. Đáy nệm gắn lớp hạt silicon chống trượt trên sàn trơn. Sau khi mở kiện hút chân không, vỗ nhẹ và để nệm phồng tự nhiên trong 12 giờ trước khi sử dụng.",
+      "images": [
+        "thu-cung/nem-chu-nhat-thanh-cao-1",
+        "thu-cung/nem-chu-nhat-thanh-cao-2",
+        "thu-cung/nem-chu-nhat-thanh-cao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ON21-M-NAU",
+          "name": "Cỡ M (65 × 50 cm) — Nâu be (chó dưới 12 kg)",
+          "attributes": {
+            "Kích thước": "65 × 50 × 20 cm",
+            "Màu sắc": "Nâu be"
+          },
+          "price_vnd": 395000,
+          "stock": 24,
+          "weight_grams": 1450,
+          "image": "thu-cung/nem-chu-nhat-thanh-cao-1"
+        },
+        {
+          "sku_code": "PMM-ON21-L-XAM",
+          "name": "Cỡ L (85 × 65 cm) — Xám ghi (chó 12–25 kg)",
+          "attributes": {
+            "Kích thước": "85 × 65 × 22 cm",
+            "Màu sắc": "Xám ghi"
+          },
+          "price_vnd": 545000,
+          "stock": 15,
+          "weight_grams": 2250,
+          "image": "thu-cung/nem-chu-nhat-thanh-cao-3"
+        },
+        {
+          "sku_code": "PMM-ON21-XL-XANH",
+          "name": "Cỡ XL (100 × 75 cm) — Xanh lá đậm (chó trên 25 kg)",
+          "attributes": {
+            "Kích thước": "100 × 75 × 24 cm",
+            "Màu sắc": "Xanh lá đậm"
+          },
+          "price_vnd": 685000,
+          "stock": 3,
+          "weight_grams": 2950,
+          "image": "thu-cung/nem-chu-nhat-thanh-cao-2"
+        }
+      ]
+    },
+    {
+      "key": "gio-may-dan-thu-cong-va-o-go-lot-dem-cho-meo",
+      "name": "Giỏ mây đan thủ công kèm đệm cotton thoáng mát cho mèo ngủ bốn mùa",
+      "category_slug": "o-nem-nha-thu-cung",
+      "description": "Giỏ ổ nằm cho mèo đan thủ công từ sợi mây tự nhiên xử lý sấy chống mốc, mang lại độ thông thoáng vượt trội cho mùa hè nóng ẩm tại Việt Nam mà vẫn giữ dáng vững chắc chịu tải lên đến 10 kg. Bề mặt sợi mây được chuốt mịn và phủ dầu bóng gốc nước an toàn, không có dằm nhọn gây xước mũi hay bàn chân mèo khi cọ má hoặc cào nhẹ. Đi kèm mỗi giỏ là tấm đệm tròn vỏ cotton tháo giặt được, giúp mùa đông giữ ấm êm ái và mùa hè có thể nhấc đệm ra để mèo nằm trực tiếp trên nan mây mát lưng. Kiểu dáng mộc mạc tinh tế hài hòa với nội thất phòng khách hoặc góc ban công có mái che. Lau sạch giỏ bằng khăn ẩm vắt kiệt và phơi nơi khô thoáng định kỳ, tránh ngâm trực tiếp vào nước.",
+      "images": [
+        "thu-cung/gio-may-nha-meo-1",
+        "thu-cung/gio-may-nha-meo-2",
+        "thu-cung/gio-may-nha-meo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ON22-TR45",
+          "name": "Giỏ mây tròn Ø 45 cm — Kèm đệm cotton",
+          "attributes": {
+            "Kiểu dáng": "Giỏ mây tròn Ø 45 cm",
+            "Phụ kiện": "Kèm đệm tháo rời"
+          },
+          "price_vnd": 325000,
+          "stock": 22,
+          "weight_grams": 1150,
+          "image": "thu-cung/gio-may-nha-meo-1"
+        },
+        {
+          "sku_code": "PMM-ON22-CH48",
+          "name": "Giường mây chân gỗ 48 × 36 cm — Kèm đệm mỏng",
+          "attributes": {
+            "Kiểu dáng": "Giường mây chân gỗ",
+            "Phụ kiện": "Kèm đệm tháo rời"
+          },
+          "price_vnd": 415000,
+          "stock": 14,
+          "weight_grams": 1680,
+          "image": "thu-cung/gio-may-nha-meo-2"
+        },
+        {
+          "sku_code": "PMM-ON22-GO52",
+          "name": "Khung nhà gỗ 52 × 40 cm — Kèm đệm nỉ dày",
+          "attributes": {
+            "Kiểu dáng": "Khung gỗ thấp",
+            "Phụ kiện": "Kèm đệm tháo rời"
+          },
+          "price_vnd": 465000,
+          "stock": 9,
+          "weight_grams": 2350,
+          "image": "thu-cung/gio-may-nha-meo-3"
+        }
+      ]
+    },
+    {
+      "key": "tham-chan-bong-va-chan-long-cuu-giu-am-cho-meo",
+      "name": "Thảm chần bông đa năng và chăn lông cừu mềm giữ ấm cho chó mèo",
+      "category_slug": "o-nem-nha-thu-cung",
+      "description": "Bộ thảm nằm chần bông và chăn lông mịn đa năng giúp tạo chỗ nghỉ êm sạch cho chó mèo trên sàn nhà, trong chuồng lưới, trên ghế sofa hoặc lót ghế sau ô tô khi đưa thú cưng đi chơi cuối tuần. Thảm chần bông cấu tạo 3 lớp gồm mặt vải cotton dệt tổ ong thoáng khí, lõi bông tấm dày 2,5 cm êm nhẹ và mặt đáy chống trượt, giúp cách nhiệt tốt khỏi nền gạch lạnh vào mùa đông miền Bắc. Phiên bản chăn lông cừu nhân tạo mềm mượt không tĩnh điện giúp giữ ấm cho mèo con, chó lông ngắn hoặc thú cưng sau khi tắm sấy. Cả thảm và chăn đều dễ gấp gọn mang đi xa và giặt máy nhanh khô ở chế độ thường dưới 40 độ C. Nên giũ sạch lông bám trước khi cho vào máy giặt để giữ bề mặt vải bền đẹp lâu dài.",
+      "images": [
+        "thu-cung/tham-chan-long-cuu-1",
+        "thu-cung/tham-chan-long-cuu-2",
+        "thu-cung/tham-chan-long-cuu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ON23-THAM-M",
+          "name": "Thảm chần bông 70 × 50 cm — Màu xám nhạt",
+          "attributes": {
+            "Phân loại": "Thảm chần bông 70 × 50 cm",
+            "Màu sắc": "Xám nhạt"
+          },
+          "price_vnd": 155000,
+          "stock": 51,
+          "weight_grams": 460,
+          "image": "thu-cung/tham-chan-long-cuu-1"
+        },
+        {
+          "sku_code": "PMM-ON23-THAM-L",
+          "name": "Thảm dệt tổ ong 95 × 70 cm — Màu than chì",
+          "attributes": {
+            "Phân loại": "Thảm tổ ong 95 × 70 cm",
+            "Màu sắc": "Than chì"
+          },
+          "price_vnd": 235000,
+          "stock": 31,
+          "weight_grams": 740,
+          "image": "thu-cung/tham-chan-long-cuu-2"
+        },
+        {
+          "sku_code": "PMM-ON23-CHAN",
+          "name": "Chăn lông mịn 100 × 75 cm — Màu vàng nắng",
+          "attributes": {
+            "Phân loại": "Chăn lông mịn 100 × 75 cm",
+            "Màu sắc": "Vàng nắng"
+          },
+          "price_vnd": 125000,
+          "stock": 44,
+          "weight_grams": 340,
+          "image": "thu-cung/tham-chan-long-cuu-3"
+        }
+      ]
+    },
+    {
+      "key": "dai-yem-nguc-luoi-thoang-khi-phan-quang-cho",
+      "name": "Đai yếm ngực vải lưới thoáng khí viền phản quang kèm dây dắt 1,5 m cho chó",
+      "category_slug": "day-dat-vong-co-thu-cung",
+      "description": "Đai yếm ôm ngực thiết kế chữ Y phân tán lực kéo đều xuống vùng ức và vai thay vì siết vào cổ họng, giúp bảo vệ khí quản khi chó phấn khích chạy nhảy ngoài công viên. Thân yếm may hai lớp vải lưới tổ ong thoáng khí dày 4 mm không gây hầm bí lông trong thời tiết nắng nóng, viền may dải phản quang 360 độ tăng độ nhận diện an toàn khi dắt chó đi dạo vào buổi tối. Khóa gài nhựa POM chịu lực kết hợp khoen chữ D hợp kim chống gỉ và dây dắt đồng bộ dài 1,5 m có móc xoay linh hoạt chống xoắn dây. Bốn điểm tăng giảm dây đai cho phép điều chỉnh vừa vặn theo vòng ngực thực tế từ 34 cm đến 76 cm. Đo sát vòng ngực ngay sau hai chân trước rồi cộng thêm 2 cm để chọn đúng cỡ; giặt tay với xà phòng nhẹ và phơi râm mát.",
+      "images": [
+        "thu-cung/dai-yem-luoi-phan-quang-1",
+        "thu-cung/dai-yem-luoi-phan-quang-2",
+        "thu-cung/dai-yem-luoi-phan-quang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DD24-S-CAM",
+          "name": "Cỡ S (ngực 34–46 cm) — Màu cam + dây 1,5 m",
+          "attributes": {
+            "Kích thước": "Cỡ S (ngực 34–46 cm)",
+            "Màu sắc": "Cam phản quang"
+          },
+          "price_vnd": 165000,
+          "stock": 42,
+          "weight_grams": 210,
+          "image": "thu-cung/dai-yem-luoi-phan-quang-1"
+        },
+        {
+          "sku_code": "PMM-DD24-M-CAM",
+          "name": "Cỡ M (ngực 46–60 cm) — Màu cam + dây 1,5 m",
+          "attributes": {
+            "Kích thước": "Cỡ M (ngực 46–60 cm)",
+            "Màu sắc": "Cam phản quang"
+          },
+          "price_vnd": 195000,
+          "stock": 33,
+          "weight_grams": 270,
+          "image": "thu-cung/dai-yem-luoi-phan-quang-2"
+        },
+        {
+          "sku_code": "PMM-DD24-L-DEN",
+          "name": "Cỡ L (ngực 60–76 cm) — Màu đen đỏ + dây 1,5 m",
+          "attributes": {
+            "Kích thước": "Cỡ L (ngực 60–76 cm)",
+            "Màu sắc": "Đen viền đỏ"
+          },
+          "price_vnd": 235000,
+          "stock": 18,
+          "weight_grams": 340,
+          "image": "thu-cung/dai-yem-luoi-phan-quang-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-da-bo-khau-tay-khoa-dong-cho-cho",
+      "name": "Vòng cổ da bò hai lớp khâu chỉ sáp khóa đồng kèm dây dắt cho chó",
+      "category_slug": "day-dat-vong-co-thu-cung",
+      "description": "Vòng cổ chế tác từ da bò thật dày 3,8 mm lót mặt trong da mềm mịn chống cọ rụng lông cổ, viền khâu chỉ sáp chắc chắn kết hợp khóa gài và khoen chữ D bằng hợp kim đồng đúc nguyên khối bền bỉ trước lực kéo mạnh. Thiết kế 5 lỗ bấm đều giúp điều chỉnh linh hoạt theo từng giai đoạn phát triển của chó cỡ nhỏ, cỡ trung và cỡ lớn, đồng thời có khoen phụ nhỏ để treo thẻ tên liên lạc khi ra ngoài. Bề mặt da càng đeo lâu càng mềm dẻo và lên màu trầm ấm tự nhiên. Có hai lựa chọn màu nâu bò cổ điển và đen tuyền cùng tùy chọn mua kèm dây dắt đồng bộ dài 1,4 m. Lưu ý khi đeo vòng cổ luôn chừa khoảng trống vừa hai ngón tay để thú cưng thở thoải mái; lau khô ngay bằng khăn mềm nếu bị dính mưa và dưỡng da định kỳ.",
+      "images": [
+        "thu-cung/vong-co-da-bo-1",
+        "thu-cung/vong-co-da-bo-2",
+        "thu-cung/vong-co-da-bo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DD25-M-NAU",
+          "name": "Cỡ M (cổ 30–40 cm) — Da nâu bò cổ điển",
+          "attributes": {
+            "Kích thước": "Cỡ M (cổ 30–40 cm)",
+            "Màu sắc": "Nâu bò"
+          },
+          "price_vnd": 185000,
+          "stock": 31,
+          "weight_grams": 180,
+          "image": "thu-cung/vong-co-da-bo-1"
+        },
+        {
+          "sku_code": "PMM-DD25-L-DEN",
+          "name": "Cỡ L (cổ 40–52 cm) — Da đen khóa kim loại",
+          "attributes": {
+            "Kích thước": "Cỡ L (cổ 40–52 cm)",
+            "Màu sắc": "Đen tuyền"
+          },
+          "price_vnd": 215000,
+          "stock": 22,
+          "weight_grams": 230,
+          "image": "thu-cung/vong-co-da-bo-2"
+        },
+        {
+          "sku_code": "PMM-DD25-COMBO",
+          "name": "Bộ vòng cổ cỡ M + dây dắt 1,4 m — Nâu đậm",
+          "attributes": {
+            "Kích thước": "Bộ cỡ M + dây 1,4 m",
+            "Màu sắc": "Nâu đậm"
+          },
+          "price_vnd": 335000,
+          "stock": 4,
+          "weight_grams": 410,
+          "image": "thu-cung/vong-co-da-bo-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-gan-chuong-va-the-ten-khoa-an-toan-meo",
+      "name": "Vòng cổ cho mèo gắn chuông nhỏ và thẻ tên kim loại khóa tự mở an toàn",
+      "category_slug": "day-dat-vong-co-thu-cung",
+      "description": "Vòng cổ siêu nhẹ nặng chỉ 14 g dành riêng cho mèo con từ 3 tháng tuổi và mèo trưởng thành, bản dây rộng 1 cm làm từ sợi dệt mềm mượt bo mép êm không cọ xước da cổ. Điểm an toàn cốt lõi là khóa bấm tự tách lực nhẹ (breakaway buckle) tự động bung mở nếu vòng cổ không may vướng vào cành cây, tay nắm cửa hay khe lưới khi mèo leo trèo, tránh nguy cơ siết cổ. Đi kèm chuông đồng đường kính 12 mm phát âm thanh trong nhẹ vừa đủ giúp bạn định vị mèo trong nhà và thẻ tên tròn bằng inox chống gỉ có thể ghi thông tin liên lạc phòng khi mèo đi lạc. Chiều dài dây tùy chỉnh từ 18 đến 28 cm phù hợp đa số giống mèo nhà và mèo cảnh. Kiểm tra độ rộng vừa một ngón tay định kỳ hàng tháng khi mèo đang lớn nhanh.",
+      "images": [
+        "thu-cung/vong-co-chuong-meo-1",
+        "thu-cung/vong-co-chuong-meo-2",
+        "thu-cung/vong-co-chuong-meo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DD26-VANG",
+          "name": "Vòng cổ mèo + thẻ tên tròn — Màu vàng đồng",
+          "attributes": {
+            "Phiên bản": "Kèm thẻ tên inox",
+            "Chu vi cổ": "18–28 cm"
+          },
+          "price_vnd": 65000,
+          "stock": 74,
+          "weight_grams": 45,
+          "image": "thu-cung/vong-co-chuong-meo-1"
+        },
+        {
+          "sku_code": "PMM-DD26-CHUONG",
+          "name": "Vòng cổ mèo + chuông nhỏ — Màu xám bạc",
+          "attributes": {
+            "Phiên bản": "Kèm chuông 12 mm",
+            "Chu vi cổ": "18–28 cm"
+          },
+          "price_vnd": 55000,
+          "stock": 61,
+          "weight_grams": 40,
+          "image": "thu-cung/vong-co-chuong-meo-2"
+        },
+        {
+          "sku_code": "PMM-DD26-FULL",
+          "name": "Bộ 2 vòng cổ + chuông + thẻ tên dự phòng",
+          "attributes": {
+            "Phiên bản": "Bộ 2 chiếc đủ phụ kiện",
+            "Chu vi cổ": "18–28 cm"
+          },
+          "price_vnd": 105000,
+          "stock": 36,
+          "weight_grams": 85,
+          "image": "thu-cung/vong-co-chuong-meo-3"
+        }
+      ]
+    },
+    {
+      "key": "day-dat-vai-du-det-tron-moc-xoay-360-cho",
+      "name": "Dây dắt chó sợi dù bện tròn chịu lực có tay cầm đệm xốp và móc xoay 360 độ",
+      "category_slug": "day-dat-vong-co-thu-cung",
+      "description": "Dây dắt đi dạo hằng ngày cho chó được bện từ sợi nylon mật độ cao lõi chống giãn, chịu lực kéo tĩnh trên 80 kg, bền bỉ trước nắng mưa và ít bám bùn đất khi đi công viên. Đầu móc bằng hợp kim kẽm mạ chống gỉ tích hợp khớp xoay 360 độ ngăn dây bị xoắn rối khi thú cưng chạy vòng quanh, kết hợp tay cầm lót lớp mút xốp EVA dày 6 mm êm tay chống rát lòng bàn tay khi chó kéo giật bất ngờ. Đường kính dây có hai cỡ: bản mảnh 8 mm nhẹ gọn cho chó dưới 12 kg và bản dày 12 mm chắc chắn cho chó cỡ trung đến lớn từ 12 đến 35 kg, dài tiêu chuẩn 1,5 m hoặc 2,0 m. Tích hợp vòng chữ D nhỏ gần tay cầm để móc hộp túi dọn vệ sinh tiện lợi. Giặt sạch dây bằng nước xà phòng loãng sau khi đi trời mưa và phơi khô tự nhiên.",
+      "images": [
+        "thu-cung/day-dat-vai-du-1",
+        "thu-cung/day-dat-vai-du-2",
+        "thu-cung/day-dat-vai-du-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DD27-15M-DEN",
+          "name": "Dài 1,5 m × Ø 10 mm — Màu đen (tay cầm xốp)",
+          "attributes": {
+            "Chiều dài": "1,5 m",
+            "Đường kính dây": "10 mm"
+          },
+          "price_vnd": 115000,
+          "stock": 57,
+          "weight_grams": 220,
+          "image": "thu-cung/day-dat-vai-du-1"
+        },
+        {
+          "sku_code": "PMM-DD27-20M-XANH",
+          "name": "Dài 2,0 m × Ø 12 mm — Màu xanh rêu (chó lớn)",
+          "attributes": {
+            "Chiều dài": "2,0 m",
+            "Đường kính dây": "12 mm"
+          },
+          "price_vnd": 145000,
+          "stock": 29,
+          "weight_grams": 310,
+          "image": "thu-cung/day-dat-vai-du-2"
+        },
+        {
+          "sku_code": "PMM-DD27-15M-MANH",
+          "name": "Dài 1,5 m × Ø 8 mm — Màu xanh lam (chó nhỏ)",
+          "attributes": {
+            "Chiều dài": "1,5 m",
+            "Đường kính dây": "8 mm"
+          },
+          "price_vnd": 95000,
+          "stock": 0,
+          "weight_grams": 165,
+          "image": "thu-cung/day-dat-vai-du-3"
+        }
+      ]
+    },
+    {
+      "key": "xit-khu-mui-sinh-hoc-khay-cat-va-o-nem-thu-cung",
+      "name": "Dung dịch xịt khử mùi sinh học gốc enzyme cho khay cát và ổ nệm thú cưng",
+      "category_slug": "sua-tam-khu-mui-thu-cung",
+      "description": "Dung dịch xịt khử mùi sinh học chứa phức hợp enzyme thực vật và chiết xuất trà xanh thiên nhiên giúp phân giải trực tiếp phân tử gây mùi amoniac từ nước tiểu, phân thú cưng và mùi ẩm mốc trên ổ nệm, thảm sàn hoặc xung quanh khay cát mèo. Công thức không cồn công nghiệp, không chất tẩy clo và không hương liệu hóa học nồng gắt, an toàn khi sử dụng trong không gian phòng kín có chó mèo sinh hoạt hằng ngày. Đầu vòi phun sương mịn hai chế độ xoay khóa an toàn giúp phủ đều bề mặt vải mà không gây ướt sũng, khô nhanh chỉ sau 5–10 phút. Cách dùng: dọn sạch chất thải rắn hoặc thấm khô chất lỏng trước, lắc nhẹ chai và xịt đều cách bề mặt 20 cm rồi để khô tự nhiên không cần xả lại. Bảo quản chai nơi khô ráo, tránh nhiệt độ cao trên 40 độ C.",
+      "images": [
+        "thu-cung/xit-khu-mui-sinh-hoc-1",
+        "thu-cung/xit-khu-mui-sinh-hoc-2",
+        "thu-cung/xit-khu-mui-sinh-hoc-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ST28-350ML",
+          "name": "Chai xịt 350 ml — Không mùi dịu nhẹ",
+          "attributes": {
+            "Dung tích": "350 ml",
+            "Hương thơm": "Không mùi dịu nhẹ"
+          },
+          "price_vnd": 95000,
+          "stock": 63,
+          "weight_grams": 410,
+          "image": "thu-cung/xit-khu-mui-sinh-hoc-1"
+        },
+        {
+          "sku_code": "PMM-ST28-500ML",
+          "name": "Chai xịt 500 ml — Hương trà xanh tự nhiên",
+          "attributes": {
+            "Dung tích": "500 ml",
+            "Hương thơm": "Trà xanh tự nhiên"
+          },
+          "price_vnd": 129000,
+          "stock": 42,
+          "weight_grams": 570,
+          "image": "thu-cung/xit-khu-mui-sinh-hoc-2"
+        },
+        {
+          "sku_code": "PMM-ST28-1L",
+          "name": "Can nạp lại 1.000 ml — Tiết kiệm cho gia đình",
+          "attributes": {
+            "Dung tích": "1.000 ml",
+            "Hương thơm": "Trà xanh tự nhiên"
+          },
+          "price_vnd": 215000,
+          "stock": 19,
+          "weight_grams": 1120,
+          "image": "thu-cung/xit-khu-mui-sinh-hoc-3"
+        }
+      ]
+    },
+    {
+      "key": "tru-cao-mong-day-thung-day-nhieu-tang-cho-meo",
+      "name": "Trụ cào móng quấn dây thừng đay nhiều tầng kèm võng nghỉ cho mèo",
+      "category_slug": "do-choi-van-chuyen-thu-cung",
+      "description": "Trụ cào móng và nhà cây leo trèo giúp mèo giải tỏa bản năng mài vuốt, kéo giãn cơ lưng và quan sát từ trên cao, đồng thời bảo vệ hiệu quả ghế sofa, rèm cửa và chân bàn gỗ trong nhà. Cột trụ lõi gỗ đặc đường kính 8 cm quấn kín dây thừng đay tự nhiên dày 6 mm chịu cào xé bền bỉ, kết hợp đế gỗ MDF ép dày 2,2 cm tạo độ đầm chắc chống nghiêng đổ khi mèo nặng đến 8 kg nhảy lên xuống. Phiên bản mini gồm vòm cào kết hợp bóng bông treo, trong khi bản 3 tầng cao 115 cm có thêm võng vải nỉ mềm và bệ ngắm cảnh bọc thảm êm ái. Sản phẩm đóng hộp tháo rời kèm ốc lục giác và tờ hướng dẫn minh họa từng bước, lắp hoàn chỉnh tại nhà chỉ trong 15 phút. Hút bụi bề mặt thảm định kỳ và đặt nơi khô ráo tránh ẩm ướt chân đế gỗ.",
+      "images": [
+        "thu-cung/tru-cao-mong-nhieu-tang-1",
+        "thu-cung/tru-cao-mong-nhieu-tang-2",
+        "thu-cung/tru-cao-mong-nhieu-tang-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DC29-MINI",
+          "name": "Vòm cào dây thừng mini 38 × 30 cm — Kèm bóng treo",
+          "attributes": {
+            "Phiên bản": "Vòm cào mini",
+            "Chiều cao": "30 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 34,
+          "weight_grams": 1650,
+          "image": "thu-cung/tru-cao-mong-nhieu-tang-2"
+        },
+        {
+          "sku_code": "PMM-DC29-3TANG",
+          "name": "Nhà cây 3 tầng có võng nghỉ — Cao 115 cm",
+          "attributes": {
+            "Phiên bản": "Nhà cây 3 tầng có võng",
+            "Chiều cao": "115 cm"
+          },
+          "price_vnd": 890000,
+          "stock": 11,
+          "weight_grams": 8200,
+          "image": "thu-cung/tru-cao-mong-nhieu-tang-1"
+        },
+        {
+          "sku_code": "PMM-DC29-GOCAY",
+          "name": "Cây leo thân gỗ tự nhiên 3 bậc — Cao 130 cm",
+          "attributes": {
+            "Phiên bản": "Thân gỗ tự nhiên 3 bậc",
+            "Chiều cao": "130 cm"
+          },
+          "price_vnd": 1250000,
+          "stock": 3,
+          "weight_grams": 9600,
+          "image": "thu-cung/tru-cao-mong-nhieu-tang-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-do-choi-meo-can-cau-long-vu-duong-ham-chuot-bong",
+      "name": "Bộ đồ chơi tương tác cho mèo gồm cần câu lông vũ, chuột bông và đường hầm gấp gọn",
+      "category_slug": "do-choi-van-chuyen-thu-cung",
+      "description": "Bộ đồ chơi vận động tổng hợp kích thích bản năng săn mồi tự nhiên và tăng cường vận động mỗi ngày cho mèo nuôi trong căn hộ, hạn chế tình trạng thừa cân hay buồn chán khi ở nhà. Cần câu dài 45 cm gắn dây đàn hồi mềm kèm đầu lông vũ tự nhiên có thể tháo thay đầu mồi nhanh chóng; chuột bông dài 7 cm nhồi cỏ bạc hà mèo khô thơm nhẹ khuyến khích mèo vồ bắt, ôm đá chân sau. Phiên bản đầy đủ bổ sung đường hầm chữ I dài 120 cm, đường kính 25 cm khung thép lò xo bọc vải polyester sột soạt vui tai, dễ dàng gấp phẳng xuống chỉ còn 4 cm khi cần cất gọn. Nên chơi tương tác với cần câu 10–15 phút mỗi tối trước bữa ăn và cất cần câu có dây ra khỏi tầm với của mèo khi không có người giám sát để đảm bảo an toàn.",
+      "images": [
+        "thu-cung/bo-do-choi-meo-tuong-tac-1",
+        "thu-cung/bo-do-choi-meo-tuong-tac-2",
+        "thu-cung/bo-do-choi-meo-tuong-tac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DC30-CAN",
+          "name": "Bộ cơ bản — 1 cần câu lông vũ + 3 chuột cỏ mèo",
+          "attributes": {
+            "Quy cách": "Cần câu + 3 chuột bông",
+            "Chất liệu": "Lông vũ + vải nỉ"
+          },
+          "price_vnd": 89000,
+          "stock": 76,
+          "weight_grams": 180,
+          "image": "thu-cung/bo-do-choi-meo-tuong-tac-1"
+        },
+        {
+          "sku_code": "PMM-DC30-HAM",
+          "name": "Đường hầm gấp gọn 120 × 25 cm — Màu xanh lam",
+          "attributes": {
+            "Quy cách": "Đường hầm dài 120 cm",
+            "Chất liệu": "Vải polyester khung thép"
+          },
+          "price_vnd": 165000,
+          "stock": 32,
+          "weight_grams": 420,
+          "image": "thu-cung/bo-do-choi-meo-tuong-tac-2"
+        },
+        {
+          "sku_code": "PMM-DC30-COMBO",
+          "name": "Bộ đầy đủ — Đường hầm + cần câu + 3 chuột bông",
+          "attributes": {
+            "Quy cách": "Combo đầy đủ 5 món",
+            "Chất liệu": "Polyester + lông vũ + nỉ"
+          },
+          "price_vnd": 235000,
+          "stock": 21,
+          "weight_grams": 600,
+          "image": "thu-cung/bo-do-choi-meo-tuong-tac-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-do-choi-day-thung-keo-co-va-bong-cao-su-cho",
+      "name": "Bộ đồ chơi dây thừng cotton kéo co, bóng cao su gai và đĩa ném vận động cho chó",
+      "category_slug": "do-choi-van-chuyen-thu-cung",
+      "description": "Bộ đồ chơi vận động giúp chó giải tỏa năng lượng dư thừa, rèn luyện phản xạ nhặt đồ ngoài công viên và giảm thói quen cắn phá giày dép, chân ghế trong nhà. Dây thừng kéo co bện chặt từ sợi cotton nguyên chất không nhuộm hóa chất độc hại giúp các sợi vải mảnh luồn giữa kẽ răng hỗ trợ chà sạch mảng bám cơ học khi chó gặm nhai. Đĩa ném đường kính 21 cm và bóng gai đường kính 7 cm làm từ cao su nhiệt dẻo TPR đàn hồi dẻo dai, không làm đau nướu khi chó ngoạm đón bóng trên không và dễ nổi trên mặt nước khi chơi ở bãi cỏ ẩm. Phù hợp chó cỡ nhỏ đến cỡ trung nặng từ 4 đến 22 kg. Rửa sạch đồ chơi bằng nước ấm xà phòng nhẹ sau mỗi buổi chơi ngoài trời và kiểm tra thay mới nếu dây bị sờn đứt nhiều sợi.",
+      "images": [
+        "thu-cung/bo-do-choi-keo-co-cho-1",
+        "thu-cung/bo-do-choi-keo-co-cho-2",
+        "thu-cung/bo-do-choi-keo-co-cho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DC31-DAY",
+          "name": "Bóng dây thừng kéo co 28 cm — Sợi cotton bện",
+          "attributes": {
+            "Quy cách": "1 bóng kèm dây kéo co",
+            "Chất liệu": "Cotton + cao su TPR"
+          },
+          "price_vnd": 85000,
+          "stock": 64,
+          "weight_grams": 260,
+          "image": "thu-cung/bo-do-choi-keo-co-cho-3"
+        },
+        {
+          "sku_code": "PMM-DC31-KEO",
+          "name": "Dây kéo co gắn bóng gai đôi 32 cm — Hồng tím",
+          "attributes": {
+            "Quy cách": "1 dây gắn bóng gai đôi",
+            "Chất liệu": "Cotton + cao su TPR"
+          },
+          "price_vnd": 115000,
+          "stock": 41,
+          "weight_grams": 340,
+          "image": "thu-cung/bo-do-choi-keo-co-cho-2"
+        },
+        {
+          "sku_code": "PMM-DC31-SET5",
+          "name": "Bộ 5 món vận động — Đĩa ném + 2 thú dây + bóng + xương",
+          "attributes": {
+            "Quy cách": "Bộ 5 món tổng hợp",
+            "Chất liệu": "Cotton + cao su TPR"
+          },
+          "price_vnd": 245000,
+          "stock": 19,
+          "weight_grams": 780,
+          "image": "thu-cung/bo-do-choi-keo-co-cho-1"
+        }
+      ]
+    },
+    {
+      "key": "long-van-chuyen-nhua-cung-va-tui-xach-cho-meo",
+      "name": "Lồng vận chuyển nhựa PP cửa lưới thép và túi xách vải đệm cho chó mèo",
+      "category_slug": "do-choi-van-chuyen-thu-cung",
+      "description": "Lồng và túi vận chuyển chuyên dụng giúp đưa chó mèo đi tiêm phòng, đi spa hoặc về quê an toàn và giảm căng thẳng nhờ không gian thoáng khí bốn mặt. Phiên bản lồng nhựa nguyên sinh PP dày 3,5 mm chịu va đập tốt, trang bị 6 chốt khóa thân vững chắc, cửa lưới thép sơn tĩnh điện có chốt lò xo mở hai chiều và tay xách đúc liền chịu tải tối đa 9 kg, kèm tấm lót nhựa thoát nước dưới đáy. Phiên bản túi xách vải bố chần bông mềm nhẹ có khóa kéo mở nóc, móc dây an toàn gắn vòng cổ bên trong và túi phụ đựng khăn giấy, thích hợp cho thú cưng nhỏ dưới 5 kg đi xe máy hoặc dạo phố. Dễ dàng tháo rời nắp trên của lồng để lau rửa sạch sẽ bằng xà phòng dịu nhẹ sau mỗi chuyến đi.",
+      "images": [
+        "thu-cung/long-van-chuyen-thu-cung-1",
+        "thu-cung/long-van-chuyen-thu-cung-2",
+        "thu-cung/long-van-chuyen-thu-cung-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-DC32-LONG48",
+          "name": "Lồng nhựa cửa thép 48 × 32 × 30 cm — Màu be nâu (dưới 7 kg)",
+          "attributes": {
+            "Loại sản phẩm": "Lồng nhựa cửa thép",
+            "Tải trọng tối đa": "7 kg"
+          },
+          "price_vnd": 325000,
+          "stock": 27,
+          "weight_grams": 1550,
+          "image": "thu-cung/long-van-chuyen-thu-cung-1"
+        },
+        {
+          "sku_code": "PMM-DC32-LONGMO",
+          "name": "Lồng nhựa mở nóc lưới 50 × 34 × 32 cm — Màu xanh (dưới 9 kg)",
+          "attributes": {
+            "Loại sản phẩm": "Lồng mở nóc lưới thoáng",
+            "Tải trọng tối đa": "9 kg"
+          },
+          "price_vnd": 385000,
+          "stock": 14,
+          "weight_grams": 1850,
+          "image": "thu-cung/long-van-chuyen-thu-cung-2"
+        },
+        {
+          "sku_code": "PMM-DC32-TUI",
+          "name": "Túi xách vải kẻ chần bông 42 × 22 × 28 cm (dưới 5 kg)",
+          "attributes": {
+            "Loại sản phẩm": "Túi xách vải mềm",
+            "Tải trọng tối đa": "5 kg"
+          },
+          "price_vnd": 265000,
+          "stock": 23,
+          "weight_grams": 680,
+          "image": "thu-cung/long-van-chuyen-thu-cung-3"
+        }
+      ]
+    },
+    {
+      "key": "bat-uong-nuoc-va-an-hat-inox-304-long-sau-cho-meo",
+      "name": "Bát uống nước và đựng thức ăn inox 304 lòng sâu đánh bóng chống gỉ cho chó mèo",
+      "category_slug": "bat-an-binh-nuoc-thu-cung",
+      "description": "Bát ăn và uống nước dập nguyên khối từ thép không gỉ inox 304 đạt chuẩn tiếp xúc thực phẩm, bề mặt lòng bát đánh bóng gương hạn chế bám dầu mỡ từ hạt khô và không lưu mùi thức ăn ướt sau khi rửa. Thiết kế lòng bát sâu với miệng bo tròn dày 1,2 mm không cạnh sắc, an toàn cho lưỡi và mũi thú cưng khi uống nước hoặc liếm sạch bữa ăn. Chất liệu inox bền chắc chịu rơi va đập, không nứt vỡ như gốm hay bị gặm xước như bát nhựa, có thể rửa bằng máy rửa chén hoặc tráng nước sôi tiệt trùng định kỳ. Có ba dung tích tiêu chuẩn 450 ml (đường kính 14 cm cho mèo và chó nhỏ), 900 ml (đường kính 18 cm cho chó cỡ trung) và 1.600 ml (đường kính 22 cm cho chó lớn). Rửa sạch bằng nước rửa chén dịu nhẹ và lau khô mỗi ngày để hạn chế cặn nước.",
+      "images": [
+        "thu-cung/bat-uong-nuoc-inox-1",
+        "thu-cung/bat-uong-nuoc-inox-2",
+        "thu-cung/bat-uong-nuoc-inox-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BA33-450ML",
+          "name": "Cỡ S (450 ml · Ø 14 cm) — Cho mèo & chó dưới 7 kg",
+          "attributes": {
+            "Dung tích": "450 ml",
+            "Đường kính miệng": "14 cm"
+          },
+          "price_vnd": 65000,
+          "stock": 86,
+          "weight_grams": 190,
+          "image": "thu-cung/bat-uong-nuoc-inox-3"
+        },
+        {
+          "sku_code": "PMM-BA33-900ML",
+          "name": "Cỡ M (900 ml · Ø 18 cm) — Cho chó 7–18 kg",
+          "attributes": {
+            "Dung tích": "900 ml",
+            "Đường kính miệng": "18 cm"
+          },
+          "price_vnd": 95000,
+          "stock": 54,
+          "weight_grams": 290,
+          "image": "thu-cung/bat-uong-nuoc-inox-1"
+        },
+        {
+          "sku_code": "PMM-BA33-1600ML",
+          "name": "Cỡ L (1.600 ml · Ø 22 cm) — Cho chó trên 18 kg",
+          "attributes": {
+            "Dung tích": "1.600 ml",
+            "Đường kính miệng": "22 cm"
+          },
+          "price_vnd": 135000,
+          "stock": 31,
+          "weight_grams": 420,
+          "image": "thu-cung/bat-uong-nuoc-inox-2"
+        }
+      ]
+    },
+    {
+      "key": "bat-an-de-cao-su-chong-truot-va-bo-bat-doi-thu-cung",
+      "name": "Bát ăn đáy rộng chống lật có vành cao su chống trượt cho chó mèo",
+      "category_slug": "bat-an-binh-nuoc-thu-cung",
+      "description": "Bát ăn thiết kế đáy loe rộng vững vàng kết hợp vòng đệm cao su nhiệt dẻo bám sàn giúp giữ bát cố định một chỗ, ngăn tình trạng chó mèo hất đổ thức ăn hoặc đẩy trượt bát khắp phòng khi ăn nhanh. Phiên bản bát inox 304 lòng liền viền đáy cao su xanh dễ tháo vòng đệm vệ sinh riêng; phiên bản bộ bát nhựa PP không chứa BPA gồm hai bát ăn uống kèm bát ăn chậm gờ nổi giúp kéo dài thời gian nhai, hạn chế nuốt vội gây sặc cho chó háu ăn. Bề mặt láng mịn ít trầy xước, dễ cọ sạch mùi pate sau mỗi bữa ăn. Phù hợp đặt trên sàn gạch men, sàn gỗ hoặc thảm ăn silicon. Nên rửa sạch bát sau mỗi bữa ướt và thay nước mới ít nhất hai lần mỗi ngày cho thú cưng.",
+      "images": [
+        "thu-cung/bat-an-chong-truot-1",
+        "thu-cung/bat-an-chong-truot-2",
+        "thu-cung/bat-an-chong-truot-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BA34-INX700",
+          "name": "Bát inox đế cao su xanh 700 ml — Ø 17 cm",
+          "attributes": {
+            "Loại bát": "Inox đế cao su chống trượt",
+            "Dung tích": "700 ml"
+          },
+          "price_vnd": 115000,
+          "stock": 48,
+          "weight_grams": 310,
+          "image": "thu-cung/bat-an-chong-truot-1"
+        },
+        {
+          "sku_code": "PMM-BA34-INX500",
+          "name": "Bát inox đáy loe chống lật 500 ml — Ø 16 cm",
+          "attributes": {
+            "Loại bát": "Inox đáy loe chống lật",
+            "Dung tích": "500 ml"
+          },
+          "price_vnd": 89000,
+          "stock": 62,
+          "weight_grams": 260,
+          "image": "thu-cung/bat-an-chong-truot-3"
+        },
+        {
+          "sku_code": "PMM-BA34-BO3",
+          "name": "Bộ 3 bát nhựa PP (2 bát ăn uống + 1 bát ăn chậm)",
+          "attributes": {
+            "Loại bát": "Bộ 3 bát nhựa PP an toàn",
+            "Dung tích": "3 × 400 ml"
+          },
+          "price_vnd": 155000,
+          "stock": 4,
+          "weight_grams": 540,
+          "image": "thu-cung/bat-an-chong-truot-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-bat-gom-su-trang-men-chong-den-cam-cho-meo",
+      "name": "Bộ bát ăn gốm sứ tráng men mịn chống đen cằm và bát uống nước cho chó mèo",
+      "category_slug": "bat-an-binh-nuoc-thu-cung",
+      "description": "Bát ăn chế tác từ đất sét trắng nung ở nhiệt độ 1.250 độ C phủ men sứ bóng mịn không chứa chì hay cadmium, giúp hạn chế vi khuẩn tích tụ trong các vết xước nhỏ và giảm tình trạng thâm đen vùng cằm ở mèo khi ăn hạt khô nhiều dầu. Thành bát dày 5 mm cầm chắc nặng tay đến 420 g, khó bị chó mèo hất trượt hay lật đổ trên sàn trơn trong giờ ăn. Phiên bản bát gốm miệng rộng 15 cm lòng nông bảo vệ ria mèo không chạm thành bát gây khó chịu, kết hợp tùy chọn bát nghiêng góc 15 độ giúp giảm áp lực lên đốt sống cổ cho mèo và chó cỡ nhỏ. Bề mặt men nhẵn dễ rửa sạch dầu mỡ chỉ với nước ấm và dùng được trong máy rửa chén lẫn lò vi sóng khi cần hâm ấm pate. Đóng hộp xốp định hình chống vỡ khi giao hàng toàn quốc.",
+      "images": [
+        "thu-cung/bat-gom-su-dau-chan-1",
+        "thu-cung/bat-gom-su-dau-chan-2",
+        "thu-cung/bat-gom-su-dau-chan-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BA35-GOM1",
+          "name": "Bát gốm họa tiết dấu chân 350 ml — Kem nâu",
+          "attributes": {
+            "Phiên bản": "Bát gốm đơn 350 ml",
+            "Chất liệu": "Gốm sứ tráng men"
+          },
+          "price_vnd": 125000,
+          "stock": 47,
+          "weight_grams": 460,
+          "image": "thu-cung/bat-gom-su-dau-chan-1"
+        },
+        {
+          "sku_code": "PMM-BA35-BO2",
+          "name": "Bộ 2 bát gốm nghiêng chống mỏi cổ — Trắng ngà",
+          "attributes": {
+            "Phiên bản": "Bộ 2 bát nghiêng 300 ml",
+            "Chất liệu": "Gốm sứ tráng men"
+          },
+          "price_vnd": 235000,
+          "stock": 29,
+          "weight_grams": 860,
+          "image": "thu-cung/bat-gom-su-dau-chan-2"
+        },
+        {
+          "sku_code": "PMM-BA35-SET",
+          "name": "Bộ đôi ăn uống (1 bát gốm + 1 bát inox 450 ml)",
+          "attributes": {
+            "Phiên bản": "Combo gốm + inox",
+            "Chất liệu": "Gốm sứ + inox 304"
+          },
+          "price_vnd": 175000,
+          "stock": 35,
+          "weight_grams": 680,
+          "image": "thu-cung/bat-gom-su-dau-chan-3"
+        }
+      ]
+    },
+    {
+      "key": "bat-uong-nuoc-mieng-rong-va-binh-cap-nuoc-cho-meo",
+      "name": "Bát uống nước miệng rộng bảo vệ ria và bình cấp nước sạch cho mèo",
+      "category_slug": "bat-an-binh-nuoc-thu-cung",
+      "description": "Bộ dụng cụ cung cấp nước uống hằng ngày thiết kế riêng theo thói quen uống nước của mèo, với đường kính miệng rộng 18 cm và thành thấp thoáng giúp ria mép nhạy cảm không bị chạm cọ vào thành bát, khuyến khích mèo uống nhiều nước hơn mỗi ngày. Phiên bản bát inox 304 dung tích 700 ml bề mặt sáng bóng phản chiếu mặt nước tự nhiên thu hút sự chú ý của mèo; phiên bản khay cấp nước có bình chứa trong suốt dung tích 1,5 L tự động châm nước theo nguyên lý bình thông nhau giữ mực nước luôn đầy suốt 2–3 ngày khi chủ vắng nhà. Chất liệu inox thực phẩm và nhựa AS nguyên sinh không mùi nhựa, dễ tháo rời từng bộ phận để cọ rửa sạch sẽ hằng tuần. Đặt bát nước cách xa khu vực bát hạt khô và khay cát tối thiểu 1 m để giữ nguồn nước luôn tươi sạch.",
+      "images": [
+        "thu-cung/bat-nuoc-uong-meo-1",
+        "thu-cung/bat-nuoc-uong-meo-2",
+        "thu-cung/bat-nuoc-uong-meo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-BA36-RO700",
+          "name": "Bát nước miệng rộng inox Ø 18 cm — 700 ml",
+          "attributes": {
+            "Loại sản phẩm": "Bát nước miệng rộng",
+            "Dung tích": "700 ml"
+          },
+          "price_vnd": 79000,
+          "stock": 68,
+          "weight_grams": 240,
+          "image": "thu-cung/bat-nuoc-uong-meo-1"
+        },
+        {
+          "sku_code": "PMM-BA36-DOI",
+          "name": "Bộ 2 bát nước miệng rộng đặt nhiều góc nhà",
+          "attributes": {
+            "Loại sản phẩm": "Bộ 2 bát nước miệng rộng",
+            "Dung tích": "2 × 700 ml"
+          },
+          "price_vnd": 145000,
+          "stock": 34,
+          "weight_grams": 460,
+          "image": "thu-cung/bat-nuoc-uong-meo-2"
+        },
+        {
+          "sku_code": "PMM-BA36-BINH15",
+          "name": "Khay cấp nước tự động bình trong suốt 1,5 L",
+          "attributes": {
+            "Loại sản phẩm": "Khay cấp nước tự động",
+            "Dung tích": "1,5 L"
+          },
+          "price_vnd": 195000,
+          "stock": 21,
+          "weight_grams": 580,
+          "image": "thu-cung/bat-nuoc-uong-meo-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-than-hoat-tinh-khu-mui-tron-cat-ve-sinh-meo",
+      "name": "Hạt than hoạt tính gáo dừa khử mùi trộn cát vệ sinh cho mèo hũ 450 g",
+      "category_slug": "cat-ve-sinh-khay-cat",
+      "description": "Hạt than hoạt tính sản xuất từ gáo dừa tự nhiên hoạt hóa ở nhiệt độ cao tạo hàng triệu lỗ xốp siêu nhỏ có khả năng hấp phụ vật lý mùi amoniac và hơi ẩm trong khay cát mèo, kéo dài thời gian sử dụng cát mà không cần dùng hương liệu hóa học nồng gắt. Kích thước hạt đồng đều 2–3 mm đã qua sàng lọc sạch bụi mịn, tương thích tốt với mọi loại cát đất sét bentonite, cát đậu nành, cát gỗ thông hay cát thủy tinh. Cách dùng rất đơn giản: rắc đều 3–5 nắp hạt (khoảng 40–60 g) trộn lẫn vào một khay cát sạch 5 L và bổ sung thêm một nắp mỗi lần thay dọn để duy trì độ thông thoáng suốt 2–3 tuần. Sản phẩm không gây kích ứng đệm chân mèo và an toàn nếu mèo lỡ dính bụi than khi liếm chân. Đậy kín nắp hũ nhựa sau khi dùng và bảo quản nơi khô ráo tránh hút ẩm từ không khí.",
+      "images": [
+        "thu-cung/hat-than-hoat-tinh-cat-1",
+        "thu-cung/hat-than-hoat-tinh-cat-2",
+        "thu-cung/hat-than-hoat-tinh-cat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-CV37-450G",
+          "name": "Hũ 450 g — Hạt than hoạt tính sàng sạch bụi",
+          "attributes": {
+            "Khối lượng": "450 g",
+            "Đóng gói": "Hũ nắp vặn kín"
+          },
+          "price_vnd": 69000,
+          "stock": 79,
+          "weight_grams": 510,
+          "image": "thu-cung/hat-than-hoat-tinh-cat-1"
+        },
+        {
+          "sku_code": "PMM-CV37-900G",
+          "name": "Túi nạp lại 900 g — Tiết kiệm cho nhà nhiều mèo",
+          "attributes": {
+            "Khối lượng": "900 g",
+            "Đóng gói": "Túi khóa kéo chống ẩm"
+          },
+          "price_vnd": 125000,
+          "stock": 38,
+          "weight_grams": 950,
+          "image": "thu-cung/hat-than-hoat-tinh-cat-2"
+        },
+        {
+          "sku_code": "PMM-CV37-TUIKHU",
+          "name": "Bộ 2 túi than tre khử mùi đặt cạnh khay cát (500 g)",
+          "attributes": {
+            "Khối lượng": "500 g (2 × 250 g)",
+            "Đóng gói": "Túi vải thoáng khí"
+          },
+          "price_vnd": 105000,
+          "stock": 0,
+          "weight_grams": 550,
+          "image": "thu-cung/hat-than-hoat-tinh-cat-3"
+        }
+      ]
+    },
+    {
+      "key": "cat-go-thong-nen-tu-nhien-it-bui-cho-meo",
+      "name": "Cát gỗ thông nén tự nhiên 6 mm ít bụi thấm hút và khử mùi cho mèo bao 5 kg",
+      "category_slug": "cat-ve-sinh-khay-cat",
+      "description": "Cát vệ sinh sinh học ép nén từ 100% mùn cưa gỗ thông tự nhiên không keo hóa học hay hương liệu nhân tạo, có mùi nhựa thông mộc nhẹ nhàng giúp khử mùi nước tiểu hiệu quả cho căn hộ nuôi mèo trong nhà. Viên nén đường kính 6 mm dài 15–20 mm chắc tay, giảm trên 95% lượng bụi mịn và hầu như không dính kẽ chân mèo mang ra sàn nhà sau khi đi vệ sinh. Khi tiếp xúc nước tiểu, viên gỗ thông nhanh chóng hút ẩm và rã tơi thành lớp mùn cưa khô thơm, rất phù hợp kết hợp cùng khay cát hai tầng có lưới lọc để lắc rơi phần mùn xuống khay dưới, tiết kiệm đến 40% lượng cát so với cát truyền thống. Đổ lớp cát dày 3–4 cm, vớt phân rắn hằng ngày và dọn khay mùn dưới mỗi 3–4 ngày. Bảo quản bao cát kín miệng nơi khô ráo, tránh khu vực ẩm ướt.",
+      "images": [
+        "thu-cung/cat-go-thong-nen-1",
+        "thu-cung/cat-go-thong-nen-2",
+        "thu-cung/cat-go-thong-nen-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-CV38-5KG",
+          "name": "Bao 5 kg (khoảng 10 L) — Viên nén gỗ thông 6 mm",
+          "attributes": {
+            "Khối lượng": "5 kg",
+            "Loại hạt": "Viên nén gỗ thông 6 mm"
+          },
+          "price_vnd": 95000,
+          "stock": 64,
+          "weight_grams": 5100,
+          "image": "thu-cung/cat-go-thong-nen-1"
+        },
+        {
+          "sku_code": "PMM-CV38-10KG",
+          "name": "Bao 10 kg (khoảng 20 L) — Tiết kiệm cho nhiều mèo",
+          "attributes": {
+            "Khối lượng": "10 kg",
+            "Loại hạt": "Viên nén gỗ thông 6 mm"
+          },
+          "price_vnd": 175000,
+          "stock": 28,
+          "weight_grams": 10150,
+          "image": "thu-cung/cat-go-thong-nen-2"
+        },
+        {
+          "sku_code": "PMM-CV38-20KG",
+          "name": "Bộ 2 bao × 10 kg — Dự trữ 2 tháng",
+          "attributes": {
+            "Khối lượng": "20 kg (2 × 10 kg)",
+            "Loại hạt": "Viên nén gỗ thông 6 mm"
+          },
+          "price_vnd": 335000,
+          "stock": 3,
+          "weight_grams": 20250,
+          "image": "thu-cung/cat-go-thong-nen-3"
+        }
+      ]
+    },
+    {
+      "key": "cat-dat-set-bentonite-von-cuc-nhanh-cho-meo",
+      "name": "Cát đất sét khoáng Bentonite vón cục nhanh ít bụi khử mùi cho mèo túi 8 L",
+      "category_slug": "cat-ve-sinh-khay-cat",
+      "description": "Cát vệ sinh sản xuất từ khoáng đất sét Natri Bentonite tự nhiên qua công đoạn sàng lọc bụi kép 3 tầng, tạo kích thước hạt mịn 1–3 mm êm dịu với đệm chân mèo con lẫn mèo trưởng thành. Khi gặp chất lỏng, hạt cát thấm hút tức thì và kết khối vón cục cứng chỉ sau 3 giây, không bám dính đáy khay và không vỡ vụn khi dùng xẻng xúc dọn hằng ngày. Công thức bổ sung hạt khoáng khử mùi màu xám đen giúp khóa giữ mùi hôi hiệu quả ngay cả trong không gian phòng ngủ hoặc ban công kín, đồng thời duy trì độ khô thoáng bề mặt lâu hơn. Đổ lớp cát sâu tối thiểu 6–8 cm vào khay sạch, xúc bỏ phần vón cục mỗi ngày 1–2 lần và thay mới toàn bộ cát sau 3–4 tuần. Lưu ý không xả cát đất sét xuống bồn cầu để tránh tắc nghẽn đường ống; buộc kín miệng túi nơi khô thoáng.",
+      "images": [
+        "thu-cung/cat-bentonite-von-cuc-1",
+        "thu-cung/cat-bentonite-von-cuc-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-CV39-8L-KO",
+          "name": "Túi 8 L (6,5 kg) — Không mùi cho mèo nhạy cảm",
+          "attributes": {
+            "Dung tích": "8 L (6,5 kg)",
+            "Mùi hương": "Không mùi tự nhiên"
+          },
+          "price_vnd": 105000,
+          "stock": 58,
+          "weight_grams": 6600,
+          "image": "thu-cung/cat-bentonite-von-cuc-1"
+        },
+        {
+          "sku_code": "PMM-CV39-8L-THAN",
+          "name": "Túi 8 L (6,5 kg) — Phối trộn hạt khoáng đen",
+          "attributes": {
+            "Dung tích": "8 L (6,5 kg)",
+            "Mùi hương": "Khoáng đen khử mùi"
+          },
+          "price_vnd": 115000,
+          "stock": 4,
+          "weight_grams": 6600,
+          "image": "thu-cung/cat-bentonite-von-cuc-2"
+        },
+        {
+          "sku_code": "PMM-CV39-16L-COMBO",
+          "name": "Bộ 2 túi × 8 L (13 kg) — Tiết kiệm hàng tháng",
+          "attributes": {
+            "Dung tích": "16 L (2 × 8 L)",
+            "Mùi hương": "Không mùi tự nhiên"
+          },
+          "price_vnd": 199000,
+          "stock": 0,
+          "weight_grams": 13200,
+          "image": "thu-cung/cat-bentonite-von-cuc-1"
+        }
+      ]
+    },
+    {
+      "key": "dam-bao-go-thong-say-kho-hut-am-lot-khay-ve-sinh",
+      "name": "Dăm bào gỗ thông tự nhiên sấy khô sàng bụi lót khay vệ sinh thú cưng túi 1 kg",
+      "category_slug": "cat-ve-sinh-khay-cat",
+      "description": "Dăm bào gỗ thông trắng tự nhiên được bào mỏng, sấy khô ở nhiệt độ kiểm soát và sàng sạch mạt bụi mịn giúp thấm hút độ ẩm nhanh, khử mùi tự nhiên và giữ khô ráo khu vực khay vệ sinh hoặc chuồng nghỉ cho mèo con, thỏ cảnh và thú cưng nhỏ. Thành phần 100% gỗ thông nguyên chất chưa qua tẩy trắng hay tẩm hương liệu hóa học, sợi bào mềm xốp không có mảnh gỗ sắc nhọn gây tổn thương bàn chân. Sản phẩm có thể trải trực tiếp lớp dày 3–5 cm dưới đáy khay lót vệ sinh hoặc rải lót ngăn dưới của khay cát hai tầng để thấm nước tiểu và hạn chế bám mùi hôi vào nhựa khay. Túi ép nén gọn nhẹ giúp dễ vận chuyển và bảo quản, khi mở ra dăm gỗ bung tơi gấp 3 lần thể tích ban đầu. Thay mới toàn bộ lớp lót mỗi 3–5 ngày tùy tần suất sử dụng và bảo quản túi chưa mở ở nơi khô thoáng.",
+      "images": [
+        "thu-cung/dam-go-thong-lot-khay-1",
+        "thu-cung/dam-go-thong-lot-khay-2",
+        "thu-cung/dam-go-thong-lot-khay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-CV40-1KG",
+          "name": "Túi ép nén 1 kg (bung tơi ~15 L) — Dăm gỗ thông",
+          "attributes": {
+            "Khối lượng": "1 kg",
+            "Đóng gói": "Túi ép nén gọn"
+          },
+          "price_vnd": 59000,
+          "stock": 72,
+          "weight_grams": 1050,
+          "image": "thu-cung/dam-go-thong-lot-khay-1"
+        },
+        {
+          "sku_code": "PMM-CV40-2KG",
+          "name": "Túi ép nén 2 kg (bung tơi ~30 L) — Dăm gỗ thông",
+          "attributes": {
+            "Khối lượng": "2 kg",
+            "Đóng gói": "Túi ép nén gọn"
+          },
+          "price_vnd": 109000,
+          "stock": 4,
+          "weight_grams": 2080,
+          "image": "thu-cung/dam-go-thong-lot-khay-2"
+        },
+        {
+          "sku_code": "PMM-CV40-4KG",
+          "name": "Bộ 2 túi × 2 kg (bung tơi ~60 L) — Tiết kiệm",
+          "attributes": {
+            "Khối lượng": "4 kg (2 × 2 kg)",
+            "Đóng gói": "Bộ 2 túi ép nén"
+          },
+          "price_vnd": 199000,
+          "stock": 0,
+          "weight_grams": 4150,
+          "image": "thu-cung/dam-go-thong-lot-khay-3"
+        }
+      ]
+    },
+    {
+      "key": "o-nem-tron-vien-cao-lot-bong-em-cho-meo",
+      "name": "Ổ nệm tròn viền gối tựa cao lót lông nhung êm ái cho chó mèo",
+      "category_slug": "o-nem-nha-thu-cung",
+      "description": "Ổ nệm tròn ôm dáng dành cho mèo và chó cỡ nhỏ yêu thích cảm giác cuộn tròn khi ngủ, với phần thành viền nâng cao 16 cm nhồi bông gòn bi nguyên sinh đàn hồi tốt giúp nâng đỡ cổ và đầu thú cưng thoải mái. Lòng nệm lót lớp vải nhung ngắn mềm mịn không rụng sợi, ít bám lông và dễ hút bụi vệ sinh hằng ngày, kết hợp đáy vải Oxford phủ hạt cao su chống trượt ổn định trên nền gạch men hoặc sàn gỗ. Đường may trần chỉ đều hạn chế xô lệch bông khi thú cưng cào ổ tạo chỗ nằm trước khi ngủ. Có ba kích cỡ đường kính 45 cm, 55 cm và 65 cm phù hợp thú cưng từ 2 kg đến 12 kg. Toàn bộ vỏ nệm có thể giặt máy chế độ nhẹ bằng nước lạnh dưới 30 độ C trong túi giặt lớn, sau đó vỗ đều bông và phơi khô nơi thoáng nắng nhẹ.",
+      "images": [
+        "thu-cung/o-nem-tron-vien-cao-1",
+        "thu-cung/o-nem-tron-vien-cao-2",
+        "thu-cung/o-nem-tron-vien-cao-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "PMM-ON20-S-KEM",
+          "name": "Cỡ S (Ø 45 cm) — Màu kem sáng (dưới 5 kg)",
+          "attributes": {
+            "Kích thước": "Ø 45 × 16 cm",
+            "Màu sắc": "Kem sáng"
+          },
+          "price_vnd": 215000,
+          "stock": 38,
+          "weight_grams": 680,
+          "image": "thu-cung/o-nem-tron-vien-cao-1"
+        },
+        {
+          "sku_code": "PMM-ON20-M-XANH",
+          "name": "Cỡ M (Ø 55 cm) — Màu xanh xám (5–9 kg)",
+          "attributes": {
+            "Kích thước": "Ø 55 × 18 cm",
+            "Màu sắc": "Xanh xám"
+          },
+          "price_vnd": 285000,
+          "stock": 26,
+          "weight_grams": 950,
+          "image": "thu-cung/o-nem-tron-vien-cao-2"
+        },
+        {
+          "sku_code": "PMM-ON20-L-KE",
+          "name": "Cỡ L (Ø 65 cm) — Họa tiết kẻ be (9–14 kg)",
+          "attributes": {
+            "Kích thước": "Ø 65 × 20 cm",
+            "Màu sắc": "Kẻ be nâu"
+          },
+          "price_vnd": 355000,
+          "stock": 12,
+          "weight_grams": 1320,
+          "image": "thu-cung/o-nem-tron-vien-cao-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "thuc-an-hat-va-pate-cho-meo",
+      "title": "Thức Ăn Hạt & Pate Dinh Dưỡng",
+      "description": "Hạt khô cho mèo trưởng thành, mèo trong nhà, chó trưởng thành, chó con cùng các dòng pate đóng lon và túi sốt nước dùng.",
+      "cover_image": "thu-cung/hat-meo-ca-hoi-1",
+      "product_keys": [
+        "hat-kho-meo-truong-thanh-ca-hoi-thit-ga",
+        "hat-kho-meo-trong-nha-giam-bui-long-ca-ngu",
+        "hat-kho-cho-truong-thanh-thit-bo-gao-lut",
+        "hat-kho-cho-con-thit-ga-sua-de-de-tieu",
+        "pate-ca-moi-va-ca-trich-dong-lon-cho-meo",
+        "pate-ca-thu-hap-mem-bo-sung-nuoc-cho-meo",
+        "thuc-an-uot-thit-ga-xe-sot-nuoc-dung-meo-con",
+        "pate-thit-bo-va-gan-ga-ham-nhu-cho-meo"
+      ]
+    },
+    {
+      "slug": "banh-thuong-dinh-duong-va-bat-an",
+      "title": "Bánh Thưởng, Xương Gặm & Bát Ăn",
+      "description": "Bánh quy xương nướng, xương gặm da bò, que sạch răng, viên dầu cá hồi Omega-3 cùng bát inox 304 và bát gốm sứ chống đen cằm.",
+      "cover_image": "thu-cung/banh-xuong-gan-ga-1",
+      "product_keys": [
+        "banh-quy-xuong-nuong-gion-gan-ga-bi-do-cho",
+        "bo-xuong-gam-da-bo-cuon-va-banh-thuong-cho",
+        "que-gam-da-bo-tu-nhien-lam-sach-rang-cho",
+        "vien-dau-ca-hoi-omega-3-duong-long-cho-meo",
+        "bat-uong-nuoc-va-an-hat-inox-304-long-sau-cho-meo",
+        "bat-an-de-cao-su-chong-truot-va-bo-bat-doi-thu-cung",
+        "bo-bat-gom-su-trang-men-chong-den-cam-cho-meo",
+        "bat-uong-nuoc-mieng-rong-va-binh-cap-nuoc-cho-meo"
+      ]
+    },
+    {
+      "slug": "cat-ve-sinh-sua-tam-va-khu-mui",
+      "title": "Cát Vệ Sinh, Sữa Tắm & Khử Mùi",
+      "description": "Cát gỗ thông nén, cát đất sét Bentonite, hạt than hoạt tính, dăm gỗ lót khay cùng sữa tắm yến mạch, xà phòng thảo mộc và xịt khử mùi sinh học.",
+      "cover_image": "thu-cung/sua-tam-yen-mach-1",
+      "product_keys": [
+        "hat-than-hoat-tinh-khu-mui-tron-cat-ve-sinh-meo",
+        "cat-go-thong-nen-tu-nhien-it-bui-cho-meo",
+        "cat-dat-set-bentonite-von-cuc-nhanh-cho-meo",
+        "dam-bao-go-thong-say-kho-hut-am-lot-khay-ve-sinh",
+        "sua-tam-tao-bot-yen-mach-diu-nhe-cho-cho-con",
+        "sua-tam-duong-long-mem-muot-khu-mui-cho-meo",
+        "xa-phong-banh-thao-moc-tam-khu-mui-cho-cho",
+        "xit-khu-mui-sinh-hoc-khay-cat-va-o-nem-thu-cung"
+      ]
+    },
+    {
+      "slug": "chai-long-cat-tia-va-do-choi",
+      "title": "Chải Lông, Cắt Tỉa & Đồ Chơi Vận Động",
+      "description": "Lược gỡ lông nút bấm, kéo tỉa đầu tròn, tông đơ êm ái, trụ cào móng nhiều tầng, đồ chơi mèo chó và lồng vận chuyển thoáng khí.",
+      "cover_image": "thu-cung/tru-cao-mong-nhieu-tang-1",
+      "product_keys": [
+        "luoc-chai-go-long-rung-nut-bam-tu-day-long",
+        "bo-keo-tia-long-thep-khong-gi-cho-thu-cung",
+        "tong-do-cat-tia-long-khong-day-em-ai-thu-cung",
+        "bo-luoc-rang-thep-va-ban-chai-go-massage-long",
+        "tru-cao-mong-day-thung-day-nhieu-tang-cho-meo",
+        "bo-do-choi-meo-can-cau-long-vu-duong-ham-chuot-bong",
+        "bo-do-choi-day-thung-keo-co-va-bong-cao-su-cho",
+        "long-van-chuyen-nhua-cung-va-tui-xach-cho-meo"
+      ]
+    },
+    {
+      "slug": "o-nem-em-ai-va-phu-kien-dao-pho",
+      "title": "Ổ Nệm Êm Ái & Phụ Kiện Dạo Phố",
+      "description": "Ổ nệm viền cao, nệm chữ nhật tháo vỏ giặt máy, giỏ mây đan cho mèo, thảm chăn giữ ấm cùng đai yếm lưới phản quang, vòng cổ da và dây dắt chịu lực.",
+      "cover_image": "thu-cung/o-nem-tron-vien-cao-1",
+      "product_keys": [
+        "o-nem-tron-vien-cao-lot-bong-em-cho-meo",
+        "nem-chu-nhat-thanh-cao-vo-thao-giat-cho-cho",
+        "gio-may-dan-thu-cong-va-o-go-lot-dem-cho-meo",
+        "tham-chan-bong-va-chan-long-cuu-giu-am-cho-meo",
+        "dai-yem-nguc-luoi-thoang-khi-phan-quang-cho",
+        "vong-co-da-bo-khau-tay-khoa-dong-cho-cho",
+        "vong-co-gan-chuong-va-the-ten-khoa-an-toan-meo",
+        "day-dat-vai-du-det-tron-moc-xoay-360-cho"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "MEOMUN10",
+      "name": "Giảm 10% tối đa 50.000₫ cho đơn từ 250.000₫ tại Pet Shop Mèo Mun",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 250000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "THUCUNG30",
+      "name": "Giảm 30.000₫ cho đơn thức ăn và phụ kiện thú cưng từ 200.000₫",
+      "discount_type": "FIXED",
+      "value": 30000,
+      "max_discount_vnd": 30000,
+      "min_order_vnd": 200000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "COMBOMEO60",
+      "name": "Giảm 60.000₫ cho đơn mua trọn bộ hạt, cát và ổ nệm từ 450.000₫",
+      "discount_type": "FIXED",
+      "value": 60000,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 450000,
+      "quota": 150,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "one-page-launch",
+    "config": {
+      "schema_version": 2,
+      "template_id": "one-page-launch",
+      "theme": {
+        "bg_color": "#FBF8F3",
+        "surface_color": "#FFFFFF",
+        "text_color": "#1E2421",
+        "accent_color": "#9E3E16",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:thu-cung/logo",
+        "banner_url": "img:thu-cung/banner",
+        "brand_name": "Pet Shop Mèo Mun",
+        "tagline": "Thức ăn dinh dưỡng, cát vệ sinh, ổ nệm êm ái và đồ chơi an toàn cho chó mèo mỗi ngày",
+        "radius": "md",
+        "density": "balanced"
+      },
+      "layout": {
+        "archetype": "one-page-launch",
+        "header_style": "anchor-minimal",
+        "footer_style": "minimal-row",
+        "container_width": "standard",
+        "card_style": "minimal",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Tuyển chọn thức ăn & phụ kiện chó mèo tại Hà Nội",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "pmm-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "fullbleed",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Phường Láng, Hà Nội",
+            "title": "Chăm sóc chó mèo trọn vẹn từ bữa ăn đến giấc ngủ mỗi ngày",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hạt khô giàu đạm, pate bổ sung nước, cát vệ sinh ít bụi, ổ nệm êm ái và phụ kiện dạo phố tuyển chọn kỹ lưỡng.",
+            "image_url": "img:thu-cung/banner",
+            "cta_label": "Xem danh mục thú cưng",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "pmm-h-b1",
+              "type": "cta",
+              "props": {
+                "label": "Xem chính sách đổi trả",
+                "href": "/policies",
+                "style": "secondary"
+              }
+            }
+          ]
+        },
+        {
+          "id": "pmm-metrics",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "cards-3",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Tiêu chuẩn tuyển chọn tại Pet Shop Mèo Mun",
+            "subtitle": ""
+          },
+          "blocks": [
+            {
+              "id": "pmm-m1",
+              "type": "stat",
+              "props": {
+                "value": "40 sản phẩm",
+                "label": "Đủ 10 nhóm chăm sóc",
+                "note": "Thức ăn, vệ sinh, phụ kiện & đồ chơi"
+              }
+            },
+            {
+              "id": "pmm-m2",
+              "type": "stat",
+              "props": {
+                "value": "Hạn mới",
+                "label": "Kiểm tra lô nhập mỗi tuần",
+                "note": "Ghi rõ thành phần và khẩu phần"
+              }
+            },
+            {
+              "id": "pmm-m3",
+              "type": "stat",
+              "props": {
+                "value": "7 ngày",
+                "label": "Hỗ trợ đổi cỡ phụ kiện",
+                "note": "Đóng gói sạch sẽ, đồng kiểm khi nhận"
+              }
+            }
+          ]
+        },
+        {
+          "id": "pmm-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-3",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Sản phẩm được người nuôi chó mèo chọn nhiều",
+            "subtitle": "Chia rõ theo độ tuổi, cân nặng và chất liệu để bạn dễ chọn đúng nhu cầu.",
+            "product_ids": [
+              "hat-kho-meo-truong-thanh-ca-hoi-thit-ga",
+              "pate-ca-moi-va-ca-trich-dong-lon-cho-meo",
+              "cat-go-thong-nen-tu-nhien-it-bui-cho-meo",
+              "o-nem-tron-vien-cao-lot-bong-em-cho-meo",
+              "dai-yem-nguc-luoi-thoang-khi-phan-quang-cho",
+              "tru-cao-mong-day-thung-day-nhieu-tang-cho-meo"
+            ],
+            "limit": 6
+          }
+        },
+        {
+          "id": "pmm-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Pet Shop Mèo Mun",
+            "subtitle": "Lưu mã giảm giá của cửa hàng để áp dụng trực tiếp khi thanh toán.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "pmm-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous"
+          },
+          "props": {
+            "title": "Kho hàng ngăn nắp dành riêng cho người nuôi chó mèo đô thị",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Pet Shop Mèo Mun đặt kho tại phường Láng, thành phố Hà Nội, tuyển chọn đầy đủ 40 sản phẩm thiết yếu thuộc 10 danh mục chăm sóc thú cưng từ hạt khô, pate, bánh thưởng đến cát vệ sinh, sữa tắm, dụng cụ chải lông, ổ nệm, dây dắt, bát ăn và đồ chơi vận động.\n\nMỗi sản phẩm đều công bố minh bạch khối lượng, kích thước, chất liệu và hướng dẫn bảo quản tại nhà để khách hàng dễ lựa chọn theo giống loài và cân nặng của thú cưng.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "pmm-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal",
+            "columns": 2
+          },
+          "props": {
+            "title": "Chính sách giao nhận và đổi cỡ phụ kiện",
+            "items": [
+              {
+                "heading": "Giao nhanh nội thành Hà Nội",
+                "detail": "Đơn đặt trước 16:00 bàn giao đơn vị vận chuyển trong ngày; đóng hộp carton chèn xốp riêng cho bao cát và bát gốm sứ."
+              },
+              {
+                "heading": "Đổi trả minh bạch trong 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền hoặc đổi kích cỡ đai yếm, vòng cổ, ổ nệm khi sản phẩm còn nguyên tem nhãn và chưa qua sử dụng."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "single-strip",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục đồ dùng thú cưng",
+          "intro_subtitle": "40 sản phẩm thức ăn, cát vệ sinh, sữa tắm, dụng cụ chải lông, ổ nệm, dây dắt, bát ăn và đồ chơi cho chó mèo.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "one-page-drawer",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "express-bar",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói sạch sẽ chống ẩm cho thức ăn và chống vỡ cho bát gốm, hỗ trợ đồng kiểm khi nhận hàng.",
+          "sections": []
+        },
+        "info": {
+          "layout": "compact-faq",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Pet Shop Mèo Mun — Thức ăn & phụ kiện chăm sóc chó mèo tại Hà Nội",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hạt khô, pate, bánh thưởng, cát vệ sinh, sữa tắm, ổ nệm, dây dắt và đồ chơi chó mèo tại Hà Nội.",
+        "og_image_url": "img:thu-cung/banner"
+      }
+    }
+  }
+}

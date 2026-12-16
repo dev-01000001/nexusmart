@@ -1,0 +1,1899 @@
+{
+  "slug": "nha-sach-van-mieu",
+  "name": "Nhà Sách Văn Miếu",
+  "subdomain": "vanmieu-books",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Hiệu sách tuyển chọn ấn bản văn học kinh điển đã hết thời hạn bảo hộ, sách thiếu nhi, sách kỹ năng, lịch sử văn hóa, khoa học đời sống và phụ kiện đọc sách tại Hà Nội.",
+  "tagline": "Tủ sách văn học kinh điển, lịch sử văn hóa, thiếu nhi và phụ kiện đọc sách từ Văn Miếu, Hà Nội",
+  "seller": {
+    "full_name": "Nguyễn Hoàng Minh Tuấn",
+    "phone": "0386429175",
+    "email_local": "nha-sach-van-mieu"
+  },
+  "pickup_address": {
+    "recipient_name": "Nhà Sách Văn Miếu",
+    "phone": "0386429175",
+    "province": "Thành phố Hà Nội",
+    "ward": "Phường Văn Miếu - Quốc Tử Giám",
+    "street": "Số 28 phố Văn Miếu"
+  },
+  "logo_image": "nha-sach/logo",
+  "banner_image": "nha-sach/banner",
+  "products": [
+    {
+      "key": "truyen-kieu-nguyen-du-an-ban-chu-giai",
+      "name": "Truyện Kiều (Nguyễn Du) — Ấn bản chú giải và khảo dị bìa cứng",
+      "category_slug": "sach-van-hoc",
+      "description": "Ấn bản Truyện Kiều trọn vẹn 3.254 câu thơ lục bát của đại thi hào Nguyễn Du (1765–1820), tác phẩm văn học cổ điển Việt Nam đã thuộc phạm vi công cộng, được Nhà Sách Văn Miếu biên soạn phần chú giải điển cố và lời bình ngắn gọn ở cuối mỗi hồi. Sách khổ 14,5 × 20,5 cm, dày 420 trang in hai màu đen và đỏ son trên giấy kem chống lóa định lượng 80 gsm giúp đọc lâu dưới ánh đèn ban đêm mà không mỏi mắt. Phiên bản bìa cứng bọc vải bồi kèm dây ruy băng đánh dấu trang và hộp giấy cứng thích hợp lưu giữ trên tủ sách gia đình hoặc làm quà biếu dịp lễ Tết. Bảo quản sách nơi khô ráo, tránh ẩm ướt làm cong gáy; hỗ trợ đổi mới trong 7 ngày nếu lỗi in ấn hoặc rách góc bìa khi giao hàng.",
+      "images": [
+        "nha-sach/truyen-kieu-1",
+        "nha-sach/truyen-kieu-2",
+        "nha-sach/truyen-kieu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH01-MEM",
+          "name": "Bìa mềm tay gấp — Giấy kem 80 gsm (420 trang)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm tay gấp",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 125000,
+          "stock": 64,
+          "weight_grams": 460,
+          "image": "nha-sach/truyen-kieu-2"
+        },
+        {
+          "sku_code": "NVM-VH01-CUNG",
+          "name": "Bìa cứng khâu chỉ kèm hộp quà — Giấy kem 100 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng có hộp",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 3,
+          "weight_grams": 690,
+          "image": "nha-sach/truyen-kieu-1"
+        },
+        {
+          "sku_code": "NVM-VH01-BOTUI",
+          "name": "Ấn bản bỏ túi chữ rõ — Bìa mềm 11 × 17 cm",
+          "attributes": {
+            "Phiên bản": "Ấn bản bỏ túi",
+            "Khổ sách": "11 × 17 cm"
+          },
+          "price_vnd": 85000,
+          "stock": 41,
+          "weight_grams": 280,
+          "image": "nha-sach/truyen-kieu-3"
+        }
+      ]
+    },
+    {
+      "key": "chi-pheo-va-tuyen-tap-truyen-ngan-nam-cao",
+      "name": "Chí Phèo và tuyển tập truyện ngắn Nam Cao — Ấn bản giấy kem cổ điển",
+      "category_slug": "sach-van-hoc",
+      "description": "Tuyển tập 18 truyện ngắn tiêu biểu của nhà văn Nam Cao (1917–1951) gồm Chí Phèo, Lão Hạc, Đời Thừa, Trăng Sáng và Giăng Sáng — những tác phẩm văn học hiện thực kinh điển đã hết thời hạn bảo hộ. Sách in trên khổ 13,5 × 20,5 cm dày 340 trang bằng giấy kem ngà định lượng 75 gsm, cỡ chữ 11 pt thoáng dòng thuận tiện cho học sinh, sinh viên và độc giả yêu văn học Việt Nam trước năm 1945. Phần phụ lục cuối sách tổng hợp niên biểu cuộc đời tác giả cùng các ghi chú bối cảnh xã hội giúp người đọc tiếp cận sâu hơn giá trị nhân đạo trong từng trang viết. Đóng gói bọc màng co và bìa cứng chống va đập góc sách khi vận chuyển toàn quốc.",
+      "images": [
+        "nha-sach/chi-pheo-1",
+        "nha-sach/chi-pheo-2",
+        "nha-sach/chi-pheo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH02-MEM",
+          "name": "Bìa mềm — 340 trang giấy kem 75 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "340 trang"
+          },
+          "price_vnd": 89000,
+          "stock": 78,
+          "weight_grams": 380,
+          "image": "nha-sach/chi-pheo-1"
+        },
+        {
+          "sku_code": "NVM-VH02-CUNG",
+          "name": "Bìa cứng khâu chỉ — 340 trang giấy kem 90 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng sưu tầm",
+            "Số trang": "340 trang"
+          },
+          "price_vnd": 165000,
+          "stock": 22,
+          "weight_grams": 540,
+          "image": "nha-sach/chi-pheo-3"
+        }
+      ]
+    },
+    {
+      "key": "so-do-vu-trong-phung-tieu-thuyet-trao-phung",
+      "name": "Số Đỏ (Vũ Trọng Phụng) — Tiểu thuyết trào phúng bản kỷ niệm",
+      "category_slug": "sach-van-hoc",
+      "description": "Tiểu thuyết trào phúng xuất sắc Số Đỏ của nhà văn Vũ Trọng Phụng (1912–1939), gồm trọn vẹn 20 chương khắc họa sinh động bức tranh xã hội thành thị Việt Nam thập niên 1930 với giọng văn châm biếm sắc sảo. Ấn bản kỷ niệm do Nhà Sách Văn Miếu biên tập lại chính tả chuẩn hiện đại, giữ nguyên văn phong gốc và bổ sung phần chú giải từ ngữ cổ cuối mỗi chương. Sách khổ 14 × 20,5 cm dày 288 trang, in sắc nét trên giấy kem chống lóa 80 gsm, gáy khâu chỉ mở phẳng chắc chắn không bung rời trang sau nhiều lần đọc lại. Bảo quản nơi khô thoáng tránh ẩm mốc; đổi mới miễn phí trong 7 ngày nếu phát sinh lỗi trang trắng hoặc sai thứ tự tay sách.",
+      "images": [
+        "nha-sach/so-do-1",
+        "nha-sach/so-do-2",
+        "nha-sach/so-do-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH03-MEM",
+          "name": "Bìa mềm — 288 trang (khổ 14 × 20,5 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "14 × 20,5 cm"
+          },
+          "price_vnd": 85000,
+          "stock": 82,
+          "weight_grams": 340,
+          "image": "nha-sach/so-do-1"
+        },
+        {
+          "sku_code": "NVM-VH03-CUNG",
+          "name": "Bìa cứng dập nổi — 288 trang giấy dày 95 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng kỷ niệm",
+            "Khổ sách": "14 × 20,5 cm"
+          },
+          "price_vnd": 155000,
+          "stock": 19,
+          "weight_grams": 510,
+          "image": "nha-sach/so-do-2"
+        }
+      ]
+    },
+    {
+      "key": "tat-den-ngo-tat-to-an-ban-suu-tam",
+      "name": "Tắt Đèn (Ngô Tất Tố) — Ấn bản sưu tầm kèm lời bình văn học",
+      "category_slug": "sach-van-hoc",
+      "description": "Tiểu thuyết hiện thực phê phán Tắt Đèn của nhà văn, học giả Ngô Tất Tố (1894–1954), tái hiện chân thực đời sống nông thôn Việt Nam xưa qua hình tượng nhân vật chị Dậu giàu nghị lực. Ấn bản sưu tầm khổ 13,5 × 20,5 cm gồm 256 trang in trên giấy kem mịn 80 gsm, đi kèm phần giới thiệu hoàn cảnh ra đời tác phẩm và chú thích các thuật ngữ làng xã Bắc Bộ giúp bạn đọc trẻ dễ dàng nắm bắt trọn vẹn nội dung. Gáy sách đóng keo nhiệt kết hợp khâu chỉ chắc chắn ở phiên bản bìa cứng giúp giữ thẳng dáng sách lâu dài trên kệ. Giữ sách tránh tiếp xúc trực tiếp với ánh nắng mạnh để giấy không bị ố vàng mép. Ấn bản thích hợp dùng làm tài liệu tham khảo môn ngữ văn phổ thông, bổ sung tủ sách văn học Việt Nam hiện thực phê phán hoặc làm quà tặng độc giả yêu sách cổ điển.",
+      "images": [
+        "nha-sach/tat-den-1",
+        "nha-sach/tat-den-2",
+        "nha-sach/tat-den-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH04-MEM",
+          "name": "Bìa mềm — 256 trang giấy kem 80 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "256 trang"
+          },
+          "price_vnd": 75000,
+          "stock": 66,
+          "weight_grams": 310,
+          "image": "nha-sach/tat-den-1"
+        },
+        {
+          "sku_code": "NVM-VH04-CUNG",
+          "name": "Bìa cứng khâu chỉ — 256 trang kèm kẹp sách giấy",
+          "attributes": {
+            "Phiên bản": "Bìa cứng sưu tầm",
+            "Số trang": "256 trang"
+          },
+          "price_vnd": 145000,
+          "stock": 25,
+          "weight_grams": 460,
+          "image": "nha-sach/tat-den-2"
+        }
+      ]
+    },
+    {
+      "key": "ha-noi-bam-sau-pho-phuong-thach-lam",
+      "name": "Hà Nội băm sáu phố phường (Thạch Lam) — Ấn bản giấy kem cổ điển",
+      "category_slug": "sach-van-hoc",
+      "description": "Tập bút ký nổi tiếng Hà Nội băm sáu phố phường của nhà văn Thạch Lam (1910–1942), ghi lại đầy tinh tế nhịp sống phố cổ, thức quà Hà Nội xưa từ cốm Vòng, phở gánh, bánh cuốn Thanh Trì đến những con ngõ nhỏ trầm lắng. Ấn bản khổ 13 × 19 cm nhỏ gọn vừa tay, dày 196 trang in trên giấy mỹ thuật kem định lượng 90 gsm mang lại cảm giác êm dịu như đọc một tập tản văn cổ điển bên tách trà chiều. Kèm theo là mục lục các tên phố cũ đối chiếu với bản đồ Hà Nội hiện nay để người đọc dễ hình dung không gian lịch sử. Sách bọc chống sốc và lót bìa cứng hai mặt khi đóng gói gửi đi toàn quốc. Bản bìa cứng kèm ba tấm bưu thiếp in giấy mỹ thuật 300 gsm rất phù hợp làm quà lưu niệm mang hương vị Hà Nội gửi tặng bạn bè phương xa.",
+      "images": [
+        "nha-sach/ha-noi-pho-1",
+        "nha-sach/ha-noi-pho-2",
+        "nha-sach/ha-noi-pho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH05-MEM",
+          "name": "Bìa mềm giấy mỹ thuật — 196 trang (13 × 19 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm mỹ thuật",
+            "Định lượng giấy": "90 gsm"
+          },
+          "price_vnd": 79000,
+          "stock": 74,
+          "weight_grams": 260,
+          "image": "nha-sach/ha-noi-pho-1"
+        },
+        {
+          "sku_code": "NVM-VH05-CUNG",
+          "name": "Bìa cứng bọc vải kem + 3 bưu thiếp phố cổ",
+          "attributes": {
+            "Phiên bản": "Bìa cứng + bưu thiếp",
+            "Định lượng giấy": "100 gsm"
+          },
+          "price_vnd": 159000,
+          "stock": 31,
+          "weight_grams": 420,
+          "image": "nha-sach/ha-noi-pho-2"
+        }
+      ]
+    },
+    {
+      "key": "nhung-nguoi-khon-kho-victor-hugo-tron-bo",
+      "name": "Những người khốn khổ (Victor Hugo) — Bộ tiểu thuyết kinh điển bìa cứng",
+      "category_slug": "sach-van-hoc",
+      "description": "Kiệt tác văn học thế kỷ XIX của đại văn hào Pháp Victor Hugo (1802–1885), tác phẩm đã hết thời hạn bảo hộ bản quyền, kể lại hành trình hướng thiện đầy xúc động của nhân vật Jean Valjean giữa bối cảnh xã hội nước Pháp đầy biến động. Bộ sách khổ 14,5 × 20,5 cm được biên tập chỉn chu trên giấy kem chống lóa định lượng 75 gsm, có hai lựa chọn gồm bản rút gọn 1 tập 480 trang cho độc giả trẻ và bộ hộp trọn vẹn 5 tập gần 2.100 trang khâu chỉ bìa cứng bền bỉ cho người sưu tầm. Gáy sách ép nhũ cổ điển rõ nét, đi kèm hộp đựng carton dày giữ cả bộ sách ngay ngắn trên giá. Bảo quản nơi khô thoáng tránh ẩm mốc.",
+      "images": [
+        "nha-sach/khon-kho-1",
+        "nha-sach/khon-kho-2",
+        "nha-sach/khon-kho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH06-RUTGON",
+          "name": "Bản chọn lọc 1 tập — Bìa mềm 480 trang",
+          "attributes": {
+            "Quy cách": "1 tập (480 trang)",
+            "Loại bìa": "Bìa mềm tay gấp"
+          },
+          "price_vnd": 135000,
+          "stock": 42,
+          "weight_grams": 540,
+          "image": "nha-sach/khon-kho-3"
+        },
+        {
+          "sku_code": "NVM-VH06-BOX5",
+          "name": "Trọn bộ 5 tập có hộp — Bìa cứng khâu chỉ (~2.100 trang)",
+          "attributes": {
+            "Quy cách": "Bộ 5 tập có hộp",
+            "Loại bìa": "Bìa cứng khâu chỉ"
+          },
+          "price_vnd": 585000,
+          "stock": 0,
+          "weight_grams": 2450,
+          "image": "nha-sach/khon-kho-1"
+        }
+      ]
+    },
+    {
+      "key": "kieu-hanh-va-dinh-kien-jane-austen-bia-cung",
+      "name": "Kiêu hãnh và định kiến (Jane Austen) — Bản dịch văn học cổ điển",
+      "category_slug": "sach-van-hoc",
+      "description": "Tiểu thuyết lãng mạn kinh điển của nữ văn sĩ Anh Jane Austen (1775–1817), tác phẩm thuộc kho tàng văn học công cộng thế giới xoay quanh những đối thoại sắc sảo và hành trình vượt qua thành kiến giữa Elizabeth Bennet và Fitzwilliam Darcy. Sách khổ 14 × 20,5 cm gồm 432 trang in chữ rõ nét trên giấy kem 80 gsm êm mắt, trình bày theo phong cách cổ điển thanh lịch với trang tiêu đề có khung hoa văn tối giản. Phiên bản bìa cứng bọc vải màu kem hồng có dây ruy băng đánh dấu trang phù hợp làm quà tặng bạn bè yêu văn học cổ điển châu Âu. Đóng gói bọc màng bảo vệ kèm bìa cứng hai mặt chống cong góc khi giao xa.",
+      "images": [
+        "nha-sach/kieu-hanh-1",
+        "nha-sach/kieu-hanh-2",
+        "nha-sach/kieu-hanh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH07-MEM",
+          "name": "Bìa mềm — 432 trang giấy kem 80 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "432 trang"
+          },
+          "price_vnd": 115000,
+          "stock": 54,
+          "weight_grams": 470,
+          "image": "nha-sach/kieu-hanh-2"
+        },
+        {
+          "sku_code": "NVM-VH07-CUNG",
+          "name": "Bìa cứng bọc vải cổ điển — 432 trang ruy băng lụa",
+          "attributes": {
+            "Phiên bản": "Bìa cứng bọc vải",
+            "Số trang": "432 trang"
+          },
+          "price_vnd": 195000,
+          "stock": 4,
+          "weight_grams": 640,
+          "image": "nha-sach/kieu-hanh-1"
+        }
+      ]
+    },
+    {
+      "key": "hai-van-dam-duoi-day-bien-jules-verne",
+      "name": "Hai vạn dặm dưới đáy biển (Jules Verne) — Tiểu thuyết phiêu lưu kinh điển",
+      "category_slug": "sach-van-hoc",
+      "description": "Tiểu thuyết khoa học viễn tưởng và phiêu lưu nổi tiếng của nhà văn Pháp Jules Verne (1828–1905), đưa người đọc theo chân giáo sư Aronnax và thuyền trưởng Nemo trên con tàu ngầm Nautilus khám phá những vùng biển sâu kỳ bí khắp địa cầu. Sách khổ 14,5 × 20,5 cm dày 464 trang in trên giấy kem 80 gsm, bổ sung sơ đồ hải trình cổ điển ở trang gác bìa giúp độc giả theo dõi lộ trình chuyến đi qua từng đại dương. Phù hợp cho cả thanh thiếu niên lẫn người lớn yêu thích thể loại thám hiểm và khoa học kinh điển. Giữ sách nơi khô ráo, hỗ trợ đổi mới trong 7 ngày nếu có lỗi in ấn hoặc hư hại do vận chuyển. Bản dịch giữ trọn nhịp kể kịch tính và các đoạn miêu tả sinh vật biển đầy lôi cuốn, giúp người đọc dễ dàng theo dõi suốt hành trình dài hàng vạn hải lý.",
+      "images": [
+        "nha-sach/day-bien-1",
+        "nha-sach/day-bien-2",
+        "nha-sach/day-bien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-VH08-MEM",
+          "name": "Bìa mềm tay gấp — 464 trang có sơ đồ hải trình",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 119000,
+          "stock": 48,
+          "weight_grams": 490,
+          "image": "nha-sach/day-bien-1"
+        },
+        {
+          "sku_code": "NVM-VH08-CUNG",
+          "name": "Bìa cứng dập nổi bản đồ cổ — 464 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng bản đồ cổ",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 205000,
+          "stock": 21,
+          "weight_grams": 680,
+          "image": "nha-sach/day-bien-2"
+        }
+      ]
+    },
+    {
+      "key": "tuyen-tap-truyen-co-tich-viet-nam-minh-hoa",
+      "name": "Tuyển tập truyện cổ tích Việt Nam chọn lọc cho thiếu nhi bìa cứng",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Tuyển tập 40 truyện cổ tích dân gian Việt Nam quen thuộc như Tấm Cám, Thạch Sanh, Cây Khế, Sọ Dừa, Sự tích Trầu Cau và Sơn Tinh Thủy Tinh được kể lại bằng ngôn ngữ trong sáng, ngắn gọn, dễ đọc cùng bé trước giờ đi ngủ. Sách in khổ lớn 17 × 24 cm trên giấy couches mờ định lượng 120 gsm chống chói, cỡ chữ to 14 pt rõ nét và bo tròn góc nhẹ ở bản bìa cứng giúp an toàn khi trẻ nhỏ tự cầm lật trang. Cuối mỗi câu chuyện có phần gợi ý hai câu hỏi trao đổi ngắn giúp phụ huynh trò chuyện cùng con về lòng nhân hậu và sự trung thực. Đóng gói bọc chống sốc cẩn thận trước khi giao hàng. Bộ hai tập bìa cứng còn tặng kèm tờ kẹp đánh dấu trang giấy dày, giúp bé tự theo dõi tiến độ đọc mỗi ngày và hình thành thói quen giữ gìn sách sạch đẹp.",
+      "images": [
+        "nha-sach/co-tich-vn-1",
+        "nha-sach/co-tich-vn-2",
+        "nha-sach/co-tich-vn-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN09-1TAP",
+          "name": "Tập 1 chọn lọc (20 truyện — Bìa mềm 180 trang)",
+          "attributes": {
+            "Quy cách": "1 tập (20 truyện)",
+            "Loại bìa": "Bìa mềm in màu"
+          },
+          "price_vnd": 95000,
+          "stock": 62,
+          "weight_grams": 390,
+          "image": "nha-sach/co-tich-vn-2"
+        },
+        {
+          "sku_code": "NVM-TN09-TRONBO",
+          "name": "Trọn bộ 2 tập bìa cứng (40 truyện — 360 trang)",
+          "attributes": {
+            "Quy cách": "Bộ 2 tập (40 truyện)",
+            "Loại bìa": "Bìa cứng khâu chỉ"
+          },
+          "price_vnd": 215000,
+          "stock": 34,
+          "weight_grams": 860,
+          "image": "nha-sach/co-tich-vn-1"
+        }
+      ]
+    },
+    {
+      "key": "truyen-co-andersen-chon-loc-in-mau-giay-day",
+      "name": "Truyện cổ Andersen chọn lọc — Ấn bản giấy dày chống lóa cho thiếu nhi",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Tuyển tập 25 truyện cổ kinh điển của nhà văn Đan Mạch Hans Christian Andersen (1805–1875) gồm Cô bé bán diêm, Vịt con xấu xí, Nàng tiên cá, Chú lính chì dũng cảm và Đôi giày đỏ, bản dịch trong sáng phù hợp với độc giả từ 6 đến 12 tuổi. Sách khổ 16 × 23 cm gồm 280 trang in trên giấy kem dày định lượng 100 gsm chống lóa, giãn dòng rộng giúp trẻ tiểu học tự luyện đọc mạch lạc mà không bị rối mắt. Gáy sách khâu chỉ chắc chắn cho phép mở phẳng thoải mái khi cha mẹ đọc truyện cùng con vào mỗi buổi tối. Bảo quản nơi khô ráo và tránh để nước đổ trực tiếp lên mặt giấy. Mỗi truyện được sắp xếp độ dài hợp lý khoảng 10 đến 15 phút đọc to, giúp gia đình dễ duy trì thói quen đọc sách cùng nhau trước giờ đi ngủ hằng tối.",
+      "images": [
+        "nha-sach/andersen-1",
+        "nha-sach/andersen-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN10-MEM",
+          "name": "Bìa mềm — 280 trang giấy kem dày 100 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Độ tuổi gợi ý": "6–12 tuổi"
+          },
+          "price_vnd": 99000,
+          "stock": 58,
+          "weight_grams": 430,
+          "image": "nha-sach/andersen-1"
+        },
+        {
+          "sku_code": "NVM-TN10-CUNG",
+          "name": "Bìa cứng kỷ niệm — 280 trang kèm kẹp trang sách",
+          "attributes": {
+            "Phiên bản": "Bìa cứng khâu chỉ",
+            "Độ tuổi gợi ý": "6–12 tuổi"
+          },
+          "price_vnd": 169000,
+          "stock": 27,
+          "weight_grams": 590,
+          "image": "nha-sach/andersen-2"
+        }
+      ]
+    },
+    {
+      "key": "ngu-ngon-e-dop-100-cau-chuyen-cho-be",
+      "name": "Ngụ ngôn Ê-dốp — 100 câu chuyện ngắn rèn tư duy và nhân cách cho bé",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Tuyển tập 100 truyện ngụ ngôn cổ đại kinh điển gắn với tên tuổi Ê-dốp như Thỏ và Rùa, Kiến và Ve Sầu, Cáo và Chùm Nho, Quạ thông minh uống nước... Mỗi câu chuyện dài khoảng 2 đến 3 trang với tiết tấu vui tươi, kết thúc bằng bài học ngắn gọn dễ nhớ giúp trẻ từ 5 đến 10 tuổi rèn khả năng suy luận và ứng xử khéo léo trong đời sống hằng ngày. Sách khổ 15 × 21 cm dày 240 trang in trên giấy trắng kem định lượng 100 gsm mịn bền, khó rách khi bé tự lật mở nhiều lần. Thích hợp dùng làm sách đọc trước giờ ngủ hoặc quà tặng sinh nhật cho học sinh tiểu học. Bảng mục lục phân nhóm truyện theo chủ đề tình bạn, sự chăm chỉ, trí thông minh và lòng biết ơn giúp cha mẹ chọn nhanh câu chuyện phù hợp cho từng buổi trò chuyện cùng bé.",
+      "images": [
+        "nha-sach/ngu-ngon-1",
+        "nha-sach/ngu-ngon-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN11-MEM",
+          "name": "Bìa mềm — 100 truyện (240 trang)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số truyện": "100 truyện ngắn"
+          },
+          "price_vnd": 85000,
+          "stock": 71,
+          "weight_grams": 360,
+          "image": "nha-sach/ngu-ngon-1"
+        },
+        {
+          "sku_code": "NVM-TN11-CUNG",
+          "name": "Bìa cứng khâu chỉ — 100 truyện (240 trang)",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số truyện": "100 truyện ngắn"
+          },
+          "price_vnd": 145000,
+          "stock": 29,
+          "weight_grams": 510,
+          "image": "nha-sach/ngu-ngon-2"
+        }
+      ]
+    },
+    {
+      "key": "truyen-co-anh-em-nha-grimm-bia-cung",
+      "name": "Truyện cổ anh em nhà Grimm — Tuyển tập 50 truyện kinh điển bìa cứng",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Tuyển tập 50 câu chuyện cổ tích dân gian Đức nổi tiếng nhất do anh em Jacob Grimm (1785–1863) và Wilhelm Grimm (1786–1859) sưu tầm, gồm Bạch Tuyết, Cô bé quàng khăn đỏ, Hansel và Gretel, Nhạc công thành Bremen cùng nhiều truyện cổ giàu trí tưởng tượng. Ấn bản khổ 16 × 23 cm gồm 368 trang in sắc nét trên giấy kem định lượng 90 gsm, trình bày rõ ràng theo từng truyện kèm dấu ruy băng lụa tiện đánh dấu trang đọc dở mỗi tối. Phiên bản bìa cứng bọc vải cổ điển bền chắc giúp cuốn sách trở thành món quà lưu niệm ý nghĩa theo bé qua suốt những năm tháng tiểu học. Bảo quản nơi khô thoáng. Bản biên tập chọn lọc ngôn từ trong sáng, giản lược các chi tiết rùng rợn nguyên bản để phù hợp tâm lý tiếp nhận của học sinh tiểu học và gia đình có con nhỏ.",
+      "images": [
+        "nha-sach/grimm-1",
+        "nha-sach/grimm-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN12-CUNG",
+          "name": "Bìa cứng cổ điển có ruy băng — 50 truyện (368 trang)",
+          "attributes": {
+            "Phiên bản": "Bìa cứng ruy băng",
+            "Số trang": "368 trang"
+          },
+          "price_vnd": 185000,
+          "stock": 4,
+          "weight_grams": 670,
+          "image": "nha-sach/grimm-1"
+        },
+        {
+          "sku_code": "NVM-TN12-MEM",
+          "name": "Bìa mềm phổ thông — 50 truyện (368 trang)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "368 trang"
+          },
+          "price_vnd": 115000,
+          "stock": 52,
+          "weight_grams": 470,
+          "image": "nha-sach/grimm-2"
+        }
+      ]
+    },
+    {
+      "key": "cuoc-phieu-luu-cua-tom-sawyer-mark-twain",
+      "name": "Cuộc phiêu lưu của Tom Sawyer (Mark Twain) — Ấn bản cho tuổi thiếu niên",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Tiểu thuyết thiếu nhi kinh điển của nhà văn Mỹ Mark Twain (1835–1910), kể về mùa hè đầy ắp tiếng cười, sự nghịch ngợm và lòng dũng cảm của cậu bé Tom Sawyer bên dòng sông Mississippi. Tác phẩm đã thuộc phạm vi công cộng, được Nhà Sách Văn Miếu biên tập bản dịch tiếng Việt tự nhiên, giàu chất hài hước phù hợp với lứa tuổi học sinh 9 đến 15 tuổi. Sách khổ 14 × 20,5 cm dày 312 trang in trên giấy kem 80 gsm chống lóa, cỡ chữ dễ đọc kèm lời giới thiệu ngắn về tác giả và bối cảnh miền quê nước Mỹ thế kỷ XIX. Bọc chống ẩm và lót bìa cứng hai mặt khi vận chuyển toàn quốc. Phân loại bộ hai cuốn đi kèm phần tiếp nối Những cuộc phiêu lưu của Huckleberry Finn giúp bạn đọc trọn vẹn bộ đôi tác phẩm tiêu biểu nhất của tác giả trên dòng sông Mississippi.",
+      "images": [
+        "nha-sach/tom-sawyer-1",
+        "nha-sach/tom-sawyer-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN13-MEM",
+          "name": "Bìa mềm — 312 trang (khổ 14 × 20,5 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "312 trang"
+          },
+          "price_vnd": 89000,
+          "stock": 64,
+          "weight_grams": 370,
+          "image": "nha-sach/tom-sawyer-1"
+        },
+        {
+          "sku_code": "NVM-TN13-COMBO",
+          "name": "Bộ 2 cuốn (Tom Sawyer + Huckleberry Finn — Bìa mềm)",
+          "attributes": {
+            "Phiên bản": "Bộ 2 cuốn phiêu lưu",
+            "Số trang": "660 trang"
+          },
+          "price_vnd": 169000,
+          "stock": 23,
+          "weight_grams": 740,
+          "image": "nha-sach/tom-sawyer-2"
+        }
+      ]
+    },
+    {
+      "key": "bach-khoa-the-gioi-quanh-em-cho-tre-6-12-tuoi",
+      "name": "Bách khoa thế giới quanh em — Khám phá châu lục và tự nhiên cho bé 6–12 tuổi",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Cuốn sách kiến thức phổ thông dành cho học sinh tiểu học do nhóm biên tập Nhà Sách Văn Miếu tổng hợp, trình bày sinh động 6 châu lục, đại dương, các vùng khí hậu, hệ động vật đặc trưng và những kỳ quan thiên nhiên nổi bật trên Trái Đất. Sách khổ lớn 19 × 26 cm dày 192 trang in màu toàn bộ trên giấy mờ định lượng 115 gsm chống lóa mắt, mỗi chuyên đề đều có ô hỏi đáp ngắn và bảng tóm tắt thông số giúp trẻ dễ ghi nhớ. Thích hợp cho giờ tự đọc ở nhà, chuẩn bị bài thuyết trình trên lớp hoặc làm quà khuyến học dịp đầu năm học mới. Giữ sách phẳng trên kệ và tránh ẩm ướt. Mục lục tra cứu theo bảng chữ cái ở cuối sách giúp trẻ dễ dàng tìm lại tên quốc gia, loài vật hay hiện tượng tự nhiên bất kỳ khi làm bài tập tìm hiểu khoa học.",
+      "images": [
+        "nha-sach/the-gioi-em-1",
+        "nha-sach/the-gioi-em-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN14-CUNG",
+          "name": "Bìa cứng in màu 192 trang (khổ lớn 19 × 26 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa cứng khổ lớn",
+            "Số trang": "192 trang in màu"
+          },
+          "price_vnd": 175000,
+          "stock": 38,
+          "weight_grams": 710,
+          "image": "nha-sach/the-gioi-em-1"
+        },
+        {
+          "sku_code": "NVM-TN14-MEM",
+          "name": "Bìa mềm in màu 192 trang (khổ 19 × 26 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm khổ lớn",
+            "Số trang": "192 trang in màu"
+          },
+          "price_vnd": 135000,
+          "stock": 46,
+          "weight_grams": 540,
+          "image": "nha-sach/the-gioi-em-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-sach-vui-hoc-chu-cai-va-tu-duy-cho-be",
+      "name": "Bộ sách vui học chữ cái tiếng Việt, con số và tư duy logic cho bé 4–6 tuổi",
+      "category_slug": "sach-thieu-nhi",
+      "description": "Bộ 4 cuốn sách thực hành chuẩn bị vào lớp 1 gồm tập làm quen 29 chữ cái tiếng Việt, tập đếm và làm quen phép cộng trừ trong phạm vi 20, trò chơi tìm điểm khác biệt và mê cung rèn khả năng quan sát cho trẻ từ 4 đến 6 tuổi. Mỗi cuốn khổ 19 × 26 cm dày 64 trang in trên giấy trắng dày định lượng 100 gsm bề mặt nhám nhẹ, bám mực bút chì và bút chì màu tốt, hạn chế rách giấy khi bé tẩy xóa nhiều lần. Các bài tập sắp xếp theo độ khó tăng dần giúp phụ huynh dễ dàng đồng hành cùng con 15 đến 20 phút mỗi ngày tại nhà. Đóng gói túi bảo vệ chống ẩm kèm bìa cứng chống cong góc. Đường nét chữ mẫu in rõ đúng chuẩn nét cơ bản giúp trẻ làm quen cách cầm bút, nhận diện vần điệu và phát triển khả năng tập trung tự nhiên mà không tạo áp lực.",
+      "images": [
+        "nha-sach/vui-hoc-chu-1",
+        "nha-sach/vui-hoc-chu-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-TN15-BO4",
+          "name": "Bộ 4 cuốn thực hành (256 trang tổng cộng)",
+          "attributes": {
+            "Quy cách": "Bộ 4 cuốn",
+            "Độ tuổi gợi ý": "4–6 tuổi"
+          },
+          "price_vnd": 115000,
+          "stock": 68,
+          "weight_grams": 560,
+          "image": "nha-sach/vui-hoc-chu-1"
+        },
+        {
+          "sku_code": "NVM-TN15-COMBO",
+          "name": "Bộ 4 cuốn + hộp 12 bút chì màu ngắn cho bé tập cầm",
+          "attributes": {
+            "Quy cách": "Bộ 4 cuốn + 12 chì màu",
+            "Độ tuổi gợi ý": "4–6 tuổi"
+          },
+          "price_vnd": 149000,
+          "stock": 0,
+          "weight_grams": 670,
+          "image": "nha-sach/vui-hoc-chu-2"
+        }
+      ]
+    },
+    {
+      "key": "cam-nang-quan-ly-thoi-gian-va-lap-ke-hoach",
+      "name": "Cẩm nang quản lý thời gian và lập kế hoạch tuần cho người đi làm",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Cuốn cẩm nang thực hành giúp nhân viên văn phòng, sinh viên năm cuối và người làm việc tự do sắp xếp lịch trình rõ ràng, giảm xao nhãng và hoàn thành đúng hạn các đầu việc ưu tiên. Nội dung gồm 8 chương trình bày cụ thể phương pháp chia khối giờ tập trung, thiết lập danh sách việc cần làm theo mức độ cấp bách và quy trình tổng kết cuối tuần trong 15 phút. Sách khổ 14,5 × 20,5 cm dày 248 trang in trên giấy kem 80 gsm kèm 24 trang mẫu bảng lập kế hoạch để bạn thực hành trực tiếp ngay sau mỗi chương. Bọc màng bảo vệ và kẹp carton phẳng khi giao hàng. Phân loại kèm tập kế hoạch tuần khổ A5 xé tờ giúp bạn áp dụng ngay quy trình phân bổ 3 việc trọng tâm mỗi ngày trên bàn làm việc trong suốt cả năm.",
+      "images": [
+        "nha-sach/quan-ly-thoi-gian-1",
+        "nha-sach/quan-ly-thoi-gian-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN16-MEM",
+          "name": "Bìa mềm — 248 trang (khổ 14,5 × 20,5 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "248 trang"
+          },
+          "price_vnd": 109000,
+          "stock": 54,
+          "weight_grams": 340,
+          "image": "nha-sach/quan-ly-thoi-gian-1"
+        },
+        {
+          "sku_code": "NVM-KN16-COMBO",
+          "name": "Sách bìa mềm + tập 50 tờ kế hoạch tuần A5",
+          "attributes": {
+            "Phiên bản": "Sách + tập kế hoạch tuần",
+            "Số trang": "248 trang + 50 tờ"
+          },
+          "price_vnd": 145000,
+          "stock": 28,
+          "weight_grams": 490,
+          "image": "nha-sach/quan-ly-thoi-gian-2"
+        }
+      ]
+    },
+    {
+      "key": "nghe-thuat-ghi-chep-va-he-thong-kien-thuc",
+      "name": "Nghệ thuật ghi chép thông minh và hệ thống hóa kiến thức học tập",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Tài liệu hướng dẫn chi tiết các phương pháp ghi chép khoa học như chia cột trang giấy, sơ đồ nhánh, thẻ tóm tắt ý chính và kỹ thuật liên kết ghi chú lâu dài cho sinh viên, nghiên cứu sinh và người tự học. Sách khổ 14,5 × 20,5 cm dày 232 trang in hai màu dễ theo dõi các sơ đồ minh họa trên giấy kem định lượng 80 gsm, có chừa lề rộng bên phải để người đọc trực tiếp viết chú thích cá nhân. Mỗi chương đều đính kèm ví dụ đối chiếu giữa trang ghi chép thô và trang ghi chép đã hệ thống hóa giúp áp dụng nhanh vào công việc và ôn thi. Hỗ trợ đổi mới trong 7 ngày nếu sách có lỗi gia công đóng gáy. Phân loại kèm sổ chấm bi 120 trang định lượng 100 gsm giúp bạn thực hành ngay phương pháp chia cột tóm tắt và vẽ sơ đồ nhánh trong khóa học hoặc buổi họp gần nhất.",
+      "images": [
+        "nha-sach/ghi-chep-1",
+        "nha-sach/ghi-chep-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN17-MEM",
+          "name": "Bìa mềm — 232 trang in hai màu",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 99000,
+          "stock": 61,
+          "weight_grams": 320,
+          "image": "nha-sach/ghi-chep-1"
+        },
+        {
+          "sku_code": "NVM-KN17-COMBO",
+          "name": "Sách + sổ ghi chú chấm bi 120 trang",
+          "attributes": {
+            "Phiên bản": "Sách + sổ chấm bi",
+            "Khổ sách": "14,5 × 20,5 cm"
+          },
+          "price_vnd": 149000,
+          "stock": 31,
+          "weight_grams": 540,
+          "image": "nha-sach/ghi-chep-2"
+        }
+      ]
+    },
+    {
+      "key": "nguyen-tac-quan-ly-tai-chinh-ca-nhan-gia-dinh",
+      "name": "Nguyên tắc quản lý tài chính cá nhân và lập ngân sách gia đình",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Cuốn sách nhập môn tài chính cá nhân trình bày dễ hiểu bằng các bảng tính thực tế theo bối cảnh thu chi gia đình Việt Nam, tập trung vào bốn nền tảng gồm theo dõi dòng tiền hằng tháng, xây dựng quỹ dự phòng khẩn cấp 6 tháng, phân bổ ngân sách theo tỷ lệ và lên mục tiêu tiết kiệm dài hạn. Sách khổ 15 × 22 cm dày 264 trang in rõ nét trên giấy kem chống lóa 80 gsm, ngôn ngữ khách quan thực tế, không cổ xúy đầu cơ rủi ro. Kèm theo phụ lục mẫu bảng theo dõi chi tiêu 12 tháng tiện đối chiếu định kỳ cuối mỗi quý. Bảo quản nơi khô thoáng tránh ẩm ướt. Từng nguyên tắc đều minh họa bằng ví dụ con số cụ thể tính theo đồng Việt Nam, giúp người mới đi làm lẫn các cặp vợ chồng trẻ dễ dàng áp dụng ngay từ kỳ lương đầu tiên.",
+      "images": [
+        "nha-sach/tai-chinh-1",
+        "nha-sach/tai-chinh-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN18-MEM",
+          "name": "Bìa mềm — 264 trang (khổ 15 × 22 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "264 trang"
+          },
+          "price_vnd": 119000,
+          "stock": 47,
+          "weight_grams": 370,
+          "image": "nha-sach/tai-chinh-1"
+        },
+        {
+          "sku_code": "NVM-KN18-CUNG",
+          "name": "Bìa cứng — 264 trang kèm phụ lục sổ ngân sách",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "264 trang"
+          },
+          "price_vnd": 179000,
+          "stock": 18,
+          "weight_grams": 530,
+          "image": "nha-sach/tai-chinh-2"
+        }
+      ]
+    },
+    {
+      "key": "ky-nang-thuyet-trinh-va-giao-tiep-cong-so",
+      "name": "Kỹ năng thuyết trình mạch lạc và giao tiếp hiệu quả nơi công sở",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Sách hướng dẫn cấu trúc bài trình bày súc tích, thiết kế trang chiếu dễ nhìn, xử lý câu hỏi phản biện trong cuộc họp và cách viết thư điện tử công việc rõ ràng, lịch sự. Nội dung chia thành 10 chuyên đề thực tế từ chuẩn bị mở đầu 60 giây, chọn số liệu minh họa đến luyện nhịp nói và kiểm soát tâm lý trước đám đông. Sách khổ 14,5 × 20,5 cm dày 276 trang in trên giấy kem 80 gsm với bảng kiểm rà soát trước mỗi buổi thuyết trình ở cuối sách. Phù hợp với sinh viên chuẩn bị bảo vệ khóa luận, trưởng nhóm dự án và nhân sự cần thường xuyên báo cáo khách hàng. Sách sử dụng nhiều tình huống giao tiếp thực tế tại văn phòng Việt Nam, từ cách báo cáo tiến độ ngắn gọn trong 3 phút đến cách phản hồi góp ý mang tính xây dựng.",
+      "images": [
+        "nha-sach/thuyet-trinh-1",
+        "nha-sach/thuyet-trinh-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN19-MEM",
+          "name": "Bìa mềm tay gấp — 276 trang",
+          "attributes": {
+            "Phiên bản": "Bìa mềm tay gấp",
+            "Số trang": "276 trang"
+          },
+          "price_vnd": 115000,
+          "stock": 53,
+          "weight_grams": 360,
+          "image": "nha-sach/thuyet-trinh-1"
+        },
+        {
+          "sku_code": "NVM-KN19-CUNG",
+          "name": "Bìa cứng khâu chỉ — 276 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "276 trang"
+          },
+          "price_vnd": 175000,
+          "stock": 3,
+          "weight_grams": 520,
+          "image": "nha-sach/thuyet-trinh-2"
+        }
+      ]
+    },
+    {
+      "key": "huong-dan-khoi-su-cua-hang-nho-tinh-gon",
+      "name": "Hướng dẫn khởi sự cửa hàng nhỏ và vận hành kinh doanh tinh gọn",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Cuốn sách tổng hợp kiến thức thực tiễn dành cho chủ cửa hàng bán lẻ độc lập, xưởng thủ công và hộ kinh doanh nhỏ từ bước kiểm chứng nhu cầu thị trường, tính giá vốn và biên lợi nhuận, quản lý tồn kho theo mã SKU đến quy trình đóng gói và chăm sóc khách hàng sau bán. Sách khổ 15,5 × 23 cm dày 320 trang in trên giấy kem chống lóa 80 gsm, có nhiều sơ đồ quy trình và biểu mẫu kiểm soát chi phí dễ áp dụng ngay cho mô hình 1 đến 10 nhân sự. Gáy đóng chắc chắn chịu lật tra cứu thường xuyên tại cửa hàng; hỗ trợ đổi trả trong 7 ngày nếu lỗi in ấn. Phiên bản bìa cứng đi kèm thẻ tóm tắt công thức tính điểm hòa vốn, vòng quay tồn kho và tỷ suất lợi nhuận gộp giúp chủ cửa hàng tra nhanh ngay tại quầy làm việc.",
+      "images": [
+        "nha-sach/khoi-su-1",
+        "nha-sach/khoi-su-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN20-MEM",
+          "name": "Bìa mềm — 320 trang (khổ 15,5 × 23 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "320 trang"
+          },
+          "price_vnd": 139000,
+          "stock": 44,
+          "weight_grams": 450,
+          "image": "nha-sach/khoi-su-1"
+        },
+        {
+          "sku_code": "NVM-KN20-CUNG",
+          "name": "Bìa cứng — 320 trang kèm thẻ công thức tính giá vốn",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "320 trang"
+          },
+          "price_vnd": 199000,
+          "stock": 2,
+          "weight_grams": 610,
+          "image": "nha-sach/khoi-su-2"
+        }
+      ]
+    },
+    {
+      "key": "tu-duy-phan-bien-va-phuong-phap-doc-hieu-sau",
+      "name": "Tư duy phản biện và phương pháp đọc sách hiểu sâu nhớ lâu",
+      "category_slug": "sach-ky-nang-kinh-doanh",
+      "description": "Sách hướng dẫn cách đặt câu hỏi đúng bản chất, nhận diện các lỗi lập luận phổ biến trong đời sống và xây dựng thói quen đọc sách chủ động thay vì đọc lướt nhanh quên. Nội dung 260 trang khổ 14,5 × 20,5 cm in trên giấy kem 80 gsm trình bày bốn cấp độ đọc hiểu từ đọc kiểm tra cấu trúc sách, đọc phân tích luận điểm đến đọc đối chiếu nhiều nguồn tư liệu cùng chủ đề. Cuối mỗi phần có bài tập tình huống ngắn giúp bạn đọc tự rèn luyện khả năng tổng hợp thông tin khách quan và viết bài điểm sách mạch lạc. Đóng gói kẹp bìa cứng chống cong góc khi vận chuyển. Cuối sách bổ sung danh mục 50 câu hỏi gợi mở khi đọc sách phi hư cấu và mẫu phiếu ghi chép tóm tắt sách một trang giúp bạn biến kiến thức đọc được thành kỹ năng thực tế.",
+      "images": [
+        "nha-sach/phan-bien-1",
+        "nha-sach/phan-bien-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KN21-MEM",
+          "name": "Bìa mềm — 260 trang giấy kem 80 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "260 trang"
+          },
+          "price_vnd": 105000,
+          "stock": 59,
+          "weight_grams": 350,
+          "image": "nha-sach/phan-bien-1"
+        },
+        {
+          "sku_code": "NVM-KN21-CUNG",
+          "name": "Bìa cứng khâu chỉ — 260 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "260 trang"
+          },
+          "price_vnd": 165000,
+          "stock": 24,
+          "weight_grams": 510,
+          "image": "nha-sach/phan-bien-2"
+        }
+      ]
+    },
+    {
+      "key": "van-mieu-quoc-tu-giam-va-khoa-bang-thang-long",
+      "name": "Văn Miếu – Quốc Tử Giám và truyền thống khoa bảng Thăng Long",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Tập khảo cứu phổ thông về lịch sử hình thành Văn Miếu (năm 1070) và Quốc Tử Giám (năm 1076) cùng hệ thống 82 bia Tiến sĩ, nghi lễ khoa cử xưa và truyền thống hiếu học ngàn năm của kinh đô Thăng Long – Hà Nội. Sách khổ 16 × 24 cm dày 312 trang in trên giấy mỹ thuật kem định lượng 100 gsm sắc nét, bổ sung bản vẽ mặt bằng tổng thể các khu vực Khuê Văn Các, giếng Thiên Quang, nhà Bia và điện Đại Thành để người đọc dễ đối chiếu khi tham quan thực tế. Phiên bản bìa cứng có áo bọc ngoài thích hợp làm quà tặng khách quý và người yêu di sản Hà Nội. Bảo quản nơi khô thoáng. Sách trình bày thêm bảng thống kê các khoa thi lớn thời Lê sơ và phần giới thiệu ngắn gọn những danh nhân tiêu biểu được khắc tên trên bia đá, thuận tiện cho học sinh tra cứu.",
+      "images": [
+        "nha-sach/van-mieu-1",
+        "nha-sach/van-mieu-2",
+        "nha-sach/van-mieu-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS22-CUNG",
+          "name": "Bìa cứng áo bọc — 312 trang giấy mỹ thuật 100 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng áo bọc",
+            "Khổ sách": "16 × 24 cm"
+          },
+          "price_vnd": 235000,
+          "stock": 32,
+          "weight_grams": 740,
+          "image": "nha-sach/van-mieu-1"
+        },
+        {
+          "sku_code": "NVM-LS22-MEM",
+          "name": "Bìa mềm — 312 trang giấy kem 85 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "16 × 24 cm"
+          },
+          "price_vnd": 155000,
+          "stock": 46,
+          "weight_grams": 520,
+          "image": "nha-sach/van-mieu-2"
+        }
+      ]
+    },
+    {
+      "key": "luoc-su-thang-long-ha-noi-qua-cac-trieu-dai",
+      "name": "Lược sử Thăng Long – Hà Nội qua các triều đại lịch sử Việt Nam",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Cuốn sách hệ thống hóa dòng chảy hơn một nghìn năm lịch sử của vùng đất Thăng Long – Đông Đô – Hà Nội từ thời điểm Lý Thái Tổ ban Chiếu dời đô năm 1010 qua các triều Lý, Trần, Lê, Nguyễn đến giai đoạn đô thị hiện đại. Sách khổ 16 × 24 cm dày 384 trang in trên giấy kem chống lóa 85 gsm, trang bị bảng niên biểu song song các sự kiện chính trị, văn hóa và sự biến đổi địa giới các cửa ô xưa giúp độc giả tra cứu thuận tiện. Giọng văn mạch lạc, trung thực tư liệu, phù hợp với học sinh, sinh viên và độc giả yêu lịch sử dân tộc. Sách đóng gói hai lớp chống ẩm và chống va đập góc. Phiên bản bìa cứng kèm phụ bản bản đồ cổ khổ gấp in trên giấy mỹ thuật kem là món quà ý nghĩa cho người yêu lịch sử Thủ đô và các gia đình có con trong độ tuổi đi học.",
+      "images": [
+        "nha-sach/thang-long-1",
+        "nha-sach/thang-long-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS23-MEM",
+          "name": "Bìa mềm tay gấp — 384 trang",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "384 trang"
+          },
+          "price_vnd": 165000,
+          "stock": 49,
+          "weight_grams": 560,
+          "image": "nha-sach/thang-long-1"
+        },
+        {
+          "sku_code": "NVM-LS23-CUNG",
+          "name": "Bìa cứng khâu chỉ — 384 trang kèm phụ bản bản đồ cổ",
+          "attributes": {
+            "Phiên bản": "Bìa cứng + bản đồ cổ",
+            "Số trang": "384 trang"
+          },
+          "price_vnd": 255000,
+          "stock": 21,
+          "weight_grams": 780,
+          "image": "nha-sach/thang-long-2"
+        }
+      ]
+    },
+    {
+      "key": "kien-truc-dinh-chua-va-nha-go-co-truyen",
+      "name": "Kiến trúc đình chùa và nhà gỗ cổ truyền vùng đồng bằng Bắc Bộ",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Sách chuyên khảo phổ thông giới thiệu nghệ thuật tạo hình bộ khung gỗ truyền thống Việt Nam gồm các hệ vì kèo chồng rường, giá chiêng, kết cấu mộng không dùng đinh sắt, mái đao cong và quy hoạch không gian sân vườn của đình làng, chùa cổ và nhà ba gian hai chái. Khổ sách 17 × 24 cm dày 288 trang in sắc nét trên giấy mờ định lượng 110 gsm giúp thể hiện rõ các bản vẽ chi tiết vì kèo và hoa văn chạm khắc gỗ. Phần cuối sách có bảng giải thích hơn 120 thuật ngữ mộc cổ truyền hữu ích cho sinh viên kiến trúc, người làm bảo tồn và độc giả yêu nghệ thuật truyền thống. Từng chương trình bày rõ sự thích ứng khéo léo của kiến trúc cổ với khí hậu nhiệt đới gió mùa qua mái hiên rộng, hướng nhà đón gió Nam và vật liệu gỗ lim, gạch bát, ngói mũi hài.",
+      "images": [
+        "nha-sach/kien-truc-co-1",
+        "nha-sach/kien-truc-co-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS24-CUNG",
+          "name": "Bìa cứng khổ lớn — 288 trang giấy mờ 110 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Khổ sách": "17 × 24 cm"
+          },
+          "price_vnd": 245000,
+          "stock": 0,
+          "weight_grams": 760,
+          "image": "nha-sach/kien-truc-co-1"
+        },
+        {
+          "sku_code": "NVM-LS24-MEM",
+          "name": "Bìa mềm — 288 trang giấy mờ 100 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "17 × 24 cm"
+          },
+          "price_vnd": 175000,
+          "stock": 38,
+          "weight_grams": 580,
+          "image": "nha-sach/kien-truc-co-2"
+        }
+      ]
+    },
+    {
+      "key": "khao-cuu-am-thuc-ba-mien-truyen-thong",
+      "name": "Khảo cứu ẩm thực ba miền và phong vị bữa cơm truyền thống Việt Nam",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Tập khảo cứu văn hóa ẩm thực Việt Nam đi dọc ba miền Bắc – Trung – Nam qua câu chuyện nguyên liệu bản địa, nghệ thuật phối hợp gia vị, nước chấm, mâm cỗ ngày Tết và nếp ăn uống thuận mùa của người Việt xưa và nay. Sách khổ 15 × 22 cm dày 296 trang in trên giấy kem 90 gsm êm mắt, xen kẽ những đoạn tản văn ấm áp và ghi chép nguồn gốc của hơn 60 món ăn quen thuộc từ bún thang, bún bò Huế đến canh chua cá linh. Phù hợp làm sách đọc thư giãn cuối tuần hoặc quà tặng cho bạn bè xa quê yêu ẩm thực truyền thống. Bảo quản nơi khô thoáng. Sách không chỉ ghi lại cách chế biến mộc mạc theo từng vùng đất mà còn giải thích dấu ấn địa lý, mùa vụ và tập quán sinh hoạt làm nên hương vị đặc trưng của ẩm thực Việt.",
+      "images": [
+        "nha-sach/am-thuc-viet-1",
+        "nha-sach/am-thuc-viet-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS25-MEM",
+          "name": "Bìa mềm — 296 trang giấy kem 90 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "296 trang"
+          },
+          "price_vnd": 129000,
+          "stock": 52,
+          "weight_grams": 430,
+          "image": "nha-sach/am-thuc-viet-1"
+        },
+        {
+          "sku_code": "NVM-LS25-CUNG",
+          "name": "Bìa cứng khâu chỉ — 296 trang kèm hộp quà",
+          "attributes": {
+            "Phiên bản": "Bìa cứng có hộp",
+            "Số trang": "296 trang"
+          },
+          "price_vnd": 219000,
+          "stock": 19,
+          "weight_grams": 650,
+          "image": "nha-sach/am-thuc-viet-2"
+        }
+      ]
+    },
+    {
+      "key": "lang-nghe-thu-cong-truyen-thong-viet-nam",
+      "name": "Làng nghề thủ công truyền thống Việt Nam từ gốm sứ đến lụa tơ tằm",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Cuốn sách ghi chép hành trình gìn giữ nghề cổ tại 24 làng nghề tiêu biểu khắp Việt Nam như gốm Bát Tràng, lụa Vạn Phúc, mây tre Phú Vinh, giấy dó Yên Thái, chạm bạc Châu Khê, mộc Đồng Kỵ và tranh dân gian Đông Hồ. Sách khổ 16 × 23 cm gồm 272 trang in trên giấy mỹ thuật kem định lượng 100 gsm, trình bày rõ từng công đoạn xử lý nguyên liệu tự nhiên, dụng cụ nghề truyền thống và bản đồ chỉ dẫn vùng làng nghề cho khách tham quan văn hóa. Ấn bản gáy khâu chỉ mở phẳng bền đẹp, bọc chống sốc cẩn thận trước khi bàn giao đơn vị vận chuyển. Mỗi bài viết về làng nghề đều đính kèm hộp thông tin ngắn về nguyên liệu chính, mùa sản xuất cao điểm và những sản phẩm tiêu biểu để bạn đọc dễ dàng tìm hiểu khi ghé thăm.",
+      "images": [
+        "nha-sach/lang-nghe-1",
+        "nha-sach/lang-nghe-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS26-MEM",
+          "name": "Bìa mềm — 272 trang giấy kem 100 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Khổ sách": "16 × 23 cm"
+          },
+          "price_vnd": 145000,
+          "stock": 44,
+          "weight_grams": 470,
+          "image": "nha-sach/lang-nghe-1"
+        },
+        {
+          "sku_code": "NVM-LS26-CUNG",
+          "name": "Bìa cứng bọc vải mộc — 272 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Khổ sách": "16 × 23 cm"
+          },
+          "price_vnd": 225000,
+          "stock": 4,
+          "weight_grams": 660,
+          "image": "nha-sach/lang-nghe-2"
+        }
+      ]
+    },
+    {
+      "key": "le-hoi-dan-gian-va-phong-tuc-bon-mua-dat-viet",
+      "name": "Lễ hội dân gian và phong tục tập quán bốn mùa đất Việt",
+      "category_slug": "sach-lich-su-van-hoa",
+      "description": "Cuốn sách giới thiệu mạch lạc ý nghĩa văn hóa của hệ thống lễ tiết theo âm lịch và các lễ hội dân gian đặc sắc bốn mùa Xuân – Hạ – Thu – Đông tại Việt Nam như Tết Nguyên đán, lễ hội đền Hùng, Tết Đoan Ngọ, lễ Vu Lan, Tết Trung Thu và các trò chơi dân gian cổ truyền. Sách khổ 14,5 × 20,5 cm dày 304 trang in trên giấy kem chống lóa 80 gsm, sắp xếp theo lịch tháng từ tháng Giêng đến tháng Chạp giúp các gia đình trẻ dễ dàng tra cứu nguồn gốc phong tục và kể lại cho con nhỏ nghe mỗi dịp lễ cổ truyền. Đổi trả trong 7 ngày nếu có lỗi in ấn. Phần phụ lục cuối sách giải thích ngắn gọn ý nghĩa các lễ vật truyền thống và câu chúc phổ biến, giúp người trẻ hiểu rõ nét đẹp văn hóa trong từng dịp sum họp gia đình.",
+      "images": [
+        "nha-sach/le-hoi-1",
+        "nha-sach/le-hoi-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-LS27-MEM",
+          "name": "Bìa mềm tay gấp — 304 trang",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "304 trang"
+          },
+          "price_vnd": 119000,
+          "stock": 57,
+          "weight_grams": 410,
+          "image": "nha-sach/le-hoi-1"
+        },
+        {
+          "sku_code": "NVM-LS27-CUNG",
+          "name": "Bìa cứng khâu chỉ — 304 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "304 trang"
+          },
+          "price_vnd": 189000,
+          "stock": 22,
+          "weight_grams": 580,
+          "image": "nha-sach/le-hoi-2"
+        }
+      ]
+    },
+    {
+      "key": "nhap-mon-thien-van-hoc-va-ban-do-chom-sao",
+      "name": "Nhập môn thiên văn học phổ thông và bản đồ các chòm sao đêm",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Cuốn sách phổ biến khoa học đưa người đọc làm quen với hệ Mặt Trời, chu kỳ Mặt Trăng, hiện tượng nhật thực, nguyệt thực, mưa sao băng và cách nhận diện 48 chòm sao sáng trên bầu trời đêm vùng vĩ độ nhiệt đới Bắc bán cầu. Sách khổ 16 × 24 cm dày 288 trang in trên giấy mờ 100 gsm sắc nét, đi kèm bản đồ sao bốn mùa dạng tờ gấp cỡ 40 × 40 cm giúp người mới bắt đầu quan sát bầu trời dễ dàng ngay cả bằng mắt thường hoặc ống nhòm phổ thông. Phù hợp với học sinh trung học, sinh viên và các gia đình yêu thích dã ngoại ngắm sao đêm. Cuốn sách còn hướng dẫn cách chọn thời điểm ít ô nhiễm ánh sáng, ghi nhật ký quan sát bầu trời và nhận biết năm hành tinh sáng rõ nhất mà không cần thiết bị thiên văn đắt tiền.",
+      "images": [
+        "nha-sach/thien-van-1",
+        "nha-sach/thien-van-2",
+        "nha-sach/thien-van-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH28-MEM",
+          "name": "Bìa mềm — 288 trang + tờ gấp bản đồ sao 4 mùa",
+          "attributes": {
+            "Phiên bản": "Bìa mềm + bản đồ sao",
+            "Khổ sách": "16 × 24 cm"
+          },
+          "price_vnd": 155000,
+          "stock": 46,
+          "weight_grams": 510,
+          "image": "nha-sach/thien-van-1"
+        },
+        {
+          "sku_code": "NVM-KH28-CUNG",
+          "name": "Bìa cứng khâu chỉ — 288 trang + bản đồ sao ép mờ",
+          "attributes": {
+            "Phiên bản": "Bìa cứng + bản đồ sao",
+            "Khổ sách": "16 × 24 cm"
+          },
+          "price_vnd": 235000,
+          "stock": 19,
+          "weight_grams": 710,
+          "image": "nha-sach/thien-van-2"
+        }
+      ]
+    },
+    {
+      "key": "thuc-vat-hoc-quanh-ta-cay-xanh-do-thi",
+      "name": "Thực vật học quanh ta — Cẩm nang nhận diện hoa lá và cây xanh đô thị",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Cẩm nang nhận diện hơn 120 loài cây bóng mát, hoa dại, dây leo và thảo mộc thường gặp trên đường phố, công viên và sân vườn Việt Nam như bằng lăng, sấu, hoa sữa, xà cừ, phượng vĩ và các loài dương xỉ. Sách khổ 15 × 21 cm dày 264 trang in màu trên giấy mỹ thuật mờ 100 gsm với hình vẽ cấu tạo lá, cánh hoa, hạt và ghi chú mùa ra hoa rõ ràng theo từng vùng khí hậu. Kích thước gọn nhẹ thuận tiện bỏ ba lô mang theo trong những buổi đi bộ công viên hoặc dã ngoại cuối tuần cùng gia đình. Bảo quản nơi khô ráo, tránh nước mưa. Phần chỉ mục phân loại theo dáng lá, màu hoa và môi trường sống giúp cả người chưa từng học sinh học cũng có thể tra cứu tên loài cây gặp trên đường chỉ trong vài phút.",
+      "images": [
+        "nha-sach/thuc-vat-1",
+        "nha-sach/thuc-vat-2",
+        "nha-sach/thuc-vat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH29-MEM",
+          "name": "Bìa mềm chống thấm nhẹ — 264 trang in màu",
+          "attributes": {
+            "Phiên bản": "Bìa mềm dã ngoại",
+            "Số trang": "264 trang"
+          },
+          "price_vnd": 149000,
+          "stock": 41,
+          "weight_grams": 460,
+          "image": "nha-sach/thuc-vat-1"
+        },
+        {
+          "sku_code": "NVM-KH29-CUNG",
+          "name": "Bìa cứng sưu tầm — 264 trang giấy mỹ thuật",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "264 trang"
+          },
+          "price_vnd": 215000,
+          "stock": 23,
+          "weight_grams": 640,
+          "image": "nha-sach/thuc-vat-2"
+        }
+      ]
+    },
+    {
+      "key": "lich-su-cac-phat-minh-khoa-hoc-nhan-loai",
+      "name": "Lịch sử các phát minh khoa học làm thay đổi đời sống nhân loại",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Cuốn sách kể lại câu chuyện ra đời của 50 phát minh mang tính bước ngoặt từ bánh xe, giấy viết, la bàn, máy in chữ rời, kính thiên văn, động cơ hơi nước, bóng đèn sợi đốt đến mạng máy tính toàn cầu. Mỗi chương dài 6 đến 8 trang giải thích mạch lạc nguyên lý khoa học đằng sau phát minh bằng ngôn ngữ phổ thông, giúp học sinh cấp 2, cấp 3 và người yêu lịch sử khoa học thấy rõ sự nối tiếp tri thức giữa các thế hệ. Sách khổ 15,5 × 23 cm dày 352 trang in trên giấy kem 80 gsm chống lóa mắt, đóng gáy chắc chắn và bọc chống sốc khi giao hàng. Cuối sách có dòng thời gian tổng hợp các cột mốc khoa học kỹ thuật lớn theo thế kỷ, rất hữu ích cho việc ôn tập kiến thức phổ thông và mở rộng vốn hiểu biết chung.",
+      "images": [
+        "nha-sach/phat-minh-1",
+        "nha-sach/phat-minh-2",
+        "nha-sach/phat-minh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH30-MEM",
+          "name": "Bìa mềm tay gấp — 352 trang",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "352 trang"
+          },
+          "price_vnd": 145000,
+          "stock": 52,
+          "weight_grams": 490,
+          "image": "nha-sach/phat-minh-1"
+        },
+        {
+          "sku_code": "NVM-KH30-CUNG",
+          "name": "Bìa cứng khâu chỉ — 352 trang",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "352 trang"
+          },
+          "price_vnd": 219000,
+          "stock": 0,
+          "weight_grams": 690,
+          "image": "nha-sach/phat-minh-3"
+        }
+      ]
+    },
+    {
+      "key": "vat-ly-doi-thuong-100-hien-tuong-quanh-nha",
+      "name": "Vật lý đời thường — Giải đáp 100 hiện tượng thú vị quanh ngôi nhà",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Tập sách khoa học vui lý giải 100 câu hỏi quen thuộc mỗi ngày bằng nguyên lý vật lý cơ bản như vì sao cầu vồng có bảy sắc, vì sao nồi áp suất nấu chín nhanh hơn, cách phích giữ nhiệt hoạt động hay vì sao bầu trời buổi chiều ngả màu cam đỏ. Lối viết hóm hỉnh, hạn chế công thức toán phức tạp và đi kèm hình vẽ sơ đồ lực, ánh sáng, nhiệt học dễ hiểu giúp khơi gợi niềm yêu thích khoa học tự nhiên cho học sinh từ 11 tuổi trở lên lẫn người lớn tò mò. Sách khổ 14,5 × 20,5 cm dày 244 trang in trên giấy kem 80 gsm, hỗ trợ đổi trả 7 ngày nếu lỗi in ấn. Mỗi mục giải thích dài gọn trong hai trang kèm thí nghiệm nhỏ an toàn thực hiện được ngay bằng cốc nước, chiếc thìa hay tờ giấy tại bàn học để trẻ tự quan sát kết quả.",
+      "images": [
+        "nha-sach/vat-ly-1",
+        "nha-sach/vat-ly-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH31-MEM",
+          "name": "Bìa mềm — 244 trang (khổ 14,5 × 20,5 cm)",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "244 trang"
+          },
+          "price_vnd": 95000,
+          "stock": 66,
+          "weight_grams": 340,
+          "image": "nha-sach/vat-ly-1"
+        },
+        {
+          "sku_code": "NVM-KH31-CUNG",
+          "name": "Bìa cứng — 244 trang giấy dày 95 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "244 trang"
+          },
+          "price_vnd": 155000,
+          "stock": 24,
+          "weight_grams": 490,
+          "image": "nha-sach/vat-ly-2"
+        }
+      ]
+    },
+    {
+      "key": "so-tay-lam-vuon-ban-cong-va-cham-soc-cay",
+      "name": "Sổ tay làm vườn ban công và chăm sóc cây xanh tại gia",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Cuốn cẩm nang thực hành dành cho người sống tại căn hộ chung cư và nhà phố muốn tạo góc xanh gọn đẹp ngoài ban công hoặc cạnh cửa sổ. Nội dung 224 trang khổ 15 × 21 cm hướng dẫn chi tiết cách chọn hướng nắng, phối trộn giá thể tơi xốp thoát nước, lịch tưới theo mùa, nhân giống đơn giản và phòng trừ sâu bệnh thường gặp bằng biện pháp sinh học an toàn cho gia đình có trẻ nhỏ. Cuối sách có bảng phân nhóm 50 loại cây nội thất, rau gia vị và hoa ban công theo mức độ cần ánh sáng để bạn dễ chọn đúng cây cho không gian nhà mình. Sách có kèm biểu mẫu theo dõi lịch bón phân, thay chậu và cắt tỉa theo tháng, giúp người mới bắt đầu trồng cây tại nhà duy trì góc ban công xanh tươi quanh năm.",
+      "images": [
+        "nha-sach/lam-vuon-1",
+        "nha-sach/lam-vuon-2",
+        "nha-sach/lam-vuon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH32-MEM",
+          "name": "Bìa mềm chống ẩm nhẹ — 224 trang",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "224 trang"
+          },
+          "price_vnd": 109000,
+          "stock": 58,
+          "weight_grams": 350,
+          "image": "nha-sach/lam-vuon-1"
+        },
+        {
+          "sku_code": "NVM-KH32-CUNG",
+          "name": "Bìa cứng in màu — 224 trang giấy mờ 105 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa cứng in màu",
+            "Số trang": "224 trang"
+          },
+          "price_vnd": 175000,
+          "stock": 27,
+          "weight_grams": 540,
+          "image": "nha-sach/lam-vuon-2"
+        }
+      ]
+    },
+    {
+      "key": "khoa-hoc-dinh-duong-va-can-bang-bua-an",
+      "name": "Khoa học dinh dưỡng cơ bản và nghệ thuật cân bằng bữa ăn gia đình",
+      "category_slug": "sach-khoa-hoc-doi-song",
+      "description": "Cuốn sách cung cấp kiến thức nền tảng dễ hiểu về bốn nhóm dưỡng chất chính (tinh bột, đạm, chất béo, vitamin và khoáng chất), cách đọc bảng thành phần trên bao bì thực phẩm và nguyên tắc xây dựng thực đơn tuần cân đối, tiết kiệm thời gian cho gia đình bận rộn. Sách khổ 14,5 × 20,5 cm dày 256 trang in trên giấy kem 80 gsm chống chói, trình bày rõ ràng bảng quy đổi khẩu phần và gợi ý 30 mâm cơm nhà đa dạng theo mùa từ nguyên liệu chợ truyền thống Việt Nam. Nội dung mang tính tham khảo giáo dục dinh dưỡng phổ thông hằng ngày, không thay thế tư vấn y tế chuyên khoa. Trình bày khoa học, tránh các trào lưu kiêng khem cực đoan, cuốn sách hướng tới việc duy trì thói quen nấu ăn tại nhà lành mạnh, tiết kiệm và phù hợp khẩu vị nhiều thế hệ.",
+      "images": [
+        "nha-sach/dinh-duong-1",
+        "nha-sach/dinh-duong-2",
+        "nha-sach/dinh-duong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-KH33-MEM",
+          "name": "Bìa mềm — 256 trang giấy kem 80 gsm",
+          "attributes": {
+            "Phiên bản": "Bìa mềm",
+            "Số trang": "256 trang"
+          },
+          "price_vnd": 105000,
+          "stock": 61,
+          "weight_grams": 350,
+          "image": "nha-sach/dinh-duong-1"
+        },
+        {
+          "sku_code": "NVM-KH33-CUNG",
+          "name": "Bìa cứng — 256 trang kèm bảng thực đơn tuần",
+          "attributes": {
+            "Phiên bản": "Bìa cứng",
+            "Số trang": "256 trang"
+          },
+          "price_vnd": 165000,
+          "stock": 5,
+          "weight_grams": 510,
+          "image": "nha-sach/dinh-duong-2"
+        }
+      ]
+    },
+    {
+      "key": "kep-danh-dau-trang-sach-thu-cong-nhieu-mau",
+      "name": "Bộ kẹp đánh dấu trang sách dây tua vàng, ren cổ điển và trái tim",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Bộ kẹp đánh dấu trang sách thủ công dành cho độc giả yêu thích giữ trang sách phẳng phiu thay vì gập góc giấy. Sản phẩm có ba phong cách thanh lịch gồm dây tua bện tơ ánh vàng dài 18 cm, kẹp hình trái tim bọc nỉ đỏ êm mỏng không làm hằn gáy sách và dải ren cotton dệt hoa văn cổ điển kích thước 3 × 16 cm đi kèm thẻ giấy lưu niệm. Trọng lượng siêu nhẹ dưới 15 g dễ dàng kẹp gọn vào mọi cuốn sách khổ bỏ túi lẫn bìa cứng khổ lớn mà không làm phồng mép giấy. Đóng hộp giấy kraft mỏng lịch sự, thích hợp mua kèm sách làm quà tặng người thân và đồng nghiệp. Mép kẹp và sợi dây bện được hoàn thiện kỹ không xơ chỉ, giữ màu bền đẹp qua nhiều tháng sử dụng và có thể vệ sinh nhẹ bằng khăn khô khi bám bụi.",
+      "images": [
+        "nha-sach/bookmark-1",
+        "nha-sach/bookmark-2",
+        "nha-sach/bookmark-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK34-TUA",
+          "name": "Bộ 3 dây tua bện ánh vàng & trầm cổ điển",
+          "attributes": {
+            "Kiểu dáng": "Dây tua bện",
+            "Quy cách": "Bộ 3 chiếc"
+          },
+          "price_vnd": 55000,
+          "stock": 86,
+          "weight_grams": 80,
+          "image": "nha-sach/bookmark-1"
+        },
+        {
+          "sku_code": "NVM-PK34-TIM",
+          "name": "Bộ 4 kẹp góc nỉ đỏ hình trái tim êm mỏng",
+          "attributes": {
+            "Kiểu dáng": "Kẹp góc hình tim",
+            "Quy cách": "Bộ 4 chiếc"
+          },
+          "price_vnd": 49000,
+          "stock": 92,
+          "weight_grams": 75,
+          "image": "nha-sach/bookmark-2"
+        },
+        {
+          "sku_code": "NVM-PK34-REN",
+          "name": "Bộ 3 dải ren dệt cổ điển kèm hộp quà nhỏ",
+          "attributes": {
+            "Kiểu dáng": "Dải ren cổ điển",
+            "Quy cách": "Bộ 3 chiếc có hộp"
+          },
+          "price_vnd": 75000,
+          "stock": 54,
+          "weight_grams": 110,
+          "image": "nha-sach/bookmark-3"
+        }
+      ]
+    },
+    {
+      "key": "den-ban-doc-sach-anh-sang-vang-am-co-dien",
+      "name": "Đèn bàn đọc sách ánh sáng vàng ấm 3000K chống nhấp nháy dùng điện 220V",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Đèn bàn đọc sách thiết kế cổ điển với chụp đèn định hướng ánh sáng tập trung xuống trang sách mà không gây chói mắt cho người xung quanh trong phòng ngủ. Đèn sử dụng bóng LED ánh sáng vàng ấm nhiệt độ màu 3000K công suất 5 W (nguồn điện dân dụng 220V/50Hz), chỉ số hoàn màu cao giúp chữ in trên giấy kem hiện rõ dịu mắt trong những buổi đọc sách tối muộn. Thân đèn hợp kim sơn tĩnh điện hoặc mạ đồng giả cổ cao 38 đến 42 cm có khớp chỉnh góc chiếu linh hoạt và đế nặng đầm chắc chống nghiêng đổ. Bảo hành kỹ thuật 12 tháng; luôn rút phích cắm trước khi lau chùi bụi trên chao đèn. Dây nguồn dài 1,5 m tích hợp công tắc bật tắt gọn ngay trên dây giúp thao tác thuận tiện cạnh đầu giường hoặc bàn học mà không cần với tay tới ổ cắm tường.",
+      "images": [
+        "nha-sach/den-doc-sach-1",
+        "nha-sach/den-doc-sach-2",
+        "nha-sach/den-doc-sach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK35-DONG",
+          "name": "Đèn bàn thân đồng giả cổ chao vòm — 5 W ánh sáng 3000K",
+          "attributes": {
+            "Màu sắc": "Đồng giả cổ",
+            "Công suất": "5 W — Ánh sáng 3000K"
+          },
+          "price_vnd": 465000,
+          "stock": 22,
+          "weight_grams": 1350,
+          "image": "nha-sach/den-doc-sach-1"
+        },
+        {
+          "sku_code": "NVM-PK35-KEM",
+          "name": "Đèn bàn chao trắng kem tối giản — 5 W ánh sáng 3000K",
+          "attributes": {
+            "Màu sắc": "Trắng kem",
+            "Công suất": "5 W — Ánh sáng 3000K"
+          },
+          "price_vnd": 345000,
+          "stock": 31,
+          "weight_grams": 1120,
+          "image": "nha-sach/den-doc-sach-2"
+        },
+        {
+          "sku_code": "NVM-PK35-XANH",
+          "name": "Đèn bàn chao xanh rêu cổ điển — 5 W ánh sáng 3000K",
+          "attributes": {
+            "Màu sắc": "Xanh rêu cổ điển",
+            "Công suất": "5 W — Ánh sáng 3000K"
+          },
+          "price_vnd": 395000,
+          "stock": 4,
+          "weight_grams": 1240,
+          "image": "nha-sach/den-doc-sach-3"
+        }
+      ]
+    },
+    {
+      "key": "ke-dung-sach-de-ban-go-tu-nhien-toi-gian",
+      "name": "Kệ đựng sách để bàn gỗ tự nhiên tối giản xếp gọn 15 đến 25 đầu sách",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Kệ sách để bàn đóng từ gỗ sồi và gỗ thông tự nhiên sấy ổn định độ ẩm, mài nhẵn bo tròn cạnh an toàn và phủ dầu lau thực vật giữ trọn sắc vân gỗ sáng ấm. Phân loại kệ chân chữ A nhỏ gọn kích thước 34 × 20 × 22 cm đựng vừa 12 đến 15 cuốn sách đang đọc ngay trên bàn làm việc; phân loại kệ hai tầng kích thước 56 × 20 × 40 cm phối mặt trắng và khung gỗ phù hợp sắp xếp sách khổ lớn, từ điển cùng phụ kiện bàn học. Sản phẩm thiết kế lắp ghép sẵn lỗ vít kèm khóa lục giác giúp hoàn thiện chỉ trong 5 phút tại nhà. Lau sạch bằng khăn khô, tránh đặt nơi ẩm ướt kéo dài. Bề mặt gỗ được chà nhám hai lượt mịn tay, dễ vệ sinh bụi hằng ngày và có miếng đệm chân chống trượt giúp cố định chắc chắn trên bàn gỗ, bàn kính lẫn kệ tủ.",
+      "images": [
+        "nha-sach/ke-sach-ban-1",
+        "nha-sach/ke-sach-ban-2",
+        "nha-sach/ke-sach-ban-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK36-MINI",
+          "name": "Kệ chữ A để bàn gỗ sáng (34 × 20 × 22 cm)",
+          "attributes": {
+            "Kích thước": "34 × 20 × 22 cm",
+            "Sức chứa": "12–15 cuốn sách"
+          },
+          "price_vnd": 265000,
+          "stock": 29,
+          "weight_grams": 1450,
+          "image": "nha-sach/ke-sach-ban-1"
+        },
+        {
+          "sku_code": "NVM-PK36-2TANG",
+          "name": "Kệ để bàn 2 tầng khung gỗ mặt trắng (56 × 20 × 40 cm)",
+          "attributes": {
+            "Kích thước": "56 × 20 × 40 cm",
+            "Sức chứa": "25–30 cuốn sách"
+          },
+          "price_vnd": 425000,
+          "stock": 16,
+          "weight_grams": 2650,
+          "image": "nha-sach/ke-sach-ban-2"
+        },
+        {
+          "sku_code": "NVM-PK36-O",
+          "name": "Kệ 4 ô vuông gỗ tự nhiên đặt bàn hoặc sàn (60 × 24 × 60 cm)",
+          "attributes": {
+            "Kích thước": "60 × 24 × 60 cm",
+            "Sức chứa": "40–50 cuốn sách"
+          },
+          "price_vnd": 685000,
+          "stock": 0,
+          "weight_grams": 4800,
+          "image": "nha-sach/ke-sach-ban-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-chan-sach-go-cham-khac-thu-cong-cho-ke",
+      "name": "Bộ chặn sách gỗ chạm khắc thủ công chống đổ cho bàn học và kệ sách",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Bộ chặn sách chế tác từ gỗ tự nhiên nguyên khối chạm khắc thủ công hình cú mèo tri thức, tượng mèo cổ điển hoặc dáng gỗ lũa mộc mạc, vừa giữ hàng sách đứng thẳng ngay ngắn vừa tạo điểm nhấn ấm áp cho góc đọc sách gia đình. Mỗi khối chặn nặng khoảng 450 đến 600 g, chiều cao 14 đến 18 cm, mặt đáy gắn miếng đệm cao su chống trượt giúp cố định chắc chắn cả những cuốn sách bìa cứng dày nặng mà không làm trầy mặt kệ gỗ. Phủ lớp sáp ong tự nhiên bảo vệ thớ gỗ khỏi ẩm mốc nhẹ. Lau bụi định kỳ bằng cọ lông mềm hoặc khăn vải khô. Nhờ tạo hình thủ công tinh gọn không góc sắc nhọn, bộ chặn sách vừa bảo vệ gáy sách khỏi cong vẹo vừa phù hợp trang trí phòng đọc, thư viện gia đình và góc học tập của bé.",
+      "images": [
+        "nha-sach/chan-sach-go-1",
+        "nha-sach/chan-sach-go-2",
+        "nha-sach/chan-sach-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK37-CUMEO",
+          "name": "Cặp 2 chặn sách gỗ chạm hình cú mèo (cao 15 cm)",
+          "attributes": {
+            "Họa tiết": "Cú mèo đôi",
+            "Chất liệu": "Gỗ tự nhiên nguyên khối"
+          },
+          "price_vnd": 245000,
+          "stock": 28,
+          "weight_grams": 980,
+          "image": "nha-sach/chan-sach-go-1"
+        },
+        {
+          "sku_code": "NVM-PK37-MEO",
+          "name": "Chặn sách gỗ chạm tượng mèo nâu trầm (cao 17 cm)",
+          "attributes": {
+            "Họa tiết": "Mèo ngồi trầm tĩnh",
+            "Chất liệu": "Gỗ tự nhiên nguyên khối"
+          },
+          "price_vnd": 195000,
+          "stock": 21,
+          "weight_grams": 640,
+          "image": "nha-sach/chan-sach-go-2"
+        },
+        {
+          "sku_code": "NVM-PK37-LUA",
+          "name": "Chặn sách gỗ lũa mộc tự nhiên giữ bộ sách cổ điển",
+          "attributes": {
+            "Họa tiết": "Gỗ lũa mộc",
+            "Chất liệu": "Gỗ tự nhiên nguyên khối"
+          },
+          "price_vnd": 225000,
+          "stock": 3,
+          "weight_grams": 780,
+          "image": "nha-sach/chan-sach-go-3"
+        }
+      ]
+    },
+    {
+      "key": "kinh-lup-cam-tay-thau-kinh-thuy-tinh-vien-go",
+      "name": "Kính lúp cầm tay thấu kính thủy tinh cán gỗ tiện tròn phóng đại 3X",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Kính lúp đọc sách phong cách cổ điển sử dụng thấu kính thủy tinh quang học trong suốt đường kính 75 mm hoặc 90 mm cho độ phóng đại 3X sắc nét, hạn chế méo hình ở vùng rìa khi đọc chữ in nhỏ trên từ điển, bản đồ cổ, chú thích cuối trang hoặc tem sưu tầm. Tay cầm tiện tròn từ gỗ tự nhiên phối viền kim loại chắc chắn dài tổng cộng 21 cm, trọng lượng khoảng 190 g vừa tay cầm lâu mà không trơn trượt. Sản phẩm phù hợp tặng ông bà, cha mẹ lớn tuổi yêu đọc sách báo mỗi ngày. Lau thấu kính bằng khăn sợi mịn đi kèm và tránh để kính hướng trực tiếp dưới nắng gắt gần giấy. Hộp giấy lót xốp đi kèm giúp bảo vệ mặt kính khỏi trầy xước khi cất trong ngăn kéo bàn làm việc hoặc mang theo túi xách khi đi tham quan bảo tàng, hiệu sách cũ.",
+      "images": [
+        "nha-sach/kinh-lup-1",
+        "nha-sach/kinh-lup-2",
+        "nha-sach/kinh-lup-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK38-GO75",
+          "name": "Cán gỗ nâu viền đồng — Đường kính kính 75 mm (3X)",
+          "attributes": {
+            "Đường kính kính": "75 mm (3X)",
+            "Chất liệu cán": "Gỗ tự nhiên viền đồng"
+          },
+          "price_vnd": 165000,
+          "stock": 39,
+          "weight_grams": 260,
+          "image": "nha-sach/kinh-lup-1"
+        },
+        {
+          "sku_code": "NVM-PK38-DEN90",
+          "name": "Cán đen viền bạc — Đường kính kính 90 mm (3X)",
+          "attributes": {
+            "Đường kính kính": "90 mm (3X)",
+            "Chất liệu cán": "Hợp kim & nhựa nhám"
+          },
+          "price_vnd": 145000,
+          "stock": 46,
+          "weight_grams": 290,
+          "image": "nha-sach/kinh-lup-2"
+        },
+        {
+          "sku_code": "NVM-PK38-TOIGIAN",
+          "name": "Kính lúp đen mờ tối giản — Đường kính 80 mm (3X)",
+          "attributes": {
+            "Đường kính kính": "80 mm (3X)",
+            "Chất liệu cán": "Hợp kim sơn đen mờ"
+          },
+          "price_vnd": 135000,
+          "stock": 33,
+          "weight_grams": 250,
+          "image": "nha-sach/kinh-lup-3"
+        }
+      ]
+    },
+    {
+      "key": "kinh-doc-sach-gong-manh-chong-choi-kem-hop",
+      "name": "Kính đọc sách gọng mảnh nhẹ tròng phủ chống phản quang kèm hộp cứng",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Kính đọc sách và làm việc với tài liệu thiết kế gọng mảnh nhẹ chỉ 18 g giảm áp lực lên sống mũi và vành tai khi đọc sách liên tục nhiều giờ liền. Tròng kính nhựa quang học phủ lớp hạn chế phản quang và chống trầy xước nhẹ, có các phân loại không độ (0 độ dùng bảo vệ mắt khỏi bụi và ánh sáng chói từ đèn bàn) cùng hai mức hỗ trợ lão thị phổ thông +1,5 độ và +2,0 độ. Mỗi chiếc kính đi kèm hộp cứng lót nỉ mềm và khăn lau tròng chuyên dụng gọn nhẹ để mang theo trong túi sách. Lưu ý nên đo khám mắt định kỳ để chọn đúng số độ phù hợp thị lực thực tế. Bản lề gọng bằng hợp kim chắc chắn đóng mở êm tay, phần đệm mũi mềm hạn chế để lại vết hằn trên sống mũi khi đọc trọn một chương sách dài vào buổi tối.",
+      "images": [
+        "nha-sach/kinh-doc-sach-1",
+        "nha-sach/kinh-doc-sach-2",
+        "nha-sach/kinh-doc-sach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK39-0DO",
+          "name": "Gọng đồi mồi cổ điển — Tròng 0 độ phủ chống phản quang",
+          "attributes": {
+            "Màu gọng": "Đồi mồi cổ điển",
+            "Độ tròng": "0 độ (chống chói)"
+          },
+          "price_vnd": 185000,
+          "stock": 42,
+          "weight_grams": 160,
+          "image": "nha-sach/kinh-doc-sach-1"
+        },
+        {
+          "sku_code": "NVM-PK39-150",
+          "name": "Gọng đen mảnh cổ điển — Độ đọc sách +1,50",
+          "attributes": {
+            "Màu gọng": "Đen tuyền",
+            "Độ tròng": "+1,50 độ"
+          },
+          "price_vnd": 195000,
+          "stock": 31,
+          "weight_grams": 160,
+          "image": "nha-sach/kinh-doc-sach-2"
+        },
+        {
+          "sku_code": "NVM-PK39-200",
+          "name": "Gọng đen vuông tối giản — Độ đọc sách +2,00",
+          "attributes": {
+            "Màu gọng": "Đen nhám vuông",
+            "Độ tròng": "+2,00 độ"
+          },
+          "price_vnd": 195000,
+          "stock": 24,
+          "weight_grams": 160,
+          "image": "nha-sach/kinh-doc-sach-3"
+        }
+      ]
+    },
+    {
+      "key": "tui-vai-bo-day-dung-sach-phong-cach-toi-gian",
+      "name": "Túi vải bố dày dặn đựng sách khổ A4 có ngăn phụ và đáy mở rộng",
+      "category_slug": "phu-kien-doc-sach",
+      "description": "Túi xách đựng sách may từ vải bố cotton thô định lượng 340 gsm hoặc sợi đay tự nhiên dệt chắc tay, kích thước 34 × 39 × 10 cm đựng gọn 5 đến 7 cuốn sách khổ A4 và sổ tay dày mà không bị xệ đáy. Bên trong túi có ngăn nhỏ đựng kẹp đánh dấu trang, bút ghi chú và thẻ thư viện, đi kèm đường may chéo gia cố ở chân quai chịu tải tốt lên đến 6 kg cho những chuyến đi hiệu sách hay ra quán cà phê đọc cuối tuần. Phân loại túi kèm khăn vải lanh bọc sách giúp bảo vệ bìa sách không bị trầy mép khi mang theo hằng ngày. Giặt tay nhẹ với nước lạnh và phơi nơi thoáng mát. Đường may khóa mép bên trong chắc chắn hạn chế bung chỉ khi đựng sách bìa cứng nặng, đồng thời dễ gấp gọn bỏ trong cốp xe hoặc vali cho những chuyến đi xa.",
+      "images": [
+        "nha-sach/tui-dung-sach-1",
+        "nha-sach/tui-dung-sach-2",
+        "nha-sach/tui-dung-sach-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "NVM-PK40-KEM",
+          "name": "Túi vải bố cotton mộc trơn (34 × 39 × 10 cm)",
+          "attributes": {
+            "Chất liệu": "Vải bố cotton 340 gsm",
+            "Màu sắc": "Kem mộc trơn"
+          },
+          "price_vnd": 115000,
+          "stock": 68,
+          "weight_grams": 260,
+          "image": "nha-sach/tui-dung-sach-1"
+        },
+        {
+          "sku_code": "NVM-PK40-DAY",
+          "name": "Túi sợi đay đứng phom viền vàng xanh (32 × 34 × 12 cm)",
+          "attributes": {
+            "Chất liệu": "Sợi đay tự nhiên",
+            "Màu sắc": "Xanh rêu viền vàng"
+          },
+          "price_vnd": 145000,
+          "stock": 36,
+          "weight_grams": 340,
+          "image": "nha-sach/tui-dung-sach-2"
+        },
+        {
+          "sku_code": "NVM-PK40-COMBO",
+          "name": "Túi vải bố mộc + khăn vải lanh bọc sách A5",
+          "attributes": {
+            "Chất liệu": "Vải bố & vải lanh",
+            "Màu sắc": "Kem mộc & xám nhạt"
+          },
+          "price_vnd": 165000,
+          "stock": 4,
+          "weight_grams": 330,
+          "image": "nha-sach/tui-dung-sach-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "van-hoc-kinh-dien-viet-nam-va-the-gioi",
+      "title": "Văn Học Kinh Điển Việt Nam & Thế Giới",
+      "description": "Truyện Kiều, Chí Phèo, Số Đỏ, Tắt Đèn, Hà Nội băm sáu phố phường cùng những tác phẩm kinh điển thế giới đã hết thời hạn bảo hộ.",
+      "cover_image": "nha-sach/truyen-kieu-1",
+      "product_keys": [
+        "truyen-kieu-nguyen-du-an-ban-chu-giai",
+        "chi-pheo-va-tuyen-tap-truyen-ngan-nam-cao",
+        "so-do-vu-trong-phung-tieu-thuyet-trao-phung",
+        "tat-den-ngo-tat-to-an-ban-suu-tam",
+        "ha-noi-bam-sau-pho-phuong-thach-lam",
+        "nhung-nguoi-khon-kho-victor-hugo-tron-bo",
+        "kieu-hanh-va-dinh-kien-jane-austen-bia-cung",
+        "hai-van-dam-duoi-day-bien-jules-verne"
+      ]
+    },
+    {
+      "slug": "tu-sach-thieu-nhi-va-co-tich-chon-loc",
+      "title": "Tủ Sách Thiếu Nhi & Cổ Tích Chọn Lọc",
+      "description": "Truyện cổ tích Việt Nam, cổ tích Andersen, Grimm, ngụ ngôn Ê-dốp, Tom Sawyer, bách khoa thế giới và bộ sách vui học cho bé.",
+      "cover_image": "nha-sach/co-tich-vn-1",
+      "product_keys": [
+        "tuyen-tap-truyen-co-tich-viet-nam-minh-hoa",
+        "truyen-co-andersen-chon-loc-in-mau-giay-day",
+        "ngu-ngon-e-dop-100-cau-chuyen-cho-be",
+        "truyen-co-anh-em-nha-grimm-bia-cung",
+        "cuoc-phieu-luu-cua-tom-sawyer-mark-twain",
+        "bach-khoa-the-gioi-quanh-em-cho-tre-6-12-tuoi",
+        "bo-sach-vui-hoc-chu-cai-va-tu-duy-cho-be"
+      ]
+    },
+    {
+      "slug": "ky-nang-lam-viec-va-tu-duy-hieu-qua",
+      "title": "Kỹ Năng Làm Việc & Kinh Doanh Tinh Gọn",
+      "description": "Cẩm nang quản lý thời gian, nghệ thuật ghi chép, tài chính cá nhân, thuyết trình công sở, khởi sự cửa hàng nhỏ và tư duy phản biện.",
+      "cover_image": "nha-sach/quan-ly-thoi-gian-1",
+      "product_keys": [
+        "cam-nang-quan-ly-thoi-gian-va-lap-ke-hoach",
+        "nghe-thuat-ghi-chep-va-he-thong-kien-thuc",
+        "nguyen-tac-quan-ly-tai-chinh-ca-nhan-gia-dinh",
+        "ky-nang-thuyet-trinh-va-giao-tiep-cong-so",
+        "huong-dan-khoi-su-cua-hang-nho-tinh-gon",
+        "tu-duy-phan-bien-va-phuong-phap-doc-hieu-sau"
+      ]
+    },
+    {
+      "slug": "di-san-lich-su-va-khoa-hoc-doi-song",
+      "title": "Lịch Sử Văn Hóa & Khoa Học Đời Sống",
+      "description": "Khảo cứu Văn Miếu – Thăng Long, kiến trúc gỗ, ẩm thực, làng nghề cùng tủ sách thiên văn, thực vật học, vật lý và làm vườn.",
+      "cover_image": "nha-sach/van-mieu-1",
+      "product_keys": [
+        "van-mieu-quoc-tu-giam-va-khoa-bang-thang-long",
+        "luoc-su-thang-long-ha-noi-qua-cac-trieu-dai",
+        "kien-truc-dinh-chua-va-nha-go-co-truyen",
+        "khao-cuu-am-thuc-ba-mien-truyen-thong",
+        "lang-nghe-thu-cong-truyen-thong-viet-nam",
+        "le-hoi-dan-gian-va-phong-tuc-bon-mua-dat-viet",
+        "nhap-mon-thien-van-hoc-va-ban-do-chom-sao",
+        "thuc-vat-hoc-quanh-ta-cay-xanh-do-thi",
+        "lich-su-cac-phat-minh-khoa-hoc-nhan-loai",
+        "vat-ly-doi-thuong-100-hien-tuong-quanh-nha",
+        "so-tay-lam-vuon-ban-cong-va-cham-soc-cay",
+        "khoa-hoc-dinh-duong-va-can-bang-bua-an"
+      ]
+    },
+    {
+      "slug": "phu-kien-goc-doc-sach-tai-nha",
+      "title": "Phụ Kiện Cho Góc Đọc Sách Tại Nhà",
+      "description": "Kẹp đánh dấu trang thủ công, đèn bàn ánh sáng vàng 3000K, kệ sách gỗ để bàn, chặn sách chạm khắc, kính lúp, kính đọc sách và túi vải bố.",
+      "cover_image": "nha-sach/den-doc-sach-1",
+      "product_keys": [
+        "kep-danh-dau-trang-sach-thu-cong-nhieu-mau",
+        "den-ban-doc-sach-anh-sang-vang-am-co-dien",
+        "ke-dung-sach-de-ban-go-tu-nhien-toi-gian",
+        "bo-chan-sach-go-cham-khac-thu-cong-cho-ke",
+        "kinh-lup-cam-tay-thau-kinh-thuy-tinh-vien-go",
+        "kinh-doc-sach-gong-manh-chong-choi-kem-hop",
+        "tui-vai-bo-day-dung-sach-phong-cach-toi-gian"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "VANMIEU10",
+      "name": "Giảm 10% tối đa 45.000₫ cho đơn sách & phụ kiện từ 200.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 45000,
+      "min_order_vnd": 200000,
+      "quota": 250,
+      "days": 365
+    },
+    {
+      "code": "SACHHAY25",
+      "name": "Giảm 25.000₫ cho đơn từ 180.000₫ tại Nhà Sách Văn Miếu",
+      "discount_type": "FIXED",
+      "value": 25000,
+      "max_discount_vnd": 25000,
+      "min_order_vnd": 180000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "DOCSACH50",
+      "name": "Giảm 50.000₫ cho đơn tủ sách gia đình từ 450.000₫",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 450000,
+      "quota": 120,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "dense-grid",
+    "config": {
+      "schema_version": 2,
+      "template_id": "dense-grid",
+      "theme": {
+        "bg_color": "#F8F6F0",
+        "surface_color": "#FFFFFF",
+        "text_color": "#1B232B",
+        "accent_color": "#1D4B6B",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:nha-sach/logo",
+        "banner_url": "img:nha-sach/banner",
+        "brand_name": "Nhà Sách Văn Miếu",
+        "tagline": "Tủ sách văn học kinh điển, lịch sử văn hóa, thiếu nhi và phụ kiện đọc sách từ Văn Miếu, Hà Nội",
+        "radius": "sm",
+        "density": "compact"
+      },
+      "layout": {
+        "archetype": "dense-grid",
+        "header_style": "utility-compact",
+        "footer_style": "compact-bar",
+        "container_width": "full",
+        "card_style": "dense",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Đóng hộp bìa cứng chống cong góc từng cuốn sách từ Hà Nội",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "vm-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": {
+            "surface": "surface",
+            "padding": "compact"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Văn Miếu - Quốc Tử Giám, Hà Nội",
+            "title": "Tủ sách tinh tuyển & phụ kiện cho góc đọc mỗi ngày",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Khám phá nhanh 40 đầu sách văn học kinh điển, truyện thiếu nhi, kỹ năng, lịch sử văn hóa, khoa học đời sống và phụ kiện đọc sách.",
+            "image_url": "img:nha-sach/banner",
+            "cta_label": "Xem toàn bộ danh mục sách",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "vm-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": {
+            "surface": "accent-soft",
+            "padding": "compact"
+          },
+          "props": {
+            "title": "Mã giảm giá Nhà Sách Văn Miếu",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "vm-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "dense-5",
+          "settings": {
+            "surface": "bg",
+            "padding": "compact",
+            "columns": 5
+          },
+          "props": {
+            "title": "Đầu sách & phụ kiện đọc sách nổi bật",
+            "subtitle": "Đầy đủ phiên bản bìa mềm, bìa cứng khâu chỉ và bộ quà tặng tủ sách gia đình.",
+            "product_ids": [
+              "truyen-kieu-nguyen-du-an-ban-chu-giai",
+              "ha-noi-bam-sau-pho-phuong-thach-lam",
+              "nhung-nguoi-khon-kho-victor-hugo-tron-bo",
+              "tuyen-tap-truyen-co-tich-viet-nam-minh-hoa",
+              "cam-nang-quan-ly-thoi-gian-va-lap-ke-hoach",
+              "van-mieu-quoc-tu-giam-va-khoa-bang-thang-long",
+              "nhap-mon-thien-van-hoc-va-ban-do-chom-sao",
+              "thuc-vat-hoc-quanh-ta-cay-xanh-do-thi",
+              "den-ban-doc-sach-anh-sang-vang-am-co-dien",
+              "ke-dung-sach-de-ban-go-tu-nhien-toi-gian"
+            ],
+            "limit": 10
+          }
+        },
+        {
+          "id": "vm-collection",
+          "type": "collection",
+          "visible": true,
+          "variant": "compact",
+          "settings": {
+            "surface": "surface",
+            "padding": "compact",
+            "columns": 4
+          },
+          "props": {
+            "title": "Văn Học Kinh Điển Việt Nam & Thế Giới",
+            "subtitle": "Các ấn bản chú giải giấy kem chống lóa, khâu chỉ mở phẳng bền bỉ.",
+            "collection_slug": "van-hoc-kinh-dien-viet-nam-va-the-gioi",
+            "category_slug": "sach-van-hoc",
+            "image_url": "img:nha-sach/truyen-kieu-1",
+            "limit": 6
+          }
+        },
+        {
+          "id": "vm-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": {
+            "surface": "bg",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Gìn giữ niềm vui đọc sách giấy giữa lòng phố cổ Văn Miếu",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nhà Sách Văn Miếu đặt trụ sở tại phường Văn Miếu - Quốc Tử Giám, Thành phố Hà Nội, tuyển chọn và biên soạn các ấn bản văn học kinh điển đã hết thời hạn bảo hộ, sách thiếu nhi, sách kỹ năng ứng dụng, khảo cứu lịch sử văn hóa, khoa học phổ thông cùng phụ kiện đọc sách bền đẹp.\n\nMỗi cuốn sách trước khi xuất kho đều được kiểm tra gáy, bọc túi chống ẩm và lót bìa cứng hai mặt để giữ thẳng góc bìa suốt chặng đường vận chuyển.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "vm-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "compact-list",
+          "settings": {
+            "surface": "surface",
+            "padding": "compact",
+            "columns": 4
+          },
+          "props": {
+            "title": "Tiêu chuẩn đóng gói sách & giao nhận",
+            "items": [
+              {
+                "heading": "Bọc chống ẩm & nẹp góc sách",
+                "detail": "Mọi đơn sách đều bọc màng bảo vệ và chèn bìa carton cứng chống cong mép bìa."
+              },
+              {
+                "heading": "Xuất kho nhanh trong ngày",
+                "detail": "Đơn đặt trước 16:00 được bàn giao đơn vị vận chuyển ngay từ kho Hà Nội."
+              },
+              {
+                "heading": "Đồng kiểm khi nhận hàng",
+                "detail": "Kiểm tra đúng đầu sách, phiên bản bìa mềm hay bìa cứng trước khi thanh toán COD."
+              },
+              {
+                "heading": "Đổi trả minh bạch 7 ngày",
+                "detail": "Hỗ trợ trả hàng/hoàn tiền nhanh nếu sách lỗi in ấn, thiếu trang hoặc móp góc."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "top-bar",
+          "columns": 5,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục Nhà Sách Văn Miếu",
+          "intro_subtitle": "40 sản phẩm sách văn học kinh điển, thiếu nhi, kỹ năng, lịch sử văn hóa, khoa học đời sống và phụ kiện đọc sách.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "dense-spec",
+          "gallery_style": "compact",
+          "show_vouchers": true,
+          "show_sku_table": true,
+          "show_story_band": false,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "compact-table",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói bìa cứng chống cong góc sách, tự động áp dụng mã giảm giá cửa hàng.",
+          "sections": []
+        },
+        "info": {
+          "layout": "compact-faq",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": false,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Nhà Sách Văn Miếu — Văn học kinh điển, thiếu nhi & phụ kiện đọc sách",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sách văn học kinh điển, sách thiếu nhi, kỹ năng, lịch sử văn hóa, khoa học đời sống và phụ kiện đọc sách tại Hà Nội.",
+        "og_image_url": "img:nha-sach/banner"
+      }
+    }
+  }
+}

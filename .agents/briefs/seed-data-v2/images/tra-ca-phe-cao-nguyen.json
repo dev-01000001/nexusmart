@@ -1,0 +1,618 @@
+{
+  "tra-ca-phe/robusta-rang-dam": {
+    "source": "pixabay",
+    "id": 9743627,
+    "page_url": "https://pixabay.com/photos/drink-caffeine-espresso-beverage-9743627/",
+    "author": "indraprojects",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/culi-hat-1": {
+    "source": "pixabay",
+    "id": 3224527,
+    "page_url": "https://pixabay.com/photos/coffee-caffeine-bean-coffee-beans-3224527/",
+    "author": "felix_w",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/culi-hat-2": {
+    "source": "pixabay",
+    "id": 6185161,
+    "page_url": "https://pixabay.com/photos/coffee-beans-roasted-food-coffee-6185161/",
+    "author": "michaelcalumross",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/culi-hat-3": {
+    "source": "pixabay",
+    "id": 8286087,
+    "page_url": "https://pixabay.com/photos/coffee-beans-coffee-grains-seeds-8286087/",
+    "author": "gosiak1980",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/arabica-caudat-1": {
+    "source": "pixabay",
+    "id": 3418308,
+    "page_url": "https://pixabay.com/photos/coffee-beans-seed-caffeine-cafe-3418308/",
+    "author": "Alexas_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/arabica-caudat-2": {
+    "source": "pixabay",
+    "id": 8313090,
+    "page_url": "https://pixabay.com/photos/coffee-beans-beverage-caffeine-8313090/",
+    "author": "jplenio",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/arabica-caudat-3": {
+    "source": "pixabay",
+    "id": 8125757,
+    "page_url": "https://pixabay.com/photos/coffee-beans-beans-roasted-coffee-8125757/",
+    "author": "Ralf1403",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/espresso-blend-1": {
+    "source": "pixabay",
+    "id": 7066308,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-beans-roasted-coffee-7066308/",
+    "author": "ArabicBrand",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/espresso-blend-2": {
+    "source": "pixabay",
+    "id": 66850,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-beans-scoop-66850/",
+    "author": "LoboStudioHamburg",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/espresso-blend-3": {
+    "source": "pixabay",
+    "id": 206142,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-grinds-cafe-206142/",
+    "author": "eliasfalla",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-hat-1": {
+    "source": "pixabay",
+    "id": 3392159,
+    "page_url": "https://pixabay.com/photos/coffee-beans-seed-caffeine-cafe-3392159/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-hat-2": {
+    "source": "pixabay",
+    "id": 1324126,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-beans-cup-mug-beans-1324126/",
+    "author": "Negative-Space",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-hat-3": {
+    "source": "pixabay",
+    "id": 1705026,
+    "page_url": "https://pixabay.com/photos/coffee-can-coffee-coffee-beans-1705026/",
+    "author": "Alexas_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/honey-hat-1": {
+    "source": "pixabay",
+    "id": 1291656,
+    "page_url": "https://pixabay.com/photos/coffee-beans-coffee-roasted-1291656/",
+    "author": "Alexas_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/honey-hat-2": {
+    "source": "pixabay",
+    "id": 4668463,
+    "page_url": "https://pixabay.com/photos/coffee-beans-seed-coffee-beans-4668463/",
+    "author": "ka_re",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/honey-hat-3": {
+    "source": "pixabay",
+    "id": 264289,
+    "page_url": "https://pixabay.com/photos/brown-coffee-beans-roasted-264289/",
+    "author": "cocoparisienne",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/phin-giay-1": {
+    "source": "pixabay",
+    "id": 2940279,
+    "page_url": "https://pixabay.com/photos/food-drinks-alternative-cafe-2940279/",
+    "author": "freestocks-photos",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/phin-giay-2": {
+    "source": "pixabay",
+    "id": 2139481,
+    "page_url": "https://pixabay.com/photos/coffee-pot-cup-of-coffee-filter-2139481/",
+    "author": "pixel2013",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/phin-giay-3": {
+    "source": "pixabay",
+    "id": 2616923,
+    "page_url": "https://pixabay.com/photos/coffee-grinds-filter-2616923/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cold-brew-1": {
+    "source": "pixabay",
+    "id": 7840771,
+    "page_url": "https://pixabay.com/photos/coffee-iced-coffee-cold-drink-7840771/",
+    "author": "D1_TheOne",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cold-brew-2": {
+    "source": "pixabay",
+    "id": 3908006,
+    "page_url": "https://pixabay.com/photos/food-coffee-ice-coffee-3908006/",
+    "author": "nots12311",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cold-brew-3": {
+    "source": "pixabay",
+    "id": 241504,
+    "page_url": "https://pixabay.com/photos/iced-tea-dutch-coffee-ice-cubes-241504/",
+    "author": "JASONBON",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-robusta-dam-1": {
+    "source": "pixabay",
+    "id": 2618359,
+    "page_url": "https://pixabay.com/photos/coffee-beans-grinds-2618359/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-robusta-dam-2": {
+    "source": "pixabay",
+    "id": 5132599,
+    "page_url": "https://pixabay.com/photos/coffee-brown-bean-beans-caffeine-5132599/",
+    "author": "tonywuphotography",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-robusta-dam-3": {
+    "source": "pixabay",
+    "id": 692896,
+    "page_url": "https://pixabay.com/photos/vietnamese-iced-coffee-iced-coffee-692896/",
+    "author": "vinden",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-moka-pot-1": {
+    "source": "pixabay",
+    "id": 7428604,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-lover-coffee-beans-7428604/",
+    "author": "lucasgeorgewendt",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-moka-pot-2": {
+    "source": "pixabay",
+    "id": 386710,
+    "page_url": "https://pixabay.com/photos/coffee-drink-food-386710/",
+    "author": "PublicDomainImages",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-moka-pot-3": {
+    "source": "pixabay",
+    "id": 641906,
+    "page_url": "https://pixabay.com/photos/holder-coffee-corn-coffee-beans-641906/",
+    "author": "janewewa",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-decaf-1": {
+    "source": "pixabay",
+    "id": 7004919,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-beans-caffeine-7004919/",
+    "author": "Bluesnap",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-decaf-2": {
+    "source": "pixabay",
+    "id": 2911291,
+    "page_url": "https://pixabay.com/photos/coffee-beans-coffee-beans-caffeine-2911291/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-decaf-3": {
+    "source": "pixabay",
+    "id": 924948,
+    "page_url": "https://pixabay.com/photos/coffee-grinds-filter-cafe-924948/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-ca-phe-trung-1": {
+    "source": "pixabay",
+    "id": 4977310,
+    "page_url": "https://pixabay.com/photos/egg-coffee-coffee-cup-of-coffee-4977310/",
+    "author": "phuonghoangthuy",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-ca-phe-trung-2": {
+    "source": "pixabay",
+    "id": 10323959,
+    "page_url": "https://pixabay.com/photos/cappuccino-glass-milk-foam-10323959/",
+    "author": "tehzeebkazmii",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-ca-phe-trung-3": {
+    "source": "pixabay",
+    "id": 5709357,
+    "page_url": "https://pixabay.com/photos/coffee-cappuccino-drink-beverage-5709357/",
+    "author": "Layenday",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/shan-tuyet-1": {
+    "source": "pixabay",
+    "id": 1649000,
+    "page_url": "https://pixabay.com/photos/black-tea-tea-aroma-1649000/",
+    "author": "Judy0928",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/shan-tuyet-2": {
+    "source": "pixabay",
+    "id": 2443938,
+    "page_url": "https://pixabay.com/photos/black-tea-tea-cup-tea-2443938/",
+    "author": "yangjoy999",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/shan-tuyet-3": {
+    "source": "pixabay",
+    "id": 6568549,
+    "page_url": "https://pixabay.com/photos/tea-organic-accessories-pottery-6568549/",
+    "author": "mirkostoedter",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/olong-rang-than-1": {
+    "source": "pixabay",
+    "id": 681686,
+    "page_url": "https://pixabay.com/photos/tea-tieguanyin-still-life-681686/",
+    "author": "yanyan_hsu",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/olong-rang-than-2": {
+    "source": "pixabay",
+    "id": 4709642,
+    "page_url": "https://pixabay.com/photos/tea-set-teapot-tea-ceremony-4709642/",
+    "author": "htb888",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/olong-rang-than-3": {
+    "source": "pixabay",
+    "id": 2094419,
+    "page_url": "https://pixabay.com/photos/tea-art-teapot-2094419/",
+    "author": "4537668",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bach-tra-1": {
+    "source": "pixabay",
+    "id": 2431857,
+    "page_url": "https://pixabay.com/photos/single-clump-tea-oolong-tea-2431857/",
+    "author": "bor-onno",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bach-tra-2": {
+    "source": "pixabay",
+    "id": 2431871,
+    "page_url": "https://pixabay.com/photos/single-clump-tea-oolong-tea-tea-soup-2431871/",
+    "author": "bor-onno",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bach-tra-3": {
+    "source": "pixabay",
+    "id": 734224,
+    "page_url": "https://pixabay.com/photos/chinese-tea-big-red-pouch-tureen-734224/",
+    "author": "aniu7839",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/earl-grey-1": {
+    "source": "pixabay",
+    "id": 4952046,
+    "page_url": "https://pixabay.com/photos/tea-background-screensaver-4952046/",
+    "author": "Carlos_Bonilla_Miranda",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/earl-grey-2": {
+    "source": "pixabay",
+    "id": 6803676,
+    "page_url": "https://pixabay.com/photos/drink-tea-lemon-beverage-healthy-6803676/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hoa-hong-1": {
+    "source": "pixabay",
+    "id": 2545642,
+    "page_url": "https://pixabay.com/photos/rosebud-rose-dried-flower-dry-tea-2545642/",
+    "author": "gate74",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hoa-hong-2": {
+    "source": "pixabay",
+    "id": 4971955,
+    "page_url": "https://pixabay.com/photos/rosebuds-rose-petals-dried-4971955/",
+    "author": "ChiemSeherin",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hoa-hong-3": {
+    "source": "pixabay",
+    "id": 419320,
+    "page_url": "https://pixabay.com/photos/tea-service-earl-gray-teacup-419320/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hibiscus-1": {
+    "source": "pixabay",
+    "id": 3243706,
+    "page_url": "https://pixabay.com/photos/tea-teapot-hibiscus-3243706/",
+    "author": "DianaLavrova",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hibiscus-2": {
+    "source": "pixabay",
+    "id": 5074351,
+    "page_url": "https://pixabay.com/photos/cup-of-tea-hibiscus-tea-karkade-5074351/",
+    "author": "MockupGraphics",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/hibiscus-3": {
+    "source": "pixabay",
+    "id": 5489177,
+    "page_url": "https://pixabay.com/photos/tea-tisana-drink-beverage-glass-5489177/",
+    "author": "LeFuckhead",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-gung-chanh-1": {
+    "source": "pixabay",
+    "id": 6705349,
+    "page_url": "https://pixabay.com/photos/ginger-ginger-ale-ginger-tea-6705349/",
+    "author": "Ninetechno",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-gung-chanh-2": {
+    "source": "pixabay",
+    "id": 3966502,
+    "page_url": "https://pixabay.com/photos/ginger-ginger-tea-hot-drink-drink-3966502/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-gung-chanh-3": {
+    "source": "pixabay",
+    "id": 1918107,
+    "page_url": "https://pixabay.com/photos/ginger-hot-lemon-tea-lemon-snow-1918107/",
+    "author": "silviarita",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-bac-ha-1": {
+    "source": "pixabay",
+    "id": 2325722,
+    "page_url": "https://pixabay.com/photos/teacup-cup-of-tea-peppermint-tea-2325722/",
+    "author": "Myriams-Fotos",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-bac-ha-2": {
+    "source": "pixabay",
+    "id": 2356775,
+    "page_url": "https://pixabay.com/photos/tea-green-green-tea-leaf-teacup-2356775/",
+    "author": "dungthuyvunguyen",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-bac-ha-3": {
+    "source": "pixabay",
+    "id": 2816233,
+    "page_url": "https://pixabay.com/photos/peppermint-peppermint-tea-mint-tea-2816233/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-oai-huong-1": {
+    "source": "pixabay",
+    "id": 4017785,
+    "page_url": "https://pixabay.com/photos/dried-flowers-flower-blossom-bloom-4017785/",
+    "author": "Monfocus",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-oai-huong-2": {
+    "source": "pixabay",
+    "id": 1636593,
+    "page_url": "https://pixabay.com/photos/lavender-cup-tablecloth-lifestyle-1636593/",
+    "author": "gefrorene_wand",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/tra-oai-huong-3": {
+    "source": "pixabay",
+    "id": 8279505,
+    "page_url": "https://pixabay.com/photos/tea-cup-drink-still-life-lavender-8279505/",
+    "author": "Penelope883",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-cacao-1": {
+    "source": "pixabay",
+    "id": 1883108,
+    "page_url": "https://pixabay.com/photos/cocoa-powder-snack-cacao-powder-1883108/",
+    "author": "thecakeschool",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-cacao-2": {
+    "source": "pixabay",
+    "id": 7049102,
+    "page_url": "https://pixabay.com/photos/cocoa-cocoa-powder-chocolate-7049102/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-cacao-3": {
+    "source": "pixabay",
+    "id": 10427626,
+    "page_url": "https://pixabay.com/photos/cocoa-pod-cocoa-beans-fruit-dried-10427626/",
+    "author": "u_pf4hgd17iv",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-chai-latte-1": {
+    "source": "pixabay",
+    "id": 3681248,
+    "page_url": "https://pixabay.com/photos/chai-latter-masala-coffee-shop-3681248/",
+    "author": "nipananlifestyle",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-chai-latte-2": {
+    "source": "pixabay",
+    "id": 514243,
+    "page_url": "https://pixabay.com/photos/cinnamon-stick-cinnamon-powder-spice-514243/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-chai-latte-3": {
+    "source": "pixabay",
+    "id": 8020912,
+    "page_url": "https://pixabay.com/photos/masala-tea-cookies-indian-tea-tea-8020912/",
+    "author": "RitazMaini",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/matcha-lam-banh-1": {
+    "source": "pixabay",
+    "id": 2356774,
+    "page_url": "https://pixabay.com/photos/matcha-power-japanese-ingredient-2356774/",
+    "author": "dungthuyvunguyen",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/matcha-lam-banh-2": {
+    "source": "pixabay",
+    "id": 847918,
+    "page_url": "https://pixabay.com/photos/matcha-cake-food-dessert-green-tea-847918/",
+    "author": "onanacha",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/matcha-lam-banh-3": {
+    "source": "pixabay",
+    "id": 847920,
+    "page_url": "https://pixabay.com/photos/sweets-cake-gift-dessert-matcha-847920/",
+    "author": "onanacha",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cacao-pha-nong-1": {
+    "source": "pixabay",
+    "id": 4527164,
+    "page_url": "https://pixabay.com/photos/cocoa-hot-chocolate-dessert-winter-4527164/",
+    "author": "TheoCrazzolara",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cacao-pha-nong-2": {
+    "source": "pixabay",
+    "id": 1782623,
+    "page_url": "https://pixabay.com/photos/hot-chocolate-cocoa-cookie-1782623/",
+    "author": "Sabrina_Ripke_Fotografie",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/cacao-pha-nong-3": {
+    "source": "pixabay",
+    "id": 5879707,
+    "page_url": "https://pixabay.com/photos/marshmallows-bowl-sweets-5879707/",
+    "author": "RitaE",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-sencha-1": {
+    "source": "pixabay",
+    "id": 5601405,
+    "page_url": "https://pixabay.com/photos/beverage-drink-glass-green-tea-5601405/",
+    "author": "superkorean",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-sencha-2": {
+    "source": "pixabay",
+    "id": 5048620,
+    "page_url": "https://pixabay.com/photos/tea-matcha-green-tea-japanese-5048620/",
+    "author": "owencarver",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/bot-sencha-3": {
+    "source": "pixabay",
+    "id": 2356769,
+    "page_url": "https://pixabay.com/photos/matcha-powder-latte-green-japanese-2356769/",
+    "author": "dungthuyvunguyen",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/phin-inox-1": {
+    "source": "pixabay",
+    "id": 5198639,
+    "page_url": "https://pixabay.com/photos/coffee-vietnamese-black-lifestyle-5198639/",
+    "author": "Irish83",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/phin-inox-2": {
+    "source": "pixabay",
+    "id": 6676305,
+    "page_url": "https://pixabay.com/photos/coffee-sugar-cup-spoon-preparation-6676305/",
+    "author": "1991sstudio",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/french-press-1": {
+    "source": "pixabay",
+    "id": 738152,
+    "page_url": "https://pixabay.com/photos/indoor-make-tea-cup-stamping-pot-738152/",
+    "author": "baox2",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/french-press-2": {
+    "source": "pixabay",
+    "id": 1266937,
+    "page_url": "https://pixabay.com/photos/muffins-coffee-coffee-maker-1266937/",
+    "author": "AS_Photography",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-pot-1": {
+    "source": "pixabay",
+    "id": 792180,
+    "page_url": "https://pixabay.com/photos/technology-tablet-digital-tablet-792180/",
+    "author": "olkbp",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-pot-2": {
+    "source": "pixabay",
+    "id": 791171,
+    "page_url": "https://pixabay.com/photos/coffee-pot-maker-percolator-791171/",
+    "author": "olkbp",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/moka-pot-3": {
+    "source": "pixabay",
+    "id": 2770971,
+    "page_url": "https://pixabay.com/photos/coffee-latte-iced-coffee-drink-2770971/",
+    "author": "joeclub_ake",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/coi-xay-tay-1": {
+    "source": "pixabay",
+    "id": 1239549,
+    "page_url": "https://pixabay.com/photos/coffee-mill-coffee-beans-still-life-1239549/",
+    "author": "LubosHouska",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/coi-xay-tay-2": {
+    "source": "pixabay",
+    "id": 7557413,
+    "page_url": "https://pixabay.com/photos/coffee-coffee-grinder-coffee-powder-7557413/",
+    "author": "FUHMariaM",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/coi-xay-tay-3": {
+    "source": "pixabay",
+    "id": 8379014,
+    "page_url": "https://pixabay.com/photos/coffee-beans-nature-natural-bag-8379014/",
+    "author": "sifa2002",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/am-co-ngong-1": {
+    "source": "pixabay",
+    "id": 5245782,
+    "page_url": "https://pixabay.com/photos/kettle-drink-grinder-bar-5245782/",
+    "author": "Ekoanug",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/am-co-ngong-2": {
+    "source": "pixabay",
+    "id": 3818961,
+    "page_url": "https://pixabay.com/photos/coffee-grains-caffeine-scent-3818961/",
+    "author": "Call_an_sky",
+    "license": "Pixabay Content License"
+  },
+  "tra-ca-phe/am-co-ngong-3": {
+    "source": "pixabay",
+    "id": 4568578,
+    "page_url": "https://pixabay.com/photos/speciality-coffee-coffee-images-4568578/",
+    "author": "ClaroCafe",
+    "license": "Pixabay Content License"
+  }
+}

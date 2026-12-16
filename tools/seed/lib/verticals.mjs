@@ -125,6 +125,15 @@ function collectImgTokensRecursive(value, out) {
 }
 
 /**
+ * Collect every unique image key referenced via "img:<key>" tokens anywhere inside `value`.
+ */
+export function collectImageTokens(value) {
+  const keys = [];
+  collectImgTokensRecursive(value, keys);
+  return [...new Set(keys)];
+}
+
+/**
  * Collect every image key referenced anywhere in a vertical shop JSON spec.
  */
 export function collectShopImageKeys(shopSpec) {
@@ -594,6 +603,164 @@ export async function ensureOwnedShopAndApprove({
   return { shop: backendShop, created, existingShops: shopsList };
 }
 
+function skuAttributesEqual(a, b) {
+  const objA = a && typeof a === "object" && !Array.isArray(a) ? a : {};
+  const objB = b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  const keysA = Object.keys(objA).sort();
+  const keysB = Object.keys(objB).sort();
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const k = keysA[i];
+    if (k !== keysB[i]) return false;
+    if (String(objA[k] ?? "") !== String(objB[k] ?? "")) return false;
+  }
+  return true;
+}
+
+function stringArraysEqual(a, b) {
+  const arrA = Array.isArray(a) ? a : [];
+  const arrB = Array.isArray(b) ? b : [];
+  if (arrA.length !== arrB.length) return false;
+  for (let i = 0; i < arrA.length; i += 1) {
+    if (String(arrA[i] ?? "") !== String(arrB[i] ?? "")) return false;
+  }
+  return true;
+}
+
+function normalizeNonNegativeStock(raw) {
+  const num = Number(raw ?? 0);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.trunc(num);
+}
+
+function buildDesiredVerticalSkus(prodSpec, shopSlug, desiredImages, urlByKey) {
+  return (prodSpec.skus || []).map((sku) => {
+    if (!Number.isInteger(sku.price_vnd) || sku.price_vnd <= 0) {
+      throw new Error(`Invalid price_vnd for SKU ${sku.sku_code} in shop ${shopSlug}`);
+    }
+    if (!Number.isInteger(sku.stock) || sku.stock < 0) {
+      throw new Error(`Invalid stock for SKU ${sku.sku_code} in shop ${shopSlug}`);
+    }
+    if (!Number.isInteger(sku.weight_grams) || sku.weight_grams <= 0) {
+      throw new Error(`Invalid weight_grams for SKU ${sku.sku_code} in shop ${shopSlug}`);
+    }
+    return {
+      sku_code: String(sku.sku_code ?? "").trim(),
+      name: String(sku.name ?? "").trim(),
+      attributes: sku.attributes || {},
+      price_vnd: sku.price_vnd,
+      stock: sku.stock,
+      weight_grams: sku.weight_grams,
+      image_url: sku.image ? urlByKey.get(stripImgPrefix(sku.image)) : desiredImages[0] || "",
+    };
+  });
+}
+
+/**
+ * Compares an existing backend product against the desired vertical spec and returns
+ * a PUT /api/v1/seller/products/{id} payload if any converged field differs, or null when identical.
+ *
+ * Backend UpdateProduct semantics (services/product/internal/server/server.go):
+ * - Active SKUs are matched by `id`; any active SKU omitted from `skus` is deactivated.
+ * - `stock` is overwritten when `in.Stock != cur.Stock`, so existing SKUs MUST keep backend `stock`.
+ * - New SKUs (without `id`) are created with the spec's `stock`.
+ * - Extra backend active SKUs not in spec are preserved verbatim so none are deactivated.
+ */
+export function buildVerticalProductUpdatePayload(backendProd, desired) {
+  let changed =
+    String(backendProd?.category_id ?? "") !== String(desired.category_id ?? "") ||
+    String(backendProd?.name ?? "").trim() !== String(desired.name ?? "").trim() ||
+    String(backendProd?.description ?? "").trim() !== String(desired.description ?? "").trim() ||
+    !stringArraysEqual(backendProd?.images, desired.images);
+
+  const activeBackendSkus = (Array.isArray(backendProd?.skus) ? backendProd.skus : []).filter(
+    (s) => s && s.is_active !== false
+  );
+  const backendByCode = new Map();
+  for (const s of activeBackendSkus) {
+    const codeKey = String(s.sku_code ?? "").trim().toUpperCase();
+    if (codeKey) backendByCode.set(codeKey, s);
+  }
+
+  const matchedBackendSkus = new Set();
+  const mergedSkus = [];
+
+  for (const specSku of desired.skus || []) {
+    const codeKey = String(specSku.sku_code ?? "").trim().toUpperCase();
+    const existingSku = backendByCode.get(codeKey);
+    if (!existingSku) {
+      changed = true;
+      mergedSkus.push({
+        sku_code: specSku.sku_code,
+        name: specSku.name,
+        attributes: specSku.attributes || {},
+        price_vnd: specSku.price_vnd,
+        stock: specSku.stock,
+        weight_grams: specSku.weight_grams,
+        image_url: specSku.image_url,
+      });
+      continue;
+    }
+
+    matchedBackendSkus.add(existingSku);
+    const skuChanged =
+      String(existingSku.sku_code ?? "").trim() !== String(specSku.sku_code ?? "").trim() ||
+      String(existingSku.name ?? "").trim() !== String(specSku.name ?? "").trim() ||
+      !skuAttributesEqual(existingSku.attributes, specSku.attributes) ||
+      Number(existingSku.price_vnd) !== specSku.price_vnd ||
+      Number(existingSku.weight_grams) !== specSku.weight_grams ||
+      String(existingSku.image_url ?? "").trim() !== String(specSku.image_url ?? "").trim();
+
+    if (skuChanged) {
+      changed = true;
+    }
+
+    const payloadSku = {
+      sku_code: specSku.sku_code,
+      name: specSku.name,
+      attributes: specSku.attributes || {},
+      price_vnd: specSku.price_vnd,
+      stock: normalizeNonNegativeStock(existingSku.stock),
+      weight_grams: specSku.weight_grams,
+      image_url: specSku.image_url,
+    };
+    if (existingSku.id) {
+      payloadSku.id = existingSku.id;
+    }
+    mergedSkus.push(payloadSku);
+  }
+
+  // Keep any active backend SKU absent from spec so UpdateProduct does not deactivate it.
+  for (const extraSku of activeBackendSkus) {
+    if (matchedBackendSkus.has(extraSku)) continue;
+    const payloadSku = {
+      sku_code: extraSku.sku_code,
+      name: extraSku.name,
+      attributes: extraSku.attributes || {},
+      price_vnd: Number(extraSku.price_vnd),
+      stock: normalizeNonNegativeStock(extraSku.stock),
+      weight_grams: Number(extraSku.weight_grams ?? 0),
+      image_url: extraSku.image_url ?? "",
+    };
+    if (extraSku.id) {
+      payloadSku.id = extraSku.id;
+    }
+    mergedSkus.push(payloadSku);
+  }
+
+  if (!changed) {
+    return null;
+  }
+
+  return {
+    category_id: desired.category_id,
+    name: desired.name,
+    description: desired.description,
+    images: desired.images,
+    skus: mergedSkus,
+  };
+}
+
 /**
  * Seed a single vertical shop idempotently.
  * Aborts with ZERO API calls if any image key is missing from manifest (always) or from cache
@@ -726,7 +893,7 @@ export async function seedVerticalShop({
   }
 
   const productByKey = new Map();
-  const productStats = { created: 0, existing: 0 };
+  const productStats = { created: 0, existing: 0, updated: 0 };
 
   for (const prodSpec of shopSpec.products || []) {
     const category = categoryBySlug.get(prodSpec.category_slug);
@@ -736,6 +903,9 @@ export async function seedVerticalShop({
       );
     }
     const desiredSlug = String(prodSpec.slug || prodSpec.key).trim().toLowerCase();
+    const desiredImages = (prodSpec.images || []).map((k) => urlByKey.get(stripImgPrefix(k)));
+    const desiredSkus = buildDesiredVerticalSkus(prodSpec, shopSpec.slug, desiredImages, urlByKey);
+
     let backendProd =
       existingBySlug.get(desiredSlug) ||
       (prodSpec.skus || [])
@@ -746,29 +916,26 @@ export async function seedVerticalShop({
 
     if (backendProd) {
       productStats.existing += 1;
-    } else {
-      const images = (prodSpec.images || []).map((k) => urlByKey.get(stripImgPrefix(k)));
-      const skus = (prodSpec.skus || []).map((sku) => {
-        if (!Number.isInteger(sku.price_vnd) || sku.price_vnd <= 0) {
-          throw new Error(`Invalid price_vnd for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
-        }
-        if (!Number.isInteger(sku.stock) || sku.stock < 0) {
-          throw new Error(`Invalid stock for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
-        }
-        if (!Number.isInteger(sku.weight_grams) || sku.weight_grams <= 0) {
-          throw new Error(`Invalid weight_grams for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
-        }
-        return {
-          sku_code: sku.sku_code,
-          name: sku.name,
-          attributes: sku.attributes || {},
-          price_vnd: sku.price_vnd,
-          stock: sku.stock,
-          weight_grams: sku.weight_grams,
-          image_url: sku.image ? urlByKey.get(stripImgPrefix(sku.image)) : images[0] || "",
-        };
+      const updatePayload = buildVerticalProductUpdatePayload(backendProd, {
+        category_id: category.id,
+        name: String(prodSpec.name ?? "").trim(),
+        description: String(prodSpec.description ?? "").trim(),
+        images: desiredImages,
+        skus: desiredSkus,
       });
-
+      if (updatePayload) {
+        const updRes = await apiFn(
+          "PUT",
+          `/api/v1/seller/products/${encodeURIComponent(backendProd.id)}`,
+          {
+            token: sellerSession.token,
+            body: updatePayload,
+          }
+        );
+        backendProd = updRes.data?.product ?? backendProd;
+        productStats.updated += 1;
+      }
+    } else {
       const createRes = await apiFn("POST", "/api/v1/seller/products", {
         token: sellerSession.token,
         body: {
@@ -776,15 +943,15 @@ export async function seedVerticalShop({
           name: prodSpec.name,
           slug: desiredSlug,
           description: prodSpec.description,
-          images,
-          skus,
+          images: desiredImages,
+          skus: desiredSkus,
         },
       });
       backendProd = createRes.data.product;
       productStats.created += 1;
     }
 
-    if (backendProd.status !== "APPROVED") {
+    if (backendProd.status !== "APPROVED" && backendProd.status !== "OUT_OF_STOCK") {
       const revRes = await apiFn("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
         token: adminToken,
         body: {
@@ -935,7 +1102,7 @@ export async function seedVerticalShops({
   const result = {
     sellers: { created: 0, existing: 0 },
     shops: { created: 0, existing: 0 },
-    products: { created: 0, existing: 0 },
+    products: { created: 0, existing: 0, updated: 0 },
     collections: { created: 0, existing: 0, updated: 0 },
     vouchers: { created: 0, existing: 0 },
     sites: { created: 0, existing: 0 },
@@ -986,6 +1153,7 @@ export async function seedVerticalShops({
     else result.shops.existing += 1;
     result.products.created += res.products.created;
     result.products.existing += res.products.existing;
+    result.products.updated += res.products.updated;
     result.collections.created += res.collections.created;
     result.collections.existing += res.collections.existing;
     result.collections.updated += res.collections.updated;

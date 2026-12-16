@@ -362,6 +362,89 @@ function validateProductRecord(prod, ctx) {
   }
 }
 
+export function loadApparelAllowedImageKeys(seedDataDir = SEED_DATA_DIR) {
+  const imageKeys = new Set();
+  const errors = [];
+
+  const mainManifestPath = join(seedDataDir, "images.json");
+  if (existsSync(mainManifestPath)) {
+    const raw = readJsonFile(mainManifestPath, errors);
+    if (raw !== null) {
+      if (!isPlainObject(raw)) {
+        errors.push(`images.json phải là JSON object: ${mainManifestPath}`);
+      } else {
+        for (const key of Object.keys(raw)) {
+          imageKeys.add(key);
+        }
+      }
+    }
+  }
+
+  return { imageKeys, errors };
+}
+
+export function validateApparelProductImages(
+  products,
+  { publicDir = PUBLIC_DIR, imageKeys = new Set() } = {}
+) {
+  const errors = [];
+
+  const checkImageRef = (prodId, fieldLabel, raw) => {
+    if (typeof raw !== "string" || !raw.trim()) {
+      errors.push(`apparel product "${prodId}" (${fieldLabel}): thiếu ảnh`);
+      return;
+    }
+    if (raw.startsWith("img:")) {
+      const key = raw.slice(4);
+      if (!IMAGE_KEY_RE.test(key)) {
+        errors.push(
+          `apparel product "${prodId}" (${fieldLabel}): khóa ảnh "${raw}" không đúng định dạng img:<tiền tố>/<tên>`
+        );
+        return;
+      }
+      if (!imageKeys.has(key)) {
+        errors.push(
+          `apparel product "${prodId}" (${fieldLabel}): khóa ảnh lạ "${key}" không có trong tools/seed/data/images.json`
+        );
+      }
+      return;
+    }
+    if (!raw.startsWith("/") || !existsSync(resolve(publicDir, raw.replace(/^\//, "")))) {
+      errors.push(
+        `apparel product "${prodId}" (${fieldLabel}): không tìm thấy tệp ảnh tĩnh "${raw}"`
+      );
+    }
+  };
+
+  for (const p of products || []) {
+    const prodId = String(p?.id || p?.slug || "(unknown)");
+    checkImageRef(prodId, "image", p?.image);
+
+    if (p?.onModelImage !== undefined && p?.onModelImage !== "") {
+      checkImageRef(prodId, "onModelImage", p.onModelImage);
+    }
+
+    if (!Array.isArray(p?.gallery) || p.gallery.length === 0) {
+      errors.push(`apparel product "${prodId}" (gallery): thiếu danh sách gallery`);
+    } else {
+      if (new Set(p.gallery).size !== p.gallery.length) {
+        errors.push(`apparel product "${prodId}" (gallery): trùng ảnh trong gallery`);
+      }
+      for (let i = 0; i < p.gallery.length; i += 1) {
+        checkImageRef(prodId, `gallery[${i}]`, p.gallery[i]);
+      }
+    }
+
+    if (Array.isArray(p?.colors)) {
+      for (let i = 0; i < p.colors.length; i += 1) {
+        checkImageRef(prodId, `colors[${i}].image`, p.colors[i]?.image);
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
 export function validateSeedDataDir(dataDir, opts = {}) {
   const errors = [];
   const legacySkuCodes = opts.legacySkuCodes instanceof Set ? opts.legacySkuCodes : new Set();
@@ -1245,7 +1328,7 @@ async function runCliChecks() {
     assert.equal(getShippingFeeForProvince("HCM", 2), 34000);
   });
 
-  // 3. 18 products matching exact asset paths, 6-7 categories, 4 shops
+  // 3. Apparel products matching legacy asset contract + optional new img: products, categories, 4 shops
   const EXPECTED_PRODUCT_IMAGES = [
     "/products/ao-thun-cotton-trang.png",
     "/products/ao-thun-cotton-xam-da.png",
@@ -1267,13 +1350,29 @@ async function runCliChecks() {
     "/products/ao-khoac-gio-xam-tro.png",
   ];
 
-  check("18 products, apparel categories, 4 shops, exact image contract, integer VND", () => {
+  const seedCategorySlugs = new Set();
+  const categoriesJsonPath = join(SEED_DATA_DIR, "categories.json");
+  if (existsSync(categoriesJsonPath)) {
+    const rawCats = JSON.parse(readFileSync(categoriesJsonPath, "utf8"));
+    const collectCatSlugs = (nodes) => {
+      for (const n of nodes || []) {
+        if (typeof n?.slug === "string") seedCategorySlugs.add(n.slug);
+        if (Array.isArray(n?.children)) collectCatSlugs(n.children);
+      }
+    };
+    collectCatSlugs(rawCats?.roots);
+  }
+
+  check("Apparel products, categories, 4 shops, exact image contract, integer VND", () => {
     assert.equal(SHOPS.length, 4);
     assert.ok(
       CATEGORIES.length === 6 || CATEGORIES.length === 7,
       `Expected 6 or 7 apparel categories, got ${CATEGORIES.length}`
     );
-    assert.equal(PRODUCTS.length, 18);
+    assert.ok(
+      PRODUCTS.length >= 18,
+      `Expected at least 18 apparel products, got ${PRODUCTS.length}`
+    );
 
     const primaryImages = new Set(PRODUCTS.map((p) => p.image));
     for (const expectedImg of EXPECTED_PRODUCT_IMAGES) {
@@ -1284,11 +1383,21 @@ async function runCliChecks() {
     const catSlugs = new Set(CATEGORIES.map((c) => c.slug));
     const usedCats = new Set();
     const usedShops = new Set();
+    const seenProdIds = new Set();
+    const seenProdSlugs = new Set();
+    const seenSkuCodes = new Set();
 
     for (const p of PRODUCTS) {
+      assert.ok(!seenProdIds.has(p.id), `Duplicate apparel product id: ${p.id}`);
+      seenProdIds.add(p.id);
+      assert.ok(!seenProdSlugs.has(p.slug), `Duplicate apparel product slug: ${p.slug}`);
+      seenProdSlugs.add(p.slug);
       assert.ok(shopIds.has(p.shopId), `Invalid shopId on ${p.id}`);
-      assert.ok(catSlugs.has(p.categorySlug), `Invalid category on ${p.id}`);
-      usedCats.add(p.categorySlug);
+      assert.ok(
+        catSlugs.has(p.categorySlug) || seedCategorySlugs.has(p.categorySlug),
+        `Invalid category "${p.categorySlug}" on ${p.id}`
+      );
+      if (catSlugs.has(p.categorySlug)) usedCats.add(p.categorySlug);
       usedShops.add(p.shopId);
       assert.ok(Number.isInteger(p.price) && p.price > 0, `Non-integer price on ${p.id}`);
       if (p.originalPrice != null) {
@@ -1298,6 +1407,10 @@ async function runCliChecks() {
         );
       }
       assert.ok(p.skus.length > 0, `Product ${p.id} must have SKUs`);
+      for (const sku of p.skus) {
+        assert.ok(!seenSkuCodes.has(sku.skuCode), `Duplicate apparel skuCode: ${sku.skuCode}`);
+        seenSkuCodes.add(sku.skuCode);
+      }
       assert.ok(getTotalStock(p) > 0, `Product ${p.id} must have positive total stock`);
       assert.equal("rating" in p, false, "No fake ratings allowed");
       assert.equal("reviewCount" in p, false, "No fake review counts allowed");
@@ -1359,37 +1472,61 @@ async function runCliChecks() {
     }
   });
 
-  // 7. Product metadata, gallery paths & shop profiles
-  check("Product metadata, gallery paths, and shop profiles", () => {
+  // 7. Product metadata, gallery/img: paths & shop profiles
+  check("Product metadata, gallery paths (static & img:), and shop profiles", () => {
     const prodIds = new Set(PRODUCTS.map((p) => p.id));
     const salesRanks = new Set();
+    let productsWithSalesRank = 0;
+
+    const { imageKeys: allowedApparelImageKeys, errors: manifestErrors } =
+      loadApparelAllowedImageKeys(SEED_DATA_DIR);
+    assert.equal(
+      manifestErrors.length,
+      0,
+      `Failed to load apparel image manifests:\n- ${manifestErrors.join("\n- ")}`
+    );
+
+    const apparelImageCheck = validateApparelProductImages(PRODUCTS, {
+      publicDir: PUBLIC_DIR,
+      imageKeys: allowedApparelImageKeys,
+    });
+    assert.equal(
+      apparelImageCheck.ok,
+      true,
+      `Apparel product image validation failed:\n- ${apparelImageCheck.errors.join("\n- ")}`
+    );
 
     for (const p of PRODUCTS) {
-      assert.ok(p.material && p.materialLabel, `Missing material on ${p.id}`);
-      assert.ok(p.fitType, `Missing fitType on ${p.id}`);
-      assert.ok(p.occasion && p.occasion.length > 0, `Missing occasion on ${p.id}`);
-      assert.ok(
-        p.fabricFeatures && p.fabricFeatures.length > 0,
-        `Missing fabricFeatures on ${p.id}`
-      );
-      assert.ok(p.slaText, `Missing slaText on ${p.id}`);
-      assert.ok(p.modelInfo && p.modelInfo.length > 0, `Missing modelInfo on ${p.id}`);
-      assert.ok(p.faqs && p.faqs.length > 0, `Missing faqs on ${p.id}`);
-      assert.ok(Number.isInteger(p.salesRank), `Missing salesRank on ${p.id}`);
-      salesRanks.add(p.salesRank);
-
-      for (const imgPath of p.gallery) {
+      const isLegacyStatic = typeof p.image === "string" && p.image.startsWith("/products/");
+      if (isLegacyStatic) {
+        assert.ok(p.material && p.materialLabel, `Missing material on ${p.id}`);
+        assert.ok(p.fitType, `Missing fitType on ${p.id}`);
+        assert.ok(p.occasion && p.occasion.length > 0, `Missing occasion on ${p.id}`);
         assert.ok(
-          existsSync(resolve(PUBLIC_DIR, imgPath.replace(/^\//, ""))),
-          `Missing gallery asset ${imgPath} on ${p.id}`
+          p.fabricFeatures && p.fabricFeatures.length > 0,
+          `Missing fabricFeatures on ${p.id}`
         );
+        assert.ok(p.slaText, `Missing slaText on ${p.id}`);
+        assert.ok(p.modelInfo && p.modelInfo.length > 0, `Missing modelInfo on ${p.id}`);
+        assert.ok(p.faqs && p.faqs.length > 0, `Missing faqs on ${p.id}`);
+        assert.ok(Number.isInteger(p.salesRank), `Missing salesRank on ${p.id}`);
       }
+      if (p.salesRank !== undefined) {
+        assert.ok(Number.isInteger(p.salesRank), `Non-integer salesRank on ${p.id}`);
+        salesRanks.add(p.salesRank);
+        productsWithSalesRank += 1;
+      }
+
       for (const bid of p.bundleIds ?? []) {
         assert.ok(prodIds.has(bid), `Invalid bundleId ${bid} on ${p.id}`);
       }
     }
 
-    assert.equal(salesRanks.size, 18, "salesRank must be unique across all 18 products");
+    assert.equal(
+      salesRanks.size,
+      productsWithSalesRank,
+      `salesRank must be unique across all ${productsWithSalesRank} ranked products`
+    );
 
     for (const s of SHOPS) {
       assert.equal(s.returnDays, 7, `Shop ${s.id} must have 7-day return policy`);
@@ -1410,19 +1547,33 @@ async function runCliChecks() {
   // 10. Editorial media assets on disk
   check("Editorial models, banners, category tiles, and workshop media exist", () => {
     const seenModels = new Set();
+    let editorialProductCount = 0;
     for (const p of PRODUCTS) {
+      assert.equal(new Set(p.gallery).size, p.gallery.length, `Duplicate gallery image on ${p.id}`);
+      if (!Object.prototype.hasOwnProperty.call(MODEL_SHOTS, p.id)) {
+        continue;
+      }
+      editorialProductCount += 1;
       assert.ok(p.onModelImage, `Missing onModelImage on ${p.id}`);
       assert.equal(p.gallery[1], p.onModelImage, `onModelImage must be gallery[1] on ${p.id}`);
-      assert.equal(new Set(p.gallery).size, p.gallery.length, `Duplicate gallery image on ${p.id}`);
       assert.ok(
         existsSync(resolve(PUBLIC_DIR, p.onModelImage.replace(/^\//, ""))),
         `Missing onModelImage file ${p.onModelImage} on ${p.id}`
       );
       seenModels.add(p.onModelImage);
-      assert.ok(MODEL_SHOTS[p.id], `Missing MODEL_SHOTS entry for ${p.id}`);
       assert.equal(MODEL_SHOTS[p.id].src, p.onModelImage);
     }
-    assert.equal(seenModels.size, 18, "All 18 products must have distinct on-model shots");
+    const expectedEditorialCount = Object.keys(MODEL_SHOTS).length;
+    assert.equal(
+      editorialProductCount,
+      expectedEditorialCount,
+      `Expected ${expectedEditorialCount} editorial products matching MODEL_SHOTS, got ${editorialProductCount}`
+    );
+    assert.equal(
+      seenModels.size,
+      expectedEditorialCount,
+      `All ${expectedEditorialCount} editorial products must have distinct on-model shots`
+    );
 
     for (const cat of CATEGORIES) {
       assert.ok(

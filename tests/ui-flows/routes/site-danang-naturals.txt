@@ -1,4 +1,4 @@
-# Storefront site da-nang — đủ 21 trang + 4 tab /account?tab=... (--site da-nang --login buyer)
+# Storefront site danang-naturals — đủ 21 trang + 4 tab /account?tab=... (--site danang-naturals --login buyer)
 /
 /products
 /products/ao-polo-pique-cotton-kem-nhat

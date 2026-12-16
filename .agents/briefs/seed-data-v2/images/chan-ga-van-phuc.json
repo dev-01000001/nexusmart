@@ -1,0 +1,772 @@
+{
+  "chan-ga/logo": {
+    "source": "pixabay",
+    "id": 5259683,
+    "page_url": "https://pixabay.com/photos/fabric-curtain-brown-texture-5259683/",
+    "author": "дмитрий1511",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/banner": {
+    "source": "pixabay",
+    "id": 8004697,
+    "page_url": "https://pixabay.com/photos/bedroom-bed-room-hotel-home-8004697/",
+    "author": "VirgoStudio",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-lua-champagne-1": {
+    "source": "pixabay",
+    "id": 5858067,
+    "page_url": "https://pixabay.com/photos/hotel-room-interior-design-bedroom-5858067/",
+    "author": "hshotels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-lua-champagne-2": {
+    "source": "pixabay",
+    "id": 5858069,
+    "page_url": "https://pixabay.com/photos/hotel-room-interior-design-bedroom-5858069/",
+    "author": "hshotels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-lua-champagne-3": {
+    "source": "pixabay",
+    "id": 5858068,
+    "page_url": "https://pixabay.com/photos/hotel-room-interior-design-bedroom-5858068/",
+    "author": "hshotels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-lua-xanh-ngoc-1": {
+    "source": "pixabay",
+    "id": 1737167,
+    "page_url": "https://pixabay.com/photos/bedroom-hotel-interior-1737167/",
+    "author": "CyprusVillas",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-lua-xanh-ngoc-2": {
+    "source": "pixabay",
+    "id": 8242523,
+    "page_url": "https://pixabay.com/photos/bedroom-bed-window-room-hotel-8242523/",
+    "author": "u_woqvkflr9w",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-cotton-ks-1": {
+    "source": "pixabay",
+    "id": 5664221,
+    "page_url": "https://pixabay.com/photos/bedroom-interior-design-bed-room-5664221/",
+    "author": "peterweideman",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-cotton-ks-2": {
+    "source": "pixabay",
+    "id": 1822410,
+    "page_url": "https://pixabay.com/photos/bedroom-apartment-architecture-bed-1822410/",
+    "author": "sasint",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-cotton-ks-3": {
+    "source": "pixabay",
+    "id": 4809588,
+    "page_url": "https://pixabay.com/photos/upholstery-pillow-relax-relaxation-4809588/",
+    "author": "maxfranke",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-linen-toi-gian-1": {
+    "source": "pixabay",
+    "id": 5772286,
+    "page_url": "https://pixabay.com/photos/bedroom-interior-design-house-room-5772286/",
+    "author": "StuBaileyPhoto",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-linen-toi-gian-2": {
+    "source": "pixabay",
+    "id": 3475656,
+    "page_url": "https://pixabay.com/photos/bedroom-indoors-interior-design-3475656/",
+    "author": "3534679",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-linen-toi-gian-3": {
+    "source": "pixabay",
+    "id": 8323949,
+    "page_url": "https://pixabay.com/photos/bedroom-bed-interior-house-8323949/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-tencel-phoi-1": {
+    "source": "pixabay",
+    "id": 7132435,
+    "page_url": "https://pixabay.com/photos/bedroom-interior-design-7132435/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-tencel-phoi-2": {
+    "source": "pixabay",
+    "id": 8275328,
+    "page_url": "https://pixabay.com/photos/bedroom-home-apartment-room-8275328/",
+    "author": "little_cat22",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-tencel-phoi-3": {
+    "source": "pixabay",
+    "id": 8275330,
+    "page_url": "https://pixabay.com/photos/bedroom-home-apartment-room-8275330/",
+    "author": "little_cat22",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-theu-hoa-1": {
+    "source": "pixabay",
+    "id": 374977,
+    "page_url": "https://pixabay.com/photos/bedroom-guest-room-bed-chamber-374977/",
+    "author": "JamesDeMers",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-theu-hoa-2": {
+    "source": "pixabay",
+    "id": 374982,
+    "page_url": "https://pixabay.com/photos/bedroom-guest-room-bed-chamber-374982/",
+    "author": "JamesDeMers",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-theu-hoa-3": {
+    "source": "pixabay",
+    "id": 389254,
+    "page_url": "https://pixabay.com/photos/bedroom-interior-design-house-home-389254/",
+    "author": "GregoryButler",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-hoa-nhi-1": {
+    "source": "pixabay",
+    "id": 4775701,
+    "page_url": "https://pixabay.com/photos/clean-cosy-bedroom-luxury-beds-4775701/",
+    "author": "kashculture",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-hoa-nhi-2": {
+    "source": "pixabay",
+    "id": 4775700,
+    "page_url": "https://pixabay.com/photos/bed-yellow-white-spring-summer-4775700/",
+    "author": "kashculture",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-hoa-nhi-3": {
+    "source": "pixabay",
+    "id": 1846251,
+    "page_url": "https://pixabay.com/photos/bed-bedroom-blanket-books-cover-1846251/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-xanh-than-1": {
+    "source": "pixabay",
+    "id": 1834916,
+    "page_url": "https://pixabay.com/photos/bed-bedroom-pillows-design-modern-1834916/",
+    "author": "MemoryCatcher",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-xanh-than-2": {
+    "source": "pixabay",
+    "id": 6686061,
+    "page_url": "https://pixabay.com/photos/bedroom-furniture-interior-design-6686061/",
+    "author": "tonlonkhu",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bo-xanh-than-3": {
+    "source": "pixabay",
+    "id": 6686058,
+    "page_url": "https://pixabay.com/photos/bedroom-furniture-interior-design-6686058/",
+    "author": "tonlonkhu",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-he-thu-1": {
+    "source": "pixabay",
+    "id": 8069094,
+    "page_url": "https://pixabay.com/photos/comfort-textile-linens-throw-pillow-8069094/",
+    "author": "slaapwijsheid",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-he-thu-2": {
+    "source": "pixabay",
+    "id": 8152531,
+    "page_url": "https://pixabay.com/photos/furniture-bedroom-interior-design-8152531/",
+    "author": "slaapwijsheid",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-phu-linen-1": {
+    "source": "pixabay",
+    "id": 7132434,
+    "page_url": "https://pixabay.com/photos/bedroom-interior-design-7132434/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-phu-linen-2": {
+    "source": "pixabay",
+    "id": 8846369,
+    "page_url": "https://pixabay.com/photos/bedroom-bed-interior-house-8846369/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-phu-trang-1": {
+    "source": "pixabay",
+    "id": 7132496,
+    "page_url": "https://pixabay.com/photos/interior-design-bedroom-furniture-7132496/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-phu-trang-2": {
+    "source": "pixabay",
+    "id": 7132497,
+    "page_url": "https://pixabay.com/photos/interior-design-bedroom-furniture-7132497/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-van-thung-1": {
+    "source": "pixabay",
+    "id": 8276986,
+    "page_url": "https://pixabay.com/photos/background-blanket-chair-color-8276986/",
+    "author": "InteriorLens",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-van-thung-2": {
+    "source": "pixabay",
+    "id": 4788242,
+    "page_url": "https://pixabay.com/photos/chair-room-wall-books-interior-4788242/",
+    "author": "Daria-Yakovleva",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-van-thung-3": {
+    "source": "pixabay",
+    "id": 2985636,
+    "page_url": "https://pixabay.com/photos/hygge-living-room-cosily-decoration-2985636/",
+    "author": "janbrokes",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-bac-au-1": {
+    "source": "pixabay",
+    "id": 2666092,
+    "page_url": "https://pixabay.com/photos/white-fabric-texture-gray-texture-2666092/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-bac-au-2": {
+    "source": "pixabay",
+    "id": 8539176,
+    "page_url": "https://pixabay.com/photos/chair-real-estate-interior-house-8539176/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-bac-au-3": {
+    "source": "pixabay",
+    "id": 1981518,
+    "page_url": "https://pixabay.com/photos/knitting-handmade-traditional-1981518/",
+    "author": "grupabeograd",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-caro-1": {
+    "source": "pixabay",
+    "id": 3126914,
+    "page_url": "https://pixabay.com/photos/wool-knitting-woolen-fabric-warm-3126914/",
+    "author": "MabelAmber",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-caro-2": {
+    "source": "pixabay",
+    "id": 987605,
+    "page_url": "https://pixabay.com/photos/plaid-flannel-tartan-pattern-cloth-987605/",
+    "author": "MiraCosic",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-caro-3": {
+    "source": "pixabay",
+    "id": 2729175,
+    "page_url": "https://pixabay.com/photos/red-cloth-abstract-white-plaid-2729175/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-tong-dat-1": {
+    "source": "pixabay",
+    "id": 74795,
+    "page_url": "https://pixabay.com/photos/textiles-cloth-andean-poncho-74795/",
+    "author": "sebadelval",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-tong-dat-2": {
+    "source": "pixabay",
+    "id": 4511062,
+    "page_url": "https://pixabay.com/photos/blanket-cloth-texture-cold-decor-4511062/",
+    "author": "martindearriba",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/men-tong-dat-3": {
+    "source": "pixabay",
+    "id": 4855826,
+    "page_url": "https://pixabay.com/photos/chair-window-light-room-furniture-4855826/",
+    "author": "Shyshkina",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-to-ong-1": {
+    "source": "pixabay",
+    "id": 2446476,
+    "page_url": "https://pixabay.com/photos/fabric-abstract-texture-2446476/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-to-ong-2": {
+    "source": "pixabay",
+    "id": 864259,
+    "page_url": "https://pixabay.com/photos/blanket-green-sample-crease-864259/",
+    "author": "remoteoasis83",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/chan-to-ong-3": {
+    "source": "pixabay",
+    "id": 6788998,
+    "page_url": "https://pixabay.com/photos/sweater-yarn-fabric-knitting-6788998/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-lua-1": {
+    "source": "pixabay",
+    "id": 1747661,
+    "page_url": "https://pixabay.com/photos/red-wine-fabric-velvet-textile-1747661/",
+    "author": "yaoyaoyao5yaoyaoyao",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-lua-2": {
+    "source": "pixabay",
+    "id": 232115,
+    "page_url": "https://pixabay.com/photos/pillow-seat-cushion-sofa-green-red-232115/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-lua-3": {
+    "source": "pixabay",
+    "id": 2539993,
+    "page_url": "https://pixabay.com/photos/bed-sheet-cloth-abstract-interior-2539993/",
+    "author": "Dibjo",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/goi-khach-san-1": {
+    "source": "pixabay",
+    "id": 1890940,
+    "page_url": "https://pixabay.com/photos/pillow-bedroom-dragonfly-bedding-1890940/",
+    "author": "manbob86",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/goi-khach-san-2": {
+    "source": "pixabay",
+    "id": 1890942,
+    "page_url": "https://pixabay.com/photos/pillow-bedroom-dragonfly-bedding-1890942/",
+    "author": "manbob86",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-oxford-1": {
+    "source": "pixabay",
+    "id": 4547067,
+    "page_url": "https://pixabay.com/photos/the-bed-sheet-quality-the-bedroom-4547067/",
+    "author": "EvandroVedovate",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-oxford-2": {
+    "source": "pixabay",
+    "id": 1284666,
+    "page_url": "https://pixabay.com/photos/bed-wear-bedroom-home-indoors-1284666/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-beo-1": {
+    "source": "pixabay",
+    "id": 2071096,
+    "page_url": "https://pixabay.com/photos/cushion-pillows-pillow-the-scenery-2071096/",
+    "author": "KakaduArt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-beo-2": {
+    "source": "pixabay",
+    "id": 992592,
+    "page_url": "https://pixabay.com/photos/cushion-bedroom-sofa-convenience-992592/",
+    "author": "KakaduArt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-soc-1": {
+    "source": "pixabay",
+    "id": 2227309,
+    "page_url": "https://pixabay.com/photos/bed-cushions-bedroom-2227309/",
+    "author": "samashdown",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-soc-2": {
+    "source": "pixabay",
+    "id": 1006526,
+    "page_url": "https://pixabay.com/photos/bedroom-bed-alarm-clock-night-table-1006526/",
+    "author": "ErikaWittlieb",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/goi-tua-linen-1": {
+    "source": "pixabay",
+    "id": 791957,
+    "page_url": "https://pixabay.com/photos/pillow-pillows-window-interior-791957/",
+    "author": "olkbp",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/goi-tua-linen-2": {
+    "source": "pixabay",
+    "id": 2167288,
+    "page_url": "https://pixabay.com/photos/bed-pillows-headboard-bedroom-2167288/",
+    "author": "ErikaWittlieb",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-theu-1": {
+    "source": "pixabay",
+    "id": 655841,
+    "page_url": "https://pixabay.com/photos/home-decor-bedsheets-cushions-655841/",
+    "author": "devishijaipur",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-theu-2": {
+    "source": "pixabay",
+    "id": 8557308,
+    "page_url": "https://pixabay.com/photos/living-room-pillows-sofa-room-8557308/",
+    "author": "Rattakarn_",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-theu-3": {
+    "source": "pixabay",
+    "id": 2587273,
+    "page_url": "https://pixabay.com/photos/sofa-couch-pillow-book-flower-2587273/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-nhung-1": {
+    "source": "pixabay",
+    "id": 7493607,
+    "page_url": "https://pixabay.com/photos/pillow-couch-ceiling-blue-gray-7493607/",
+    "author": "Bellahu123",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-nhung-2": {
+    "source": "pixabay",
+    "id": 791906,
+    "page_url": "https://pixabay.com/photos/pillows-pillow-geometric-grey-blue-791906/",
+    "author": "olkbp",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vo-goi-nhung-3": {
+    "source": "pixabay",
+    "id": 7260522,
+    "page_url": "https://pixabay.com/photos/morocco-pillows-handicraft-7260522/",
+    "author": "Badrdins8",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bao-ve-nem-1": {
+    "source": "pixabay",
+    "id": 8152543,
+    "page_url": "https://pixabay.com/photos/furniture-bedroom-interior-design-8152543/",
+    "author": "slaapwijsheid",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/bao-ve-nem-2": {
+    "source": "pixabay",
+    "id": 2650995,
+    "page_url": "https://pixabay.com/photos/indoor-home-bedroom-2650995/",
+    "author": "Hencyx",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-trang-t400-1": {
+    "source": "pixabay",
+    "id": 2607154,
+    "page_url": "https://pixabay.com/photos/bed-sheets-pillows-bedroom-2607154/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-trang-t400-2": {
+    "source": "pixabay",
+    "id": 3301305,
+    "page_url": "https://pixabay.com/photos/wave-abstract-bed-sheet-fabric-3301305/",
+    "author": "steve_a_johnson",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-trang-t400-3": {
+    "source": "pixabay",
+    "id": 7132453,
+    "page_url": "https://pixabay.com/photos/interior-design-bedroom-furniture-7132453/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-linen-mau-1": {
+    "source": "pixabay",
+    "id": 542866,
+    "page_url": "https://pixabay.com/photos/linen-bedsheets-ironing-pressing-542866/",
+    "author": "stevepb",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-linen-mau-2": {
+    "source": "pixabay",
+    "id": 2148151,
+    "page_url": "https://pixabay.com/photos/natural-dyeing-linen-nature-2148151/",
+    "author": "sohnji10131",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-linen-mau-3": {
+    "source": "pixabay",
+    "id": 1747649,
+    "page_url": "https://pixabay.com/photos/fabric-cotton-and-linen-textile-1747649/",
+    "author": "yaoyaoyao5yaoyaoyao",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-cotton-moc-1": {
+    "source": "pixabay",
+    "id": 2607344,
+    "page_url": "https://pixabay.com/photos/woven-fabric-texture-cloth-fiber-2607344/",
+    "author": "spectagal",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-cotton-moc-2": {
+    "source": "pixabay",
+    "id": 2607340,
+    "page_url": "https://pixabay.com/photos/woven-fabric-texture-cloth-fiber-2607340/",
+    "author": "spectagal",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-cotton-moc-3": {
+    "source": "pixabay",
+    "id": 18369,
+    "page_url": "https://pixabay.com/photos/fabric-texture-beige-cream-textile-18369/",
+    "author": "PublicDomainPictures",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-lua-satin-1": {
+    "source": "pixabay",
+    "id": 4916174,
+    "page_url": "https://pixabay.com/photos/silk-textile-texture-cotton-fabric-4916174/",
+    "author": "Beesmurf",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-lua-satin-2": {
+    "source": "pixabay",
+    "id": 540136,
+    "page_url": "https://pixabay.com/photos/material-silk-gold-bright-cloth-540136/",
+    "author": "FrankyFromGermany",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-lua-satin-3": {
+    "source": "pixabay",
+    "id": 3357303,
+    "page_url": "https://pixabay.com/photos/red-satin-silk-3357303/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-hoa-la-1": {
+    "source": "pixabay",
+    "id": 4662696,
+    "page_url": "https://pixabay.com/photos/floral-prints-prints-floral-print-4662696/",
+    "author": "Texworks",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-hoa-la-2": {
+    "source": "pixabay",
+    "id": 9107614,
+    "page_url": "https://pixabay.com/photos/bed-bedroom-room-blankets-pillow-9107614/",
+    "author": "46044664",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ga-hoa-la-3": {
+    "source": "pixabay",
+    "id": 1872196,
+    "page_url": "https://pixabay.com/photos/bedroom-cupboard-bed-room-sofa-1872196/",
+    "author": "manbob86",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vay-giuong-1": {
+    "source": "pixabay",
+    "id": 1136959,
+    "page_url": "https://pixabay.com/photos/ruffle-hemline-hem-satin-1136959/",
+    "author": "Renee_Olmsted_Photography",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vay-giuong-2": {
+    "source": "pixabay",
+    "id": 4416515,
+    "page_url": "https://pixabay.com/photos/bed-hotel-luxurious-bedroom-4416515/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/topper-nem-1": {
+    "source": "pixabay",
+    "id": 7132451,
+    "page_url": "https://pixabay.com/photos/interior-design-bedroom-furniture-7132451/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/topper-nem-2": {
+    "source": "pixabay",
+    "id": 4467771,
+    "page_url": "https://pixabay.com/photos/interior-design-modern-style-home-4467771/",
+    "author": "4787421",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/topper-nem-3": {
+    "source": "pixabay",
+    "id": 7132455,
+    "page_url": "https://pixabay.com/photos/interior-design-bedroom-furniture-7132455/",
+    "author": "23555986",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-lua-vp-1": {
+    "source": "pixabay",
+    "id": 4646367,
+    "page_url": "https://pixabay.com/photos/red-silk-scarf-textile-fashion-4646367/",
+    "author": "Nika_Akin",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-lua-vp-2": {
+    "source": "pixabay",
+    "id": 3670576,
+    "page_url": "https://pixabay.com/photos/silk-scarf-silk-scarf-colour-3670576/",
+    "author": "Fritz_the_Cat",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-lua-vp-3": {
+    "source": "pixabay",
+    "id": 493043,
+    "page_url": "https://pixabay.com/photos/cloth-silk-multicoloured-fashion-493043/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-len-lua-1": {
+    "source": "pixabay",
+    "id": 4547070,
+    "page_url": "https://pixabay.com/photos/scarf-pashmina-the-bed-sheet-4547070/",
+    "author": "EvandroVedovate",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-len-lua-2": {
+    "source": "pixabay",
+    "id": 4547071,
+    "page_url": "https://pixabay.com/photos/scarf-pashmina-the-bed-sheet-4547071/",
+    "author": "EvandroVedovate",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/khan-len-lua-3": {
+    "source": "pixabay",
+    "id": 89483,
+    "page_url": "https://pixabay.com/photos/scarves-shawls-cotton-silk-89483/",
+    "author": "JamesDeMers",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ao-choang-kimono-1": {
+    "source": "pixabay",
+    "id": 4480232,
+    "page_url": "https://pixabay.com/photos/towel-kimono-bath-indoor-bathroom-4480232/",
+    "author": "innokurnia",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ao-choang-kimono-2": {
+    "source": "pixabay",
+    "id": 2601869,
+    "page_url": "https://pixabay.com/photos/interior-design-wall-clothing-2601869/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/ao-choang-kimono-3": {
+    "source": "pixabay",
+    "id": 4234072,
+    "page_url": "https://pixabay.com/photos/indoors-vacation-vineyards-4234072/",
+    "author": "palacioerick",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-voan-lua-1": {
+    "source": "pixabay",
+    "id": 1854110,
+    "page_url": "https://pixabay.com/photos/curtains-decoration-indoors-plant-1854110/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-voan-lua-2": {
+    "source": "pixabay",
+    "id": 2418846,
+    "page_url": "https://pixabay.com/photos/inside-curtain-window-snug-2418846/",
+    "author": "dadogi",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-voan-lua-3": {
+    "source": "pixabay",
+    "id": 6060005,
+    "page_url": "https://pixabay.com/photos/flower-vase-window-curtains-room-6060005/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-mau-lua-1": {
+    "source": "pixabay",
+    "id": 2903747,
+    "page_url": "https://pixabay.com/photos/curtain-folds-window-decoration-2903747/",
+    "author": "anaterate",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-mau-lua-2": {
+    "source": "pixabay",
+    "id": 2562006,
+    "page_url": "https://pixabay.com/photos/window-pink-curtain-house-interior-2562006/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/rem-mau-lua-3": {
+    "source": "pixabay",
+    "id": 7215148,
+    "page_url": "https://pixabay.com/photos/interior-design-simple-7215148/",
+    "author": "ymyphoto",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/tui-rut-lua-1": {
+    "source": "pixabay",
+    "id": 935402,
+    "page_url": "https://pixabay.com/photos/pouch-toiletry-bag-case-bellows-935402/",
+    "author": "KakaduArt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/tui-rut-lua-2": {
+    "source": "pixabay",
+    "id": 1281266,
+    "page_url": "https://pixabay.com/photos/sack-scented-sachets-colorful-1281266/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vai-lua-vp-1": {
+    "source": "pixabay",
+    "id": 5656055,
+    "page_url": "https://pixabay.com/photos/fabrics-textiles-cloth-texture-5656055/",
+    "author": "dibon001",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vai-lua-vp-2": {
+    "source": "pixabay",
+    "id": 571834,
+    "page_url": "https://pixabay.com/photos/silk-noble-cloths-orange-violet-571834/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/vai-lua-vp-3": {
+    "source": "pixabay",
+    "id": 2592210,
+    "page_url": "https://pixabay.com/photos/blue-macro-textile-2592210/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/tam-phu-cuoi-giuong-1": {
+    "source": "pixabay",
+    "id": 3357304,
+    "page_url": "https://pixabay.com/photos/blue-red-satin-silk-3357304/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/tam-phu-cuoi-giuong-2": {
+    "source": "pixabay",
+    "id": 906405,
+    "page_url": "https://pixabay.com/photos/fabric-gold-texture-folds-textile-906405/",
+    "author": "bethrosengard",
+    "license": "Pixabay Content License"
+  },
+  "chan-ga/tam-phu-cuoi-giuong-3": {
+    "source": "pixabay",
+    "id": 4265858,
+    "page_url": "https://pixabay.com/photos/colorful-fabrics-macro-textures-4265858/",
+    "author": "NomeVisualizzato",
+    "license": "Pixabay Content License"
+  }
+}

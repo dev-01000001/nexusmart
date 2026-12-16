@@ -1,4 +1,4 @@
-// Functional flows for all 4 seed storefront sites (bach-dang, sai-gon, da-nang, ha-noi).
+// Functional flows for all 4 seed storefront sites (bachdang-cotton, saigon-basics, danang-naturals, hanoi-knit).
 // Strictly uses role + visible Vietnamese text locators only.
 import {
   assert,

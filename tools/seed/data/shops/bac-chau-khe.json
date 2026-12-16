@@ -1,0 +1,2256 @@
+{
+  "slug": "bac-chau-khe",
+  "name": "Trang Sức Bạc Châu Khê",
+  "subdomain": "chaukhe-silver",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng kim hoàn thủ công làng nghề Châu Khê, Hải Phòng chuyên chế tác trang sức bạc 925 gồm nhẫn, dây chuyền, mặt dây, lắc tay, lắc chân, khuyên tai, hạt charm và phụ kiện bảo quản bạc.",
+  "tagline": "Trang sức bạc 925 chế tác thủ công làng nghề Châu Khê, Hải Phòng",
+  "seller": {
+    "full_name": "Nguyễn Thị Minh Châu",
+    "phone": "0379482615",
+    "email_local": "bac-chau-khe"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Trang Sức Bạc Châu Khê",
+    "phone": "0379482615",
+    "province": "Thành phố Hải Phòng",
+    "ward": "Xã Đường An",
+    "street": "Số 28 đường Làng Nghề, thôn Châu Khê"
+  },
+  "logo_image": "bac/logo",
+  "banner_image": "bac/banner",
+  "products": [
+    {
+      "key": "nhan-bac-tron-ban-vom-toi-gian",
+      "name": "Nhẫn bạc 925 trơn bản vòm tối giản đánh bóng gương 3–5 mm",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc trơn dáng bản vòm cổ điển được thợ kim hoàn Châu Khê đúc liền khối từ bạc 925 tiêu chuẩn (92,5% bạc nguyên chất) giúp giữ phom cứng cáp khi đeo hằng ngày. Lòng nhẫn bo tròn êm tay, độ dày đai 1,6–1,9 mm kết hợp bề mặt đánh bóng gương sáng sắc và tùy chọn viền rãnh nhẹ tạo điểm nhấn tối giản phù hợp cho cả nam và nữ. Xưởng hoàn thiện ba phiên bản bản rộng 3 mm, 4 mm và 5 mm với khối lượng bạc từ 2,8 g đến 5,2 g, dễ đeo lẻ hoặc phối cùng đồng hồ và nhẫn đá. Nên tháo nhẫn khi tiếp xúc trực tiếp với hóa chất tẩy rửa, nước hồ bơi hoặc suối khoáng có lưu huỳnh để hạn chế xỉn màu tự nhiên. Sau khi dùng, lau khô bằng khăn mềm chuyên dụng và cất trong túi khóa kéo kín khí. Cửa hàng hỗ trợ đổi kích cỡ trong 7 ngày và làm sáng đánh bóng định kỳ miễn phí.",
+      "images": [
+        "bac/nhan-tron-vom-1",
+        "bac/nhan-tron-vom-2",
+        "bac/nhan-tron-vom-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB01-3MM",
+          "name": "Bản rộng 3 mm — Cỡ 11 (lòng 16,2 mm)",
+          "attributes": {
+            "Bản rộng": "3 mm",
+            "Kích cỡ": "Cỡ 11"
+          },
+          "price_vnd": 290000,
+          "stock": 42,
+          "weight_grams": 45,
+          "image": "bac/nhan-tron-vom-1"
+        },
+        {
+          "sku_code": "BCK-NB01-4MM",
+          "name": "Bản rộng 4 mm — Cỡ 14 (lòng 17,2 mm)",
+          "attributes": {
+            "Bản rộng": "4 mm",
+            "Kích cỡ": "Cỡ 14"
+          },
+          "price_vnd": 350000,
+          "stock": 28,
+          "weight_grams": 48,
+          "image": "bac/nhan-tron-vom-2"
+        },
+        {
+          "sku_code": "BCK-NB01-5MM",
+          "name": "Bản rộng 5 mm — Cỡ 17 (lòng 18,1 mm)",
+          "attributes": {
+            "Bản rộng": "5 mm",
+            "Kích cỡ": "Cỡ 17"
+          },
+          "price_vnd": 420000,
+          "stock": 4,
+          "weight_grams": 52,
+          "image": "bac/nhan-tron-vom-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-dinh-da-cz-solitaire-bon-chau",
+      "name": "Nhẫn bạc 925 đính đá CZ đơn bốn chấu dáng cổ điển 5–6 mm",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc 925 đính đá đơn Solitaire sử dụng kết cấu ổ bốn chấu nâng cao giúp ánh sáng xuyên qua từng giác cắt của viên đá Cubic Zirconia trắng độ trong cao. Đai nhẫn thanh mảnh rộng 2,0 mm, dày 1,5 mm, bề mặt mạ xi Rhodium sáng lạnh giúp tăng độ bền màu và hạn chế oxy hóa trong điều kiện khí hậu nóng ẩm. Thiết kế tôn dáng ngón tay thanh thoát, thích hợp đeo đi làm, dự tiệc tối hoặc làm quà tặng kỷ niệm đựng sẵn trong hộp nhung kín đáo. Người dùng có thể chọn cỡ đá chủ 5 mm nhẹ nhàng hoặc 6 mm nổi bật tùy sở thích cá nhân. Tránh va đập mạnh vào bề mặt cứng để giữ chấu đá luôn chắc chắn, vệ sinh định kỳ bằng nước ấm pha xà phòng dịu nhẹ và bàn chải lông mềm. Sản phẩm được kiểm tra chấu kỹ trước khi đóng gói và bảo hành làm sáng trọn đời tại xưởng.",
+      "images": [
+        "bac/nhan-solitaire-1",
+        "bac/nhan-solitaire-2",
+        "bac/nhan-solitaire-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB02-5N10",
+          "name": "Đá chủ 5 mm — Cỡ 10",
+          "attributes": {
+            "Cỡ đá": "5 mm",
+            "Kích cỡ": "Cỡ 10"
+          },
+          "price_vnd": 480000,
+          "stock": 31,
+          "weight_grams": 50,
+          "image": "bac/nhan-solitaire-1"
+        },
+        {
+          "sku_code": "BCK-NB02-5N12",
+          "name": "Đá chủ 5 mm — Cỡ 12",
+          "attributes": {
+            "Cỡ đá": "5 mm",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 480000,
+          "stock": 24,
+          "weight_grams": 50,
+          "image": "bac/nhan-solitaire-2"
+        },
+        {
+          "sku_code": "BCK-NB02-6N13",
+          "name": "Đá chủ 6 mm — Cỡ 13",
+          "attributes": {
+            "Cỡ đá": "6 mm",
+            "Kích cỡ": "Cỡ 13"
+          },
+          "price_vnd": 540000,
+          "stock": 15,
+          "weight_grams": 52,
+          "image": "bac/nhan-solitaire-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-dai-xoan-song-dinh-da-cz",
+      "name": "Nhẫn bạc 925 đai xoắn sóng đính đá CZ trắng tinh tế",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc 925 thiết kế đai uốn lượn mềm mại ôm lấy viên đá CZ trắng 4,5 mm ở trung tâm, điểm xuyết hàng đá tấm 1,2 mm dọc theo sống đai tạo hiệu ứng bắt sáng nhẹ nhàng ở mọi góc nhìn. Phôi bạc 925 có khối lượng trung bình 2,6 g, hoàn thiện xi trắng mịn tay và đánh bóng kỹ bên trong lòng nhẫn để đeo thoải mái suốt cả ngày không cấn kẽ ngón. Hai kiểu đai gồm dáng sóng uyển chuyển và dáng xoắn chéo đan đôi, dễ kết hợp cùng trang phục công sở lẫn đầm dự tiệc tối giản. Khi không sử dụng, lau nhẹ mồ hôi bằng khăn vải mềm và cất riêng từng chiếc trong ngăn nhung để tránh đá cọ xát gây trầy xước bề mặt bạc. Hạn chế tiếp xúc nước hoa, keo xịt tóc hoặc chất tẩy rửa mạnh. Cửa hàng bảo hành gắn lại đá tấm rơi rụng và hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "bac/nhan-xoan-song-1",
+        "bac/nhan-xoan-song-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB03-S10",
+          "name": "Đai sóng mềm — Cỡ 10",
+          "attributes": {
+            "Kiểu dáng": "Đai sóng mềm",
+            "Kích cỡ": "Cỡ 10"
+          },
+          "price_vnd": 450000,
+          "stock": 27,
+          "weight_grams": 48,
+          "image": "bac/nhan-xoan-song-1"
+        },
+        {
+          "sku_code": "BCK-NB03-X12",
+          "name": "Đai xoắn chéo — Cỡ 12",
+          "attributes": {
+            "Kiểu dáng": "Đai xoắn chéo",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 490000,
+          "stock": 19,
+          "weight_grams": 48,
+          "image": "bac/nhan-xoan-song-2"
+        },
+        {
+          "sku_code": "BCK-NB03-X14",
+          "name": "Đai xoắn chéo — Cỡ 14",
+          "attributes": {
+            "Kiểu dáng": "Đai xoắn chéo",
+            "Kích cỡ": "Cỡ 14"
+          },
+          "price_vnd": 490000,
+          "stock": 0,
+          "weight_grams": 49,
+          "image": "bac/nhan-xoan-song-2"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-halo-vien-da-tam-tron",
+      "name": "Nhẫn bạc 925 dáng Halo viền đá tấm tròn xi Rhodium",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc 925 dáng Halo chế tác ổ đá trung tâm đường kính 5,5 mm bao quanh bởi vòng 16 viên đá tấm CZ cắt tròn đồng đều, tạo cảm giác mặt nhẫn rạng rỡ và nổi bật hơn hẳn nhẫn đá đơn truyền thống. Thân nhẫn rộng 2,2 mm đính đá dọc vai giúp bắt sáng liên tục dưới ánh đèn sự kiện mà vẫn giữ khối lượng nhẹ khoảng 3,1 g. Xưởng cung cấp cả bản bạc 925 xi trắng Rhodium tinh khiết và bản phối hai tông bạc xi vàng hồng thanh lịch ở phần đai để khách hàng dễ chọn theo tông da. Trước khi đeo, nên hoàn tất bước dưỡng da và nước hoa nhằm giữ lớp xi sáng lâu hơn. Vệ sinh định kỳ bằng khăn lau bạc mềm và cất giữ trong hộp kín nơi khô ráo. Sản phẩm kèm hộp đựng trang sức cứng, phiếu kiểm tra hàm lượng bạc 925 và chính sách đổi trả minh bạch trong 7 ngày.",
+      "images": [
+        "bac/nhan-halo-cz-1",
+        "bac/nhan-halo-cz-2",
+        "bac/nhan-halo-cz-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB04-TR11",
+          "name": "Bạc xi trắng Rhodium — Cỡ 11",
+          "attributes": {
+            "Màu sắc": "Bạc xi trắng",
+            "Kích cỡ": "Cỡ 11"
+          },
+          "price_vnd": 590000,
+          "stock": 22,
+          "weight_grams": 52,
+          "image": "bac/nhan-halo-cz-1"
+        },
+        {
+          "sku_code": "BCK-NB04-TR13",
+          "name": "Bạc xi trắng Rhodium — Cỡ 13",
+          "attributes": {
+            "Màu sắc": "Bạc xi trắng",
+            "Kích cỡ": "Cỡ 13"
+          },
+          "price_vnd": 590000,
+          "stock": 14,
+          "weight_grams": 52,
+          "image": "bac/nhan-halo-cz-2"
+        },
+        {
+          "sku_code": "BCK-NB04-VH12",
+          "name": "Bạc phối xi vàng hồng — Cỡ 12",
+          "attributes": {
+            "Màu sắc": "Bạc phối vàng hồng",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 640000,
+          "stock": 5,
+          "weight_grams": 52,
+          "image": "bac/nhan-halo-cz-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-doi-bac-dinh-dai-da-pave-thanh-lich",
+      "name": "Nhẫn đôi bạc 925 đính dải đá tấm thanh lịch bản 3,5 mm",
+      "category_slug": "nhan-bac",
+      "description": "Bộ nhẫn đôi bạc 925 thiết kế đồng điệu gồm một chiếc nữ bản 3,2 mm đính hàng đá CZ trắng cắt chìm tinh tế và một chiếc nam bản 4,0 mm phay đường chỉ nổi hoặc chải xước mờ nam tính. Kỹ thuật đính đá chìm mặt đai giúp viên đá nằm gọn bên trong viền bạc, hạn chế móc vướng vào quần áo và an toàn khi sinh hoạt hằng ngày. Tổng khối lượng bạc của cả bộ đôi đạt 6,8–7,5 g, hàm lượng bạc 925 dập dấu sắc nét bên trong lòng nhẫn. Ba tổ hợp kích cỡ phổ biến giúp cặp đôi dễ lựa chọn mà không cần chờ đặt đúc riêng; mỗi bộ đóng gói sẵn trong hộp nhẫn đôi lót nhung mềm. Để giữ độ bóng đẹp bền lâu, tránh đeo nhẫn khi rửa bát, tắm biển hoặc vận động mạnh gây cấn móp đai. Cửa hàng hỗ trợ đổi một lần kích cỡ trong 7 ngày và đánh bóng làm mới miễn phí tại xưởng Châu Khê.",
+      "images": [
+        "bac/nhan-doi-pave-1",
+        "bac/nhan-doi-pave-2",
+        "bac/nhan-doi-pave-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB05-S",
+          "name": "Bộ đôi cỡ S (Nữ cỡ 10 – Nam cỡ 16)",
+          "attributes": {
+            "Kích cỡ": "Nữ 10 – Nam 16",
+            "Quy cách": "Bộ 2 chiếc"
+          },
+          "price_vnd": 780000,
+          "stock": 18,
+          "weight_grams": 75,
+          "image": "bac/nhan-doi-pave-1"
+        },
+        {
+          "sku_code": "BCK-NB05-M",
+          "name": "Bộ đôi cỡ M (Nữ cỡ 12 – Nam cỡ 18)",
+          "attributes": {
+            "Kích cỡ": "Nữ 12 – Nam 18",
+            "Quy cách": "Bộ 2 chiếc"
+          },
+          "price_vnd": 780000,
+          "stock": 25,
+          "weight_grams": 78,
+          "image": "bac/nhan-doi-pave-2"
+        },
+        {
+          "sku_code": "BCK-NB05-L",
+          "name": "Bộ đôi cỡ L (Nữ cỡ 14 – Nam cỡ 20)",
+          "attributes": {
+            "Kích cỡ": "Nữ 14 – Nam 20",
+            "Quy cách": "Bộ 2 chiếc"
+          },
+          "price_vnd": 820000,
+          "stock": 11,
+          "weight_grams": 82,
+          "image": "bac/nhan-doi-pave-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-doi-bac-tron-nham-cat-thu-cong",
+      "name": "Nhẫn đôi bạc 925 hoàn thiện nhám cát thủ công kèm hộp quà",
+      "category_slug": "nhan-bac",
+      "description": "Bộ nhẫn đôi bạc 925 dáng bản phẳng vát mép nhẹ, bề mặt xử lý nhám cát mịn thủ công tạo sắc ánh bạc trầm dịu thay vì bóng gắt, rất hợp với phong cách tối giản hiện đại. Chiếc nữ rộng 3,0 mm và chiếc nam rộng 4,2 mm cùng độ dày đai 1,7 mm tạo cảm giác đầm tay, phần mép trong vát tròn giúp đeo tháo nhẹ nhàng không hằn da. Chất liệu bạc 925 nguyên khối không chứa niken, thân thiện với làn da nhạy cảm khi đeo thường xuyên. Bộ sản phẩm đi kèm hộp quà vuông thắt ruy băng chỉn chu và một khăn lau bạc chuyên dụng để tự chăm sóc tại nhà. Sau thời gian dài đeo, bề mặt nhám có thể bóng nhẹ tự nhiên tại vùng tiếp xúc; chỉ cần rửa bằng nước ấm pha xà phòng loãng và lau khô là nhẫn sạch sáng trở lại. Hỗ trợ đổi kích cỡ trong 7 ngày với nhẫn chưa qua khắc chữ.",
+      "images": [
+        "bac/nhan-doi-nham-1",
+        "bac/nhan-doi-nham-2",
+        "bac/nhan-doi-nham-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB06-S",
+          "name": "Bộ đôi cỡ S (Nữ cỡ 10 – Nam cỡ 16)",
+          "attributes": {
+            "Kích cỡ": "Nữ 10 – Nam 16",
+            "Hoàn thiện": "Nhám cát mịn"
+          },
+          "price_vnd": 650000,
+          "stock": 20,
+          "weight_grams": 74,
+          "image": "bac/nhan-doi-nham-1"
+        },
+        {
+          "sku_code": "BCK-NB06-M",
+          "name": "Bộ đôi cỡ M (Nữ cỡ 12 – Nam cỡ 18)",
+          "attributes": {
+            "Kích cỡ": "Nữ 12 – Nam 18",
+            "Hoàn thiện": "Nhám cát mịn"
+          },
+          "price_vnd": 650000,
+          "stock": 29,
+          "weight_grams": 76,
+          "image": "bac/nhan-doi-nham-2"
+        },
+        {
+          "sku_code": "BCK-NB06-L",
+          "name": "Bộ đôi cỡ L (Nữ cỡ 14 – Nam cỡ 20)",
+          "attributes": {
+            "Kích cỡ": "Nữ 14 – Nam 20",
+            "Hoàn thiện": "Nhám cát mịn"
+          },
+          "price_vnd": 690000,
+          "stock": 3,
+          "weight_grams": 80,
+          "image": "bac/nhan-doi-nham-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-da-xanh-ngoc-tu-nhien-cabochon",
+      "name": "Nhẫn bạc 925 đính đá thiên nhiên xanh ngọc mài cabochon thủ công",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc 925 chế tác thủ công kiểu bọc viền ôm sát viên đá bán quý tự nhiên mài tròn cabochon kích thước 12 × 16 mm, tôn lên sắc xanh ngọc dịu mắt và vân đá độc bản không viên nào giống hệt viên nào. Phần ổ viền bạc uốn gờ nổi và chấm bi cổ điển theo tay nghề thợ kim hoàn Châu Khê giúp cố định chắc chắn mặt đá đồng thời tạo nét mỹ nghệ đậm đà. Ba lựa chọn đá gồm thạch anh xanh Aventurine chạm gân lá, đá Chrysoprase xanh ngọc dáng vuông bo góc và đá thạch anh Drusy xanh biển lấp lánh tinh thể tự nhiên. Đai nhẫn bản vừa 2,8 mm, khối lượng 5,8–6,5 g, phù hợp đeo ngón trỏ hoặc ngón giữa tạo điểm nhấn cho trang phục linen, áo dài hoặc váy trơn. Tránh ngâm đá trong dung dịch tẩy rửa mạnh hay nước nóng quá lâu; lau sạch bằng khăn ẩm mềm sau khi đeo. Bảo hành kiểm tra viền đá và làm sáng bạc trọn đời.",
+      "images": [
+        "bac/nhan-da-xanh-1",
+        "bac/nhan-da-xanh-2",
+        "bac/nhan-da-xanh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB07-AVE",
+          "name": "Đá Aventurine chạm lá xanh — Cỡ 12",
+          "attributes": {
+            "Loại đá": "Aventurine xanh chạm lá",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 620000,
+          "stock": 14,
+          "weight_grams": 58,
+          "image": "bac/nhan-da-xanh-1"
+        },
+        {
+          "sku_code": "BCK-NB07-CHR",
+          "name": "Đá Chrysoprase mặt vuông — Cỡ 13",
+          "attributes": {
+            "Loại đá": "Chrysoprase xanh ngọc",
+            "Kích cỡ": "Cỡ 13"
+          },
+          "price_vnd": 590000,
+          "stock": 11,
+          "weight_grams": 56,
+          "image": "bac/nhan-da-xanh-2"
+        },
+        {
+          "sku_code": "BCK-NB07-DRU",
+          "name": "Đá Drusy tinh thể xanh biển — Cỡ 12",
+          "attributes": {
+            "Loại đá": "Thạch anh Drusy xanh biển",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 650000,
+          "stock": 9,
+          "weight_grams": 60,
+          "image": "bac/nhan-da-xanh-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-da-thach-anh-tim-va-xa-cu-tu-nhien",
+      "name": "Nhẫn bạc 925 đính đá thạch anh tím và đá ánh xà cừ tự nhiên",
+      "category_slug": "nhan-bac",
+      "description": "Dòng nhẫn đá thiên nhiên chế tác trên nền bạc 925 dày dặn (khối lượng 4,5–6,2 g) mang sắc màu đá bán quý nổi bật, thích hợp cho khách hàng yêu thích trang sức thủ công giàu cá tính. Khách hàng có ba lựa chọn mặt đá: thạch anh tím cắt giác bầu dục 8 × 10 mm viền đá tấm lấp lánh, đá ánh xà cừ Labradorite mài vòm bọc bạc trơn tôn sắc xanh ánh lam khi xoay tay, và phiên bản ổ chùm sáu viên đá đa sắc phối xanh biển cùng vàng mật ong. Lòng đai nhẫn đánh mịn toàn phần giúp đeo chắc tay mà không bị xoay lật mặt đá. Vì là đá tự nhiên, sắc độ và vân mây bên trong có thể chênh nhẹ rất tự nhiên trên từng chiếc. Nên bảo quản riêng trong hộp lót nhung mềm, tránh tiếp xúc nước hoa hoặc chất tẩy rửa; lau khô nhẹ nhàng sau khi sử dụng. Cửa hàng hỗ trợ đổi trả trong 7 ngày nếu sản phẩm có lỗi hoàn thiện.",
+      "images": [
+        "bac/nhan-ban-quy-1",
+        "bac/nhan-ban-quy-2",
+        "bac/nhan-ban-quy-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB08-AME",
+          "name": "Đá thạch anh tím viền đá tấm — Cỡ 12",
+          "attributes": {
+            "Loại đá": "Thạch anh tím bầu dục",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 790000,
+          "stock": 12,
+          "weight_grams": 56,
+          "image": "bac/nhan-ban-quy-1"
+        },
+        {
+          "sku_code": "BCK-NB08-LAB",
+          "name": "Đá Labradorite ánh xanh — Cỡ 14",
+          "attributes": {
+            "Loại đá": "Labradorite ánh xanh",
+            "Kích cỡ": "Cỡ 14"
+          },
+          "price_vnd": 680000,
+          "stock": 8,
+          "weight_grams": 60,
+          "image": "bac/nhan-ban-quy-2"
+        },
+        {
+          "sku_code": "BCK-NB08-MUL",
+          "name": "Ổ chùm 6 viên đá đa sắc — Cỡ 13",
+          "attributes": {
+            "Loại đá": "Đá bán quý đa sắc",
+            "Kích cỡ": "Cỡ 13"
+          },
+          "price_vnd": 750000,
+          "stock": 2,
+          "weight_grams": 62,
+          "image": "bac/nhan-ban-quy-3"
+        }
+      ]
+    },
+    {
+      "key": "nhan-bac-cham-hoa-van-co-dien-chau-khe",
+      "name": "Nhẫn bạc 925 chạm hoa văn cổ điển kiểu Châu Khê xếp tầng",
+      "category_slug": "nhan-bac",
+      "description": "Nhẫn bạc 925 lấy cảm hứng từ kỹ thuật chạm trổ hoa văn truyền thống làng nghề Châu Khê, kết hợp các đường lượn chạm thủng thoáng nhẹ và viền hạt bi đều tăm tắp quanh ổ đá chủ. Nhờ xử lý đánh bóng bề mặt nổi xen kẽ sắc bạc trầm trong rãnh chạm, họa tiết nổi khối rõ nét và càng đeo càng có chiều sâu cổ điển. Ba biến thể đáp ứng nhiều gu đeo khác nhau: mẫu chạm lưới đính đá chủ kèm đai trơn, mẫu đai gân cổ điển gọn tay, và bộ xếp tầng đính đá tấm lộng lẫy cho dịp lễ tiệc. Chất liệu bạc 925 chắc chắn với độ dày 1,8 mm, khối lượng từ 3,4 g đến 5,4 g. Với mẫu có rãnh chạm trầm, chỉ nên lau nhẹ phần mặt nổi bằng khăn bạc chuyên dụng và không ngâm lâu trong nước tẩy bạc công nghiệp để giữ nguyên sắc tương phản cổ điển. Bảo hành đánh bóng và kiểm tra chấu tại xưởng.",
+      "images": [
+        "bac/nhan-hoa-van-1",
+        "bac/nhan-hoa-van-2",
+        "bac/nhan-hoa-van-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB09-LUOI",
+          "name": "Chạm hoa văn lưới cổ điển — Cỡ 11",
+          "attributes": {
+            "Kiểu dáng": "Chạm lưới cổ điển",
+            "Kích cỡ": "Cỡ 11"
+          },
+          "price_vnd": 560000,
+          "stock": 16,
+          "weight_grams": 54,
+          "image": "bac/nhan-hoa-van-1"
+        },
+        {
+          "sku_code": "BCK-NB09-GAN",
+          "name": "Đai gân cổ điển kèm nhẫn mảnh — Cỡ 13",
+          "attributes": {
+            "Kiểu dáng": "Đai gân cổ điển",
+            "Kích cỡ": "Cỡ 13"
+          },
+          "price_vnd": 490000,
+          "stock": 19,
+          "weight_grams": 52,
+          "image": "bac/nhan-hoa-van-2"
+        },
+        {
+          "sku_code": "BCK-NB09-TANG",
+          "name": "Bộ xếp tầng đính đá tấm — Cỡ 12",
+          "attributes": {
+            "Kiểu dáng": "Bộ xếp tầng đính đá",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 720000,
+          "stock": 10,
+          "weight_grams": 58,
+          "image": "bac/nhan-hoa-van-3"
+        }
+      ]
+    },
+    {
+      "key": "bo-nhan-bac-manh-xep-tang-toi-gian",
+      "name": "Bộ nhẫn bạc 925 bản mảnh xếp tầng tối giản 1,5–2 mm",
+      "category_slug": "nhan-bac",
+      "description": "Bộ nhẫn bạc 925 bản mảnh rộng 1,5–2,0 mm thiết kế dành riêng cho phong cách đeo chồng tầng hoặc phối nhiều ngón nhẹ nhàng hằng ngày. Từng chiếc nhẫn được kéo sợi và hàn nối tinh xảo từ bạc 925 nguyên chất, bề mặt đánh bóng gương sáng thanh và bo tròn mượt giúp các vòng xếp chồng lên nhau khít đẹp mà không cọ cấn da tay. Người mua có thể chọn bộ 2 chiếc trơn thanh mảnh hoặc bộ 3 chiếc kết hợp một nhẫn đính đá CZ nhỏ 3,5 mm làm điểm nhấn trung tâm. Khối lượng nhẹ chỉ 2,2–3,6 g cho cả bộ, thuận tiện đeo làm việc máy tính hoặc kết hợp với nhẫn cưới sẵn có. Sau khi sử dụng, lau nhẹ bằng khăn vải mềm khô và bảo quản trong túi chống oxy hóa đi kèm để giữ ánh bạc trắng bền lâu. Sản phẩm có hộp giấy cứng lịch sự và hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "bac/nhan-manh-1",
+        "bac/nhan-manh-2",
+        "bac/nhan-manh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-NB10-2N10",
+          "name": "Bộ 2 chiếc trơn mảnh — Cỡ 10",
+          "attributes": {
+            "Quy cách": "Bộ 2 chiếc trơn",
+            "Kích cỡ": "Cỡ 10"
+          },
+          "price_vnd": 340000,
+          "stock": 35,
+          "weight_grams": 45,
+          "image": "bac/nhan-manh-1"
+        },
+        {
+          "sku_code": "BCK-NB10-2N12",
+          "name": "Bộ 2 chiếc trơn mảnh — Cỡ 12",
+          "attributes": {
+            "Quy cách": "Bộ 2 chiếc trơn",
+            "Kích cỡ": "Cỡ 12"
+          },
+          "price_vnd": 340000,
+          "stock": 26,
+          "weight_grams": 45,
+          "image": "bac/nhan-manh-2"
+        },
+        {
+          "sku_code": "BCK-NB10-3N11",
+          "name": "Bộ 3 chiếc kèm nhẫn đá — Cỡ 11",
+          "attributes": {
+            "Quy cách": "Bộ 3 chiếc kèm đá",
+            "Kích cỡ": "Cỡ 11"
+          },
+          "price_vnd": 520000,
+          "stock": 17,
+          "weight_grams": 50,
+          "image": "bac/nhan-manh-3"
+        }
+      ]
+    },
+    {
+      "key": "day-chuyen-bac-mat-trai-tim-cham-hoa-van",
+      "name": "Dây chuyền bạc 925 mặt trái tim chạm hoa văn nổi cổ điển 45–50 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Dây chuyền bạc 925 kèm mặt trái tim chạm nổi hoa văn dây leo theo kỹ thuật gò và đánh bóng tương phản cổ điển của thợ kim hoàn Châu Khê. Dây xích mắt tròn dày 1,4 mm đi cùng khóa càng cua chắc chắn, chịu lực kéo ổn định khi đeo hằng ngày, kèm hai tùy chọn chiều dài 45 cm ôm ngang xương quai xanh và 50 cm rủ nhẹ trước ngực. Ngoài phiên bản mặt trái tim chạm kín 16 × 18 mm, cửa hàng còn có bản mặt trái tim viền mảnh nhẹ nhàng 12 mm cho người thích dáng thanh thoát. Tổng khối lượng bạc đạt 4,2–5,8 g, an toàn cho vùng da cổ nhạy cảm. Sau mỗi lần đeo, nên lau sạch mồ hôi bằng khăn cotton mềm và treo thẳng hoặc cất vào túi khóa kéo riêng để dây không bị rối mắt xích. Cửa hàng bảo hành mối hàn khóa dây và đánh bóng làm sáng định kỳ miễn phí.",
+      "images": [
+        "bac/dc-trai-tim-1",
+        "bac/dc-trai-tim-2",
+        "bac/dc-trai-tim-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC01-HV45",
+          "name": "Mặt tim chạm hoa văn — Dài 45 cm",
+          "attributes": {
+            "Kiểu mặt": "Trái tim chạm nổi",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 490000,
+          "stock": 30,
+          "weight_grams": 58,
+          "image": "bac/dc-trai-tim-1"
+        },
+        {
+          "sku_code": "BCK-DC01-HV50",
+          "name": "Mặt tim chạm hoa văn — Dài 50 cm",
+          "attributes": {
+            "Kiểu mặt": "Trái tim chạm nổi",
+            "Chiều dài": "50 cm"
+          },
+          "price_vnd": 530000,
+          "stock": 18,
+          "weight_grams": 62,
+          "image": "bac/dc-trai-tim-2"
+        },
+        {
+          "sku_code": "BCK-DC01-VM45",
+          "name": "Mặt tim viền mảnh — Dài 45 cm",
+          "attributes": {
+            "Kiểu mặt": "Trái tim viền mảnh",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 420000,
+          "stock": 25,
+          "weight_grams": 52,
+          "image": "bac/dc-trai-tim-3"
+        }
+      ]
+    },
+    {
+      "key": "day-chuyen-bac-mat-da-xanh-luc-bao-halo",
+      "name": "Dây chuyền bạc 925 mặt đá xanh lục bảo viền đá tấm 45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Dây chuyền bạc 925 nổi bật với mặt đá tổng hợp sắc xanh lục bảo cắt giác chữ nhật 7 × 9 mm hoặc dáng lá xanh non nhẹ nhàng, kết hợp viền đá tấm CZ trắng tạo ánh phản xạ trong trẻo trên nền cổ áo sơ mi hay váy tiệc. Phần ổ mặt và dây chuyền dài 45 cm (có khoen nối phụ 3 cm điều chỉnh độ dài) đều chế tác từ bạc 925 xi trắng Rhodium giữ bề mặt sáng lâu và giảm hiện tượng ố vàng. Khối lượng bạc khoảng 4,6–5,2 g giúp mặt dây luôn nằm ngay ngắn chính giữa mà không bị lật ngược khi di chuyển. Tránh để mặt đá tiếp xúc trực tiếp với hóa chất uốn nhuộm tóc, nước hoa hoặc nước clo bể bơi; sau khi sử dụng chỉ cần lau khô nhẹ và đặt vào hộp lót mút. Sản phẩm được đóng hộp quà lịch sự và áp dụng chính sách đổi trả trong 7 ngày.",
+      "images": [
+        "bac/dc-xanh-luc-1",
+        "bac/dc-xanh-luc-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC02-VUONG",
+          "name": "Mặt vuông đá xanh viền đá tấm — Dài 45 cm",
+          "attributes": {
+            "Kiểu mặt": "Vuông viền đá tấm",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 19,
+          "weight_grams": 60,
+          "image": "bac/dc-xanh-luc-1"
+        },
+        {
+          "sku_code": "BCK-DC02-LA",
+          "name": "Mặt lá đá xanh non chạm thoáng — Dài 45 cm",
+          "attributes": {
+            "Kiểu mặt": "Lá xanh chạm thoáng",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 540000,
+          "stock": 24,
+          "weight_grams": 56,
+          "image": "bac/dc-xanh-luc-2"
+        }
+      ]
+    },
+    {
+      "key": "day-chuyen-bac-mat-da-opal-va-xanh-bien",
+      "name": "Dây chuyền bạc 925 mặt đá Opal ánh lửa và đá xanh biển 45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Bộ sưu tập dây chuyền bạc 925 mặt đá sắc xanh đại dương chế tác thủ công gồm ba thiết kế đặc trưng: mặt bầu dục đá Opal tổng hợp ánh ngũ sắc kích thước 10 × 14 mm đi cùng dây mắt hộp thanh mảnh, mặt tròn xanh biển sâu 18 mm gắn dây kiềng sợi mượt và mặt trái tim pha lê xanh thẫm viền đá tấm lấp lánh. Toàn bộ phần bọc viền, khoen móc và dây dài 45 cm dùng bạc 925 nguyên khối khối lượng 4,8–6,4 g, đánh bóng mịn toàn bộ mặt sau để áp sát da cổ dễ chịu. Đá tông xanh giúp làm nổi bật làn da và rất dễ phối cùng trang phục tông trắng, xanh navy hoặc đen. Bảo quản riêng trong túi vải mềm tránh va chạm mạnh làm sứt cạnh đá, không ngâm trong dung dịch tẩy rửa nồng độ cao. Cửa hàng bảo hành làm sáng phần bạc và kiểm tra móc khóa miễn phí.",
+      "images": [
+        "bac/dc-opal-1",
+        "bac/dc-opal-2",
+        "bac/dc-opal-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC03-OPAL",
+          "name": "Mặt đá Opal bầu dục ánh lửa — Dài 45 cm",
+          "attributes": {
+            "Loại mặt": "Opal bầu dục",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 760000,
+          "stock": 14,
+          "weight_grams": 64,
+          "image": "bac/dc-opal-1"
+        },
+        {
+          "sku_code": "BCK-DC03-BIEN",
+          "name": "Mặt tròn đá xanh đại dương — Dài 45 cm",
+          "attributes": {
+            "Loại mặt": "Tròn xanh đại dương",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 580000,
+          "stock": 21,
+          "weight_grams": 60,
+          "image": "bac/dc-opal-2"
+        },
+        {
+          "sku_code": "BCK-DC03-TIM",
+          "name": "Mặt trái tim đá xanh thẫm — Dài 45 cm",
+          "attributes": {
+            "Loại mặt": "Trái tim xanh thẫm",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 620000,
+          "stock": 4,
+          "weight_grams": 62,
+          "image": "bac/dc-opal-3"
+        }
+      ]
+    },
+    {
+      "key": "day-chuyen-bac-mat-tron-cham-co-dien-chau-khe",
+      "name": "Dây chuyền bạc 925 mặt tròn chạm cổ điển đính đá xanh 42–45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Mặt dây tròn đường kính 24 mm chế tác theo kỹ thuật đậu sợi và chạm bi cổ điển của nghệ nhân Châu Khê, điểm nhấn là viên đá xanh lam mài tròn 7 mm đặt ngay tâm hoa văn đồng tâm. Kết hợp cùng dây kiềng bạc 925 dạng sợi trơn đàn hồi giữ dáng vòng tròn mềm mại quanh cổ, tôn nét thanh lịch khi diện áo dài, cổ thuyền hay sơ mi cổ mở. Mặt dây xử lý oxy hóa trầm trong các hốc chạm để từng cánh hoa và hạt bi bạc nổi khối sắc nét, tổng khối lượng khoảng 8,6–9,2 g. Hai kích cỡ vòng kiềng 42 cm và 45 cm đi kèm khóa cài chắc chắn, dễ tự thao tác cài tháo một tay. Khi bảo quản, nên đặt phẳng trong hộp cứng rộng để giữ nguyên độ cong tự nhiên của dây kiềng và chỉ lau bóng phần gờ nổi bằng khăn bạc khô. Sản phẩm có hộp quà và hỗ trợ đổi trả 7 ngày.",
+      "images": [
+        "bac/dc-cham-co-1",
+        "bac/dc-cham-co-2",
+        "bac/dc-cham-co-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC04-42",
+          "name": "Dây kiềng mềm dài 42 cm",
+          "attributes": {
+            "Chiều dài": "42 cm",
+            "Hoàn thiện": "Bạc trầm cổ điển"
+          },
+          "price_vnd": 720000,
+          "stock": 15,
+          "weight_grams": 72,
+          "image": "bac/dc-cham-co-1"
+        },
+        {
+          "sku_code": "BCK-DC04-45",
+          "name": "Dây kiềng mềm dài 45 cm",
+          "attributes": {
+            "Chiều dài": "45 cm",
+            "Hoàn thiện": "Bạc trầm cổ điển"
+          },
+          "price_vnd": 750000,
+          "stock": 12,
+          "weight_grams": 75,
+          "image": "bac/dc-cham-co-2"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-bac-dinh-da-thien-nhien-xep-vong",
+      "name": "Vòng cổ bạc 925 đính đá thiên nhiên bọc viền thủ công 42–45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Vòng cổ nghệ thuật kết nối nhiều viên đá bán quý tự nhiên mài cabochon và cắt giác trong khung bọc bạc 925 uốn tay từng ổ, tạo dải chuyển màu hài hòa ôm theo đường xương quai xanh. Xưởng tuyển chọn ba phiên bản đá đặc sắc: chuỗi đá xanh ngọc Apatite dáng choker 42 cm dịu mắt, chuỗi đá giọt nước ánh lam xếp dáng chữ V 45 cm mềm mại, và chuỗi đá xanh lục bầu dục bọc chấu bạc 45 cm sang trọng. Các khớp nối giữa từng ổ đá được hàn kín và đánh nhẵn để vòng chuyển động linh hoạt, không kéo vướng tóc hay ren áo. Tổng khối lượng cả dây và đá từ 22 g đến 34 g, đi kèm dây tăng đơ dài 5 cm ở khóa sau giúp điều chỉnh độ ôm cổ dễ dàng. Tránh gấp gập mạnh làm cong khoen nối, lau sạch nhẹ nhàng và cất thẳng trong hộp phẳng sau mỗi dịp sử dụng.",
+      "images": [
+        "bac/vc-da-thien-nhien-1",
+        "bac/vc-da-thien-nhien-2",
+        "bac/vc-da-thien-nhien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC05-APA",
+          "name": "Đá xanh ngọc Apatite dáng choker — 42 cm",
+          "attributes": {
+            "Loại đá": "Apatite xanh ngọc",
+            "Chiều dài": "42 cm"
+          },
+          "price_vnd": 1450000,
+          "stock": 8,
+          "weight_grams": 95,
+          "image": "bac/vc-da-thien-nhien-1"
+        },
+        {
+          "sku_code": "BCK-DC05-LAM",
+          "name": "Đá giọt nước xanh ánh dáng chữ V — 45 cm",
+          "attributes": {
+            "Loại đá": "Đá ánh lam giọt nước",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 1380000,
+          "stock": 10,
+          "weight_grams": 88,
+          "image": "bac/vc-da-thien-nhien-2"
+        },
+        {
+          "sku_code": "BCK-DC05-LUC",
+          "name": "Đá xanh lục bầu dục bọc bạc — 45 cm",
+          "attributes": {
+            "Loại đá": "Đá xanh lục bầu dục",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 1290000,
+          "stock": 0,
+          "weight_grams": 86,
+          "image": "bac/vc-da-thien-nhien-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-bac-da-den-huyen-va-thach-anh-tim",
+      "name": "Vòng cổ bạc 925 đính đá đen huyền và thạch anh tím cắt giác 45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Vòng cổ bạc 925 nổi bật với lối kết hợp sắc bạc trắng tinh khiết cùng các viên đá bán quý cắt giác sắc sảo, dành cho trang phục công sở thanh lịch hoặc dự tiệc tối. Phiên bản đá đen huyền kết nối năm ổ đá bầu dục lớn 12 × 16 mm viền thừng bạc dập nổi mang vẻ cổ điển quyền lực, trong khi phiên bản đá thạch anh tím dáng chữ Y kết hợp các hạt vuông 5 mm và tròn 4 mm giúp tôn chiều dài phần cổ. Dây nối và móc khóa sử dụng bạc 925 chắc chắn, chiều dài chuẩn 45 cm kèm đoạn nới 4 cm, tổng khối lượng khoảng 11–19 g tùy mẫu. Bề mặt bạc mạ lớp chống oxy hóa nhẹ giúp giữ độ sáng bền bỉ khi sử dụng thường xuyên. Sau khi đeo, lau khô nhẹ từng ổ đá bằng khăn sợi mịn và đặt nằm thẳng trong hộp chống ẩm. Cửa hàng bảo hành kiểm tra chấu và làm sáng trọn đời.",
+      "images": [
+        "bac/vc-da-cat-giac-1",
+        "bac/vc-da-cat-giac-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC06-DEN",
+          "name": "Đá đen huyền 5 ổ bầu dục — Dài 45 cm",
+          "attributes": {
+            "Loại đá": "Đá đen huyền 5 viên",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 1180000,
+          "stock": 12,
+          "weight_grams": 85,
+          "image": "bac/vc-da-cat-giac-1"
+        },
+        {
+          "sku_code": "BCK-DC06-TIM",
+          "name": "Đá thạch anh tím dáng chữ Y — Dài 45 cm",
+          "attributes": {
+            "Loại đá": "Thạch anh tím chữ Y",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 980000,
+          "stock": 15,
+          "weight_grams": 74,
+          "image": "bac/vc-da-cat-giac-2"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-bac-cham-hoa-van-ban-lon-nghe-nhan",
+      "name": "Vòng cổ bạc 925 bản lớn chạm hoa văn cổ điển Châu Khê",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Dòng vòng cổ thủ công giàu bản sắc mỹ nghệ của xưởng Trang Sức Bạc Châu Khê, ứng dụng kỹ thuật chạm khắc rãnh sâu, uốn dây xoắn và ghép mặt treo đồng điệu trên nền bạc 925 xử lý sắc trầm cổ điển. Ba biến thể nổi bật gồm vòng kiềng ba tầng chữ V gắn chín mặt giọt nước chạm hoa văn, vòng cổ bản lớn đính hàng đồng xu bạc nhỏ tạo chuyển động sinh động, và dây chuyền mặt hồ điệp chạm nổi đính đá xanh lam dài 50 cm dễ đeo thường ngày. Sản phẩm phù hợp phối cùng áo dài cách tân, trang phục thổ cẩm, đầm trơn tối màu hoặc làm quà tặng nghệ thuật giàu giá trị lưu niệm. Khối lượng bạc từ 11 g (mẫu mặt bướm) đến 42 g (mẫu vòng bản lớn). Giữ nơi khô ráo, không ngâm nước tẩy bạc để duy trì lớp sắc trầm tôn họa tiết; lau nhẹ phần nổi bằng khăn vải mềm.",
+      "images": [
+        "bac/vc-ban-lon-1",
+        "bac/vc-ban-lon-2",
+        "bac/vc-ban-lon-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC07-GIOT",
+          "name": "Vòng kiềng 3 tầng thả giọt nước — 44 cm",
+          "attributes": {
+            "Kiểu dáng": "Kiềng 3 tầng giọt nước",
+            "Chiều dài": "44 cm"
+          },
+          "price_vnd": 1650000,
+          "stock": 7,
+          "weight_grams": 115,
+          "image": "bac/vc-ban-lon-1"
+        },
+        {
+          "sku_code": "BCK-DC07-XU",
+          "name": "Vòng cổ bản lớn xu bạc cổ điển — 45 cm",
+          "attributes": {
+            "Kiểu dáng": "Vòng bản lớn xu bạc",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 1520000,
+          "stock": 5,
+          "weight_grams": 120,
+          "image": "bac/vc-ban-lon-2"
+        },
+        {
+          "sku_code": "BCK-DC07-BUOM",
+          "name": "Dây mặt hồ điệp chạm cổ điển — 50 cm",
+          "attributes": {
+            "Kiểu dáng": "Dây mặt hồ điệp",
+            "Chiều dài": "50 cm"
+          },
+          "price_vnd": 640000,
+          "stock": 18,
+          "weight_grams": 68,
+          "image": "bac/vc-ban-lon-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-co-ngoc-trai-nuoc-ngot-khoa-bac",
+      "name": "Vòng cổ ngọc trai nước ngọt khóa bạc 925 chế tác thủ công 42–45 cm",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Vòng cổ xâu tay từ hạt ngọc trai nước ngọt ánh xà cừ tự nhiên tuyển chọn đồng đều về độ tròn và độ bóng, thắt nút lụa giữa từng viên giúp chuỗi mềm rủ và hạn chế cọ xát xước lớp xà cừ. Phần khóa cài hình trái tim hoặc ổ khóa đính đá trung tâm đều chế tác từ bạc 925 chắc chắn, chống gỉ và an toàn khi tiếp xúc da cổ. Khách hàng có thể chọn chuỗi đơn hạt 7–8 mm dài 42 cm thanh lịch, chuỗi đơn hạt 8–9 mm dài 45 cm sang trọng, hoặc chuỗi ba tầng phối mặt đá đen viền đá tấm nổi bật cho lễ cưới và dạ tiệc. Ngọc trai là chất liệu hữu cơ nhạy cảm với axit, do đó nên đeo vòng sau cùng khi trang điểm và xịt nước hoa xong. Lau nhẹ bằng khăn mềm hơi ẩm rồi để khô tự nhiên trước khi cất phẳng trong hộp lót vải. Hỗ trợ xâu lại dây lụa miễn phí trong 12 tháng.",
+      "images": [
+        "bac/vc-ngoc-trai-1",
+        "bac/vc-ngoc-trai-2",
+        "bac/vc-ngoc-trai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC08-7MM",
+          "name": "Chuỗi đơn hạt 7–8 mm — Dài 42 cm",
+          "attributes": {
+            "Kiểu chuỗi": "Chuỗi đơn 7–8 mm",
+            "Chiều dài": "42 cm"
+          },
+          "price_vnd": 1150000,
+          "stock": 14,
+          "weight_grams": 85,
+          "image": "bac/vc-ngoc-trai-1"
+        },
+        {
+          "sku_code": "BCK-DC08-8MM",
+          "name": "Chuỗi đơn hạt 8–9 mm — Dài 45 cm",
+          "attributes": {
+            "Kiểu chuỗi": "Chuỗi đơn 8–9 mm",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 1350000,
+          "stock": 11,
+          "weight_grams": 92,
+          "image": "bac/vc-ngoc-trai-2"
+        },
+        {
+          "sku_code": "BCK-DC08-3TANG",
+          "name": "Chuỗi 3 tầng mặt đá đen viền đá — Dài 42 cm",
+          "attributes": {
+            "Kiểu chuỗi": "Chuỗi 3 tầng mặt đá",
+            "Chiều dài": "42 cm"
+          },
+          "price_vnd": 1850000,
+          "stock": 3,
+          "weight_grams": 130,
+          "image": "bac/vc-ngoc-trai-3"
+        }
+      ]
+    },
+    {
+      "key": "mat-day-chuyen-bac-da-ho-phach-va-van-hong",
+      "name": "Mặt dây chuyền bạc 925 đính đá hổ phách vàng và đá vân hồng",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Mặt dây chuyền rời chế tác thủ công từ bạc 925 (chưa kèm dây chuyền) giúp khách hàng dễ dàng thay đổi phong cách trên sợi dây bạc sẵn có tại nhà. Khoen treo rộng 4,5 × 6,5 mm xỏ vừa đa số các cỡ dây mắt xích và dây mì phổ thông. Bộ ba thiết kế giàu nét tự nhiên gồm mặt trái tim đá hổ phách vàng mật ong điểm chiếc lá bạc uốn mềm (20 × 24 mm), mặt ba cánh hổ phách đan khung bạc thanh thoát (22 × 25 mm), và mặt tam giác đá vân hồng Rhodochrosite bọc viền chấm bi cổ điển (18 × 26 mm). Khối lượng mặt chỉ 3,8–5,2 g nên đeo nhẹ cổ và không làm chùng sợi dây mảnh. Vì đá hổ phách và Rhodochrosite có độ cứng vừa phải, tránh làm rơi xuống nền gạch cứng và không dùng cồn hay dung dịch tẩy rửa mạnh để vệ sinh. Đóng gói hộp nhung kèm phiếu bạc 925.",
+      "images": [
+        "bac/mat-da-1",
+        "bac/mat-da-2",
+        "bac/mat-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC09-HP1",
+          "name": "Mặt trái tim hổ phách vàng mật ong",
+          "attributes": {
+            "Kiểu mặt": "Trái tim hổ phách",
+            "Chất liệu": "Bạc 925 & hổ phách"
+          },
+          "price_vnd": 580000,
+          "stock": 16,
+          "weight_grams": 46,
+          "image": "bac/mat-da-1"
+        },
+        {
+          "sku_code": "BCK-DC09-HP3",
+          "name": "Mặt ba cánh hổ phách vàng đan bạc",
+          "attributes": {
+            "Kiểu mặt": "Ba cánh hổ phách",
+            "Chất liệu": "Bạc 925 & hổ phách"
+          },
+          "price_vnd": 640000,
+          "stock": 12,
+          "weight_grams": 48,
+          "image": "bac/mat-da-2"
+        },
+        {
+          "sku_code": "BCK-DC09-RHO",
+          "name": "Mặt tam giác đá vân hồng Rhodochrosite",
+          "attributes": {
+            "Kiểu mặt": "Tam giác vân hồng",
+            "Chất liệu": "Bạc 925 & Rhodochrosite"
+          },
+          "price_vnd": 520000,
+          "stock": 20,
+          "weight_grams": 48,
+          "image": "bac/mat-da-3"
+        }
+      ]
+    },
+    {
+      "key": "day-chuyen-bac-mat-mong-ngua-va-vong-tron-long",
+      "name": "Dây chuyền bạc 925 mặt móng ngựa và ba vòng tròn lồng ghép",
+      "category_slug": "day-chuyen-mat-bac",
+      "description": "Dây chuyền bạc 925 phong cách tối giản hiện đại dành cho người thích trang sức nhỏ gọn dễ phối mọi trang phục từ áo thun, sơ mi công sở đến váy liền tối giản. Phiên bản mặt móng ngựa kích thước 9 × 10 mm đính đá CZ trắng nhỏ li ti đi kèm sợi dây mắt xích mảnh 1,0 mm dài 42 cm thanh thoát; trong khi phiên bản ba vòng tròn lồng ghép trên dây mì tròn 1,3 mm kết hợp một vòng bạc đính đá ở giữa và hai vòng bạc xi vàng hồng hai bên tạo độ chuyển động sinh động theo từng nhịp bước. Tổng khối lượng bạc từ 3,2 g đến 5,5 g, bề mặt mạ xi sáng mịn hạn chế bám bụi bẩn. Lưu ý không gập gãy mạnh đối với dây mì tròn, luôn để nằm duỗi hoặc treo thẳng khi không đeo. Vệ sinh bằng khăn lau bạc mềm và cất trong túi kín hơi kèm theo hộp quà.",
+      "images": [
+        "bac/dc-toi-gian-1",
+        "bac/dc-toi-gian-2",
+        "bac/dc-toi-gian-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-DC10-MN42",
+          "name": "Mặt móng ngựa đính đá — Dài 42 cm",
+          "attributes": {
+            "Kiểu mặt": "Móng ngựa đính đá",
+            "Chiều dài": "42 cm"
+          },
+          "price_vnd": 430000,
+          "stock": 32,
+          "weight_grams": 50,
+          "image": "bac/dc-toi-gian-1"
+        },
+        {
+          "sku_code": "BCK-DC10-3V45",
+          "name": "Mặt ba vòng tròn lồng ghép — Dài 45 cm",
+          "attributes": {
+            "Kiểu mặt": "Ba vòng tròn lồng ghép",
+            "Chiều dài": "45 cm"
+          },
+          "price_vnd": 560000,
+          "stock": 21,
+          "weight_grams": 56,
+          "image": "bac/dc-toi-gian-2"
+        },
+        {
+          "sku_code": "BCK-DC10-3V50",
+          "name": "Mặt ba vòng tròn lồng ghép — Dài 50 cm",
+          "attributes": {
+            "Kiểu mặt": "Ba vòng tròn lồng ghép",
+            "Chiều dài": "50 cm"
+          },
+          "price_vnd": 590000,
+          "stock": 14,
+          "weight_grams": 58,
+          "image": "bac/dc-toi-gian-3"
+        }
+      ]
+    },
+    {
+      "key": "lac-tay-bac-ngoc-trai-nuoc-ngot-thanh-manh",
+      "name": "Lắc tay bạc 925 dây mảnh đính ngọc trai nước ngọt 16–17,5 cm",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Lắc tay bạc 925 dáng thanh mảnh đính ba viên ngọc trai nước ngọt tự nhiên cỡ 5 mm xen kẽ bi bạc nhỏ đánh bóng, mang lại vẻ trang nhã nhẹ nhàng trên cổ tay nữ giới. Sợi dây mắt xích nhỏ dày 1,1 mm hoàn thiện xi Rhodium trắng sáng kèm khóa càng cua và dây nối dài 2,5 cm giúp ôm vừa vặn nhiều cỡ cổ tay từ 14,5 cm đến 17,5 cm. Khách hàng cũng có thể chọn phiên bản chuỗi hạt ngọc trai tròn kết liền khóa bạc 925 đựng sẵn trong hộp quà ruy băng thanh lịch. Tổng khối lượng sản phẩm đạt 3,5–6,2 g, đeo nhẹ tay cả ngày mà không vướng víu khi làm việc văn phòng. Vì ngọc trai nhạy cảm với nước hoa, kem dưỡng và chất tẩy rửa, nên đeo lắc sau khi đã trang điểm xong và lau nhẹ bằng khăn cotton mềm trước khi cất vào hộp gối nhung đi kèm. Hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "bac/lt-ngoc-trai-1",
+        "bac/lt-ngoc-trai-2",
+        "bac/lt-ngoc-trai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT01-16",
+          "name": "Dây mảnh đính 3 viên ngọc trai — 16 cm",
+          "attributes": {
+            "Kiểu dáng": "Dây mảnh 3 viên ngọc",
+            "Chiều dài": "16 cm"
+          },
+          "price_vnd": 460000,
+          "stock": 28,
+          "weight_grams": 65,
+          "image": "bac/lt-ngoc-trai-1"
+        },
+        {
+          "sku_code": "BCK-LT01-175",
+          "name": "Dây mảnh đính 3 viên ngọc trai — 17,5 cm",
+          "attributes": {
+            "Kiểu dáng": "Dây mảnh 3 viên ngọc",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 480000,
+          "stock": 22,
+          "weight_grams": 68,
+          "image": "bac/lt-ngoc-trai-2"
+        },
+        {
+          "sku_code": "BCK-LT01-CHUOI",
+          "name": "Chuỗi hạt ngọc trai khóa bạc — 17,5 cm",
+          "attributes": {
+            "Kiểu dáng": "Chuỗi hạt ngọc tròn",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 540000,
+          "stock": 14,
+          "weight_grams": 74,
+          "image": "bac/lt-ngoc-trai-3"
+        }
+      ]
+    },
+    {
+      "key": "lac-tay-bac-xich-treo-charm-ngoi-sao-va-buom",
+      "name": "Lắc tay bạc 925 dây xích treo charm ngôi sao và cánh bướm 16–18 cm",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Lắc tay bạc 925 thiết kế dây xích mắt tròn chắc chắn bản 3,2 mm kết hợp các hạt charm đúc rỗng chạm thủng tinh xảo tạo điểm nhấn vui tươi theo mỗi cử động cổ tay. Phiên bản charm ngôi sao và ống đèn chạm hoa văn mang sắc bạc sáng kết hợp rãnh chạm trầm tinh tế; trong khi phiên bản charm hoa tròn và cánh bướm nhẹ nhàng lại rất dễ phối cùng váy dạo phố hoặc sơ mi trơn. Toàn bộ khoen treo charm được hàn kín bằng bạc 925 chống bung rơi khi vận động hằng ngày, tổng khối lượng bạc đạt 9,5–11,8 g tạo độ đầm vừa tay. Khóa móc càng cua bản lớn dễ tự cài một tay. Tránh tiếp xúc hóa chất tẩy rửa mạnh hoặc nước biển mặn; lau sạch bằng khăn lau bạc mềm sau khi đeo và cất trong túi khóa kéo kín hơi. Bảo hành mối hàn và đánh bóng miễn phí tại xưởng.",
+      "images": [
+        "bac/lt-charm-xich-1",
+        "bac/lt-charm-xich-2",
+        "bac/lt-charm-xich-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT02-SAO16",
+          "name": "Charm ngôi sao & đèn chạm — Dài 16 cm",
+          "attributes": {
+            "Chủ đề charm": "Ngôi sao & đèn chạm",
+            "Chiều dài": "16 cm"
+          },
+          "price_vnd": 690000,
+          "stock": 20,
+          "weight_grams": 68,
+          "image": "bac/lt-charm-xich-1"
+        },
+        {
+          "sku_code": "BCK-LT02-SAO18",
+          "name": "Charm ngôi sao & đèn chạm — Dài 18 cm",
+          "attributes": {
+            "Chủ đề charm": "Ngôi sao & đèn chạm",
+            "Chiều dài": "18 cm"
+          },
+          "price_vnd": 720000,
+          "stock": 15,
+          "weight_grams": 70,
+          "image": "bac/lt-charm-xich-2"
+        },
+        {
+          "sku_code": "BCK-LT02-BUOM17",
+          "name": "Charm hoa tròn & cánh bướm — Dài 17 cm",
+          "attributes": {
+            "Chủ đề charm": "Hoa tròn & cánh bướm",
+            "Chiều dài": "17 cm"
+          },
+          "price_vnd": 740000,
+          "stock": 4,
+          "weight_grams": 72,
+          "image": "bac/lt-charm-xich-3"
+        }
+      ]
+    },
+    {
+      "key": "lac-tay-bac-xich-treo-trai-tim-va-dia-tron",
+      "name": "Lắc tay bạc 925 xích treo trái tim phồng và xích kép đĩa tròn",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Lắc tay bạc 925 hoàn thiện đánh bóng gương toàn phần mang phong cách thanh lịch dễ phối cùng đồng hồ mặt tròn hoặc vòng kiềng trơn. Cửa hàng chế tác hai thiết kế tiêu biểu: mẫu dây xích đơn mảnh 2,2 mm gắn năm trái tim bạc đúc phồng bóng mượt dài 16,5 cm (có móc chỉnh 2 cm), và mẫu dây xích kép bản lớn 5,5 mm xen kẽ các đĩa tròn bạc phẳng phản sáng hiện đại dài 17,5 cm. Chất liệu bạc 925 tiêu chuẩn không gây kích ứng cổ tay, từng mối nối đều được giũa tròn mịn để không cào xước vải áo len hay lụa. Khối lượng bạc đạt 7,6–11,4 g tùy phiên bản, đi kèm hộp quà lót mút êm và khăn lau bạc mini. Nên tháo lắc khi tắm, tập thể thao nặng hoặc sử dụng nước rửa tay chứa cồn đậm đặc để duy trì độ sáng gương bền lâu. Hỗ trợ đổi trả trong 7 ngày.",
+      "images": [
+        "bac/lt-tim-tron-1",
+        "bac/lt-tim-tron-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT03-TIM",
+          "name": "Xích treo 5 trái tim bạc — Dài 16,5 cm",
+          "attributes": {
+            "Kiểu dáng": "Xích treo trái tim",
+            "Chiều dài": "16,5 cm"
+          },
+          "price_vnd": 620000,
+          "stock": 26,
+          "weight_grams": 62,
+          "image": "bac/lt-tim-tron-1"
+        },
+        {
+          "sku_code": "BCK-LT03-DIA",
+          "name": "Xích kép đĩa tròn bóng gương — Dài 17,5 cm",
+          "attributes": {
+            "Kiểu dáng": "Xích kép đĩa tròn",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 17,
+          "weight_grams": 68,
+          "image": "bac/lt-tim-tron-2"
+        }
+      ]
+    },
+    {
+      "key": "vong-tay-bac-xau-hat-charm-pha-le-va-ngoc",
+      "name": "Vòng tay bạc 925 phối hạt charm pha lê hồng và ngọc trai trắng",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Vòng tay bạc 925 phong cách sưu tầm hạt charm chế tác sẵn bộ phối hài hòa, giúp người đeo không cần mất thời gian tự ghép từng hạt mà vẫn có thể tháo thêm hạt charm về sau nhờ khóa trụ bấm an toàn. Phiên bản sắc hồng sử dụng dây vòng mềm dạng rắn đường kính 3 mm kết hợp ba hạt thủy tinh Murano ánh hồng phấn, bốn hạt charm chặn bạc đính đá và charm thả hoa anh đào năm cánh; phiên bản ngọc trai phối hạt ngọc trắng 7 mm cùng hạt chặn bạc chạm cổ điển và charm trái tim chạm hoa văn. Khối lượng tổng 14–18 g mang lại cảm giác đầm tay chắc chắn. Khi chọn cỡ vòng charm, nên đo chu vi cổ tay sát da rồi cộng thêm 1,5–2 cm để đủ khoảng thoáng cho hạt charm xoay nhẹ. Tránh ngâm nước kéo dài và lau khô cẩn thận sau mỗi lần đeo.",
+      "images": [
+        "bac/vt-charm-hat-1",
+        "bac/vt-charm-hat-2",
+        "bac/vt-charm-hat-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT04-H17",
+          "name": "Phối charm pha lê hồng hoa đào — Dài 17 cm",
+          "attributes": {
+            "Phối màu": "Pha lê hồng hoa đào",
+            "Chiều dài": "17 cm"
+          },
+          "price_vnd": 980000,
+          "stock": 14,
+          "weight_grams": 82,
+          "image": "bac/vt-charm-hat-1"
+        },
+        {
+          "sku_code": "BCK-LT04-H18",
+          "name": "Phối charm pha lê hồng hoa đào — Dài 18 cm",
+          "attributes": {
+            "Phối màu": "Pha lê hồng hoa đào",
+            "Chiều dài": "18 cm"
+          },
+          "price_vnd": 1020000,
+          "stock": 0,
+          "weight_grams": 84,
+          "image": "bac/vt-charm-hat-2"
+        },
+        {
+          "sku_code": "BCK-LT04-NG17",
+          "name": "Phối ngọc trai trắng & charm trái tim — Dài 17 cm",
+          "attributes": {
+            "Phối màu": "Ngọc trai & charm tim",
+            "Chiều dài": "17 cm"
+          },
+          "price_vnd": 890000,
+          "stock": 19,
+          "weight_grams": 78,
+          "image": "bac/vt-charm-hat-3"
+        }
+      ]
+    },
+    {
+      "key": "lac-tay-bac-da-tu-nhien-xanh-ngoc-va-hoa-tuyet",
+      "name": "Lắc tay bạc 925 đính đá thiên nhiên xanh ngọc và đá hoa tuyết",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Lắc tay thủ công cao cấp của xưởng Châu Khê kết hợp các phiến đá bán quý tự nhiên mài bóng dáng giọt nước và oval trong khung bọc bạc 925 uốn tay chuẩn xác theo từng đường viền đá. Khóa chữ T (toggle) kèm hai nấc khoen tròn bằng bạc đặc giúp thao tác cài tháo nhanh gọn chỉ bằng một tay mà vẫn chắc chắn khi di chuyển. Hai phiên bản nổi bật gồm dải đá xanh ngọc phối nhiều sắc lam lục tự nhiên và dải năm viên đá hoa tuyết đen trắng (Snowflake Obsidian) tương phản mạnh mẽ, tổng khối lượng khoảng 21–28 g. Từng mặt đá thiên nhiên mang đường vân riêng biệt, tạo nên chiếc lắc độc bản cho người sở hữu. Bảo quản trong hộp cứng có đệm mềm để tránh va đập mạnh vào góc bàn, lau khô bằng khăn vải sạch sau khi sử dụng. Bảo hành đánh bóng bạc trọn đời.",
+      "images": [
+        "bac/lt-da-tu-nhien-1",
+        "bac/lt-da-tu-nhien-2",
+        "bac/lt-da-tu-nhien-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT05-XN17",
+          "name": "Đá xanh ngọc tự nhiên đa dáng — Dài 17 cm",
+          "attributes": {
+            "Loại đá": "Đá xanh ngọc đa dáng",
+            "Chiều dài": "17 cm"
+          },
+          "price_vnd": 1150000,
+          "stock": 11,
+          "weight_grams": 92,
+          "image": "bac/lt-da-tu-nhien-1"
+        },
+        {
+          "sku_code": "BCK-LT05-XN185",
+          "name": "Đá xanh ngọc tự nhiên đa dáng — Dài 18,5 cm",
+          "attributes": {
+            "Loại đá": "Đá xanh ngọc đa dáng",
+            "Chiều dài": "18,5 cm"
+          },
+          "price_vnd": 1190000,
+          "stock": 9,
+          "weight_grams": 96,
+          "image": "bac/lt-da-tu-nhien-2"
+        },
+        {
+          "sku_code": "BCK-LT05-HT175",
+          "name": "Đá hoa tuyết đen trắng 5 viên — Dài 17,5 cm",
+          "attributes": {
+            "Loại đá": "Đá hoa tuyết đen trắng",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 1080000,
+          "stock": 5,
+          "weight_grams": 94,
+          "image": "bac/lt-da-tu-nhien-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-kieng-bac-ban-rong-da-thach-anh-hong-va-lam-ngoc",
+      "name": "Vòng kiềng bạc 925 đính đá thạch anh hồng và đá lam ngọc thủ công",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Bộ sưu tập vòng tay bản vừa và bản rộng chế tác thủ công từ bạc 925 dành cho khách hàng yêu nét mỹ nghệ nổi bật trên cổ tay. Phiên bản kiềng hở thanh kép ôm viên đá thạch anh hồng bầu dục 20 × 28 mm điểm hai bông hoa bạc nhỏ bên hông, dễ bóp nới nhẹ 2–3 mm theo cỡ tay; phiên bản kiềng bản rộng 18 mm đan lưới bạc phối các viên đá lam ngọc và đá trắng sáng rực; cùng phiên bản lắc mắt nối năm viên đá vân cổ tự nhiên khóa chữ T tiện lợi. Tổng khối lượng sản phẩm dao động từ 24 g đến 36 g, lòng trong xử lý mịn không cạnh sắc. Với vòng kiềng hở, chỉ điều chỉnh độ mở nhẹ một lần cho vừa tay, không bẻ gập nhiều lần để tránh mỏi kim loại. Bảo quản riêng trong hộp chống trầy và vệ sinh bằng khăn bạc khô mềm.",
+      "images": [
+        "bac/vk-da-ban-rong-1",
+        "bac/vk-da-ban-rong-2",
+        "bac/vk-da-ban-rong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT06-HONG",
+          "name": "Kiềng hở đá thạch anh hồng — Đường kính 56 mm",
+          "attributes": {
+            "Kiểu dáng": "Kiềng hở thạch anh hồng",
+            "Kích cỡ": "Đường kính 56 mm"
+          },
+          "price_vnd": 1250000,
+          "stock": 10,
+          "weight_grams": 105,
+          "image": "bac/vk-da-ban-rong-1"
+        },
+        {
+          "sku_code": "BCK-LT06-LAM",
+          "name": "Kiềng bản rộng đan lưới đá lam — Đường kính 58 mm",
+          "attributes": {
+            "Kiểu dáng": "Kiềng lưới đá lam ngọc",
+            "Kích cỡ": "Đường kính 58 mm"
+          },
+          "price_vnd": 1320000,
+          "stock": 8,
+          "weight_grams": 112,
+          "image": "bac/vk-da-ban-rong-2"
+        },
+        {
+          "sku_code": "BCK-LT06-VAN",
+          "name": "Lắc mắt nối đá vân cổ tự nhiên — Dài 17,5 cm",
+          "attributes": {
+            "Kiểu dáng": "Lắc đá vân cổ tự nhiên",
+            "Kích cỡ": "Dài 17,5 cm"
+          },
+          "price_vnd": 1090000,
+          "stock": 13,
+          "weight_grams": 98,
+          "image": "bac/vk-da-ban-rong-3"
+        }
+      ]
+    },
+    {
+      "key": "lac-tay-bac-mat-hoa-co-dien-va-dai-da-sapphire",
+      "name": "Lắc tay bạc 925 mắt hoa năm cánh cổ điển và dải đá xanh lam",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Lắc tay bạc 925 chế tác theo cấu trúc từng mắt nối hoa văn liên kết linh hoạt, ôm mềm theo dáng cổ tay và tạo hiệu ứng bắt sáng tinh xảo ở cự ly gần. Ba phiên bản gồm lắc mắt hoa năm cánh bạc xử lý sắc trầm cổ điển dài 17 cm mang hơi thở mỹ nghệ truyền thống, lắc dải hoa đá xanh lam đậm viền đá tấm CZ trắng sang trọng cho tiệc tối dài 17,5 cm, và lắc mắt bầu dục chạm viền đính đá xanh lục khóa chữ T dài 17,5 cm. Tất cả chốt nối giữa các mắt đều làm từ dây bạc 925 dày 1,0 mm đảm bảo độ bền kéo lâu dài, khối lượng bạc khoảng 11–16 g. Tránh xịt nước hoa trực tiếp lên bề mặt đá, nên lau nhẹ bằng khăn mềm khô sau khi tháo ra và đặt thẳng trong hộp đựng trang sức để mắt nối không bị xoắn gập.",
+      "images": [
+        "bac/lt-hoa-da-1",
+        "bac/lt-hoa-da-2",
+        "bac/lt-hoa-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT07-HOA",
+          "name": "Mắt hoa năm cánh bạc cổ điển — Dài 17 cm",
+          "attributes": {
+            "Kiểu mắt": "Hoa năm cánh cổ điển",
+            "Chiều dài": "17 cm"
+          },
+          "price_vnd": 790000,
+          "stock": 18,
+          "weight_grams": 76,
+          "image": "bac/lt-hoa-da-1"
+        },
+        {
+          "sku_code": "BCK-LT07-SAP",
+          "name": "Dải hoa đá xanh lam viền đá tấm — Dài 17,5 cm",
+          "attributes": {
+            "Kiểu mắt": "Dải hoa đá xanh lam",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 960000,
+          "stock": 12,
+          "weight_grams": 80,
+          "image": "bac/lt-hoa-da-2"
+        },
+        {
+          "sku_code": "BCK-LT07-LUC",
+          "name": "Mắt bầu dục đá xanh lục cổ điển — Dài 17,5 cm",
+          "attributes": {
+            "Kiểu mắt": "Mắt oval đá xanh lục",
+            "Chiều dài": "17,5 cm"
+          },
+          "price_vnd": 880000,
+          "stock": 15,
+          "weight_grams": 82,
+          "image": "bac/lt-hoa-da-3"
+        }
+      ]
+    },
+    {
+      "key": "vong-kieng-bac-dinh-da-lap-lanh-va-bo-vong-manh",
+      "name": "Vòng kiềng bạc 925 đính đá lấp lánh và bộ vòng mảnh treo chuông",
+      "category_slug": "lac-tay-lac-chan-bac",
+      "description": "Dòng vòng kiềng bạc 925 tròn liền khối và vòng mảnh xếp tầng mang lại nhiều lựa chọn đeo tiệc lẫn dạo phố hằng ngày. Phiên bản vòng kiềng đính đá trắng chạm hoa bốn cánh lấp lánh (đường kính trong 58 mm) tạo ánh sáng rạng rỡ khi kết hợp đầm dạ hội; phiên bản bộ hai vòng đính dải đá xanh lam tròn đều (đường kính trong 56 mm) nổi bật với sắc xanh sâu cuốn hút; và phiên bản bộ ba vòng kiềng mảnh trơn xen xoắn có gắn chuông bạc nhỏ cùng hạt đá xanh lam (có thể chọn cỡ 56 mm cho cổ tay hoặc cỡ 62 mm đeo như lắc chân dáng kiềng thanh thoát). Khối lượng bạc 12–19 g, bề mặt xi sáng bền màu. Bảo quản trong túi riêng để tránh trầy xước đá khi xếp chồng nhiều vòng, hỗ trợ đổi kích cỡ trong 7 ngày.",
+      "images": [
+        "bac/vk-da-1",
+        "bac/vk-da-2",
+        "bac/vk-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-LT08-TRANG",
+          "name": "Vòng kiềng đính đá trắng hoa 4 cánh — 58 mm",
+          "attributes": {
+            "Kiểu vòng": "Kiềng đính đá trắng",
+            "Kích cỡ": "Đường kính 58 mm"
+          },
+          "price_vnd": 850000,
+          "stock": 16,
+          "weight_grams": 84,
+          "image": "bac/vk-da-1"
+        },
+        {
+          "sku_code": "BCK-LT08-XANH",
+          "name": "Bộ 2 vòng kiềng đính đá xanh lam — 56 mm",
+          "attributes": {
+            "Kiểu vòng": "Bộ 2 vòng đá xanh lam",
+            "Kích cỡ": "Đường kính 56 mm"
+          },
+          "price_vnd": 940000,
+          "stock": 11,
+          "weight_grams": 90,
+          "image": "bac/vk-da-2"
+        },
+        {
+          "sku_code": "BCK-LT08-BO3",
+          "name": "Bộ 3 vòng mảnh treo chuông bạc — 56 mm",
+          "attributes": {
+            "Kiểu vòng": "Bộ 3 vòng mảnh chuông",
+            "Kích cỡ": "Đường kính 56 mm"
+          },
+          "price_vnd": 780000,
+          "stock": 22,
+          "weight_grams": 78,
+          "image": "bac/vk-da-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-nu-dinh-da-cz-sang-trong",
+      "name": "Khuyên tai bạc 925 dáng nụ đính đá CZ trắng ổ đơn và nụ vuông tấm",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Khuyên tai bạc 925 dáng nụ sát tai phù hợp đeo đi làm hằng ngày lẫn dự sự kiện nhờ ánh bắt sáng tinh khiết của đá CZ cắt giác nhiều mặt. Chuôi khuyên đường kính 0,8 mm chế tác từ bạc 925 không pha niken giúp hạn chế kích ứng lỗ xỏ tai nhạy cảm, đi kèm chốt bướm bạc chắc chắn và thêm một cặp nút silicon dự phòng. Ba thiết kế đa dạng gồm nụ tròn ổ bốn chấu đá 5 mm thanh lịch, nụ vuông bo góc phủ đá tấm 10 mm nổi bật có chốt kẹp trợ lực, và nụ chùm lá đá cắt hạt dưa 14 mm sang trọng. Khối lượng mỗi đôi từ 1,8 g đến 3,9 g tạo cảm giác nhẹ nhàng, không kéo trễ dái tai. Sau khi sử dụng, lau sạch phần chuôi bằng khăn mềm hoặc bông tẩm nước muối sinh lý loãng rồi để khô hoàn toàn trước khi cất hộp. Đổi trả trong 7 ngày nếu lỗi chốt hoặc rơi đá.",
+      "images": [
+        "bac/kt-nu-cz-1",
+        "bac/kt-nu-cz-2",
+        "bac/kt-nu-cz-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT01-DON",
+          "name": "Nụ tròn ổ đơn đá 5 mm",
+          "attributes": {
+            "Kiểu dáng": "Nụ tròn đá đơn 5 mm",
+            "Chất liệu": "Bạc 925 xi trắng"
+          },
+          "price_vnd": 320000,
+          "stock": 38,
+          "weight_grams": 42,
+          "image": "bac/kt-nu-cz-1"
+        },
+        {
+          "sku_code": "BCK-KT01-VUONG",
+          "name": "Nụ vuông phủ đá tấm 10 mm",
+          "attributes": {
+            "Kiểu dáng": "Nụ vuông phủ đá tấm",
+            "Chất liệu": "Bạc 925 xi trắng"
+          },
+          "price_vnd": 490000,
+          "stock": 21,
+          "weight_grams": 48,
+          "image": "bac/kt-nu-cz-2"
+        },
+        {
+          "sku_code": "BCK-KT01-LA",
+          "name": "Nụ chùm lá đá cắt giác 14 mm",
+          "attributes": {
+            "Kiểu dáng": "Nụ chùm lá cắt giác",
+            "Chất liệu": "Bạc 925 xi trắng"
+          },
+          "price_vnd": 460000,
+          "stock": 17,
+          "weight_grams": 46,
+          "image": "bac/kt-nu-cz-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-khoen-tron-om-tai-dinh-da",
+      "name": "Khuyên tai bạc 925 khoen tròn ôm dái tai đính đá CZ 12–15 mm",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Khuyên tai bạc 925 dáng khoen tròn ôm sát dái tai (huggie) thiết kế khóa bật khớp bản lề liền thân giúp đeo tháo nhanh chóng và không bị cấn kim chuôi khi ngủ hoặc nghe điện thoại. Phiên bản đường kính ngoài 12 mm bản 2,5 mm đính một hàng đá tấm tròn thanh thoát thích hợp đeo hằng ngày hoặc phối cùng lỗ bấm thứ hai; phiên bản đường kính 15 mm bản rộng 4,2 mm nạm đá cắt chữ nhật Baguette tạo điểm nhấn sắc sảo hiện đại. Chất liệu bạc 925 phủ xi Rhodium sáng bóng, khối lượng 2,4–4,2 g mỗi đôi. Khi cài khóa, chỉ cần ấn nhẹ đến khi nghe tiếng tách nhỏ để chốt khớp chắc chắn; nếu dùng lâu khớp hơi lỏng có thể nâng nhẹ đầu chốt lên khoảng 1 mm là kín khít như mới. Bảo quản trong túi zip khô thoáng sau khi đeo.",
+      "images": [
+        "bac/kt-khoen-tron-1",
+        "bac/kt-khoen-tron-2"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT02-12MM",
+          "name": "Khoen tròn 12 mm — Bản mảnh 2,5 mm",
+          "attributes": {
+            "Đường kính": "12 mm",
+            "Bản rộng": "2,5 mm"
+          },
+          "price_vnd": 380000,
+          "stock": 29,
+          "weight_grams": 44,
+          "image": "bac/kt-khoen-tron-2"
+        },
+        {
+          "sku_code": "BCK-KT02-15MM",
+          "name": "Khoen tròn 15 mm — Bản rộng 4,2 mm đá chữ nhật",
+          "attributes": {
+            "Đường kính": "15 mm",
+            "Bản rộng": "4,2 mm"
+          },
+          "price_vnd": 470000,
+          "stock": 18,
+          "weight_grams": 48,
+          "image": "bac/kt-khoen-tron-1"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-ngoc-trai-nuoc-ngot-co-dien",
+      "name": "Khuyên tai bạc 925 ngọc trai nước ngọt dáng thả và hoa cổ điển",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Bộ khuyên tai bạc 925 lấy cảm hứng cổ điển kết hợp ánh xà cừ dịu nhẹ của ngọc trai nước ngọt giọt nước (kích thước 8 × 10 mm) cùng khung bạc chạm hoa văn đính đá tấm lấp lánh. Ba lựa chọn tinh tế gồm dáng thả khung bầu dục chạm uốn mềm treo ngọc trai (dài 28 mm), dáng thả chùm hoa năm cánh đính đá treo ngọc trai (dài 30 mm), và dáng nụ chùm hoa đá không treo ngọc cho ngày cần sự gọn gàng. Chuôi khuyên làm bằng bạc 925 chắc chắn, tổng khối lượng mỗi đôi từ 3,2 g đến 4,8 g nên tạo độ đung đưa duyên dáng mà không gây nặng tai khi dự tiệc nhiều giờ. Nên tránh để nước hoa và keo xịt tóc bám trực tiếp lên viên ngọc trai; lau nhẹ bằng khăn mềm khô trước khi cất vào hộp lót nhung. Bảo hành đánh bóng phần bạc và gắn lại đá miễn phí.",
+      "images": [
+        "bac/kt-ngoc-trai-1",
+        "bac/kt-ngoc-trai-2",
+        "bac/kt-ngoc-trai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT03-OVAL",
+          "name": "Dáng thả bầu dục chạm hoa văn & ngọc trai",
+          "attributes": {
+            "Kiểu dáng": "Thả bầu dục ngọc trai",
+            "Chiều dài": "28 mm"
+          },
+          "price_vnd": 680000,
+          "stock": 16,
+          "weight_grams": 54,
+          "image": "bac/kt-ngoc-trai-1"
+        },
+        {
+          "sku_code": "BCK-KT03-HOA",
+          "name": "Dáng thả chùm hoa đá & ngọc trai giọt nước",
+          "attributes": {
+            "Kiểu dáng": "Thả chùm hoa ngọc trai",
+            "Chiều dài": "30 mm"
+          },
+          "price_vnd": 740000,
+          "stock": 4,
+          "weight_grams": 56,
+          "image": "bac/kt-ngoc-trai-2"
+        },
+        {
+          "sku_code": "BCK-KT03-NU",
+          "name": "Dáng nụ chùm hoa đính đá sáng",
+          "attributes": {
+            "Kiểu dáng": "Nụ chùm hoa đính đá",
+            "Chiều dài": "16 mm"
+          },
+          "price_vnd": 590000,
+          "stock": 19,
+          "weight_grams": 50,
+          "image": "bac/kt-ngoc-trai-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-dang-tha-nhanh-da-va-day-manh",
+      "name": "Khuyên tai bạc 925 dáng thả nhánh đá CZ và dây mảnh hiện đại",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Khuyên tai bạc 925 dáng dài tôn đường nét thon gọn cho khuôn mặt và vùng cổ, phù hợp khi búi tóc cao hoặc diện áo cổ chữ V. Khách hàng có ba lựa chọn theo phong cách: dáng thả nhánh lá đính đá CZ trắng dài 32 mm đựng trong hộp trình bày lịch sự, dáng dây thả vòng tròn kết hợp thanh thẳng dài 55 mm siêu nhẹ theo xu hướng tối giản, và dáng dây xích đôi nối chuôi khuyên với kẹp vành tai cánh chim cá tính không cần bấm thêm lỗ trên. Toàn bộ chế tác từ bạc 925 đánh bóng gương mịn mượt, khối lượng chỉ 1,6–3,2 g mỗi đôi giúp đeo thoải mái suốt cả ngày. Khi bảo quản, nên gỡ thẳng phần dây xích mảnh và đặt nằm gọn trong ngăn riêng hoặc túi khóa kéo để tránh rối xoắn. Cửa hàng hỗ trợ đổi trả trong 7 ngày.",
+      "images": [
+        "bac/kt-tha-dai-1",
+        "bac/kt-tha-dai-2",
+        "bac/kt-tha-dai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT04-NHANH",
+          "name": "Dáng thả nhánh đá CZ trắng — Dài 32 mm",
+          "attributes": {
+            "Kiểu dáng": "Nhánh đá CZ trắng",
+            "Chiều dài": "32 mm"
+          },
+          "price_vnd": 520000,
+          "stock": 22,
+          "weight_grams": 52,
+          "image": "bac/kt-tha-dai-1"
+        },
+        {
+          "sku_code": "BCK-KT04-MANH",
+          "name": "Dáng dây mảnh vòng tròn thanh thẳng — Dài 55 mm",
+          "attributes": {
+            "Kiểu dáng": "Dây mảnh vòng tròn",
+            "Chiều dài": "55 mm"
+          },
+          "price_vnd": 360000,
+          "stock": 31,
+          "weight_grams": 44,
+          "image": "bac/kt-tha-dai-2"
+        },
+        {
+          "sku_code": "BCK-KT04-KEP",
+          "name": "Dáng dây xích kẹp vành tai cánh chim — Dài 62 mm",
+          "attributes": {
+            "Kiểu dáng": "Dây xích kẹp vành tai",
+            "Chiều dài": "62 mm"
+          },
+          "price_vnd": 410000,
+          "stock": 0,
+          "weight_grams": 46,
+          "image": "bac/kt-tha-dai-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-cham-thung-giot-nuoc-co-dien",
+      "name": "Khuyên tai bạc 925 chạm thủng giọt nước và đèn chùm cổ điển",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Khuyên tai bạc 925 chế tác theo kỹ thuật đậu sợi và chấm bi truyền thống Châu Khê, xử lý sắc trầm cổ điển làm nổi bật từng hoa văn rỗng mềm mại mà vẫn giữ trọng lượng nhẹ trên dái tai. Ba phiên bản gồm dáng giọt nước chạm lưới đính đá đen huyền (dài 34 mm), dáng giọt nước đính hạt đá xanh lam đối xứng (dài 36 mm), và dáng đèn chùm ba tầng gắn hạt đá lam ngọc tự nhiên (dài 48 mm) mang đậm vẻ đẹp thủ công mỹ nghệ. Móc câu bạc 925 uốn mượt đi kèm nút chặn silicon trong suốt giúp giữ khuyên ổn định khi di chuyển. Khối lượng mỗi đôi 4,2–6,8 g. Không ngâm nước tẩy bạc công nghiệp để giữ lớp nền trầm cổ điển, chỉ cần lau nhẹ gờ bạc sáng bằng khăn vải khô sau khi đeo và cất trong hộp kín tránh ẩm.",
+      "images": [
+        "bac/kt-cham-co-1",
+        "bac/kt-cham-co-2",
+        "bac/kt-cham-co-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT05-DEN",
+          "name": "Giọt nước chạm thủng đá đen huyền — Dài 34 mm",
+          "attributes": {
+            "Kiểu dáng": "Giọt nước đá đen",
+            "Chiều dài": "34 mm"
+          },
+          "price_vnd": 450000,
+          "stock": 20,
+          "weight_grams": 48,
+          "image": "bac/kt-cham-co-1"
+        },
+        {
+          "sku_code": "BCK-KT05-LAM",
+          "name": "Giọt nước chạm thủng đá xanh lam — Dài 36 mm",
+          "attributes": {
+            "Kiểu dáng": "Giọt nước đá xanh lam",
+            "Chiều dài": "36 mm"
+          },
+          "price_vnd": 470000,
+          "stock": 18,
+          "weight_grams": 50,
+          "image": "bac/kt-cham-co-2"
+        },
+        {
+          "sku_code": "BCK-KT05-CHUM",
+          "name": "Đèn chùm ba tầng đính hạt lam ngọc — Dài 48 mm",
+          "attributes": {
+            "Kiểu dáng": "Đèn chùm hạt lam ngọc",
+            "Chiều dài": "48 mm"
+          },
+          "price_vnd": 590000,
+          "stock": 11,
+          "weight_grams": 56,
+          "image": "bac/kt-cham-co-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-moc-cau-da-thien-nhien-thu-cong",
+      "name": "Khuyên tai bạc 925 móc câu đính đá thiên nhiên bọc viền thủ công",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Khuyên tai móc câu chế tác thủ công hoàn toàn trên nền bạc 925, nổi bật với những viên đá thiên nhiên và hóa thạch tuyển chọn đồng cặp bọc kín trong viền bạc trơn tinh tế. Xưởng mang đến ba phiên bản độc đáo: dáng giọt nước đá xanh biển ánh lam 14 × 20 mm phản quang rực rỡ, dáng khung vuông chạm thoáng thả giọt đá xanh lục đậm dài 42 mm thanh tao, và dáng vỏ ốc hóa thạch Ammonite đường kính 16 mm cắt đôi đối xứng giàu giá trị sưu tầm. Móc treo bạc 925 dày 0,85 mm bo tròn đầu chốt không gây trầy xước khi xỏ, đi kèm cặp nút chốt mềm chống rơi. Khối lượng 5,4–7,2 g mỗi đôi. Tránh làm rơi mạnh xuống nền gạch cứng và tránh tiếp xúc hóa chất tẩy rửa; lau khô nhẹ nhàng bằng khăn vải mềm sau mỗi lần sử dụng.",
+      "images": [
+        "bac/kt-da-xanh-1",
+        "bac/kt-da-xanh-2",
+        "bac/kt-da-xanh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT06-BIEN",
+          "name": "Giọt nước đá xanh biển ánh lam — Dài 35 mm",
+          "attributes": {
+            "Loại đá": "Đá xanh biển giọt nước",
+            "Chiều dài": "35 mm"
+          },
+          "price_vnd": 480000,
+          "stock": 17,
+          "weight_grams": 50,
+          "image": "bac/kt-da-xanh-1"
+        },
+        {
+          "sku_code": "BCK-KT06-LUC",
+          "name": "Khung vuông chạm thả đá xanh lục — Dài 42 mm",
+          "attributes": {
+            "Loại đá": "Đá xanh lục khung vuông",
+            "Chiều dài": "42 mm"
+          },
+          "price_vnd": 540000,
+          "stock": 14,
+          "weight_grams": 52,
+          "image": "bac/kt-da-xanh-2"
+        },
+        {
+          "sku_code": "BCK-KT06-OC",
+          "name": "Hóa thạch xoắn ốc bọc bạc — Dài 34 mm",
+          "attributes": {
+            "Loại đá": "Hóa thạch xoắn ốc",
+            "Chiều dài": "34 mm"
+          },
+          "price_vnd": 590000,
+          "stock": 3,
+          "weight_grams": 54,
+          "image": "bac/kt-da-xanh-3"
+        }
+      ]
+    },
+    {
+      "key": "khuyen-tai-bac-xi-vang-da-xanh-ngoc-trai-va-hoa",
+      "name": "Khuyên tai bạc 925 xi vàng đính đá xanh, ngọc trai và hoa san hô",
+      "category_slug": "khuyen-tai-bac",
+      "description": "Dòng khuyên tai chế tác trên phôi bạc 925 chuẩn chất lượng kết hợp kỹ thuật mạ xi vàng 18K ấm áp hoặc giữ bạc trắng phối men màu trẻ trung, đáp ứng nhiều phong cách diện đồ từ công sở đến dạo phố cuối tuần. Ba phiên bản nổi bật gồm khuyên nụ đá xanh lục tròn 5 mm viền đá tấm xi vàng rạng rỡ, khuyên nụ ngọc trai tròn 8 mm ôm viền dây thừng xoắn cổ điển xi vàng, và khuyên khóa bật bạc trắng treo mặt hoa năm cánh phủ men màu san hô tươi sáng. Khối lượng nhẹ chỉ 2,2–3,6 g mỗi đôi, chuôi khuyên xử lý mịn an toàn cho da nhạy cảm. Để lớp xi vàng và lớp men màu giữ sắc lâu, hạn chế đeo khi tắm gội, tránh nước hoa tiếp xúc trực tiếp và cất riêng từng đôi trong túi chống oxy hóa sau khi lau khô bằng khăn mềm.",
+      "images": [
+        "bac/kt-da-mau-1",
+        "bac/kt-da-mau-2",
+        "bac/kt-da-mau-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-KT07-LUC",
+          "name": "Nụ đá xanh lục viền đá tấm — Bạc xi vàng",
+          "attributes": {
+            "Kiểu dáng": "Nụ đá xanh viền tấm",
+            "Hoàn thiện": "Bạc 925 xi vàng"
+          },
+          "price_vnd": 560000,
+          "stock": 15,
+          "weight_grams": 46,
+          "image": "bac/kt-da-mau-1"
+        },
+        {
+          "sku_code": "BCK-KT07-NT",
+          "name": "Nụ ngọc trai viền thừng xoắn — Bạc xi vàng",
+          "attributes": {
+            "Kiểu dáng": "Nụ ngọc trai viền thừng",
+            "Hoàn thiện": "Bạc 925 xi vàng"
+          },
+          "price_vnd": 520000,
+          "stock": 20,
+          "weight_grams": 48,
+          "image": "bac/kt-da-mau-2"
+        },
+        {
+          "sku_code": "BCK-KT07-HOA",
+          "name": "Khuyên khóa bật hoa men san hô — Bạc trắng",
+          "attributes": {
+            "Kiểu dáng": "Hoa men màu san hô",
+            "Hoàn thiện": "Bạc 925 trắng"
+          },
+          "price_vnd": 390000,
+          "stock": 24,
+          "weight_grams": 44,
+          "image": "bac/kt-da-mau-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-charm-bac-vuong-mien-cham-trai-tim",
+      "name": "Hạt charm bạc 925 vương miện chạm thủng trái tim cổ điển 14–17 mm",
+      "category_slug": "charm-phu-kien-trang-suc",
+      "description": "Hạt charm rời đúc rỗng từ bạc 925 dáng quả tim gắn vương miện nhỏ phía trên, bề mặt trổ hàng chục họa tiết trái tim li ti đối xứng tạo độ thoáng và hiệu ứng ánh sáng cổ điển đầy tinh tế. Khoen xỏ phía trên đường kính trong 4,8 mm phù hợp lắp linh hoạt cho cả vòng tay dây charm dạng rắn, lắc tay dây xích bản vừa lẫn dây chuyền đeo cổ. Xưởng hoàn thiện ba biến thể: cỡ tiêu chuẩn 14 × 17 mm (khối lượng 3,4 g) xử lý bạc trầm cổ điển, cỡ lớn 17 × 21 mm (khối lượng 4,6 g) nổi bật khi đeo làm mặt dây, và phiên bản đánh bóng gương sáng sắc. Toàn bộ mặt trong và lỗ xỏ được mài nhẵn để trượt êm trên dây vòng mà không gây xước bề mặt dây bạc. Vệ sinh bằng bàn chải lông mềm pha nước ấm loãng rồi thấm khô kỹ.",
+      "images": [
+        "bac/charm-vm-1",
+        "bac/charm-vm-2",
+        "bac/charm-vm-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-PK01-M",
+          "name": "Bạc trầm cổ điển — Cỡ M (14 × 17 mm)",
+          "attributes": {
+            "Hoàn thiện": "Bạc trầm cổ điển",
+            "Kích cỡ": "Cỡ M (14 mm)"
+          },
+          "price_vnd": 350000,
+          "stock": 26,
+          "weight_grams": 38,
+          "image": "bac/charm-vm-1"
+        },
+        {
+          "sku_code": "BCK-PK01-L",
+          "name": "Bạc trầm cổ điển — Cỡ L (17 × 21 mm)",
+          "attributes": {
+            "Hoàn thiện": "Bạc trầm cổ điển",
+            "Kích cỡ": "Cỡ L (17 mm)"
+          },
+          "price_vnd": 410000,
+          "stock": 14,
+          "weight_grams": 42,
+          "image": "bac/charm-vm-2"
+        },
+        {
+          "sku_code": "BCK-PK01-SANG",
+          "name": "Bạc đánh bóng sáng — Cỡ M (14 × 17 mm)",
+          "attributes": {
+            "Hoàn thiện": "Bạc đánh bóng sáng",
+            "Kích cỡ": "Cỡ M (14 mm)"
+          },
+          "price_vnd": 380000,
+          "stock": 19,
+          "weight_grams": 38,
+          "image": "bac/charm-vm-3"
+        }
+      ]
+    },
+    {
+      "key": "hat-charm-bac-xau-vong-da-tu-nhien-va-hoa-van",
+      "name": "Hạt charm bạc 925 xâu vòng tay đính đá thiên nhiên và chạm cổ điển",
+      "category_slug": "charm-phu-kien-trang-suc",
+      "description": "Bộ sưu tập hạt charm và mặt treo rời bằng bạc 925 cho phép người chơi trang sức tự do phối đổi cá tính trên vòng tay charm hoặc dây chuyền mảnh hằng ngày. Ba tùy chọn gồm bộ 3 charm đá bán quý tự nhiên mài bóng bọc khung bạc 925 có khoen móc tiện lợi (cao 16–20 mm), hạt charm xỏ xuyên dáng trái tim chạm hoa văn cổ điển lỗ trong 4,5 mm (khối lượng 2,8 g), và mặt charm đồng xu chạm họa tiết dân gian gắn năm chuông bạc nhỏ thả đuôi (đường kính 22 mm). Tất cả sản phẩm đều dập dấu hàm lượng bạc 925 kín đáo ở mặt sau hoặc lòng khoen. Bảo quản trong ngăn riêng hoặc túi zip chống ẩm để hạn chế xỉn màu khi chưa phối lên vòng; lau nhẹ bằng khăn bạc mềm khi cần làm sáng lại.",
+      "images": [
+        "bac/charm-bo-1",
+        "bac/charm-bo-2",
+        "bac/charm-bo-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-PK02-BO3DA",
+          "name": "Bộ 3 charm đá bán quý bọc bạc 925",
+          "attributes": {
+            "Loại charm": "Bộ 3 charm đá tự nhiên",
+            "Đường kính khoen": "4,5 mm"
+          },
+          "price_vnd": 490000,
+          "stock": 18,
+          "weight_grams": 45,
+          "image": "bac/charm-bo-1"
+        },
+        {
+          "sku_code": "BCK-PK02-TIM",
+          "name": "Hạt charm trái tim chạm hoa văn cổ điển",
+          "attributes": {
+            "Loại charm": "Hạt xỏ trái tim chạm",
+            "Đường kính khoen": "4,5 mm"
+          },
+          "price_vnd": 260000,
+          "stock": 34,
+          "weight_grams": 35,
+          "image": "bac/charm-bo-2"
+        },
+        {
+          "sku_code": "BCK-PK02-XU",
+          "name": "Charm đồng xu hoa văn thả chuông bạc",
+          "attributes": {
+            "Loại charm": "Đồng xu thả chuông",
+            "Đường kính khoen": "5,0 mm"
+          },
+          "price_vnd": 320000,
+          "stock": 0,
+          "weight_grams": 40,
+          "image": "bac/charm-bo-3"
+        }
+      ]
+    },
+    {
+      "key": "tram-cai-ao-bac-cham-hoa-van-nghe-nhan-chau-khe",
+      "name": "Trâm cài áo bạc 925 chạm hoa văn thủ công nghệ nhân Châu Khê",
+      "category_slug": "charm-phu-kien-trang-suc",
+      "description": "Trâm cài áo chế tác thủ công hoàn toàn từ bạc 925 dày dặn bởi nghệ nhân làng nghề Châu Khê, thích hợp cài cổ áo dài, ve áo vest, khăn choàng lụa hoặc áo khoác dạ mùa thu đông. Phía sau gắn kim cài thép không gỉ bọc bạc có khóa xoay an toàn chống tuột mở khi vận động, đầu kim vót thon gọn không làm sờn rút sợi vải mỏng. Xưởng giới thiệu ba mẫu tiêu biểu: trâm hoa chạm nổi đối xứng bản 42 mm (khối lượng 12,5 g), trâm tròn khắc hoa dây cổ điển đính viên đá đỏ thẫm 4 mm ở trung tâm (đường kính 36 mm), và trâm tròn gò nhám búa thủ công điểm họa tiết xoắn ốc nổi (đường kính 38 mm). Bảo quản phẳng trong hộp nhung đi kèm, tránh kẹp đè vật nặng làm cong chốt cài phía sau. Bảo hành làm sáng và chỉnh khóa kim miễn phí.",
+      "images": [
+        "bac/tram-cai-1",
+        "bac/tram-cai-2",
+        "bac/tram-cai-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-PK03-HOA",
+          "name": "Trâm hoa chạm nổi đối xứng — Bản 42 mm",
+          "attributes": {
+            "Kiểu dáng": "Hoa chạm nổi đối xứng",
+            "Kích thước": "42 mm"
+          },
+          "price_vnd": 890000,
+          "stock": 9,
+          "weight_grams": 78,
+          "image": "bac/tram-cai-1"
+        },
+        {
+          "sku_code": "BCK-PK03-DADO",
+          "name": "Trâm tròn khắc cổ điển đính đá đỏ — 36 mm",
+          "attributes": {
+            "Kiểu dáng": "Tròn khắc cổ điển đá đỏ",
+            "Kích thước": "36 mm"
+          },
+          "price_vnd": 780000,
+          "stock": 12,
+          "weight_grams": 72,
+          "image": "bac/tram-cai-2"
+        },
+        {
+          "sku_code": "BCK-PK03-XOAN",
+          "name": "Trâm tròn gò nhám xoắn ốc — 38 mm",
+          "attributes": {
+            "Kiểu dáng": "Tròn gò nhám xoắn ốc",
+            "Kích thước": "38 mm"
+          },
+          "price_vnd": 720000,
+          "stock": 5,
+          "weight_grams": 74,
+          "image": "bac/tram-cai-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-dung-trang-suc-cham-hoa-van-va-khay-guong-bac",
+      "name": "Hộp đựng trang sức chạm hoa văn ánh bạc và khay gương trưng bày",
+      "category_slug": "charm-phu-kien-trang-suc",
+      "description": "Phụ kiện trưng bày và cất giữ trang sức bạc phong cách cổ điển cho bàn trang điểm, kết hợp hợp kim mạ bạc chạm hoa văn nổi tinh xảo cùng lớp lót nhung đen mềm chống trầy xước bề mặt nhẫn, khuyên tai và dây chuyền. Khách hàng có ba lựa chọn: hộp tròn có nắp bản lề đường kính 9 cm cao 5 cm gọn nhẹ đựng nhẫn và khuyên tai hằng ngày, rương chữ nhật chạm nổi kích thước 16 × 11 × 7 cm sức chứa lớn cho lắc tay và vòng cổ, và khay gương chữ nhật viền chạm hoa văn kích thước 22 × 14 cm bày gọn trang sức hay đeo mỗi sáng. Mỗi sản phẩm tặng kèm một khăn lau bạc 925 kích thước 8 × 8 cm giúp chăm sóc trang sức định kỳ. Lau mặt gương và vỏ hộp bằng khăn khô mềm, tránh hóa chất có tính axit mạnh để giữ bề mặt sáng đẹp lâu dài.",
+      "images": [
+        "bac/hop-bac-1",
+        "bac/hop-bac-2",
+        "bac/hop-bac-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-PK04-TRON",
+          "name": "Hộp tròn chạm hoa văn lót nhung — Đường kính 9 cm",
+          "attributes": {
+            "Kiểu dáng": "Hộp tròn nắp bản lề",
+            "Kích thước": "9 × 5 cm"
+          },
+          "price_vnd": 450000,
+          "stock": 21,
+          "weight_grams": 320,
+          "image": "bac/hop-bac-1"
+        },
+        {
+          "sku_code": "BCK-PK04-RUONG",
+          "name": "Rương chữ nhật chạm nổi lót nhung — 16 × 11 cm",
+          "attributes": {
+            "Kiểu dáng": "Rương chữ nhật chạm nổi",
+            "Kích thước": "16 × 11 × 7 cm"
+          },
+          "price_vnd": 690000,
+          "stock": 13,
+          "weight_grams": 540,
+          "image": "bac/hop-bac-2"
+        },
+        {
+          "sku_code": "BCK-PK04-KHAY",
+          "name": "Khay gương viền bạc bày trang sức — 22 × 14 cm",
+          "attributes": {
+            "Kiểu dáng": "Khay gương viền bạc",
+            "Kích thước": "22 × 14 cm"
+          },
+          "price_vnd": 420000,
+          "stock": 18,
+          "weight_grams": 460,
+          "image": "bac/hop-bac-3"
+        }
+      ]
+    },
+    {
+      "key": "hop-go-nhieu-ngan-bao-quan-trang-suc-chong-xin",
+      "name": "Hộp gỗ nhiều ngăn lót nhung có gương bảo quản trang sức bạc",
+      "category_slug": "charm-phu-kien-trang-suc",
+      "description": "Hộp gỗ bảo quản trang sức chia ngăn khoa học giúp tách biệt từng chiếc nhẫn, khuyên tai, lắc tay và dây chuyền, ngăn tình trạng rối dây, cọ xát trầy đá cũng như hạn chế không khí ẩm làm xỉn màu bạc 925. Khung hộp làm từ gỗ tự nhiên phủ sơn bảo vệ chống ẩm mốc, bản lề kim loại đóng mở êm với góc dựng 95 độ và lòng trong lót vải nhung mịn dày. Ba tùy chọn đáp ứng đủ nhu cầu cất giữ: hộp gỗ có gương soi bên nắp kích thước 18 × 13 × 8 cm chia 5 ngăn gọn gàng, bộ hộp gỗ lót nhung đỏ kèm sẵn 2 khăn lau bạc và 10 túi khóa kéo chống oxy hóa, và hộp gỗ sồi cỡ lớn 24 × 18 × 9 cm chia 8 ngăn sâu cho bộ sưu tập lớn. Đặt hộp ở nơi khô thoáng, tránh ánh nắng trực tiếp và lau sạch bụi bằng khăn vải khô định kỳ. Đóng gói chống sốc hai lớp và đổi trả trong 7 ngày.",
+      "images": [
+        "bac/hop-go-1",
+        "bac/hop-go-2",
+        "bac/hop-go-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BCK-PK05-G5",
+          "name": "Hộp gỗ có gương chia 5 ngăn — 18 × 13 cm",
+          "attributes": {
+            "Phiên bản": "Hộp 5 ngăn có gương",
+            "Kích thước": "18 × 13 × 8 cm"
+          },
+          "price_vnd": 520000,
+          "stock": 20,
+          "weight_grams": 620,
+          "image": "bac/hop-go-1"
+        },
+        {
+          "sku_code": "BCK-PK05-COMBO",
+          "name": "Bộ hộp gỗ lót nhung + 2 khăn lau bạc & 10 túi zip",
+          "attributes": {
+            "Phiên bản": "Bộ hộp + phụ kiện chăm sóc",
+            "Kích thước": "18 × 13 × 8 cm"
+          },
+          "price_vnd": 580000,
+          "stock": 0,
+          "weight_grams": 660,
+          "image": "bac/hop-go-2"
+        },
+        {
+          "sku_code": "BCK-PK05-G8",
+          "name": "Hộp gỗ sồi 8 ngăn cỡ lớn — 24 × 18 cm",
+          "attributes": {
+            "Phiên bản": "Hộp gỗ sồi 8 ngăn lớn",
+            "Kích thước": "24 × 18 × 9 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 4,
+          "weight_grams": 890,
+          "image": "bac/hop-go-3"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "nhan-bac-va-nhan-doi-chau-khe",
+      "title": "Nhẫn bạc và nhẫn đôi 925",
+      "description": "Tuyển tập nhẫn bạc 925 trơn bản vòm, nhẫn đính đá CZ dáng Solitaire và Halo, nhẫn đôi nhám cát, nhẫn đá thiên nhiên cabochon và nhẫn chạm hoa văn cổ điển Châu Khê.",
+      "cover_image": "bac/nhan-solitaire-1",
+      "product_keys": [
+        "nhan-bac-tron-ban-vom-toi-gian",
+        "nhan-bac-dinh-da-cz-solitaire-bon-chau",
+        "nhan-bac-dai-xoan-song-dinh-da-cz",
+        "nhan-bac-halo-vien-da-tam-tron",
+        "nhan-doi-bac-dinh-dai-da-pave-thanh-lich",
+        "nhan-doi-bac-tron-nham-cat-thu-cong",
+        "nhan-bac-da-xanh-ngoc-tu-nhien-cabochon",
+        "nhan-bac-da-thach-anh-tim-va-xa-cu-tu-nhien",
+        "nhan-bac-cham-hoa-van-co-dien-chau-khe",
+        "bo-nhan-bac-manh-xep-tang-toi-gian"
+      ]
+    },
+    {
+      "slug": "day-chuyen-va-mat-day-bac",
+      "title": "Dây chuyền và mặt dây bạc 925",
+      "description": "Dây chuyền bạc 925 mặt trái tim chạm nổi, mặt đá xanh lục bảo, Opal ánh lửa, vòng cổ đá thiên nhiên bọc viền, vòng cổ ngọc trai nước ngọt và mặt dây hổ phách.",
+      "cover_image": "bac/dc-cham-co-1",
+      "product_keys": [
+        "day-chuyen-bac-mat-trai-tim-cham-hoa-van",
+        "day-chuyen-bac-mat-da-xanh-luc-bao-halo",
+        "day-chuyen-bac-mat-da-opal-va-xanh-bien",
+        "day-chuyen-bac-mat-tron-cham-co-dien-chau-khe",
+        "vong-co-bac-dinh-da-thien-nhien-xep-vong",
+        "vong-co-bac-da-den-huyen-va-thach-anh-tim",
+        "vong-co-bac-cham-hoa-van-ban-lon-nghe-nhan",
+        "vong-co-ngoc-trai-nuoc-ngot-khoa-bac",
+        "mat-day-chuyen-bac-da-ho-phach-va-van-hong",
+        "day-chuyen-bac-mat-mong-ngua-va-vong-tron-long"
+      ]
+    },
+    {
+      "slug": "lac-tay-vong-kieng-bac-thu-cong",
+      "title": "Lắc tay và vòng kiềng bạc thủ công",
+      "description": "Lắc tay ngọc trai dây mảnh, lắc xích treo charm, vòng tay phối hạt charm pha lê, lắc đá tự nhiên bọc bạc 925 và vòng kiềng đính đá chế tác tinh xảo.",
+      "cover_image": "bac/lt-da-tu-nhien-1",
+      "product_keys": [
+        "lac-tay-bac-ngoc-trai-nuoc-ngot-thanh-manh",
+        "lac-tay-bac-xich-treo-charm-ngoi-sao-va-buom",
+        "lac-tay-bac-xich-treo-trai-tim-va-dia-tron",
+        "vong-tay-bac-xau-hat-charm-pha-le-va-ngoc",
+        "lac-tay-bac-da-tu-nhien-xanh-ngoc-va-hoa-tuyet",
+        "vong-kieng-bac-ban-rong-da-thach-anh-hong-va-lam-ngoc",
+        "lac-tay-bac-mat-hoa-co-dien-va-dai-da-sapphire",
+        "vong-kieng-bac-dinh-da-lap-lanh-va-bo-vong-manh"
+      ]
+    },
+    {
+      "slug": "khuyen-tai-bac-va-ngoc-trai",
+      "title": "Khuyên tai bạc 925 và ngọc trai",
+      "description": "Khuyên tai nụ đá CZ, khoen tròn ôm dái tai, khuyên tai thả ngọc trai nước ngọt, khuyên chạm thủng cổ điển và trang sức ngọc trai phối đồng bộ thanh lịch.",
+      "cover_image": "bac/kt-ngoc-trai-1",
+      "product_keys": [
+        "khuyen-tai-bac-nu-dinh-da-cz-sang-trong",
+        "khuyen-tai-bac-khoen-tron-om-tai-dinh-da",
+        "khuyen-tai-bac-ngoc-trai-nuoc-ngot-co-dien",
+        "khuyen-tai-bac-dang-tha-nhanh-da-va-day-manh",
+        "khuyen-tai-bac-cham-thung-giot-nuoc-co-dien",
+        "khuyen-tai-bac-moc-cau-da-thien-nhien-thu-cong",
+        "khuyen-tai-bac-xi-vang-da-xanh-ngoc-trai-va-hoa",
+        "vong-co-ngoc-trai-nuoc-ngot-khoa-bac",
+        "lac-tay-bac-ngoc-trai-nuoc-ngot-thanh-manh",
+        "day-chuyen-bac-mat-mong-ngua-va-vong-tron-long"
+      ]
+    },
+    {
+      "slug": "charm-tram-cai-va-hop-bao-quan-bac",
+      "title": "Hạt charm, trâm cài và hộp bảo quản",
+      "description": "Hạt charm bạc 925 chạm thủng vương miện, charm đá thiên nhiên, trâm cài áo nghệ nhân Châu Khê, hộp đựng trang sức lót nhung và khay gương trưng bày.",
+      "cover_image": "bac/charm-vm-1",
+      "product_keys": [
+        "hat-charm-bac-vuong-mien-cham-trai-tim",
+        "hat-charm-bac-xau-vong-da-tu-nhien-va-hoa-van",
+        "tram-cai-ao-bac-cham-hoa-van-nghe-nhan-chau-khe",
+        "hop-dung-trang-suc-cham-hoa-van-va-khay-guong-bac",
+        "hop-go-nhieu-ngan-bao-quan-trang-suc-chong-xin",
+        "lac-tay-bac-xich-treo-charm-ngoi-sao-va-buom",
+        "vong-tay-bac-xau-hat-charm-pha-le-va-ngoc",
+        "nhan-bac-cham-hoa-van-co-dien-chau-khe",
+        "vong-co-bac-cham-hoa-van-ban-lon-nghe-nhan"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "CHAUKHE10",
+      "name": "Giảm 10% tối đa 120.000₫ cho đơn trang sức bạc từ 500.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 120000,
+      "min_order_vnd": 500000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "BAC925CK50",
+      "name": "Giảm 50.000₫ cho đơn từ 450.000₫ tại Trang Sức Bạc Châu Khê",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 450000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "QUATANGCK120",
+      "name": "Giảm 120.000₫ cho đơn bộ trang sức và quà tặng từ 1.200.000₫",
+      "discount_type": "FIXED",
+      "value": 120000,
+      "max_discount_vnd": 120000,
+      "min_order_vnd": 1200000,
+      "quota": 150,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "luxury-maison",
+    "config": {
+      "schema_version": 2,
+      "template_id": "luxury-maison",
+      "theme": {
+        "bg_color": "#111418",
+        "surface_color": "#1B2027",
+        "text_color": "#F2F4F7",
+        "accent_color": "#C9D3DF",
+        "accent_text_color": "#111418",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:bac/logo",
+        "banner_url": "img:bac/banner",
+        "brand_name": "Trang Sức Bạc Châu Khê",
+        "tagline": "Trang sức bạc 925 chế tác thủ công làng nghề Châu Khê, Hải Phòng",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "luxury-maison",
+        "header_style": "maison-centered",
+        "footer_style": "maison-minimal",
+        "container_width": "narrow",
+        "card_style": "luxury",
+        "show_announcement": false,
+        "announcement_text": "",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "ck-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "luxury-framed",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Làng nghề kim hoàn Châu Khê",
+            "title": "Ánh bạc thủ công tinh xảo qua từng đường chạm",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu nhẫn, dây chuyền, lắc tay, khuyên tai bạc 925, hạt charm và hộp bảo quản chế tác tỉ mỉ tại Châu Khê, Hải Phòng.",
+            "image_url": "img:bac/banner",
+            "cta_label": "Khám phá 40 sản phẩm",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "ck-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-2",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "columns": 2
+          },
+          "props": {
+            "title": "Tuyển tập bạc 925 tiêu biểu",
+            "subtitle": "Phôi bạc 925 tiêu chuẩn kết hợp kỹ thuật đậu sợi, chạm nổi và bọc đá thiên nhiên thủ công.",
+            "limit": 6,
+            "product_ids": [
+              "nhan-bac-dinh-da-cz-solitaire-bon-chau",
+              "day-chuyen-bac-mat-tron-cham-co-dien-chau-khe",
+              "lac-tay-bac-da-tu-nhien-xanh-ngoc-va-hoa-tuyet",
+              "khuyen-tai-bac-ngoc-trai-nuoc-ngot-co-dien",
+              "hat-charm-bac-vuong-mien-cham-trai-tim",
+              "tram-cai-ao-bac-cham-hoa-van-nghe-nhan-chau-khe"
+            ]
+          }
+        },
+        {
+          "id": "ck-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "duo-split",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "title": "Từ bàn thợ kim hoàn đến hộp quà tinh tế",
+            "subtitle": "Từng chi tiết chấu đá, mối hàn và rãnh chạm đều được hoàn thiện thủ công kỹ lưỡng.",
+            "cta_label": "Xem giới thiệu xưởng",
+            "cta_href": "/about"
+          },
+          "blocks": [
+            {
+              "id": "ck-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:bac/nhan-hoa-van-1",
+                "alt": "Nhẫn bạc 925 chạm hoa văn cổ điển kiểu Châu Khê",
+                "caption": "Nhẫn bạc chạm hoa văn cổ điển và nhẫn đôi 925 tối giản",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "ck-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:bac/kt-ngoc-trai-1",
+                "alt": "Khuyên tai bạc 925 đính ngọc trai nước ngọt dáng thả",
+                "caption": "Khuyên tai, dây chuyền và lắc tay phối ngọc trai nước ngọt",
+                "aspect": "3:4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ck-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Trang Sức Bạc Châu Khê",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 3
+          }
+        },
+        {
+          "id": "ck-philosophy",
+          "type": "text",
+          "visible": true,
+          "variant": "monograph",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "title": "Nghề kim hoàn truyền thống làng bạc Châu Khê",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Trang Sức Bạc Châu Khê đặt xưởng tại thôn Châu Khê, xã Đường An, Thành phố Hải Phòng, chế tác 40 dòng sản phẩm bạc 925 gồm nhẫn đơn, nhẫn đôi, dây chuyền, mặt dây đá thiên nhiên, lắc tay, vòng kiềng, khuyên tai, hạt charm, trâm cài áo và hộp bảo quản trang sức.\n\nMỗi sản phẩm đều sử dụng phôi bạc 925 tiêu chuẩn, đánh bóng mịn mặt trong thân thiện với da nhạy cảm, đóng hộp quà chống trầy cùng túi khóa kéo bảo quản khi giao hàng toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "ck-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Cam kết chất lượng và chăm sóc trang sức",
+            "items": [
+              {
+                "heading": "Bạc 925 chuẩn hàm lượng",
+                "detail": "Toàn bộ nhẫn, dây chuyền, lắc và khuyên tai đều chế tác từ bạc 925 không chứa niken, dập dấu rõ nét."
+              },
+              {
+                "heading": "Đánh bóng làm sáng định kỳ",
+                "detail": "Hỗ trợ vệ sinh, đánh bóng làm mới bề mặt bạc và kiểm tra chấu đá định kỳ tại xưởng Châu Khê."
+              },
+              {
+                "heading": "Đổi kích cỡ minh bạch 7 ngày",
+                "detail": "Hỗ trợ đổi kích cỡ nhẫn, vòng tay hoặc yêu cầu trả hàng/hoàn tiền trong 7 ngày với sản phẩm còn nguyên vẹn."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "luxury-curated",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": false,
+          "show_sku_matrix": false,
+          "intro_title": "Bộ sưu tập trang sức bạc Châu Khê",
+          "intro_subtitle": "40 mẫu nhẫn, dây chuyền, lắc tay, khuyên tai bạc 925, hạt charm, trâm cài và hộp bảo quản chế tác thủ công.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "luxury-framed",
+          "gallery_style": "framed",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "luxury-folio",
+          "show_vouchers": true,
+          "show_addons": false,
+          "trust_note": "Đóng hộp quà chống sốc kèm túi bảo quản chống oxy hóa và hỗ trợ đồng kiểm khi nhận.",
+          "sections": []
+        },
+        "info": {
+          "layout": "luxury-maison",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Trang Sức Bạc Châu Khê — Trang sức bạc 925 thủ công Hải Phòng",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu nhẫn, dây chuyền, lắc tay, khuyên tai bạc 925, hạt charm và hộp bảo quản thủ công từ Châu Khê.",
+        "og_image_url": "img:bac/banner"
+      }
+    }
+  }
+}

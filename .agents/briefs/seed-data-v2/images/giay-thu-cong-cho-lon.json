@@ -1,0 +1,800 @@
+{
+  "giay-dep/logo": {
+    "source": "pixabay",
+    "id": 7413074,
+    "page_url": "https://pixabay.com/photos/shoes-shoemaking-footwear-7413074/",
+    "author": "breakermaximus",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/banner": {
+    "source": "pixabay",
+    "id": 3611509,
+    "page_url": "https://pixabay.com/photos/shoemaking-shoe-shoemaker-human-3611509/",
+    "author": "D_V_Rensburg",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/xuong-che-tac": {
+    "source": "pixabay",
+    "id": 3544335,
+    "page_url": "https://pixabay.com/photos/shoe-repair-master-craft-work-3544335/",
+    "author": "GermansLat",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-vien-xanh-1": {
+    "source": "pixabay",
+    "id": 6078993,
+    "page_url": "https://pixabay.com/photos/oxford-shoes-leather-shoes-6078993/",
+    "author": "tylermike525",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-vien-xanh-2": {
+    "source": "pixabay",
+    "id": 6078951,
+    "page_url": "https://pixabay.com/photos/oxford-shoes-leather-shoes-6078951/",
+    "author": "tylermike525",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-captoe-1": {
+    "source": "pixabay",
+    "id": 2591483,
+    "page_url": "https://pixabay.com/photos/fashion-clothes-formal-leather-2591483/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-captoe-2": {
+    "source": "pixabay",
+    "id": 6072988,
+    "page_url": "https://pixabay.com/photos/brogue-shoes-shoes-leather-men-6072988/",
+    "author": "tylermike525",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-captoe-3": {
+    "source": "pixabay",
+    "id": 2591480,
+    "page_url": "https://pixabay.com/photos/fashion-clothes-formal-leather-2591480/",
+    "author": "StockSnap",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/wingtip-brogue-1": {
+    "source": "pixabay",
+    "id": 1684700,
+    "page_url": "https://pixabay.com/photos/wingtip-dress-shoes-leather-shoes-1684700/",
+    "author": "Krisatu",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/wingtip-brogue-2": {
+    "source": "pixabay",
+    "id": 952833,
+    "page_url": "https://pixabay.com/photos/menswear-man-male-clothing-fashion-952833/",
+    "author": "insidehenderson",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/wingtip-brogue-3": {
+    "source": "pixabay",
+    "id": 952834,
+    "page_url": "https://pixabay.com/photos/belt-menswear-man-male-clothing-952834/",
+    "author": "insidehenderson",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-pebble-1": {
+    "source": "pixabay",
+    "id": 4505144,
+    "page_url": "https://pixabay.com/photos/shoes-footwear-formal-shoes-sneaker-4505144/",
+    "author": "rupixen",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-pebble-2": {
+    "source": "pixabay",
+    "id": 4345656,
+    "page_url": "https://pixabay.com/photos/shoes-footwear-formal-shoes-sneaker-4345656/",
+    "author": "rupixen",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-pebble-3": {
+    "source": "pixabay",
+    "id": 4345692,
+    "page_url": "https://pixabay.com/photos/shoes-footwear-formal-shoes-sneaker-4345692/",
+    "author": "rupixen",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-den-1": {
+    "source": "pixabay",
+    "id": 2752226,
+    "page_url": "https://pixabay.com/photos/black-shoes-leather-shoes-used-shoes-2752226/",
+    "author": "xaytham",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-den-2": {
+    "source": "pixabay",
+    "id": 2048532,
+    "page_url": "https://pixabay.com/photos/povol%C3%A1n%C3%AD-svatba-%C4%8Dlov%C4%9B%C4%8De-zasedac%C3%ADch-2048532/",
+    "author": "Goumbik",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-den-3": {
+    "source": "pixabay",
+    "id": 877939,
+    "page_url": "https://pixabay.com/photos/shoes-marriage-wedding-groom-men-877939/",
+    "author": "esperanxa",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-bong-1": {
+    "source": "pixabay",
+    "id": 2661249,
+    "page_url": "https://pixabay.com/photos/leather-shoes-product-photography-2661249/",
+    "author": "shawnlee2008",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-bong-2": {
+    "source": "pixabay",
+    "id": 2661198,
+    "page_url": "https://pixabay.com/photos/leather-shoes-product-photography-2661198/",
+    "author": "shawnlee2008",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-burgundy-1": {
+    "source": "pixabay",
+    "id": 1868989,
+    "page_url": "https://pixabay.com/photos/jacket-fashion-male-style-suit-1868989/",
+    "author": "sobilove4",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-burgundy-2": {
+    "source": "pixabay",
+    "id": 2049312,
+    "page_url": "https://pixabay.com/photos/business-shoes-gentleman-man-pants-2049312/",
+    "author": "Goumbik",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/derby-burgundy-3": {
+    "source": "pixabay",
+    "id": 6542169,
+    "page_url": "https://pixabay.com/photos/footwear-shoes-leather-texture-6542169/",
+    "author": "freepsdgraphics",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-spectator-1": {
+    "source": "pixabay",
+    "id": 3453489,
+    "page_url": "https://pixabay.com/photos/oxford-shoes-leather-style-pair-3453489/",
+    "author": "nipunharitash",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/oxford-spectator-2": {
+    "source": "pixabay",
+    "id": 3528032,
+    "page_url": "https://pixabay.com/photos/oxford-shoes-leather-fashion-3528032/",
+    "author": "nipunharitash",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/cao-got-cong-so-1": {
+    "source": "pixabay",
+    "id": 2538424,
+    "page_url": "https://pixabay.com/photos/shoes-heels-woman-female-fashion-2538424/",
+    "author": "eloigomez_",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/cao-got-cong-so-2": {
+    "source": "pixabay",
+    "id": 3857759,
+    "page_url": "https://pixabay.com/photos/fashion-woman-shoes-girl-female-3857759/",
+    "author": "10903109",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/cao-got-cong-so-3": {
+    "source": "pixabay",
+    "id": 3529295,
+    "page_url": "https://pixabay.com/photos/dress-wedding-white-wedding-shoes-3529295/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-patina-1": {
+    "source": "pixabay",
+    "id": 3641972,
+    "page_url": "https://pixabay.com/photos/luxuryshoe-boot-shoe-marten-3641972/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-patina-2": {
+    "source": "pixabay",
+    "id": 3743541,
+    "page_url": "https://pixabay.com/photos/shoes-men-shoe-shine-monstrap-3743541/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-patina-3": {
+    "source": "pixabay",
+    "id": 3743540,
+    "page_url": "https://pixabay.com/photos/shoes-men-shoe-shine-monstrap-3743540/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/zipper-boot-1": {
+    "source": "pixabay",
+    "id": 3743542,
+    "page_url": "https://pixabay.com/photos/shoes-men-shoe-shine-monstrap-3743542/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/zipper-boot-2": {
+    "source": "pixabay",
+    "id": 3743544,
+    "page_url": "https://pixabay.com/photos/shoes-men-shoe-shine-monstrap-3743544/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/zipper-boot-3": {
+    "source": "pixabay",
+    "id": 3743543,
+    "page_url": "https://pixabay.com/photos/shoes-men-shoe-shine-monstrap-3743543/",
+    "author": "Mr-special",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-thap-1": {
+    "source": "pixabay",
+    "id": 7007004,
+    "page_url": "https://pixabay.com/photos/women-shoes-womens-boot-7007004/",
+    "author": "newhallpublishing",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-thap-2": {
+    "source": "pixabay",
+    "id": 1160966,
+    "page_url": "https://pixabay.com/photos/shoe-boots-black-blue-cowhide-boat-1160966/",
+    "author": "stux",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chelsea-thap-3": {
+    "source": "pixabay",
+    "id": 2202191,
+    "page_url": "https://pixabay.com/photos/brown-mens-boots-shoes-2202191/",
+    "author": "WikimediaImages",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chukka-boot-1": {
+    "source": "pixabay",
+    "id": 4655403,
+    "page_url": "https://pixabay.com/photos/shoes-mens-shoes-brown-4655403/",
+    "author": "e_stamm",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chukka-boot-2": {
+    "source": "pixabay",
+    "id": 1708632,
+    "page_url": "https://pixabay.com/photos/shoe-leather-shoe-zipper-slide-1708632/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boot-moctoe-1": {
+    "source": "pixabay",
+    "id": 1638873,
+    "page_url": "https://pixabay.com/photos/boots-shoes-moss-hiking-shoes-worn-1638873/",
+    "author": "LUM3N",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boot-moctoe-2": {
+    "source": "pixabay",
+    "id": 250012,
+    "page_url": "https://pixabay.com/photos/boot-leather-shoe-old-shoestrings-250012/",
+    "author": "nuzree",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boot-moctoe-3": {
+    "source": "pixabay",
+    "id": 682712,
+    "page_url": "https://pixabay.com/photos/shoe-leather-shoe-age-shoe-brown-682712/",
+    "author": "Pezibear",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ankle-boot-1": {
+    "source": "pixabay",
+    "id": 5515135,
+    "page_url": "https://pixabay.com/photos/fashion-boots-shoes-footwear-5515135/",
+    "author": "gershoots",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ankle-boot-2": {
+    "source": "pixabay",
+    "id": 1870012,
+    "page_url": "https://pixabay.com/photos/fall-leather-shoes-feet-footwear-1870012/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ankle-boot-3": {
+    "source": "pixabay",
+    "id": 1867379,
+    "page_url": "https://pixabay.com/photos/boots-girl-hiking-leather-boots-1867379/",
+    "author": "Pexels",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boot-nu-1": {
+    "source": "pixabay",
+    "id": 506826,
+    "page_url": "https://pixabay.com/photos/shoe-heel-fashion-shoes-bootee-506826/",
+    "author": "ddalki3003",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boot-nu-2": {
+    "source": "pixabay",
+    "id": 2833334,
+    "page_url": "https://pixabay.com/photos/shoes-winter-shoes-womens-shoes-2833334/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/moccasin-khoa-1": {
+    "source": "pixabay",
+    "id": 875950,
+    "page_url": "https://pixabay.com/photos/mens-shoes-fashion-drive-875950/",
+    "author": "Rakin",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/moccasin-khoa-2": {
+    "source": "pixabay",
+    "id": 875948,
+    "page_url": "https://pixabay.com/photos/mens-shoes-fashion-drive-875948/",
+    "author": "Rakin",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/penny-loafer-1": {
+    "source": "pixabay",
+    "id": 3769929,
+    "page_url": "https://pixabay.com/photos/shoe-men-shoe-wedding-men-shoe-3769929/",
+    "author": "BMVBenie",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/penny-loafer-2": {
+    "source": "pixabay",
+    "id": 3706748,
+    "page_url": "https://pixabay.com/photos/leather-shoe-shoe-smart-neat-3706748/",
+    "author": "Starkvisuals",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/penny-loafer-3": {
+    "source": "pixabay",
+    "id": 7503103,
+    "page_url": "https://pixabay.com/photos/shoe-casual-leather-shoe-fashion-7503103/",
+    "author": "Arturo_Anez",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boat-shoe-1": {
+    "source": "pixabay",
+    "id": 505338,
+    "page_url": "https://pixabay.com/photos/leather-shoes-shoes-men-shoes-505338/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boat-shoe-2": {
+    "source": "pixabay",
+    "id": 505365,
+    "page_url": "https://pixabay.com/photos/shoe-leather-shoe-mens-shoe-505365/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/boat-shoe-3": {
+    "source": "pixabay",
+    "id": 505366,
+    "page_url": "https://pixabay.com/photos/laces-shoe-loop-bound-shoes-505366/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-thap-1": {
+    "source": "pixabay",
+    "id": 434918,
+    "page_url": "https://pixabay.com/photos/shoes-legs-car-car-window-woman-434918/",
+    "author": "Greyerbaby",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-thap-2": {
+    "source": "pixabay",
+    "id": 407196,
+    "page_url": "https://pixabay.com/photos/legs-sneakers-fashion-feet-shoes-407196/",
+    "author": "SplitShire",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-thap-3": {
+    "source": "pixabay",
+    "id": 8026038,
+    "page_url": "https://pixabay.com/photos/shoes-sneakers-jeans-blue-converse-8026038/",
+    "author": "Tien-seven",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-cao-1": {
+    "source": "pixabay",
+    "id": 3693408,
+    "page_url": "https://pixabay.com/photos/shoes-sports-shoes-fashion-snare-3693408/",
+    "author": "sweetlouise",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-cao-2": {
+    "source": "pixabay",
+    "id": 3574855,
+    "page_url": "https://pixabay.com/photos/shoes-sneakers-leisure-time-chucks-3574855/",
+    "author": "congerdesign",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/canvas-cao-3": {
+    "source": "pixabay",
+    "id": 2521534,
+    "page_url": "https://pixabay.com/photos/converse-couple-love-lover-sneaker-2521534/",
+    "author": "boombinomie",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-tron-1": {
+    "source": "pixabay",
+    "id": 4974000,
+    "page_url": "https://pixabay.com/photos/shoes-model-fashion-woman-4974000/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-tron-2": {
+    "source": "pixabay",
+    "id": 4973932,
+    "page_url": "https://pixabay.com/photos/shoes-foot-daily-comfortable-4973932/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-tron-3": {
+    "source": "pixabay",
+    "id": 4973919,
+    "page_url": "https://pixabay.com/photos/shoes-foot-daily-comfortable-4973919/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-hoa-1": {
+    "source": "pixabay",
+    "id": 4974005,
+    "page_url": "https://pixabay.com/photos/shoes-model-fashion-woman-4974005/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-hoa-2": {
+    "source": "pixabay",
+    "id": 4974006,
+    "page_url": "https://pixabay.com/photos/shoes-model-fashion-woman-4974006/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-hoa-3": {
+    "source": "pixabay",
+    "id": 4973963,
+    "page_url": "https://pixabay.com/photos/shoes-foot-daily-comfortable-4973963/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-dalon-1": {
+    "source": "pixabay",
+    "id": 4973922,
+    "page_url": "https://pixabay.com/photos/shoes-foot-daily-comfortable-4973922/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-dalon-2": {
+    "source": "pixabay",
+    "id": 4973996,
+    "page_url": "https://pixabay.com/photos/brown-shoes-model-fashion-woman-4973996/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/espad-dalon-3": {
+    "source": "pixabay",
+    "id": 4990655,
+    "page_url": "https://pixabay.com/photos/shoes-fashion-woman-model-genre-4990655/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chunky-sport-1": {
+    "source": "pixabay",
+    "id": 4973974,
+    "page_url": "https://pixabay.com/photos/yellow-sport-running-shoes-foot-4973974/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chunky-sport-2": {
+    "source": "pixabay",
+    "id": 4973973,
+    "page_url": "https://pixabay.com/photos/sport-running-shoes-foot-4973973/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-dibo-1": {
+    "source": "pixabay",
+    "id": 843862,
+    "page_url": "https://pixabay.com/photos/shoes-male-fashion-feet-brown-843862/",
+    "author": "reginaldocandido",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-dibo-2": {
+    "source": "pixabay",
+    "id": 843860,
+    "page_url": "https://pixabay.com/photos/shoes-male-fashion-feet-brown-843860/",
+    "author": "reginaldocandido",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-dibo-3": {
+    "source": "pixabay",
+    "id": 843859,
+    "page_url": "https://pixabay.com/photos/shoes-male-fashion-feet-brown-843859/",
+    "author": "reginaldocandido",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chay-bo-luoi-1": {
+    "source": "pixabay",
+    "id": 2661558,
+    "page_url": "https://pixabay.com/photos/running-shoes-running-sneakers-2661558/",
+    "author": "PIX1861",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chay-bo-luoi-2": {
+    "source": "pixabay",
+    "id": 2661560,
+    "page_url": "https://pixabay.com/photos/running-shoes-running-sole-sneakers-2661560/",
+    "author": "PIX1861",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/chay-bo-luoi-3": {
+    "source": "pixabay",
+    "id": 965688,
+    "page_url": "https://pixabay.com/photos/feet-footwear-shoes-sport-shoes-965688/",
+    "author": "MabelAmber",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-toigian-1": {
+    "source": "pixabay",
+    "id": 3105120,
+    "page_url": "https://pixabay.com/photos/sneakers-black-athletic-3105120/",
+    "author": "Alexas_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-toigian-2": {
+    "source": "pixabay",
+    "id": 6989140,
+    "page_url": "https://pixabay.com/photos/sneakers-shoes-standing-feet-denim-6989140/",
+    "author": "Alexas_Fotos",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sneaker-toigian-3": {
+    "source": "pixabay",
+    "id": 4194531,
+    "page_url": "https://pixabay.com/photos/partnerlook-sneakers-few-wedding-4194531/",
+    "author": "pixel2013",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-quai-ngang-1": {
+    "source": "pixabay",
+    "id": 10415858,
+    "page_url": "https://pixabay.com/photos/arabic-sandals-white-leather-luxury-10415858/",
+    "author": "alraseam",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-quai-ngang-2": {
+    "source": "pixabay",
+    "id": 1560814,
+    "page_url": "https://pixabay.com/photos/foot-shoe-woman-feet-female-blue-1560814/",
+    "author": "VariousPhotography",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-quai-ngang-3": {
+    "source": "pixabay",
+    "id": 243726,
+    "page_url": "https://pixabay.com/photos/shoes-footwear-door-mat-slippers-243726/",
+    "author": "nuzree",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-da-bet-1": {
+    "source": "pixabay",
+    "id": 357897,
+    "page_url": "https://pixabay.com/photos/shoes-leather-shoes-womens-shoes-357897/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-da-bet-2": {
+    "source": "pixabay",
+    "id": 623652,
+    "page_url": "https://pixabay.com/photos/sandals-shoes-flip-flop-thongs-623652/",
+    "author": "sandid",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-da-bet-3": {
+    "source": "pixabay",
+    "id": 7201768,
+    "page_url": "https://pixabay.com/photos/shoes-walk-summer-fashion-legs-7201768/",
+    "author": "birgl",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-xuong-1": {
+    "source": "pixabay",
+    "id": 879302,
+    "page_url": "https://pixabay.com/photos/shoes-sandals-wedge-gracefully-879302/",
+    "author": "TanTanika",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-xuong-2": {
+    "source": "pixabay",
+    "id": 779247,
+    "page_url": "https://pixabay.com/photos/shoes-espadrilles-pays-basque-779247/",
+    "author": "jackmac34",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-xuong-3": {
+    "source": "pixabay",
+    "id": 779229,
+    "page_url": "https://pixabay.com/photos/france-pays-basque-shoes-779229/",
+    "author": "jackmac34",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-got-nu-1": {
+    "source": "pixabay",
+    "id": 5058989,
+    "page_url": "https://pixabay.com/photos/shoes-woman-girl-fashion-beautiful-5058989/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-got-nu-2": {
+    "source": "pixabay",
+    "id": 5111739,
+    "page_url": "https://pixabay.com/photos/shoes-heels-red-chic-design-style-5111739/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-got-nu-3": {
+    "source": "pixabay",
+    "id": 5059006,
+    "page_url": "https://pixabay.com/photos/shoes-woman-girl-fashion-beautiful-5059006/",
+    "author": "Engin_Akyurt",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-vuong-1": {
+    "source": "pixabay",
+    "id": 4915279,
+    "page_url": "https://pixabay.com/photos/wedding-happy-couple-bride-4915279/",
+    "author": "hongquan7749",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-vuong-2": {
+    "source": "pixabay",
+    "id": 6701631,
+    "page_url": "https://pixabay.com/photos/shoes-footwear-fashion-high-heels-6701631/",
+    "author": "cosmistic",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/sandal-vuong-3": {
+    "source": "pixabay",
+    "id": 587185,
+    "page_url": "https://pixabay.com/photos/sandals-sandal-blue-shoes-strap-587185/",
+    "author": "621hjmit",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-suc-da-1": {
+    "source": "pixabay",
+    "id": 5510231,
+    "page_url": "https://pixabay.com/photos/slippers-shoes-slip-ons-footwear-5510231/",
+    "author": "distelAPPArath",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-suc-da-2": {
+    "source": "pixabay",
+    "id": 3836383,
+    "page_url": "https://pixabay.com/photos/slippers-sheepskin-few-shoes-3836383/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-bien-1": {
+    "source": "pixabay",
+    "id": 1578198,
+    "page_url": "https://pixabay.com/photos/sandals-seashells-sea-vacation-1578198/",
+    "author": "croisy",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-bien-2": {
+    "source": "pixabay",
+    "id": 3399109,
+    "page_url": "https://pixabay.com/photos/beach-sea-water-flip-flops-3399109/",
+    "author": "anncapictures",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/dep-bien-3": {
+    "source": "pixabay",
+    "id": 342672,
+    "page_url": "https://pixabay.com/photos/sandals-flip-flops-footwear-beach-342672/",
+    "author": "leonardovalente",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/xi-sap-giay-1": {
+    "source": "pixabay",
+    "id": 72477,
+    "page_url": "https://pixabay.com/photos/shoeshine-shoe-polish-shine-brush-72477/",
+    "author": "JamesDeMers",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/xi-sap-giay-2": {
+    "source": "pixabay",
+    "id": 3172869,
+    "page_url": "https://pixabay.com/photos/waxing-brushes-fat-maintenance-3172869/",
+    "author": "jackmac34",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/xi-sap-giay-3": {
+    "source": "pixabay",
+    "id": 3198372,
+    "page_url": "https://pixabay.com/photos/shoe-clean-people-dirty-hand-dirt-3198372/",
+    "author": "webandi",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ban-chai-giay-1": {
+    "source": "pixabay",
+    "id": 1194452,
+    "page_url": "https://pixabay.com/photos/brush-shoe-brush-wooden-brush-1194452/",
+    "author": "Domas",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ban-chai-giay-2": {
+    "source": "pixabay",
+    "id": 10337,
+    "page_url": "https://pixabay.com/photos/shoe-brush-brush-bristles-10337/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/ban-chai-giay-3": {
+    "source": "pixabay",
+    "id": 592397,
+    "page_url": "https://pixabay.com/photos/goat-hair-brush-brush-clean-to-wipe-592397/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/cay-giu-phom-1": {
+    "source": "pixabay",
+    "id": 5442116,
+    "page_url": "https://pixabay.com/photos/heel-button-wood-beech-wood-shoes-5442116/",
+    "author": "PHFCurare",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/cay-giu-phom-2": {
+    "source": "pixabay",
+    "id": 7428658,
+    "page_url": "https://pixabay.com/photos/clogs-shoes-shoe-trees-footwear-7428658/",
+    "author": "Emphyrio",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/lot-giay-em-1": {
+    "source": "pixabay",
+    "id": 1194947,
+    "page_url": "https://pixabay.com/photos/insoles-shoes-black-shoe-insoles-1194947/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/lot-giay-em-2": {
+    "source": "pixabay",
+    "id": 55785,
+    "page_url": "https://pixabay.com/photos/soles-running-shoes-outsoles-55785/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/lot-giay-em-3": {
+    "source": "pixabay",
+    "id": 49580,
+    "page_url": "https://pixabay.com/photos/running-shoes-sports-shoes-sole-49580/",
+    "author": "Hans",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/day-giay-sap-1": {
+    "source": "pixabay",
+    "id": 4345636,
+    "page_url": "https://pixabay.com/photos/shoes-boots-leather-footwear-4345636/",
+    "author": "rupixen",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/day-giay-sap-2": {
+    "source": "pixabay",
+    "id": 2313143,
+    "page_url": "https://pixabay.com/photos/shoe-leather-few-suede-shoe-laces-2313143/",
+    "author": "Couleur",
+    "license": "Pixabay Content License"
+  },
+  "giay-dep/day-giay-sap-3": {
+    "source": "pixabay",
+    "id": 903043,
+    "page_url": "https://pixabay.com/photos/leather-shoes-shoes-leather-strip-903043/",
+    "author": "422737",
+    "license": "Pixabay Content License"
+  }
+}

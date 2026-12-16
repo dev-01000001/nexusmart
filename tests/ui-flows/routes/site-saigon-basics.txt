@@ -1,4 +1,4 @@
-# Storefront site sai-gon — đủ 21 trang + 4 tab /account?tab=... (--site sai-gon --login buyer)
+# Storefront site saigon-basics — đủ 21 trang + 4 tab /account?tab=... (--site saigon-basics --login buyer)
 /
 /products
 /products/ao-thun-the-thao-dryfit-xanh-co-vit

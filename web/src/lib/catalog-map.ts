@@ -19,6 +19,12 @@ import type { Shop } from "../data/shops";
 import type { Voucher, VoucherScope } from "../data/vouchers";
 import type { FlashSaleItem, FlashSaleSlot, FlashSlotStatus } from "../data/flash-sale";
 import { formatVnd, getVnDateParts, hasValidCompareAtPrice } from "./format.ts";
+import {
+  DEFAULT_PRODUCT_FALLBACK_IMAGE,
+  isSeedImageToken,
+  stripSeedImageTokens,
+  usableProductImageUrl,
+} from "./product-image.ts";
 
 export interface GwCategory {
   id: string;
@@ -144,7 +150,6 @@ const KNOWN_SIZE_ORDER: readonly string[] = [
   "5XL",
 ];
 const DEFAULT_SIZE_LABEL = "Mặc định";
-const DEFAULT_PRODUCT_FALLBACK_IMAGE = "/banners/fabric-closeup.jpg";
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 function extractRawSkuSize(attrs: Record<string, string> | null | undefined): string {
@@ -265,7 +270,11 @@ export function mergeCategories(gw: GwCategory[], content: CategoryInfo[]): Cate
     if (!real) continue;
     keptIds.add(real.id);
     slugById.set(real.id, info.slug);
-    categoriesBySlug.set(info.slug, { ...info, name: real.name || info.name });
+    categoriesBySlug.set(info.slug, {
+      ...info,
+      name: real.name || info.name,
+      featuredImage: usableProductImageUrl(info.featuredImage),
+    });
   }
 
   // Keep descendants of matched content categories as distinct subcategories (preserving tree).
@@ -299,7 +308,7 @@ export function mergeCategories(gw: GwCategory[], content: CategoryInfo[]): Cate
           slug: catSlug,
           name: node.name?.trim() || matchedContent?.name || catSlug,
           description: matchedContent?.description || subMetaBySlug.get(catSlug) || "",
-          featuredImage: matchedContent?.featuredImage || "",
+          featuredImage: usableProductImageUrl(matchedContent?.featuredImage),
           ...(matchedContent?.benefitSummary
             ? { benefitSummary: matchedContent.benefitSummary }
             : {}),
@@ -716,21 +725,34 @@ function fromContent(
   const byCode = new Map(skus.map((s) => [s.sku_code, s]));
   const matchedCodes = new Set<string>();
   const mapped: ProductSku[] = [];
+  const backendImageByColorCode = new Map<string, string>();
   for (const base of content.skus) {
     const s = byCode.get(base.skuCode);
     if (s) {
       matchedCodes.add(s.sku_code);
       mapped.push(realSku(base, s));
+      const skuImg = usableProductImageUrl(s.image_url);
+      if (skuImg && !backendImageByColorCode.has(base.colorCode)) {
+        backendImageByColorCode.set(base.colorCode, skuImg);
+      }
     }
   }
 
-  const colors = [...content.colors];
-  const colorMap = new Map(colors.map((c) => [c.code, c]));
+  const backendImages = (p.images ?? []).map(usableProductImageUrl).filter(Boolean);
   const fallbackImage =
-    p.images?.[0] ||
-    content.image ||
-    skus.find((s) => s.image_url)?.image_url ||
+    backendImages[0] ||
+    usableProductImageUrl(content.image) ||
+    skus.map((s) => usableProductImageUrl(s.image_url)).find(Boolean) ||
     DEFAULT_PRODUCT_FALLBACK_IMAGE;
+
+  const colors = content.colors.map((c) => {
+    if (!isSeedImageToken(c.image)) return c;
+    return {
+      ...c,
+      image: backendImageByColorCode.get(c.code) || fallbackImage,
+    };
+  });
+  const colorMap = new Map(colors.map((c) => [c.code, c]));
   const extraSkus = skus.filter((s) => !matchedCodes.has(s.sku_code));
   if (extraSkus.length > 0) {
     const defaultColorCode = colors[0]?.code || "mac-dinh";
@@ -743,7 +765,7 @@ function fromContent(
           code: colorCode,
           name: s.attributes?.color_name || s.attributes?.color || "Mặc định",
           hex: s.attributes?.color_hex || "#9aa5ac",
-          image: s.image_url || fallbackImage,
+          image: usableProductImageUrl(s.image_url) || fallbackImage,
         };
         colorMap.set(colorCode, nextColor);
         colors.push(nextColor);
@@ -752,6 +774,17 @@ function fromContent(
       mapped.push(realSku({ skuCode: s.sku_code, colorCode, size, stock: 0, price: 0 }, s));
     }
   }
+
+  const image = isSeedImageToken(content.image) ? backendImages[0] || fallbackImage : content.image;
+  const contentGallery = content.gallery ?? [];
+  const gallery = contentGallery.some(isSeedImageToken)
+    ? backendImages.length > 0
+      ? backendImages
+      : (() => {
+          const clean = contentGallery.map(usableProductImageUrl).filter(Boolean);
+          return clean.length > 0 ? clean : [image];
+        })()
+    : content.gallery;
 
   const price = minPrice(skus, content.price);
   const highPrice = maxPrice(skus, p.max_price_vnd ?? price);
@@ -762,27 +795,32 @@ function fromContent(
     p.rating_avg_x100 >= 0
       ? Math.trunc(p.rating_avg_x100)
       : content.ratingAvgX100;
-  return {
-    ...content,
-    // Flash sale state must come only from live slots, never from static content.
-    isFlashSale: false,
-    backendId: p.id,
-    shopId,
-    categorySlug,
-    categoryName,
-    name: p.name || content.name,
-    description: p.description || content.description,
-    price,
-    maxPrice: effectiveMaxPrice,
-    originalPrice: hasValidCompareAtPrice(price, content.originalPrice, effectiveMaxPrice)
-      ? content.originalPrice
-      : undefined,
-    ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
-    colors,
-    sizes: collectOrderedSizes(mapped, content.sizes),
-    skus: mapped,
-    createdAt: content.createdAt ?? p.created_at,
-  };
+  return stripSeedImageTokens(
+    {
+      ...content,
+      // Flash sale state must come only from live slots, never from static content.
+      isFlashSale: false,
+      backendId: p.id,
+      shopId,
+      categorySlug,
+      categoryName,
+      name: p.name || content.name,
+      description: p.description || content.description,
+      price,
+      maxPrice: effectiveMaxPrice,
+      originalPrice: hasValidCompareAtPrice(price, content.originalPrice, effectiveMaxPrice)
+        ? content.originalPrice
+        : undefined,
+      ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
+      image,
+      gallery,
+      colors,
+      sizes: collectOrderedSizes(mapped, content.sizes),
+      skus: mapped,
+      createdAt: content.createdAt ?? p.created_at,
+    },
+    fallbackImage
+  );
 }
 
 function generic(
@@ -794,8 +832,11 @@ function generic(
 ): Product | null {
   const colors = new Map<string, ProductColor>();
   const mapped: ProductSku[] = [];
+  const backendImages = (p.images ?? []).map(usableProductImageUrl).filter(Boolean);
   const fallbackImage =
-    p.images?.[0] || skus.find((s) => s.image_url)?.image_url || DEFAULT_PRODUCT_FALLBACK_IMAGE;
+    backendImages[0] ||
+    skus.map((s) => usableProductImageUrl(s.image_url)).find(Boolean) ||
+    DEFAULT_PRODUCT_FALLBACK_IMAGE;
   const colorOf = (s: GwSku) => s.attributes?.color?.trim() || "mac-dinh";
   const sizeLabels = buildSizeLabelsForSkus(skus, colorOf);
 
@@ -807,7 +848,7 @@ function generic(
         code: colorCode,
         name: s.attributes?.color_name || s.attributes?.color || "Mặc định",
         hex: s.attributes?.color_hex || "#9aa5ac",
-        image: s.image_url || fallbackImage,
+        image: usableProductImageUrl(s.image_url) || fallbackImage,
       });
     }
     mapped.push(realSku({ skuCode: s.sku_code, colorCode, size, stock: 0, price: 0 }, s));
@@ -836,7 +877,7 @@ function generic(
     maxPrice: highPrice > price ? highPrice : undefined,
     ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
     image: fallbackImage,
-    gallery: p.images?.length ? p.images : [fallbackImage],
+    gallery: backendImages.length ? backendImages : [fallbackImage],
     colors: [...colors.values()],
     sizes,
     skus: mapped,

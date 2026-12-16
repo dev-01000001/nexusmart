@@ -29,7 +29,14 @@ const DEFAULT_IMAGE_DIR = resolve(__dirname, ".cache/images");
 const MAX_RETRIES = 6;
 const RETRY_DELAYS_SEC = [5, 6, 8, 10, 14, 20];
 const MAX_IMAGE_BYTES = 200_000; // <= 200 KB (strictly under both 200 KB and 200 KiB)
-const MAX_TOTAL_BYTES = 80 * 1024 * 1024; // <= 80 MB
+export const MAX_TOTAL_BYTES = 400 * 1024 * 1024; // <= 400 MB (~2,000 images)
+
+export function formatTotalSizeLimitError(totalBytes, maxBytes = MAX_TOTAL_BYTES) {
+  if (totalBytes <= maxBytes) return null;
+  const totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
+  const limitMB = Math.round(maxBytes / (1024 * 1024));
+  return `ERR  Tổng dung lượng ${totalMB} MB vượt giới hạn ${limitMB} MB.`;
+}
 const PIXABAY_PACE_MS = 1000;
 const IMAGE_KEY_RE = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/;
 const USER_AGENT = "NexusMartSeedImageFetcher/1.0 (+https://nexusmartai.store)";
@@ -459,8 +466,9 @@ async function main() {
     `\nDONE ${entries.length} ảnh (tải mới: ${fetchedCount}, dùng cache: ${cachedCount}), tổng ${totalKB} KB (${totalMB} MB) tại ${imageDir}`
   );
 
-  if (totalBytes > MAX_TOTAL_BYTES) {
-    console.error(`ERR  Tổng dung lượng ${totalMB} MB vượt giới hạn 80 MB.`);
+  const limitErr = formatTotalSizeLimitError(totalBytes, MAX_TOTAL_BYTES);
+  if (limitErr) {
+    console.error(limitErr);
     process.exit(1);
   }
 }

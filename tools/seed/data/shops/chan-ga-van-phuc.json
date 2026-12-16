@@ -1,0 +1,2212 @@
+{
+  "slug": "chan-ga-van-phuc",
+  "name": "Chăn Ga Lụa Vạn Phúc",
+  "subdomain": "vanphuc-bedding",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng dệt và may chăn ga gối lụa tơ tằm 19–22 momme, vải lanh Linen, Tencel 60s, Cotton Satin T400 và phụ kiện lụa phòng ngủ tại làng nghề Vạn Phúc, Hà Đông, Hà Nội.",
+  "tagline": "Chăn ga gối lụa tơ tằm Vạn Phúc, Linen tự nhiên và phụ kiện lụa phòng ngủ Hà Đông",
+  "seller": {
+    "full_name": "Đỗ Thị Minh Hạnh",
+    "phone": "0974582619",
+    "email_local": "chan-ga-van-phuc"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Lụa Chăn Ga Vạn Phúc",
+    "phone": "0974582619",
+    "province": "Thành phố Hà Nội",
+    "ward": "Phường Hà Đông",
+    "street": "Số 36 phố Lụa Vạn Phúc"
+  },
+  "logo_image": "chan-ga/logo",
+  "banner_image": "chan-ga/banner",
+  "products": [
+    {
+      "key": "bo-chan-ga-goi-lua-to-tam-van-phuc-champagne",
+      "name": "Bộ chăn ga gối lụa tơ tằm Vạn Phúc 19 momme ánh vàng sâm panh 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối 4 món dệt từ 100% sợi tơ tằm tự nhiên mật độ 19 momme tại xưởng lụa Vạn Phúc, hoàn thiện bề mặt satin bóng nhẹ sang trọng với gam vàng sâm panh thanh lịch. Mỗi bộ gồm 1 vỏ chăn khóa kéo ẩn kích thước 200 × 220 cm, 1 ga trải giường bọc chun hoặc phủ mép sâu 30 cm và 2 vỏ gối nằm 50 × 70 cm may viền gân chắc chắn. Kết cấu sợi tơ mảnh thoáng khí tự nhiên giúp bề mặt mát dịu vào mùa hè, giữ ấm êm ái khi trời chuyển lạnh và giảm ma sát trên da mặt cùng mái tóc suốt giấc ngủ. Nên giặt tay với nước lạnh dưới 30 độ C cùng dung dịch giặt trung tính, không vắt xoắn mạnh, phơi trong bóng râm thoáng gió và ủi hơi nước ở mức nhiệt thấp mặt trái. Sản phẩm đóng hộp quà giấy cứng kèm túi vải bảo quản và áp dụng đổi mới trong 7 ngày nếu có lỗi dệt hoặc đường may.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG01-160",
+          "name": "Bộ 4 món Queen 1,6 × 2,0 m — Vàng sâm panh",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Vàng sâm panh"
+          },
+          "price_vnd": 5450000,
+          "stock": 14,
+          "weight_grams": 1850,
+          "image": "chan-ga/bo-lua-champagne-1"
+        },
+        {
+          "sku_code": "CGV-BG01-180",
+          "name": "Bộ 4 món King 1,8 × 2,0 m — Vàng sâm panh",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Vàng sâm panh"
+          },
+          "price_vnd": 5950000,
+          "stock": 9,
+          "weight_grams": 2050,
+          "image": "chan-ga/bo-lua-champagne-2"
+        },
+        {
+          "sku_code": "CGV-BG01-200",
+          "name": "Bộ 4 món Super King 2,0 × 2,2 m — Vàng sâm panh",
+          "attributes": {
+            "Kích thước giường": "2,0 × 2,2 m",
+            "Màu sắc": "Vàng sâm panh"
+          },
+          "price_vnd": 6850000,
+          "stock": 3,
+          "weight_grams": 2300,
+          "image": "chan-ga/bo-lua-champagne-3"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-lua-champagne-1",
+        "chan-ga/bo-lua-champagne-2",
+        "chan-ga/bo-lua-champagne-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-lua-satin-xanh-ngoc-luc-bao",
+      "name": "Bộ chăn ga gối lụa satin Vạn Phúc xanh ngọc lục bảo 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối dệt kiểu satin vân chéo mật độ 16 momme pha 70% tơ tằm tự nhiên và 30% sợi Cotton dài, mang lại độ rủ mượt tay cùng sắc xanh ngọc lục bảo và xám ngọc cổ điển. Bộ tiêu chuẩn gồm 1 vỏ chăn 200 × 220 cm có 4 dây buộc cố định góc ruột, 1 ga bọc chun ôm nệm dày tối đa 28 cm và 2 vỏ gối nằm 50 × 70 cm may nắp gập sâu không xô lệch. Nhờ sợi dệt khít ít bám bụi vải và giữ màu bền sau nhiều lần giặt đúng cách, bộ sản phẩm phù hợp cho phòng ngủ gia đình lẫn phòng cưới hiện đại. Giặt chế độ nhẹ bằng túi lưới ở nhiệt độ nước không quá 30 độ C, không dùng chất tẩy mạnh và tránh ánh nắng trực tiếp khi phơi. Hỗ trợ kiểm tra ngoại quan khi giao nhận và đổi trả trong 7 ngày nếu phát sinh lỗi kỹ thuật.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG02-XNG160",
+          "name": "1,6 × 2,0 m — Xanh ngọc lục bảo (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Xanh ngọc lục bảo"
+          },
+          "price_vnd": 3250000,
+          "stock": 18,
+          "weight_grams": 1900,
+          "image": "chan-ga/bo-lua-xanh-ngoc-1"
+        },
+        {
+          "sku_code": "CGV-BG02-XNG180",
+          "name": "1,8 × 2,0 m — Xanh ngọc lục bảo (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Xanh ngọc lục bảo"
+          },
+          "price_vnd": 3550000,
+          "stock": 12,
+          "weight_grams": 2100,
+          "image": "chan-ga/bo-lua-xanh-ngoc-1"
+        },
+        {
+          "sku_code": "CGV-BG02-XMC180",
+          "name": "1,8 × 2,0 m — Xám ngọc cổ điển (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Xám ngọc cổ điển"
+          },
+          "price_vnd": 3550000,
+          "stock": 4,
+          "weight_grams": 2100,
+          "image": "chan-ga/bo-lua-xanh-ngoc-2"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-lua-xanh-ngoc-1",
+        "chan-ga/bo-lua-xanh-ngoc-2"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-cotton-satin-t400-trang-khach-san",
+      "name": "Bộ chăn ga gối Cotton Satin T400 trắng khách sạn 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối chuẩn khách sạn dệt từ 100% sợi Cotton dài chải kỹ mật độ 400 sợi/inch vuông (T400), bề mặt mịn lì ít xù lông và thấm hút mồ hôi nhanh trong khí hậu nhiệt đới ẩm. Bộ gồm 1 vỏ chăn 200 × 220 cm (hoặc 220 × 240 cm với cỡ đại), 1 ga trải giường ôm nệm sâu 30 cm cùng 2 vỏ gối nằm viền tai bèo 5 cm kích thước 50 × 70 cm. Gam trắng tinh khôi dễ phối hợp cùng mọi phong cách phòng ngủ, từ căn hộ tối giản đến biệt thự nghỉ dưỡng và homestay. Có thể giặt máy ở chế độ thường 40 độ C, tách riêng đồ màu tối, sấy nhiệt trung bình và ủi hơi nước để giữ nếp phẳng đẹp lâu dài. Đóng gói túi zip vải không dệt gọn gàng, bảo hành đường chỉ may trong 30 ngày.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG03-160",
+          "name": "Bộ 4 món Queen 1,6 × 2,0 m — Trắng khách sạn",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Trắng tinh khôi"
+          },
+          "price_vnd": 1650000,
+          "stock": 48,
+          "weight_grams": 2350,
+          "image": "chan-ga/bo-cotton-ks-1"
+        },
+        {
+          "sku_code": "CGV-BG03-180",
+          "name": "Bộ 4 món King 1,8 × 2,0 m — Trắng khách sạn",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Trắng tinh khôi"
+          },
+          "price_vnd": 1850000,
+          "stock": 36,
+          "weight_grams": 2550,
+          "image": "chan-ga/bo-cotton-ks-2"
+        },
+        {
+          "sku_code": "CGV-BG03-200",
+          "name": "Bộ 4 món Super King 2,0 × 2,2 m — Trắng khách sạn",
+          "attributes": {
+            "Kích thước giường": "2,0 × 2,2 m",
+            "Màu sắc": "Trắng tinh khôi"
+          },
+          "price_vnd": 2150000,
+          "stock": 19,
+          "weight_grams": 2850,
+          "image": "chan-ga/bo-cotton-ks-3"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-cotton-ks-1",
+        "chan-ga/bo-cotton-ks-2",
+        "chan-ga/bo-cotton-ks-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-linen-tu-nhien-toi-gian-4-mon",
+      "name": "Bộ chăn ga gối vải lanh Linen tự nhiên 100% tối giản 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối may từ 100% vải lanh Linen tự nhiên định lượng 170 gsm đã qua xử lý giặt mềm enzyme giúp bề mặt vải tơi mịn ngay từ lần đầu sử dụng mà không bị thô ráp. Bộ 4 món gồm 1 vỏ chăn cài cúc gỗ dừa kích thước 200 × 220 cm, 1 ga bọc chun toàn viền sâu 30 cm và 2 vỏ gối nằm 50 × 70 cm may khóa ẩn tinh tế. Sợi lanh có cấu trúc rỗng thoáng khí vượt trội, tản nhiệt nhanh khi nằm lâu và càng giặt nhiều càng mềm mại tự nhiên với nếp nhăn mộc đặc trưng của phong cách tối giản. Giặt máy nước lạnh chế độ dịu nhẹ, không sấy nhiệt cao và giũ phẳng phơi gió tự nhiên. Đóng gói túi vải lanh đồng màu có thể tái sử dụng để cất đồ mùa lạnh.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG04-KEM160",
+          "name": "1,6 × 2,0 m — Kem mộc tự nhiên (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Kem mộc"
+          },
+          "price_vnd": 2450000,
+          "stock": 27,
+          "weight_grams": 2400,
+          "image": "chan-ga/bo-linen-toi-gian-1"
+        },
+        {
+          "sku_code": "CGV-BG04-CAT180",
+          "name": "1,8 × 2,0 m — Cát ấm phối hồng phấn (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Cát ấm"
+          },
+          "price_vnd": 2750000,
+          "stock": 21,
+          "weight_grams": 2650,
+          "image": "chan-ga/bo-linen-toi-gian-2"
+        },
+        {
+          "sku_code": "CGV-BG04-GNH180",
+          "name": "1,8 × 2,0 m — Be nhạt tối giản (4 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Be nhạt"
+          },
+          "price_vnd": 2750000,
+          "stock": 0,
+          "weight_grams": 2650,
+          "image": "chan-ga/bo-linen-toi-gian-3"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-linen-toi-gian-1",
+        "chan-ga/bo-linen-toi-gian-2",
+        "chan-ga/bo-linen-toi-gian-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-tencel-60s-phoi-mau-hien-dai",
+      "name": "Bộ chăn ga gối sợi Tencel 60s phối màu hiện đại 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối dệt từ sợi cellulose gỗ bạch đàn Tencel mật độ 60s mịn mát như lụa, thấm hút ẩm tốt hơn cotton thông thường và thân thiện với làn da nhạy cảm. Mỗi bộ gồm 1 vỏ chăn 200 × 220 cm, 1 ga bọc chun sâu 30 cm và 2 vỏ gối nằm 50 × 70 cm phối hai tông màu hiện đại gồm trắng kem phối cam đất và kem ngà phối xanh cổ vịt. Bề mặt vải có độ rủ nhẹ, mát tức thì khi chạm da vào những đêm oi bức và hạn chế tích tĩnh điện trong phòng máy lạnh. Khuyến nghị giặt bằng túi giặt ở chế độ nhẹ dưới 30 độ C, dùng nước giặt trung tính, không sấy nóng để giữ cấu trúc sợi bền đẹp. Sản phẩm kèm hướng dẫn chăm sóc chi tiết và hỗ trợ đổi trả trong 7 ngày.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG05-CD160",
+          "name": "1,6 × 2,0 m — Trắng kem phối cam đất",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Trắng kem phối cam đất"
+          },
+          "price_vnd": 2150000,
+          "stock": 32,
+          "weight_grams": 2200,
+          "image": "chan-ga/bo-tencel-phoi-1"
+        },
+        {
+          "sku_code": "CGV-BG05-CD180",
+          "name": "1,8 × 2,0 m — Trắng kem phối cam đất",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Trắng kem phối cam đất"
+          },
+          "price_vnd": 2350000,
+          "stock": 24,
+          "weight_grams": 2400,
+          "image": "chan-ga/bo-tencel-phoi-1"
+        },
+        {
+          "sku_code": "CGV-BG05-CV180",
+          "name": "1,8 × 2,0 m — Kem ngà phối xanh cổ vịt",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Kem ngà phối xanh cổ vịt"
+          },
+          "price_vnd": 2350000,
+          "stock": 19,
+          "weight_grams": 2400,
+          "image": "chan-ga/bo-tencel-phoi-2"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-tencel-phoi-1",
+        "chan-ga/bo-tencel-phoi-2",
+        "chan-ga/bo-tencel-phoi-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-cotton-tran-bong-theu-hoa-co-dien",
+      "name": "Bộ chăn ga gối Cotton chần bông thêu hoa cổ điển 5 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối phong cách cổ điển 5 món sử dụng vải Cotton dệt chéo mật độ 300 sợi/inch vuông kết hợp họa tiết hoa lá thêu chỉ nổi tinh xảo dọc thân chăn và viền gối. Trọn bộ gồm 1 chăn phủ chần bông mỏng 200 × 220 cm, 1 ga trải giường 1,6 × 2,0 m hoặc 1,8 × 2,0 m, 2 vỏ gối nằm 50 × 70 cm và 1 vỏ gối ôm 35 × 100 cm đồng bộ. Lớp bông tấm mỏng 120 gsm chần máy đều mũi giữ form phẳng đẹp trên mặt giường, đủ ấm cho phòng điều hòa và dễ giặt sạch tại nhà. Giặt máy lồng ngang chế độ nhẹ nước mát, không ngâm thuốc tẩy clo và phơi ngang trên giá để tránh giãn lớp chần. Bảo hành đường thêu và khóa kéo 30 ngày kể từ ngày nhận hàng.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG06-KEM160",
+          "name": "1,6 × 2,0 m — Hoa thêu kem viền xanh rêu (5 món)",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Kem hoa viền rêu"
+          },
+          "price_vnd": 2650000,
+          "stock": 16,
+          "weight_grams": 3100,
+          "image": "chan-ga/bo-theu-hoa-1"
+        },
+        {
+          "sku_code": "CGV-BG06-KEM180",
+          "name": "1,8 × 2,0 m — Hoa thêu kem viền xanh rêu (5 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Kem hoa viền rêu"
+          },
+          "price_vnd": 2890000,
+          "stock": 11,
+          "weight_grams": 3350,
+          "image": "chan-ga/bo-theu-hoa-2"
+        },
+        {
+          "sku_code": "CGV-BG06-REU180",
+          "name": "1,8 × 2,0 m — Hoa lá cổ điển xanh xô thơm (5 món)",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Xanh xô thơm"
+          },
+          "price_vnd": 2890000,
+          "stock": 5,
+          "weight_grams": 3350,
+          "image": "chan-ga/bo-theu-hoa-3"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-theu-hoa-1",
+        "chan-ga/bo-theu-hoa-2",
+        "chan-ga/bo-theu-hoa-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-cotton-hoa-nhi-chan-he-4-mon",
+      "name": "Bộ chăn ga gối Cotton hữu cơ họa tiết hoa nhí kèm chăn hè 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối 4 món may từ vải Cotton hữu cơ 100% dệt mật độ T300 mềm nhẹ, in họa tiết hoa nhí thảo mộc công nghệ in phản ứng không phai màu khi giặt máy thường xuyên. Bộ sản phẩm gồm 1 chăn hè chần bông mỏng 180 × 210 cm (hoặc 200 × 220 cm), 1 ga bọc chun ôm sát nệm dày đến 25 cm và 2 vỏ gối nằm 50 × 70 cm. Chất vải thoáng mồ hôi, nhanh khô và không gây bí lưng nên thích hợp dùng quanh năm cho phòng ngủ vợ chồng, phòng thanh thiếu niên hoặc nhà nghỉ ven đô. Giặt nước mát 30 độ C trước khi dùng lần đầu để sợi vải tơi mềm tối đa, tránh phơi dưới nắng gắt buổi trưa. Hỗ trợ đổi kích cỡ hoặc màu sắc trong 7 ngày khi sản phẩm còn nguyên tem mác và chưa qua giặt.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG07-VN160",
+          "name": "1,6 × 2,0 m — Hoa nhí trắng đen phối vàng mù tạt",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Hoa nhí phối vàng"
+          },
+          "price_vnd": 1290000,
+          "stock": 44,
+          "weight_grams": 2250,
+          "image": "chan-ga/bo-hoa-nhi-1"
+        },
+        {
+          "sku_code": "CGV-BG07-VN180",
+          "name": "1,8 × 2,0 m — Hoa nhí trắng đen phối vàng mù tạt",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Hoa nhí phối vàng"
+          },
+          "price_vnd": 1450000,
+          "stock": 31,
+          "weight_grams": 2450,
+          "image": "chan-ga/bo-hoa-nhi-2"
+        },
+        {
+          "sku_code": "CGV-BG07-HP160",
+          "name": "1,6 × 2,0 m — Hoa nhí xám khói phối hồng phấn",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Xám khói hồng phấn"
+          },
+          "price_vnd": 1290000,
+          "stock": 26,
+          "weight_grams": 2250,
+          "image": "chan-ga/bo-hoa-nhi-3"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-hoa-nhi-1",
+        "chan-ga/bo-hoa-nhi-2",
+        "chan-ga/bo-hoa-nhi-3"
+      ]
+    },
+    {
+      "key": "bo-chan-ga-goi-cotton-satin-xanh-than-ghi-sang",
+      "name": "Bộ chăn ga gối Cotton Satin phối màu xanh than và ghi khói 4 món",
+      "category_slug": "bo-chan-ga-goi",
+      "description": "Bộ chăn ga gối phong cách đương đại dệt từ 100% Cotton Satin mật độ T350 cho bề mặt láng mịn, ít nhăn nhàu và có độ ánh nhẹ dưới ánh đèn ngủ. Bộ 4 món gồm 1 vỏ chăn 200 × 220 cm khóa kéo ẩn mặt dưới, 1 ga bọc chun ôm nệm dày đến 30 cm và 2 vỏ gối nằm 50 × 70 cm phối viền tương phản sắc nét. Hai tông màu chủ đạo xanh than trầm tĩnh và ghi khói hiện đại giúp che vết bẩn tốt, tạo cảm giác gọn gàng cho phòng ngủ thành thị. Giặt máy ở chế độ nhẹ dưới 40 độ C, lộn trái vỏ chăn trước khi giặt để bảo vệ bề mặt satin và phơi nơi râm mát. Đóng gói túi đựng có quai xách tiện bảo quản và đổi trả minh bạch trong 7 ngày.",
+      "skus": [
+        {
+          "sku_code": "CGV-BG08-XT160",
+          "name": "1,6 × 2,0 m — Xanh than viền nâu đồng",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Màu sắc": "Xanh than"
+          },
+          "price_vnd": 1590000,
+          "stock": 38,
+          "weight_grams": 2300,
+          "image": "chan-ga/bo-xanh-than-1"
+        },
+        {
+          "sku_code": "CGV-BG08-XT180",
+          "name": "1,8 × 2,0 m — Xanh than viền nâu đồng",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Xanh than"
+          },
+          "price_vnd": 1750000,
+          "stock": 22,
+          "weight_grams": 2500,
+          "image": "chan-ga/bo-xanh-than-1"
+        },
+        {
+          "sku_code": "CGV-BG08-GK180",
+          "name": "1,8 × 2,0 m — Ghi khói tối giản",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Màu sắc": "Ghi khói"
+          },
+          "price_vnd": 1750000,
+          "stock": 15,
+          "weight_grams": 2500,
+          "image": "chan-ga/bo-xanh-than-2"
+        }
+      ],
+      "images": [
+        "chan-ga/bo-xanh-than-1",
+        "chan-ga/bo-xanh-than-2",
+        "chan-ga/bo-xanh-than-3"
+      ]
+    },
+    {
+      "key": "chan-chan-bong-cotton-lua-he-thu-hai-mat",
+      "name": "Chăn chần bông Cotton pha lụa hè thu hai mặt thoáng khí",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Chăn hè thu chần bông siêu nhẹ với lớp vỏ ngoài dệt từ 60% Cotton chải kỹ và 40% sợi tơ tằm tạo bề mặt mềm mượt, thoáng mát khi đắp trong phòng bật điều hòa 24–27 độ C. Bên trong chần đều lớp bông tơ định lượng 150 gsm theo ô vuông 12 × 12 cm giúp ruột bông cố định chắc chắn, không vón cục hay dồn góc sau nhiều chu kỳ giặt máy. Thiết kế hai mặt phối màu nhã nhặn gồm xám xanh dương và tím oải hương khói cho phép lật đổi linh hoạt theo mùa. Có hai kích thước tiêu chuẩn 160 × 200 cm cho giường đơn hoặc một người đắp và 200 × 220 cm cho giường đôi. Giặt máy lồng ngang chế độ nhẹ nước dưới 30 độ C, phơi ngang nơi râm mát và tránh dùng bàn ủi nhiệt độ cao.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM09-XX160",
+          "name": "160 × 200 cm — Xám xanh phối xanh than",
+          "attributes": {
+            "Kích thước": "160 × 200 cm",
+            "Màu sắc": "Xám xanh"
+          },
+          "price_vnd": 790000,
+          "stock": 52,
+          "weight_grams": 1350,
+          "image": "chan-ga/chan-he-thu-1"
+        },
+        {
+          "sku_code": "CGV-CM09-XX200",
+          "name": "200 × 220 cm — Xám xanh phối xanh than",
+          "attributes": {
+            "Kích thước": "200 × 220 cm",
+            "Màu sắc": "Xám xanh"
+          },
+          "price_vnd": 980000,
+          "stock": 34,
+          "weight_grams": 1750,
+          "image": "chan-ga/chan-he-thu-1"
+        },
+        {
+          "sku_code": "CGV-CM09-TO200",
+          "name": "200 × 220 cm — Tím oải hương nhạt",
+          "attributes": {
+            "Kích thước": "200 × 220 cm",
+            "Màu sắc": "Tím oải hương nhạt"
+          },
+          "price_vnd": 980000,
+          "stock": 27,
+          "weight_grams": 1750,
+          "image": "chan-ga/chan-he-thu-2"
+        }
+      ],
+      "images": [
+        "chan-ga/chan-he-thu-1",
+        "chan-ga/chan-he-thu-2"
+      ]
+    },
+    {
+      "key": "chan-phu-giuong-linen-chan-tram-kem-nga",
+      "name": "Chăn phủ giường vải lanh Linen chần quả trám màu kem ngà",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Chăn phủ giường đa năng may từ vải lanh Linen tự nhiên định lượng 180 gsm kết hợp lớp đệm cotton mỏng 100 gsm chần đường chỉ quả trám gọn gàng. Sản phẩm vừa làm chăn đắp nhẹ mùa thu xuân vừa dùng phủ trọn bề mặt giường giúp giữ không gian phòng ngủ sạch bụi và thanh lịch theo phong cách nghỉ dưỡng. Đường bo viền vải gập đôi rộng 2 cm chắc chắn, hạn chế sờn mép sau thời gian dài sử dụng. Kích thước lớn 220 × 240 cm phủ đẹp cho giường 1,6 m đến 1,8 m và cỡ 240 × 260 cm dành cho giường 2,0 m trở lên. Giặt máy nước lạnh chế độ dịu nhẹ, không dùng chất tẩy trắng chứa clo và phơi trong bóng râm để giữ màu kem ngà tự nhiên.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM10-220",
+          "name": "220 × 240 cm — Kem ngà (phù hợp giường 1,6–1,8 m)",
+          "attributes": {
+            "Kích thước": "220 × 240 cm",
+            "Màu sắc": "Kem ngà"
+          },
+          "price_vnd": 1450000,
+          "stock": 23,
+          "weight_grams": 1950,
+          "image": "chan-ga/chan-phu-linen-1"
+        },
+        {
+          "sku_code": "CGV-CM10-240",
+          "name": "240 × 260 cm — Trắng kem mộc (phù hợp giường 2,0 m)",
+          "attributes": {
+            "Kích thước": "240 × 260 cm",
+            "Màu sắc": "Trắng kem mộc"
+          },
+          "price_vnd": 1690000,
+          "stock": 14,
+          "weight_grams": 2250,
+          "image": "chan-ga/chan-phu-linen-2"
+        }
+      ],
+      "images": [
+        "chan-ga/chan-phu-linen-1",
+        "chan-ga/chan-phu-linen-2"
+      ]
+    },
+    {
+      "key": "chan-phu-giuong-chan-bong-trang-khach-san",
+      "name": "Chăn phủ giường chần bông Cotton Satin trắng tinh khôi hiện đại",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Chăn phủ giường chần bông phong cách khách sạn sử dụng vỏ Cotton Satin T350 màu trắng sáng, bề mặt chần đường song song đều tăm tắp tạo vẻ phẳng phiu và sang trọng cho phòng ngủ hiện đại. Lớp bông tấm polyester sợi mảnh 180 gsm giữ độ phồng nhẹ, tạo cảm giác êm ái mà không gây nặng người khi ngủ. Phù hợp làm chăn đắp bốn mùa ở miền Nam hoặc làm lớp phủ trang trí kết hợp cùng mền cuối giường vào mùa lạnh miền Bắc. Giặt máy nước mát dưới 40 độ C với máy giặt từ 8 kg trở lên, sấy nhẹ hoặc phơi ngang nơi thông thoáng. Sản phẩm đóng túi bảo quản có khóa kéo và hỗ trợ đổi trả trong 7 ngày nếu lỗi đường chần.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM11-200",
+          "name": "200 × 220 cm — Trắng satin (chần 180 gsm)",
+          "attributes": {
+            "Kích thước": "200 × 220 cm",
+            "Định lượng bông": "180 gsm"
+          },
+          "price_vnd": 1150000,
+          "stock": 29,
+          "weight_grams": 2100,
+          "image": "chan-ga/chan-phu-trang-1"
+        },
+        {
+          "sku_code": "CGV-CM11-220",
+          "name": "220 × 240 cm — Trắng satin (chần 220 gsm)",
+          "attributes": {
+            "Kích thước": "220 × 240 cm",
+            "Định lượng bông": "220 gsm"
+          },
+          "price_vnd": 1350000,
+          "stock": 17,
+          "weight_grams": 2550,
+          "image": "chan-ga/chan-phu-trang-2"
+        }
+      ],
+      "images": [
+        "chan-ga/chan-phu-trang-1",
+        "chan-ga/chan-phu-trang-2"
+      ]
+    },
+    {
+      "key": "men-det-len-van-thung-tua-rua-kem-sua",
+      "name": "Mền dệt sợi cotton len vặn thừng tua rua màu kem sữa",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Mền trang trí và đắp nghỉ trưa dệt từ 65% sợi Cotton xoắn và 35% sợi Acrylic mềm nhẹ, nổi bật với hoa văn vặn thừng cổ điển cùng hai đầu tua rua thắt tay dài 10 cm. Sợi dệt dày dặn nhưng thoáng khí, không gây châm chích da như len thô truyền thống, thích hợp đắp khi đọc sách trên ghế bành, làm việc tại nhà hoặc trải trang trí cuối giường. Kích thước 130 × 170 cm gọn nhẹ dễ gấp gọn mang theo khi đi nghỉ dưỡng và cỡ 150 × 200 cm đủ phủ rộng giường đôi. Nên cho vào túi giặt lưới lớn giặt chế độ len ở nước lạnh, vắt tốc độ thấp và trải phẳng phơi khô để giữ nguyên phom dệt vặn thừng. Sản phẩm được gấp gọn trong túi vải dây rút chống bụi và áp dụng chính sách đổi trả minh bạch trong 7 ngày nếu có lỗi sợi dệt.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM12-130",
+          "name": "130 × 170 cm — Kem sữa vặn thừng tua rua",
+          "attributes": {
+            "Kích thước": "130 × 170 cm",
+            "Kiểu dệt": "Vặn thừng tua rua"
+          },
+          "price_vnd": 590000,
+          "stock": 42,
+          "weight_grams": 950,
+          "image": "chan-ga/men-van-thung-1"
+        },
+        {
+          "sku_code": "CGV-CM12-150",
+          "name": "150 × 200 cm — Kem sữa dệt thừng lớn",
+          "attributes": {
+            "Kích thước": "150 × 200 cm",
+            "Kiểu dệt": "Vặn thừng tua rua"
+          },
+          "price_vnd": 750000,
+          "stock": 25,
+          "weight_grams": 1280,
+          "image": "chan-ga/men-van-thung-2"
+        },
+        {
+          "sku_code": "CGV-CM12-150M",
+          "name": "150 × 200 cm — Kem bơ dệt trơn mềm",
+          "attributes": {
+            "Kích thước": "150 × 200 cm",
+            "Kiểu dệt": "Dệt trơn mịn"
+          },
+          "price_vnd": 690000,
+          "stock": 3,
+          "weight_grams": 1120,
+          "image": "chan-ga/men-van-thung-3"
+        }
+      ],
+      "images": [
+        "chan-ga/men-van-thung-1",
+        "chan-ga/men-van-thung-2",
+        "chan-ga/men-van-thung-3"
+      ]
+    },
+    {
+      "key": "men-phu-cuoi-giuong-det-kim-tua-rua-bac-au",
+      "name": "Mền phủ cuối giường dệt kim tua rua phối màu phong cách Bắc Âu",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Mền dệt kim phong cách Bắc Âu sử dụng 100% sợi Cotton chải kỹ xoắn đa sợi giúp mặt vải đàn hồi tự nhiên, ít xù lông và thân thiện với da trẻ nhỏ. Thiết kế đa dạng lựa chọn gồm ghi sáng dệt rổ tinh tế, xanh rêu xám phong cách tối giản và bộ tông nâu cà phê kem trung tính, giúp tạo điểm nhấn ấm áp cho ghế sofa phòng khách hoặc phần đuôi giường ngủ. Kích thước tiêu chuẩn 130 × 180 cm với khối lượng vừa tay khoảng 850 g đến 1.050 g. Giặt nước lạnh dưới 30 độ C bằng túi giặt riêng, không dùng móc treo khi còn ướt để mền không bị kéo dài dáng dệt. Đóng gói bọc chống ẩm gọn gàng, hỗ trợ kiểm tra màu sắc trước khi nhận và đổi mới trong 7 ngày nếu phát sinh lỗi dệt từ xưởng.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM13-TRD",
+          "name": "130 × 180 cm — Ghi sáng dệt rổ",
+          "attributes": {
+            "Kích thước": "130 × 180 cm",
+            "Màu sắc": "Ghi sáng dệt rổ"
+          },
+          "price_vnd": 520000,
+          "stock": 38,
+          "weight_grams": 920,
+          "image": "chan-ga/men-bac-au-1"
+        },
+        {
+          "sku_code": "CGV-CM13-GXR",
+          "name": "130 × 180 cm — Xanh rêu xám Bắc Âu",
+          "attributes": {
+            "Kích thước": "130 × 180 cm",
+            "Màu sắc": "Xanh rêu xám"
+          },
+          "price_vnd": 520000,
+          "stock": 26,
+          "weight_grams": 940,
+          "image": "chan-ga/men-bac-au-2"
+        },
+        {
+          "sku_code": "CGV-CM13-NBK",
+          "name": "130 × 180 cm — Nâu cà phê phối kem be",
+          "attributes": {
+            "Kích thước": "130 × 180 cm",
+            "Màu sắc": "Nâu be kem"
+          },
+          "price_vnd": 560000,
+          "stock": 19,
+          "weight_grams": 1020,
+          "image": "chan-ga/men-bac-au-3"
+        }
+      ],
+      "images": [
+        "chan-ga/men-bac-au-1",
+        "chan-ga/men-bac-au-2",
+        "chan-ga/men-bac-au-3"
+      ]
+    },
+    {
+      "key": "men-len-ke-caro-det-thoi-giu-am-mua-dong",
+      "name": "Mền len pha cotton kẻ ca rô dệt thoi giữ ấm mùa đông",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Mền mùa đông dệt từ 45% lông cừu tinh chế pha 55% sợi Cotton mềm, bề mặt xốp nhẹ tạo lớp giữ khí ấm áp mà vẫn thông thoáng dễ chịu suốt đêm. Ba phối màu nổi bật gồm kẻ sọc đa sắc dệt len thủ công, kẻ ca rô nâu vàng cổ điển và kẻ ca rô đỏ trắng cotton ấm cúng, thích hợp đắp buổi tối se lạnh hoặc trải phủ ghế đọc sách và cuối giường. Kích thước rộng 150 × 200 cm đủ che trọn cơ thể khi thư giãn mà vẫn dễ gấp gọn cất trong tủ. Nên giặt khô hoặc giặt tay nhẹ với nước lạnh và dầu gội dịu nhẹ cho đồ len, không vắt mạnh và phơi nằm ngang nơi thoáng gió. Sản phẩm gấp gọn kèm túi bảo quản chống ẩm mốc mùa hè và áp dụng đổi trả trong 7 ngày nếu có lỗi đường biên hoặc sợi dệt.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM14-CAM",
+          "name": "150 × 200 cm — Kẻ sọc đa sắc len dệt",
+          "attributes": {
+            "Kích thước": "150 × 200 cm",
+            "Màu sắc": "Kẻ sọc đa sắc"
+          },
+          "price_vnd": 890000,
+          "stock": 24,
+          "weight_grams": 1150,
+          "image": "chan-ga/men-caro-1"
+        },
+        {
+          "sku_code": "CGV-CM14-NAU",
+          "name": "150 × 200 cm — Kẻ ca rô nâu vàng cổ điển",
+          "attributes": {
+            "Kích thước": "150 × 200 cm",
+            "Màu sắc": "Nâu vàng cổ điển"
+          },
+          "price_vnd": 890000,
+          "stock": 18,
+          "weight_grams": 1150,
+          "image": "chan-ga/men-caro-2"
+        },
+        {
+          "sku_code": "CGV-CM14-DO",
+          "name": "150 × 200 cm — Kẻ ca rô đỏ trắng cotton",
+          "attributes": {
+            "Kích thước": "150 × 200 cm",
+            "Màu sắc": "Đỏ trắng"
+          },
+          "price_vnd": 680000,
+          "stock": 31,
+          "weight_grams": 980,
+          "image": "chan-ga/men-caro-3"
+        }
+      ],
+      "images": [
+        "chan-ga/men-caro-1",
+        "chan-ga/men-caro-2",
+        "chan-ga/men-caro-3"
+      ]
+    },
+    {
+      "key": "men-det-thoi-soi-tu-nhien-tua-rua-tong-dat",
+      "name": "Mền dệt thoi sợi tự nhiên tua rua tông màu đất ấm",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Mền dệt thoi thủ công từ sợi Cotton thô và sợi lanh tự nhiên định lượng 320 gsm, mang sắc độ đất ấm trung tính gồm nâu quế sọc trắng, hồng phấn trầm và kem ngà tối giản. Bề mặt vải có kết cấu dệt thoi nổi nhẹ tạo độ thoáng cao, vừa đủ che gió khi ngủ trưa văn phòng vừa dùng phủ trang trí giường ngủ, ghế sofa hoặc thảm dã ngoại nhẹ. Kích thước 140 × 200 cm kèm tua rua dệt liền sợi chắc chắn, không bung xổ sau nhiều lần giặt. Giặt máy nước lạnh chế độ nhẹ dưới 30 độ C, tách riêng màu đậm trong hai lần giặt đầu và phơi khô tự nhiên tránh ánh nắng gắt. Mền được kiểm tra kỹ mép tua rua trước khi xuất xưởng, đóng gói túi vải gọn nhẹ và hỗ trợ đổi mới trong 7 ngày nếu có lỗi kỹ thuật.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM15-NAU",
+          "name": "140 × 200 cm — Nâu đất sọc kem tua rua",
+          "attributes": {
+            "Kích thước": "140 × 200 cm",
+            "Màu sắc": "Nâu đất sọc kem"
+          },
+          "price_vnd": 620000,
+          "stock": 35,
+          "weight_grams": 1050,
+          "image": "chan-ga/men-tong-dat-1"
+        },
+        {
+          "sku_code": "CGV-CM15-HPT",
+          "name": "140 × 200 cm — Hồng phấn trầm tự nhiên",
+          "attributes": {
+            "Kích thước": "140 × 200 cm",
+            "Màu sắc": "Hồng phấn trầm"
+          },
+          "price_vnd": 580000,
+          "stock": 28,
+          "weight_grams": 960,
+          "image": "chan-ga/men-tong-dat-2"
+        },
+        {
+          "sku_code": "CGV-CM15-KEM",
+          "name": "140 × 200 cm — Kem sữa tối giản",
+          "attributes": {
+            "Kích thước": "140 × 200 cm",
+            "Màu sắc": "Kem sữa"
+          },
+          "price_vnd": 580000,
+          "stock": 0,
+          "weight_grams": 960,
+          "image": "chan-ga/men-tong-dat-3"
+        }
+      ],
+      "images": [
+        "chan-ga/men-tong-dat-1",
+        "chan-ga/men-tong-dat-2",
+        "chan-ga/men-tong-dat-3"
+      ]
+    },
+    {
+      "key": "chan-det-to-ong-va-ni-nhung-am-ap-mua-dong",
+      "name": "Chăn mùa đông dệt tổ ong và nỉ nhung mềm mịn giữ nhiệt",
+      "category_slug": "chan-men-phu-giuong",
+      "description": "Dòng chăn mùa đông dày dặn định lượng 380 gsm giúp giữ ấm ổn định trong những đêm gió mùa miền Bắc hoặc vùng cao nguyên se lạnh mà vẫn nhẹ nhàng khi đắp. Ba lựa chọn kết cấu vải đặc trưng gồm dệt tổ ong than chì thoáng khí, nỉ nhung mịn màu xanh lá trầm êm ái và dệt len xốp màu nâu ghi ấm áp. Đường viền chăn cuốn biên chắc chắn bằng chỉ cùng tông, kích thước rộng 180 × 220 cm đáp ứng thoải mái nhu cầu đắp đơn hoặc phủ tăng nhiệt cho giường đôi. Giặt máy nước lạnh chế độ đồ len với nước xả làm mềm vải, không ủi trực tiếp lên mặt nhung và phơi nơi có gió thoáng. Đóng gói túi zip có quai xách tiện cất trữ khi hết mùa lạnh và hỗ trợ đổi trả minh bạch trong 7 ngày nếu lỗi đường viền.",
+      "skus": [
+        {
+          "sku_code": "CGV-CM16-THC",
+          "name": "180 × 220 cm — Dệt tổ ong than chì",
+          "attributes": {
+            "Kích thước": "180 × 220 cm",
+            "Màu sắc": "Than chì tổ ong"
+          },
+          "price_vnd": 740000,
+          "stock": 33,
+          "weight_grams": 1550,
+          "image": "chan-ga/chan-to-ong-1"
+        },
+        {
+          "sku_code": "CGV-CM16-DRV",
+          "name": "180 × 220 cm — Nỉ nhung xanh lá trầm",
+          "attributes": {
+            "Kích thước": "180 × 220 cm",
+            "Màu sắc": "Xanh lá trầm"
+          },
+          "price_vnd": 760000,
+          "stock": 21,
+          "weight_grams": 1620,
+          "image": "chan-ga/chan-to-ong-2"
+        },
+        {
+          "sku_code": "CGV-CM16-NGH",
+          "name": "180 × 220 cm — Dệt xốp nâu ghi",
+          "attributes": {
+            "Kích thước": "180 × 220 cm",
+            "Màu sắc": "Nâu ghi"
+          },
+          "price_vnd": 790000,
+          "stock": 4,
+          "weight_grams": 1680,
+          "image": "chan-ga/chan-to-ong-3"
+        }
+      ],
+      "images": [
+        "chan-ga/chan-to-ong-1",
+        "chan-ga/chan-to-ong-2",
+        "chan-ga/chan-to-ong-3"
+      ]
+    },
+    {
+      "key": "vo-goi-lua-to-tam-van-phuc-22-momme-cao-cap",
+      "name": "Vỏ gối lụa tơ tằm Vạn Phúc 22 momme dệt trơn mềm mịn",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Vỏ gối nằm chế tác từ 100% lụa tơ tằm nguyên chất Vạn Phúc mật độ cao 22 momme, dày dặn và bền sợi hơn các dòng lụa mỏng thông thường. Thiết kế khóa kéo ẩn đồng màu tinh gọn dọc mép cạnh ngắn giúp tháo lắp ruột gối nhanh chóng và không cọ xát vào mặt khi trở mình. Bề mặt lụa tơ tằm tự nhiên trơn mịn, thoáng mát, ít hút ẩm ngược từ kem dưỡng da ban đêm và giảm tình trạng rối tóc sau khi ngủ dậy. Có đủ hai cỡ phổ biến 50 × 70 cm và 45 × 65 cm cùng ba gam màu sang trọng đỏ rượu vang, vàng đồng và kem ngà. Giặt tay nhẹ nhàng trong nước lạnh dưới 30 độ C với dung dịch chuyên dụng cho lụa, phơi râm và ủi hơi nước mức thấp mặt trái.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG17-DRV50",
+          "name": "50 × 70 cm (1 chiếc) — Lụa 22 momme đỏ rượu vang",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Đỏ rượu vang"
+          },
+          "price_vnd": 690000,
+          "stock": 46,
+          "weight_grams": 190,
+          "image": "chan-ga/vo-goi-lua-1"
+        },
+        {
+          "sku_code": "CGV-GG17-VDO50",
+          "name": "50 × 70 cm (1 chiếc) — Lụa 22 momme vàng đồng",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Vàng đồng"
+          },
+          "price_vnd": 690000,
+          "stock": 32,
+          "weight_grams": 190,
+          "image": "chan-ga/vo-goi-lua-2"
+        },
+        {
+          "sku_code": "CGV-GG17-KEM50",
+          "name": "50 × 70 cm (1 chiếc) — Lụa 22 momme kem ngà",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Kem ngà"
+          },
+          "price_vnd": 690000,
+          "stock": 54,
+          "weight_grams": 190,
+          "image": "chan-ga/vo-goi-lua-3"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-lua-1",
+        "chan-ga/vo-goi-lua-2",
+        "chan-ga/vo-goi-lua-3"
+      ]
+    },
+    {
+      "key": "cap-goi-ngu-long-vu-nhan-tao-khach-san",
+      "name": "Cặp gối ngủ bông sợi siêu mịn chuẩn khách sạn kèm tùy chọn gối ôm",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Ruột gối ngủ êm ái sử dụng bông sợi Microfiber siêu mịn 0,9D mô phỏng độ bồng bềnh của lông vũ tự nhiên, nâng đỡ nhẹ nhàng vùng đầu và đốt sống cổ ở nhiều tư thế nằm ngửa hoặc nằm nghiêng. Vỏ bọc ngoài may từ vải Cotton T300 màu trắng dệt khít chống trồi bông, có đường viền gân nổi chắc chắn quanh chu vi gối. Gối không có mùi tự nhiên khó chịu, hạn chế vón cục sau thời gian dài sử dụng và phù hợp cho người nhạy cảm với lông vũ thật. Có tùy chọn cặp 2 gối nằm 50 × 70 cm (khối lượng 1.000 g/chiếc) hoặc bộ 2 gối nằm kèm 1 gối ôm tròn 20 × 80 cm. Hút chân không gọn gàng khi giao hàng; vỗ nhẹ bốn góc và phơi gió 15 phút để gối hồi phồng hoàn toàn.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG18-CAP2",
+          "name": "Cặp 2 gối nằm 50 × 70 cm (1.000 g/gối)",
+          "attributes": {
+            "Quy cách": "Cặp 2 gối nằm",
+            "Kích thước": "50 × 70 cm"
+          },
+          "price_vnd": 580000,
+          "stock": 64,
+          "weight_grams": 2150,
+          "image": "chan-ga/goi-khach-san-1"
+        },
+        {
+          "sku_code": "CGV-GG18-BO3",
+          "name": "Bộ 2 gối nằm 50 × 70 cm + 1 gối ôm tròn",
+          "attributes": {
+            "Quy cách": "2 gối nằm + 1 gối ôm",
+            "Kích thước": "50 × 70 cm & 20 × 80 cm"
+          },
+          "price_vnd": 850000,
+          "stock": 28,
+          "weight_grams": 2950,
+          "image": "chan-ga/goi-khach-san-2"
+        }
+      ],
+      "images": [
+        "chan-ga/goi-khach-san-1",
+        "chan-ga/goi-khach-san-2"
+      ]
+    },
+    {
+      "key": "bo-vo-goi-linen-vien-tai-beo-oxford-tu-nhien",
+      "name": "Bộ 2 vỏ gối vải lanh Linen tự nhiên viền tai bèo Oxford",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Bộ gồm 2 vỏ gối nằm may từ 100% vải lanh Linen tự nhiên định lượng 170 gsm với bản viền tai bèo Oxford rộng 4 cm bao quanh bốn cạnh, tạo phom gối sang trọng như phòng nghỉ dưỡng cao cấp. Phiên bản trắng sữa còn có đường rút chỉ đục lỗ thủ công tinh tế dọc khung viền, mang lại điểm nhấn trang nhã mà không cầu kỳ. Nắp gập bên trong sâu 18 cm giữ ruột gối ôm gọn, không dùng khóa kim loại nên hoàn toàn êm ái khi tựa đầu. Vải lanh thấm hút mồ hôi nhanh và khô thoáng suốt đêm, rất hợp thời tiết nóng ẩm. Giặt máy nước lạnh chế độ nhẹ, phơi khô tự nhiên và không dùng thuốc tẩy mạnh. Sản phẩm đóng gói túi vải thân thiện môi trường, thích hợp dùng hằng ngày hoặc tặng tân gia và đổi mới trong 7 ngày nếu lỗi may.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG19-KEM",
+          "name": "Bộ 2 vỏ 50 × 70 cm — Kem mộc viền Oxford",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Kem mộc"
+          },
+          "price_vnd": 460000,
+          "stock": 41,
+          "weight_grams": 420,
+          "image": "chan-ga/vo-goi-oxford-1"
+        },
+        {
+          "sku_code": "CGV-GG19-TRS",
+          "name": "Bộ 2 vỏ 50 × 70 cm — Trắng sữa viền rút chỉ",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Trắng sữa"
+          },
+          "price_vnd": 490000,
+          "stock": 35,
+          "weight_grams": 420,
+          "image": "chan-ga/vo-goi-oxford-2"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-oxford-1",
+        "chan-ga/vo-goi-oxford-2"
+      ]
+    },
+    {
+      "key": "vo-goi-linen-vien-nhun-that-no-co-dien",
+      "name": "Vỏ gối vải lanh Linen trắng viền nhún bèo thắt nơ cổ điển",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Vỏ gối phong cách cổ điển châu Âu may từ vải lanh pha cotton tỷ lệ 70/30 định lượng 165 gsm, nổi bật với diềm bèo nhún mềm mại rộng 5 cm chạy đều bốn cạnh. Mẫu gối vuông 45 × 45 cm đi kèm ba hàng dây nơ vải thắt tay ở mặt chính tạo nét duyên dáng cho giường ngủ hoặc ghế đọc sách, trong khi bộ gối nằm 50 × 70 cm mang lại cảm giác bồng bềnh tinh khôi. Sợi vải thoáng mát, bề mặt mềm rủ sau mỗi lần giặt và không chứa hóa chất hồ cứng gây kích ứng da. Nên lộn trái, cho vào túi giặt lưới khi giặt máy nước mát 30 độ C và ủi nhẹ phần diềm bèo bằng hơi nước. Từng đường xếp ly và mũi chốt nơ đều được kiểm tra thủ công trước khi đóng gói, hỗ trợ đổi trả trong 7 ngày nếu lỗi đường may.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG20-NAM50",
+          "name": "Bộ 2 vỏ gối nằm 50 × 70 cm — Viền bèo trắng",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Kiểu dáng": "Gối nằm viền bèo"
+          },
+          "price_vnd": 480000,
+          "stock": 29,
+          "weight_grams": 440,
+          "image": "chan-ga/vo-goi-beo-1"
+        },
+        {
+          "sku_code": "CGV-GG20-VUONG45",
+          "name": "Vỏ gối vuông 45 × 45 cm — Viền bèo thắt 3 nơ",
+          "attributes": {
+            "Kích thước": "45 × 45 cm",
+            "Kiểu dáng": "Gối tựa thắt nơ"
+          },
+          "price_vnd": 260000,
+          "stock": 37,
+          "weight_grams": 230,
+          "image": "chan-ga/vo-goi-beo-2"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-beo-1",
+        "chan-ga/vo-goi-beo-2"
+      ]
+    },
+    {
+      "key": "bo-vo-goi-cotton-satin-ke-soc-toi-gian",
+      "name": "Bộ 2 vỏ gối Cotton Satin kẻ sọc tối giản thoáng mát",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Bộ 2 vỏ gối nằm dệt sợi nhuộm màu sẵn từ 100% Cotton Satin mật độ T300, họa tiết kẻ sọc dệt trực tiếp trên khung cửi nên sắc nét cả hai mặt và không bong phai sau nhiều năm giặt giũ. Bề mặt vải mịn mát, thấm hút tốt, dễ kết hợp cùng bộ ga trơn màu trắng, kem hoặc xanh than để làm mới không gian giường ngủ mà không cần thay trọn bộ. Hai lựa chọn màu phổ biến gồm kẻ sọc nâu kem dịu mắt và kẻ sọc xanh than thanh lịch, kích thước chuẩn 50 × 70 cm vừa hầu hết ruột gối gia đình. Đường may vắt sổ kín bên trong sạch sẽ, khóa kéo giọt nước ẩn dưới nẹp vải; giặt máy thoải mái dưới 40 độ C. Đóng gói gọn gàng chống ẩm khi vận chuyển toàn quốc và áp dụng chính sách đổi mới trong 7 ngày nếu sản phẩm lỗi khóa kéo hoặc đường chỉ.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG21-NK",
+          "name": "Bộ 2 vỏ 50 × 70 cm — Kẻ sọc nâu kem",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Kẻ sọc nâu kem"
+          },
+          "price_vnd": 290000,
+          "stock": 68,
+          "weight_grams": 340,
+          "image": "chan-ga/vo-goi-soc-1"
+        },
+        {
+          "sku_code": "CGV-GG21-XT",
+          "name": "Bộ 2 vỏ 50 × 70 cm — Kẻ sọc xanh than",
+          "attributes": {
+            "Kích thước": "50 × 70 cm",
+            "Màu sắc": "Kẻ sọc xanh than"
+          },
+          "price_vnd": 290000,
+          "stock": 52,
+          "weight_grams": 340,
+          "image": "chan-ga/vo-goi-soc-2"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-soc-1",
+        "chan-ga/vo-goi-soc-2"
+      ]
+    },
+    {
+      "key": "goi-tua-lung-phong-ngu-vai-linen-tron-kem-ruot",
+      "name": "Gối tựa lưng phòng ngủ và sofa vải Linen dệt mộc kèm ruột",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Gối tựa lưng vuông kích thước 45 × 45 cm và 50 × 50 cm gồm trọn bộ vỏ vải Linen dệt mộc định lượng 240 gsm dày dặn cùng ruột bông bi đàn hồi nặng 550 g. Vỏ gối có khóa kéo ẩn dọc cạnh đáy dễ tháo rời vệ sinh, hai tông màu xám khói và xanh than phối xám dễ bài trí trên bệ cửa sổ, ghế sofa hoặc tựa đầu giường đọc sách. Ruột bông bi hạt tơi giúp gối giữ độ phồng ổn định, nhanh hồi dáng sau khi tựa và không bị xẹp bẹp góc. Vỏ giặt máy nước lạnh chế độ nhẹ; ruột gối nên phơi nắng nhẹ định kỳ mỗi tháng để luôn khô thoáng sạch mùi. Ruột gối ép chân không gọn gàng giúp tối ưu chi phí vận chuyển, hồi phồng hoàn toàn sau vài phút vỗ nhẹ và hỗ trợ đổi trả trong 7 ngày nếu lỗi đường may hoặc khóa kéo.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG22-XK45",
+          "name": "45 × 45 cm (kèm ruột) — Xám khói dệt mộc",
+          "attributes": {
+            "Kích thước": "45 × 45 cm",
+            "Màu sắc": "Xám khói"
+          },
+          "price_vnd": 245000,
+          "stock": 58,
+          "weight_grams": 720,
+          "image": "chan-ga/goi-tua-linen-1"
+        },
+        {
+          "sku_code": "CGV-GG22-XT50",
+          "name": "50 × 50 cm (kèm ruột) — Xanh than phối xám",
+          "attributes": {
+            "Kích thước": "50 × 50 cm",
+            "Màu sắc": "Xanh than phối xám"
+          },
+          "price_vnd": 295000,
+          "stock": 39,
+          "weight_grams": 860,
+          "image": "chan-ga/goi-tua-linen-2"
+        }
+      ],
+      "images": [
+        "chan-ga/goi-tua-linen-1",
+        "chan-ga/goi-tua-linen-2"
+      ]
+    },
+    {
+      "key": "vo-goi-tua-theu-hoa-va-det-gam-thu-cong",
+      "name": "Vỏ gối tựa trang trí thêu hoa và dệt gấm thủ công 45 × 45 cm",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Bộ sưu tập vỏ gối tựa vuông 45 × 45 cm mang âm hưởng thủ công truyền thống với ba lựa chọn họa tiết gồm hoa sen thêu nổi viền cam đất trên nền linen mộc, hoa lá cổ điển dệt jacquard trầm ấm và hoa văn gấm vàng đồng tinh xảo. Vải nền dày định lượng 260 gsm đứng phom đẹp khi lồng ruột 45 × 45 cm hoặc 50 × 50 cm, mặt sau đồng màu may khóa kéo ẩn chắc chắn. Các mũi thêu và sợi gấm đều được chốt chỉ cẩn thận mặt trái để hạn chế bung tuột khi vệ sinh. Khuyến nghị giặt tay nước lạnh, không chà mạnh lên bề mặt thêu nổi và phơi ngang trong bóng râm để giữ sắc chỉ bền màu. Đóng gói hộp giấy hoặc túi bảo quản chống bám bụi khi giao toàn quốc và hỗ trợ đổi mới trong 7 ngày nếu có lỗi chỉ thêu hoặc khóa kéo.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG23-HOA",
+          "name": "Cặp 2 vỏ 45 × 45 cm — Hoa cam đất nền linen",
+          "attributes": {
+            "Quy cách": "Bộ 2 vỏ 45 × 45 cm",
+            "Họa tiết": "Hoa cam đất"
+          },
+          "price_vnd": 380000,
+          "stock": 34,
+          "weight_grams": 360,
+          "image": "chan-ga/vo-goi-theu-1"
+        },
+        {
+          "sku_code": "CGV-GG23-JAC",
+          "name": "Cặp 2 vỏ 45 × 45 cm — Hoa lá cổ điển dệt jacquard",
+          "attributes": {
+            "Quy cách": "Bộ 2 vỏ 45 × 45 cm",
+            "Họa tiết": "Hoa lá jacquard"
+          },
+          "price_vnd": 420000,
+          "stock": 22,
+          "weight_grams": 400,
+          "image": "chan-ga/vo-goi-theu-2"
+        },
+        {
+          "sku_code": "CGV-GG23-GAM",
+          "name": "Cặp 2 vỏ 45 × 45 cm — Gấm vàng đồng cổ điển",
+          "attributes": {
+            "Quy cách": "Bộ 2 vỏ 45 × 45 cm",
+            "Họa tiết": "Gấm vàng đồng"
+          },
+          "price_vnd": 450000,
+          "stock": 4,
+          "weight_grams": 410,
+          "image": "chan-ga/vo-goi-theu-3"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-theu-1",
+        "chan-ga/vo-goi-theu-2",
+        "chan-ga/vo-goi-theu-3"
+      ]
+    },
+    {
+      "key": "vo-goi-tua-nhung-theu-chi-vang-va-hinh-hoc",
+      "name": "Vỏ gối tựa nhung mịn thêu chỉ vàng và họa tiết hình học 45 × 45 cm",
+      "category_slug": "goi-ngu-vo-goi",
+      "description": "Vỏ gối tựa trang trí phòng ngủ và phòng khách kích thước 45 × 45 cm với ba phong cách phối nổi bật: nhung mịn xanh than thêu chỉ ánh vàng, vải bố cotton in hình học xanh ghi hiện đại và vải dệt thổ cẩm thủ công giàu sắc ấm. Chất liệu dày dặn từ 250 đến 300 gsm giúp góc gối vuông vắn, chống nhăn tốt và tạo điểm nhấn sang trọng cho bộ chăn ga trơn màu. Khóa kéo ẩn dài 35 cm dễ lồng ruột gối mà không cấn tay khi tựa lưng. Lộn trái vỏ trước khi giặt máy chế độ nhẹ dưới 30 độ C, không ủi mặt nhung trực tiếp và phơi nơi râm thoáng. Đường may vắt sổ kín bên trong giúp tăng độ bền sử dụng lâu dài; sản phẩm đóng túi chống ẩm sạch sẽ và áp dụng chính sách đổi trả minh bạch trong 7 ngày.",
+      "skus": [
+        {
+          "sku_code": "CGV-GG24-NHUNG",
+          "name": "1 vỏ 45 × 45 cm — Nhung xanh than thêu chỉ vàng",
+          "attributes": {
+            "Kích thước": "45 × 45 cm",
+            "Phiên bản": "Nhung xanh chỉ vàng"
+          },
+          "price_vnd": 230000,
+          "stock": 45,
+          "weight_grams": 210,
+          "image": "chan-ga/vo-goi-nhung-1"
+        },
+        {
+          "sku_code": "CGV-GG24-HHOC",
+          "name": "1 vỏ 45 × 45 cm — Hình học xanh ghi tối giản",
+          "attributes": {
+            "Kích thước": "45 × 45 cm",
+            "Phiên bản": "Hình học xanh ghi"
+          },
+          "price_vnd": 165000,
+          "stock": 61,
+          "weight_grams": 190,
+          "image": "chan-ga/vo-goi-nhung-2"
+        },
+        {
+          "sku_code": "CGV-GG24-TCAM",
+          "name": "1 vỏ 45 × 45 cm — Dệt thổ cẩm sắc cam chàm",
+          "attributes": {
+            "Kích thước": "45 × 45 cm",
+            "Phiên bản": "Dệt thổ cẩm"
+          },
+          "price_vnd": 275000,
+          "stock": 2,
+          "weight_grams": 260,
+          "image": "chan-ga/vo-goi-nhung-3"
+        }
+      ],
+      "images": [
+        "chan-ga/vo-goi-nhung-1",
+        "chan-ga/vo-goi-nhung-2",
+        "chan-ga/vo-goi-nhung-3"
+      ]
+    },
+    {
+      "key": "tam-bao-ve-nem-chan-bong-cotton-thoang-khi",
+      "name": "Tấm bảo vệ nệm chần bông Cotton thoáng khí chống bám bẩn",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Tấm bảo vệ nệm chần bông ba lớp giúp ngăn mồ hôi, bụi mịn và vết bẩn thấm xuống lõi nệm cao su hoặc nệm lò xo, đồng thời tăng độ êm dịu cho mặt giường mỗi đêm. Mặt trên dùng vải Cotton T250 thấm hút thoáng mát, ở giữa chần bông tấm 180 gsm cố định theo ô vuông 10 × 10 cm và mặt dưới may 4 dây chun bản rộng 3 cm ôm chắc bốn góc nệm dày từ 10 đến 35 cm. Thiết kế nhẹ gọn giúp tháo ra giặt máy tại nhà thuận tiện hơn rất nhiều so với việc vệ sinh cả tấm nệm lớn. Phù hợp trải dưới lớp ga bọc chun cho phòng ngủ gia đình, phòng trẻ nhỏ và cơ sở lưu trú. Giặt máy chế độ nhẹ dưới 40 độ C, không dùng thuốc tẩy mạnh và phơi khô hoàn toàn trước khi lồng lại.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN25-160",
+          "name": "Cỡ Queen 1,6 × 2,0 m — Trắng xám chần ô",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Màu sắc": "Trắng xám nhạt"
+          },
+          "price_vnd": 490000,
+          "stock": 62,
+          "weight_grams": 1250,
+          "image": "chan-ga/bao-ve-nem-1"
+        },
+        {
+          "sku_code": "CGV-GN25-180",
+          "name": "Cỡ King 1,8 × 2,0 m — Trắng xám chần ô",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Màu sắc": "Trắng xám nhạt"
+          },
+          "price_vnd": 550000,
+          "stock": 48,
+          "weight_grams": 1420,
+          "image": "chan-ga/bao-ve-nem-1"
+        },
+        {
+          "sku_code": "CGV-GN25-200",
+          "name": "Cỡ Super King 2,0 × 2,2 m — Trắng tinh khôi",
+          "attributes": {
+            "Kích thước nệm": "2,0 × 2,2 m",
+            "Màu sắc": "Trắng tinh khôi"
+          },
+          "price_vnd": 640000,
+          "stock": 19,
+          "weight_grams": 1680,
+          "image": "chan-ga/bao-ve-nem-2"
+        }
+      ],
+      "images": [
+        "chan-ga/bao-ve-nem-1",
+        "chan-ga/bao-ve-nem-2"
+      ]
+    },
+    {
+      "key": "ga-boc-chun-cotton-satin-t400-trang-khach-san",
+      "name": "Ga bọc chun Cotton Satin T400 trắng tinh khôi ôm nệm sâu 30 cm",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Ga trải giường bán lẻ dệt từ 100% Cotton Satin chải kỹ mật độ 400 sợi/inch vuông (T400), bề mặt trắng sáng mịn tay và mát dịu suốt bốn mùa. Đường chun co giãn bản 1,2 cm chạy kín 360 độ quanh chân ga với thành ga sâu 30 cm giúp ôm căng phẳng các dòng nệm dày từ 15 đến 28 cm mà không bị tuột góc khi xoay trở. Nhờ kết cấu sợi dài ít xù lông và chịu giặt giũ tốt, sản phẩm thích hợp mua dự phòng để luân phiên thay ga hằng tuần cho gia đình hoặc căn hộ cho thuê. Có đủ ba cỡ giường phổ biến 1,2 m, 1,6 m và 1,8 m; giặt máy nước dưới 40 độ C, tách riêng đồ màu và ủi hơi nước nhẹ nếu muốn phẳng lì chuẩn khách sạn.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN26-120",
+          "name": "Giường đơn 1,2 × 2,0 m (chân nệm 30 cm)",
+          "attributes": {
+            "Kích thước nệm": "1,2 × 2,0 m",
+            "Độ sâu chân ga": "30 cm"
+          },
+          "price_vnd": 420000,
+          "stock": 55,
+          "weight_grams": 680,
+          "image": "chan-ga/ga-trang-t400-1"
+        },
+        {
+          "sku_code": "CGV-GN26-160",
+          "name": "Giường Queen 1,6 × 2,0 m (chân nệm 30 cm)",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Độ sâu chân ga": "30 cm"
+          },
+          "price_vnd": 540000,
+          "stock": 74,
+          "weight_grams": 860,
+          "image": "chan-ga/ga-trang-t400-2"
+        },
+        {
+          "sku_code": "CGV-GN26-180",
+          "name": "Giường King 1,8 × 2,0 m (chân nệm 30 cm)",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Độ sâu chân ga": "30 cm"
+          },
+          "price_vnd": 590000,
+          "stock": 46,
+          "weight_grams": 950,
+          "image": "chan-ga/ga-trang-t400-3"
+        }
+      ],
+      "images": [
+        "chan-ga/ga-trang-t400-1",
+        "chan-ga/ga-trang-t400-2",
+        "chan-ga/ga-trang-t400-3"
+      ]
+    },
+    {
+      "key": "ga-trai-giuong-vai-lanh-linen-nhuom-tu-nhien",
+      "name": "Ga trải giường vải lanh Linen giặt mềm nhuộm sắc tự nhiên",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Ga bọc chun may lẻ từ 100% vải lanh Linen tự nhiên định lượng 170 gsm đã qua xử lý giặt mềm trước khi xuất xưởng, tạo cảm giác êm nhẹ, thoáng lưng và hạn chế tích nhiệt trong những đêm hè oi nóng. Bảng màu nhuộm dịu mắt lấy cảm hứng từ thiên nhiên gồm be cát, xanh xô thơm và hồng phấn nhạt, dễ phối lệch tông tinh tế cùng vỏ chăn và vỏ gối có sẵn trong nhà. Thành ga sâu 32 cm kèm đường chun đàn hồi bền bỉ giúp cố định gọn gàng trên cả nệm lò xo dày lẫn nệm kèm topper. Giặt máy chế độ dịu nhẹ bằng nước lạnh dưới 30 độ C, không sấy nhiệt cao và phơi trong bóng râm để sợi lanh bền màu và càng dùng càng mềm.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN27-BEC160",
+          "name": "1,6 × 2,0 m — Be cát trung tính",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Màu sắc": "Be cát"
+          },
+          "price_vnd": 890000,
+          "stock": 31,
+          "weight_grams": 920,
+          "image": "chan-ga/ga-linen-mau-1"
+        },
+        {
+          "sku_code": "CGV-GN27-HP180",
+          "name": "1,8 × 2,0 m — Hồng phấn pastel",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Màu sắc": "Hồng phấn pastel"
+          },
+          "price_vnd": 980000,
+          "stock": 22,
+          "weight_grams": 1020,
+          "image": "chan-ga/ga-linen-mau-2"
+        },
+        {
+          "sku_code": "CGV-GN27-XXT180",
+          "name": "1,8 × 2,0 m — Xanh xô thơm",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Màu sắc": "Xanh xô thơm"
+          },
+          "price_vnd": 980000,
+          "stock": 4,
+          "weight_grams": 1020,
+          "image": "chan-ga/ga-linen-mau-3"
+        }
+      ],
+      "images": [
+        "chan-ga/ga-linen-mau-1",
+        "chan-ga/ga-linen-mau-2",
+        "chan-ga/ga-linen-mau-3"
+      ]
+    },
+    {
+      "key": "ga-trai-giuong-cotton-moc-khong-tay-tu-nhien",
+      "name": "Ga trải giường vải Cotton thô mộc không tẩy thoáng mát bốn mùa",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Ga trải giường may từ vải Cotton mộc không qua công đoạn tẩy trắng hóa học hay nhuộm màu công nghiệp, giữ trọn sắc kem ngà nguyên bản của sợi bông tự nhiên với định lượng 160 gsm thoáng nhẹ. Bề mặt vải dệt đan mịn, thấm hút mồ hôi nhanh và cực kỳ dịu nhẹ cho làn da nhạy cảm hoặc phòng ngủ ưu tiên chất liệu tối giản mộc mạc. Thiết kế có hai lựa chọn tiện dụng gồm ga bọc chun ôm nệm sâu 28 cm và ga phủ phẳng cỡ lớn 230 × 250 cm dễ gập mép gọn gàng hoặc dùng làm khăn trải hè mỏng. Giặt nước mát 30 độ C chế độ nhẹ, không dùng chất tẩy sáng để giữ nguyên sắc sợi bông mộc; đổi mới trong 7 ngày nếu lỗi đường may.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN28-BC160",
+          "name": "Ga bọc chun 1,6 × 2,0 m — Kem mộc nguyên bản",
+          "attributes": {
+            "Kích thước": "1,6 × 2,0 m",
+            "Kiểu ga": "Ga bọc chun"
+          },
+          "price_vnd": 460000,
+          "stock": 43,
+          "weight_grams": 780,
+          "image": "chan-ga/ga-cotton-moc-1"
+        },
+        {
+          "sku_code": "CGV-GN28-BC180",
+          "name": "Ga bọc chun 1,8 × 2,0 m — Kem mộc nguyên bản",
+          "attributes": {
+            "Kích thước": "1,8 × 2,0 m",
+            "Kiểu ga": "Ga bọc chun"
+          },
+          "price_vnd": 510000,
+          "stock": 36,
+          "weight_grams": 870,
+          "image": "chan-ga/ga-cotton-moc-2"
+        },
+        {
+          "sku_code": "CGV-GN28-PH230",
+          "name": "Ga trải phẳng 230 × 250 cm — Kem mộc tự nhiên",
+          "attributes": {
+            "Kích thước": "230 × 250 cm",
+            "Kiểu ga": "Ga trải phẳng"
+          },
+          "price_vnd": 540000,
+          "stock": 21,
+          "weight_grams": 910,
+          "image": "chan-ga/ga-cotton-moc-3"
+        }
+      ],
+      "images": [
+        "chan-ga/ga-cotton-moc-1",
+        "chan-ga/ga-cotton-moc-2",
+        "chan-ga/ga-cotton-moc-3"
+      ]
+    },
+    {
+      "key": "ga-trai-giuong-lua-satin-van-phuc-19-momme",
+      "name": "Ga trải giường lụa tơ tằm Satin Vạn Phúc 19 momme bóng mịn",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Ga bọc chun bán lẻ dệt từ 100% lụa tơ tằm Vạn Phúc định lượng 19 momme với mặt dệt satin mềm mượt, phản chiếu ánh sáng dịu nhẹ và tạo cảm giác mát lạnh tự nhiên ngay khi ngả lưng. Ba sắc màu tinh tuyển gồm trắng ngọc trai, vàng đồng sâm panh và đỏ son trầm, cho phép bạn thay mới nhanh lớp ga tiếp xúc trực tiếp với cơ thể mà vẫn đồng bộ với bộ chăn gối cao cấp sẵn có. Thành ga sâu 30 cm may bo chun chắc chắn quanh viền, từng đường nối vải đều gấp mép kiểu Pháp sạch đẹp không xổ tơ. Chỉ nên giặt tay nước lạnh dưới 30 độ C với dung dịch giặt lụa pH trung tính, không phơi nắng trực tiếp và ủi hơi nước mức nhiệt thấp mặt trái.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN29-TR160",
+          "name": "1,6 × 2,0 m — Trắng ngọc trai (lụa 19 momme)",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Màu sắc": "Trắng ngọc trai"
+          },
+          "price_vnd": 2150000,
+          "stock": 16,
+          "weight_grams": 640,
+          "image": "chan-ga/ga-lua-satin-1"
+        },
+        {
+          "sku_code": "CGV-GN29-VD180",
+          "name": "1,8 × 2,0 m — Vàng đồng sâm panh (lụa 19 momme)",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Màu sắc": "Vàng đồng sâm panh"
+          },
+          "price_vnd": 2390000,
+          "stock": 11,
+          "weight_grams": 710,
+          "image": "chan-ga/ga-lua-satin-2"
+        },
+        {
+          "sku_code": "CGV-GN29-DS180",
+          "name": "1,8 × 2,0 m — Đỏ son trầm (lụa 19 momme)",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Màu sắc": "Đỏ son trầm"
+          },
+          "price_vnd": 2390000,
+          "stock": 0,
+          "weight_grams": 710,
+          "image": "chan-ga/ga-lua-satin-3"
+        }
+      ],
+      "images": [
+        "chan-ga/ga-lua-satin-1",
+        "chan-ga/ga-lua-satin-2",
+        "chan-ga/ga-lua-satin-3"
+      ]
+    },
+    {
+      "key": "ga-boc-chun-cotton-huu-co-hoa-la-ke-soc",
+      "name": "Ga bọc chun Cotton hữu cơ T300 họa tiết lá xanh và kẻ sọc trẻ trung",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Ga bọc chun lẻ may từ vải Cotton hữu cơ mật độ T300 thoáng nhẹ, bền màu nhờ kỹ thuật in hoạt tính thân thiện làn da và không gây cứng mặt vải. Ba mẫu họa tiết tươi sáng dễ làm mới phòng ngủ gồm in lá thảo mộc nền trắng, kẻ sọc xanh cốm hiện đại và kẻ sọc ghi sáng tối giản. Chun bo bốn góc nối liền viền đáy sâu 28 cm ôm gọn nệm cao su, nệm bông ép hoặc nệm lò xo cỡ 1,6 × 2,0 m và 1,8 × 2,0 m. Sản phẩm nhanh khô, ít nhăn khi giũ thẳng trước lúc phơi, rất tiện thay giặt hằng tuần trong mùa nồm ẩm. Giặt máy nước lạnh chế độ thường dưới 40 độ C, đóng gói túi chống ẩm sạch sẽ và hỗ trợ đổi kích cỡ trong 7 ngày khi sản phẩm còn nguyên tem mác, chưa qua giặt.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN30-LA160",
+          "name": "1,6 × 2,0 m — Họa tiết lá thảo mộc nền trắng",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Họa tiết": "Lá thảo mộc"
+          },
+          "price_vnd": 390000,
+          "stock": 57,
+          "weight_grams": 720,
+          "image": "chan-ga/ga-hoa-la-1"
+        },
+        {
+          "sku_code": "CGV-GN30-SC160",
+          "name": "1,6 × 2,0 m — Kẻ sọc xanh cốm phối trắng",
+          "attributes": {
+            "Kích thước nệm": "1,6 × 2,0 m",
+            "Họa tiết": "Kẻ sọc xanh cốm"
+          },
+          "price_vnd": 390000,
+          "stock": 41,
+          "weight_grams": 720,
+          "image": "chan-ga/ga-hoa-la-2"
+        },
+        {
+          "sku_code": "CGV-GN30-XL180",
+          "name": "1,8 × 2,0 m — Kẻ sọc ghi sáng tối giản",
+          "attributes": {
+            "Kích thước nệm": "1,8 × 2,0 m",
+            "Họa tiết": "Kẻ sọc ghi sáng"
+          },
+          "price_vnd": 440000,
+          "stock": 34,
+          "weight_grams": 810,
+          "image": "chan-ga/ga-hoa-la-3"
+        }
+      ],
+      "images": [
+        "chan-ga/ga-hoa-la-1",
+        "chan-ga/ga-hoa-la-2",
+        "chan-ga/ga-hoa-la-3"
+      ]
+    },
+    {
+      "key": "vay-giuong-phu-chan-nem-lua-satin-xep-ly",
+      "name": "Váy giường phủ chân nệm lụa Satin pha Cotton xếp ly rủ cao 40 cm",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Váy giường (ga phủ chân nệm) thiết kế xếp ly rủ đều ba mặt chiều cao 40 cm giúp che kín gầm giường, chống bám bụi dưới chân nệm và mang lại diện mạo gọn gàng sang trọng như phòng khách sạn cao cấp. Phần diềm rủ may từ vải lụa Satin pha Cotton có độ bóng mượt và đứng sóng tự nhiên, trong khi mặt lót nằm giữa giường làm từ vải Cotton thô chống trượt giúp váy giường cố định dưới trọng lượng nệm. Lắp đặt nhanh bằng cách đặt trực tiếp lên dát giường trước khi hạ nệm hoặc luồn dây chun cố định hai góc đầu giường. Giặt máy chế độ nhẹ nước mát 30 độ C, treo rũ phẳng cho khô và ủi hơi nước nhẹ dọc nếp ly.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN31-160",
+          "name": "Cỡ 1,6 × 2,0 m (rủ 40 cm) — Nâu sâm panh",
+          "attributes": {
+            "Kích thước giường": "1,6 × 2,0 m",
+            "Chiều rủ": "40 cm"
+          },
+          "price_vnd": 680000,
+          "stock": 27,
+          "weight_grams": 1050,
+          "image": "chan-ga/vay-giuong-1"
+        },
+        {
+          "sku_code": "CGV-GN31-180",
+          "name": "Cỡ 1,8 × 2,0 m (rủ 40 cm) — Kem nâu nhạt",
+          "attributes": {
+            "Kích thước giường": "1,8 × 2,0 m",
+            "Chiều rủ": "40 cm"
+          },
+          "price_vnd": 740000,
+          "stock": 18,
+          "weight_grams": 1180,
+          "image": "chan-ga/vay-giuong-2"
+        }
+      ],
+      "images": [
+        "chan-ga/vay-giuong-1",
+        "chan-ga/vay-giuong-2"
+      ]
+    },
+    {
+      "key": "tam-topper-lam-mem-nem-bong-chan-day-7cm",
+      "name": "Tấm làm mềm nệm Topper bông sợi Microfiber chần dày 7 cm",
+      "category_slug": "ga-trai-giuong-tam-bao-ve-nem",
+      "description": "Tấm làm mềm nệm Topper dày 7 cm giúp nâng cấp nhanh mặt nệm bông ép hoặc nệm lò xo đã cứng trở nên bồng bềnh êm lưng, đồng thời có thể trải trực tiếp trên sàn gỗ làm nệm ngủ dự phòng gọn nhẹ. Vỏ bọc ngoài may từ vải Cotton T300 thoáng khí dệt khít chống trồi bông, chần vách ô vuông đều giữ lớp bông sợi Microfiber định lượng 1.200 gsm phân bổ đồng đều và ít xẹp lún. Bốn góc có dây thun bản rộng 4 cm cài chặt xuống nệm chính, dễ cuộn gọn cho vào túi bảo quản khi không sử dụng. Nên dùng kèm ga bọc chun bên ngoài để giữ vệ sinh lâu dài, phơi gió định kỳ và giặt hấp tại tiệm khi cần làm sạch toàn phần.",
+      "skus": [
+        {
+          "sku_code": "CGV-GN32-120",
+          "name": "1,2 × 2,0 m dày 7 cm — Trắng xám (nệm đơn/sàn)",
+          "attributes": {
+            "Kích thước": "1,2 × 2,0 m",
+            "Độ dày": "7 cm"
+          },
+          "price_vnd": 950000,
+          "stock": 25,
+          "weight_grams": 3400,
+          "image": "chan-ga/topper-nem-1"
+        },
+        {
+          "sku_code": "CGV-GN32-160",
+          "name": "1,6 × 2,0 m dày 7 cm — Trắng khách sạn",
+          "attributes": {
+            "Kích thước": "1,6 × 2,0 m",
+            "Độ dày": "7 cm"
+          },
+          "price_vnd": 1290000,
+          "stock": 33,
+          "weight_grams": 4500,
+          "image": "chan-ga/topper-nem-2"
+        },
+        {
+          "sku_code": "CGV-GN32-180",
+          "name": "1,8 × 2,0 m dày 7 cm — Trắng khách sạn",
+          "attributes": {
+            "Kích thước": "1,8 × 2,0 m",
+            "Độ dày": "7 cm"
+          },
+          "price_vnd": 1450000,
+          "stock": 3,
+          "weight_grams": 5100,
+          "image": "chan-ga/topper-nem-3"
+        }
+      ],
+      "images": [
+        "chan-ga/topper-nem-1",
+        "chan-ga/topper-nem-2",
+        "chan-ga/topper-nem-3"
+      ]
+    },
+    {
+      "key": "khan-choang-lua-to-tam-van-phuc-nhuom-thu-cong",
+      "name": "Khăn choàng lụa tơ tằm Vạn Phúc 14 momme dệt tay nhuộm thủ công",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Khăn choàng lụa tơ tằm nguyên chất dệt tại làng nghề Vạn Phúc với định lượng 14 momme mỏng nhẹ bay bổng, mép khăn cuộn tay tỉ mỉ từng mũi kim theo lối thủ công truyền thống. Kích thước 55 × 180 cm lý tưởng để choàng nhẹ giữ ấm cổ vai trong phòng điều hòa, dùng làm khăn quấn tóc bảo vệ sợi tóc khi ngủ hoặc làm quà biếu trang nhã đựng trong hộp giấy mỹ thuật. Bề mặt lụa tự nhiên bắt sáng dịu, thoáng khí và êm dịu với vùng da cổ nhạy cảm, gồm ba lựa chọn đỏ son trơn, họa tiết kẻ dệt thủ công và vẽ hoa sắc xuân. Giặt tay nhẹ nhàng trong nước mát cùng vài giọt dầu gội dịu nhẹ, không vắt xoắn và phơi râm.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK33-DO",
+          "name": "55 × 180 cm — Lụa trơn đỏ son (hộp quà)",
+          "attributes": {
+            "Kích thước": "55 × 180 cm",
+            "Họa tiết": "Đỏ son trơn"
+          },
+          "price_vnd": 480000,
+          "stock": 38,
+          "weight_grams": 180,
+          "image": "chan-ga/khan-lua-vp-1"
+        },
+        {
+          "sku_code": "CGV-PK33-KE",
+          "name": "55 × 180 cm — Lụa in họa tiết cổ điển (hộp quà)",
+          "attributes": {
+            "Kích thước": "55 × 180 cm",
+            "Họa tiết": "Họa tiết cổ điển"
+          },
+          "price_vnd": 540000,
+          "stock": 29,
+          "weight_grams": 185,
+          "image": "chan-ga/khan-lua-vp-2"
+        },
+        {
+          "sku_code": "CGV-PK33-HOA",
+          "name": "55 × 180 cm — Lụa nhuộm loang sắc hoa (hộp quà)",
+          "attributes": {
+            "Kích thước": "55 × 180 cm",
+            "Họa tiết": "Nhuộm loang sắc hoa"
+          },
+          "price_vnd": 560000,
+          "stock": 0,
+          "weight_grams": 185,
+          "image": "chan-ga/khan-lua-vp-3"
+        }
+      ],
+      "images": [
+        "chan-ga/khan-lua-vp-1",
+        "chan-ga/khan-lua-vp-2",
+        "chan-ga/khan-lua-vp-3"
+      ]
+    },
+    {
+      "key": "khan-choang-lua-pha-len-tua-rua-phong-dieu-hoa",
+      "name": "Khăn choàng lụa tơ tằm pha len tua rua cỡ rộng 70 × 200 cm",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Khăn choàng bản lớn kích thước 70 × 200 cm dệt từ 50% sợi tơ tằm và 50% len mềm mịn, kết hợp vẻ óng mượt nhẹ tênh của lụa cùng khả năng giữ ấm ổn định của sợi len tự nhiên. Phù hợp choàng vai khi đọc sách tối muộn trên giường, mang theo trên chuyến bay đường dài, ngồi làm việc trong phòng máy lạnh hoặc vắt trang trí trên gối tựa. Hai đầu khăn kết tua rua xoắn đều tay dài 8 cm, màu sắc đa dạng gồm xanh than trầm, đỏ gạch ấm và tím oải hương thanh lịch. Khuyến nghị giặt khô hoặc giặt tay nước lạnh dưới 25 độ C, trải phẳng trên khăn bông thấm bớt nước rồi phơi nơi thoáng gió, tránh ánh nắng trực tiếp.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK34-XT",
+          "name": "70 × 200 cm — Xanh than tua rua",
+          "attributes": {
+            "Kích thước": "70 × 200 cm",
+            "Màu sắc": "Xanh than"
+          },
+          "price_vnd": 650000,
+          "stock": 34,
+          "weight_grams": 290,
+          "image": "chan-ga/khan-len-lua-1"
+        },
+        {
+          "sku_code": "CGV-PK34-DG",
+          "name": "70 × 200 cm — Đỏ gạch tua rua",
+          "attributes": {
+            "Kích thước": "70 × 200 cm",
+            "Màu sắc": "Đỏ gạch"
+          },
+          "price_vnd": 650000,
+          "stock": 26,
+          "weight_grams": 290,
+          "image": "chan-ga/khan-len-lua-2"
+        },
+        {
+          "sku_code": "CGV-PK34-TO",
+          "name": "70 × 200 cm — Tím oải hương tua rua",
+          "attributes": {
+            "Kích thước": "70 × 200 cm",
+            "Màu sắc": "Tím oải hương"
+          },
+          "price_vnd": 650000,
+          "stock": 19,
+          "weight_grams": 290,
+          "image": "chan-ga/khan-len-lua-3"
+        }
+      ],
+      "images": [
+        "chan-ga/khan-len-lua-1",
+        "chan-ga/khan-len-lua-2",
+        "chan-ga/khan-len-lua-3"
+      ]
+    },
+    {
+      "key": "ao-choang-ngu-lua-pha-linen-dang-kimono",
+      "name": "Áo choàng ngủ lụa pha vải lanh Linen dáng Kimono có đai buộc",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Áo choàng mặc nhà và phòng ngủ dáng Kimono rộng rãi, may từ vải dệt phối 40% sợi tơ tằm và 60% vải lanh Linen tự nhiên định lượng 185 gsm vừa rủ mượt vừa đứng phom thanh lịch. Thiết kế cổ ve chéo cổ điển, tay lỡ thoải mái, hai túi ốp sâu hai bên hông tiện đựng điện thoại cùng dây đai rời buộc eo dễ điều chỉnh theo vóc dáng cho cả nam và nữ. Chất vải thoáng khí, thấm hút ẩm nhanh sau khi tắm và mềm mại hơn sau mỗi lần giặt. Có hai kích cỡ M (dài 112 cm) và L (dài 120 cm) với sắc ghi đá trung tính và xanh ghi nhạt; giặt máy bằng túi lưới nước lạnh dưới 30 độ C, phơi móc bản rộng nơi râm mát. Đóng gói hộp quà giấy cứng gọn gàng và áp dụng đổi kích cỡ hoặc đổi mới trong 7 ngày khi chưa qua giặt.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK35-GDM",
+          "name": "Cỡ M (dài 112 cm) — Ghi đá trung tính",
+          "attributes": {
+            "Kích cỡ": "M (dài 112 cm)",
+            "Màu sắc": "Ghi đá"
+          },
+          "price_vnd": 890000,
+          "stock": 28,
+          "weight_grams": 580,
+          "image": "chan-ga/ao-choang-kimono-1"
+        },
+        {
+          "sku_code": "CGV-PK35-GDL",
+          "name": "Cỡ L (dài 120 cm) — Ghi đá trung tính",
+          "attributes": {
+            "Kích cỡ": "L (dài 120 cm)",
+            "Màu sắc": "Ghi đá"
+          },
+          "price_vnd": 920000,
+          "stock": 21,
+          "weight_grams": 640,
+          "image": "chan-ga/ao-choang-kimono-1"
+        },
+        {
+          "sku_code": "CGV-PK35-XGM",
+          "name": "Cỡ M (dài 112 cm) — Xanh ghi tối giản",
+          "attributes": {
+            "Kích cỡ": "M (dài 112 cm)",
+            "Màu sắc": "Xanh ghi"
+          },
+          "price_vnd": 890000,
+          "stock": 5,
+          "weight_grams": 580,
+          "image": "chan-ga/ao-choang-kimono-2"
+        }
+      ],
+      "images": [
+        "chan-ga/ao-choang-kimono-1",
+        "chan-ga/ao-choang-kimono-2",
+        "chan-ga/ao-choang-kimono-3"
+      ]
+    },
+    {
+      "key": "tam-phu-cuoi-giuong-lua-satin-gam-van-phuc",
+      "name": "Tấm phủ cuối giường lụa Satin và lụa gấm Vạn Phúc 50 × 240 cm",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Tấm phủ trang trí cuối giường chuẩn khách sạn năm sao may hai lớp từ vải lụa Satin và lụa gấm dệt nổi Vạn Phúc định lượng 19 momme, mang lại điểm nhấn sang trọng cho bộ chăn ga trơn màu đồng thời bảo vệ phần đuôi giường khỏi bám bụi khi ngồi đọc sách hay đặt hành lý. Bản rộng 50 cm với hai chiều dài chuẩn 210 cm (phù hợp giường 1,6 m) và 240 cm (phù hợp giường 1,8–2,0 m), bên trong lót lớp vải cotton mỏng giúp tấm phủ nằm phẳng và không trượt trên mặt chăn. Ba gam màu dễ phối nội thất gồm xanh dương hoàng gia, vàng đồng dập ly cổ điển và đỏ rượu vang ấm áp. Giặt tay nhẹ nhàng trong nước lạnh dưới 30 độ C, không vắt xoắn mạnh, phơi râm và ủi hơi nước mức thấp mặt trái; hỗ trợ đổi trả minh bạch trong 7 ngày.",
+      "images": [
+        "chan-ga/tam-phu-cuoi-giuong-1",
+        "chan-ga/tam-phu-cuoi-giuong-2",
+        "chan-ga/tam-phu-cuoi-giuong-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "CGV-PK36-XD210",
+          "name": "50 × 210 cm (giường 1,6 m) — Xanh dương hoàng gia",
+          "attributes": {
+            "Kích thước": "50 × 210 cm",
+            "Màu sắc": "Xanh dương hoàng gia"
+          },
+          "price_vnd": 580000,
+          "stock": 38,
+          "weight_grams": 420,
+          "image": "chan-ga/tam-phu-cuoi-giuong-1"
+        },
+        {
+          "sku_code": "CGV-PK36-VD240",
+          "name": "50 × 240 cm (giường 1,8–2,0 m) — Vàng đồng dập ly",
+          "attributes": {
+            "Kích thước": "50 × 240 cm",
+            "Màu sắc": "Vàng đồng dập ly"
+          },
+          "price_vnd": 680000,
+          "stock": 26,
+          "weight_grams": 490,
+          "image": "chan-ga/tam-phu-cuoi-giuong-2"
+        },
+        {
+          "sku_code": "CGV-PK36-DRV240",
+          "name": "50 × 240 cm (giường 1,8–2,0 m) — Đỏ rượu vang satin",
+          "attributes": {
+            "Kích thước": "50 × 240 cm",
+            "Màu sắc": "Đỏ rượu vang"
+          },
+          "price_vnd": 640000,
+          "stock": 31,
+          "weight_grams": 470,
+          "image": "chan-ga/tam-phu-cuoi-giuong-3"
+        }
+      ]
+    },
+    {
+      "key": "rem-voan-lua-xuyen-sang-phong-ngu-toi-gian",
+      "name": "Rèm voan lụa xuyên sáng phong cách tối giản cho cửa sổ phòng ngủ",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Rèm cửa sổ phòng ngủ may từ vải voan lụa pha sợi lanh định lượng 95 gsm, cho phép lọc mềm ánh nắng gắt ban trưa thành luồng sáng dịu tự nhiên mà vẫn giữ sự riêng tư cần thiết cho không gian nghỉ ngơi. Đường may xếp múi chuẩn 2 lần rộng vải kèm thanh luồn hoặc móc treo inox dễ lắp đặt lên hầu hết hệ thanh suốt hiện có, chân rèm may gấu gập đôi 8 cm tạo độ rủ thẳng mượt. Sản phẩm bán theo tấm rộng phẳng 150 cm với hai chiều cao chuẩn 220 cm (cửa sổ) và 260 cm (cửa ban công) cùng ba sắc độ trắng tinh, trắng kem và kem ngà. Giặt máy trong túi lưới chế độ nhẹ 30 độ C, treo lên thanh ngay khi còn ẩm để rèm tự thẳng nếp.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK37-220",
+          "name": "1 tấm 150 × 220 cm — Trắng kem (cửa sổ)",
+          "attributes": {
+            "Kích thước tấm": "150 × 220 cm",
+            "Màu sắc": "Trắng kem"
+          },
+          "price_vnd": 490000,
+          "stock": 42,
+          "weight_grams": 540,
+          "image": "chan-ga/rem-voan-lua-1"
+        },
+        {
+          "sku_code": "CGV-PK37-260K",
+          "name": "1 tấm 150 × 260 cm — Kem ngà kèm dây vén (cửa ban công)",
+          "attributes": {
+            "Kích thước tấm": "150 × 260 cm",
+            "Màu sắc": "Kem ngà"
+          },
+          "price_vnd": 580000,
+          "stock": 31,
+          "weight_grams": 640,
+          "image": "chan-ga/rem-voan-lua-2"
+        },
+        {
+          "sku_code": "CGV-PK37-260T",
+          "name": "1 tấm 150 × 260 cm — Trắng tinh khôi (cửa ban công)",
+          "attributes": {
+            "Kích thước tấm": "150 × 260 cm",
+            "Màu sắc": "Trắng tinh khôi"
+          },
+          "price_vnd": 580000,
+          "stock": 24,
+          "weight_grams": 640,
+          "image": "chan-ga/rem-voan-lua-3"
+        }
+      ],
+      "images": [
+        "chan-ga/rem-voan-lua-1",
+        "chan-ga/rem-voan-lua-2",
+        "chan-ga/rem-voan-lua-3"
+      ]
+    },
+    {
+      "key": "rem-cua-va-man-truong-lua-phong-ngu-can-sang-nhe",
+      "name": "Rèm cửa và màn trướng lụa phòng ngủ cản sáng nhẹ sắc lam và hồng phấn",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Dòng rèm vải lụa pha Linen định lượng 180 gsm có độ cản sáng khoảng 65–70%, tạo bầu không khí dịu mắt cho giấc ngủ trưa mà không làm tối bí căn phòng. Ba phiên bản thiết kế gồm rèm cửa sắc xanh lam trầm, rèm lụa ánh hồng phấn ấm áp và bộ rèm trướng kem mộc phủ khung giường bốn cột phong cách nghỉ dưỡng. Đầu rèm may băng dán móc đa năng giúp tùy chỉnh độ nhún theo chiều rộng cửa sổ, đường biên ép keo định hình giữ sóng rèm thẳng đẹp. Giặt chế độ nhẹ nước lạnh dưới 30 độ C, không sấy nhiệt cao và ủi hơi nước đứng sau khi treo lên thanh. Sản phẩm được may hoàn thiện sẵn phụ kiện móc treo, đóng túi chống ẩm và hỗ trợ đổi trả trong 7 ngày nếu lỗi đường may.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK38-LAM",
+          "name": "1 tấm 150 × 250 cm — Xanh lam trầm",
+          "attributes": {
+            "Kích thước": "150 × 250 cm",
+            "Màu sắc": "Xanh lam trầm"
+          },
+          "price_vnd": 690000,
+          "stock": 28,
+          "weight_grams": 820,
+          "image": "chan-ga/rem-mau-lua-1"
+        },
+        {
+          "sku_code": "CGV-PK38-HONG",
+          "name": "1 tấm 150 × 250 cm — Hồng phấn ánh lụa",
+          "attributes": {
+            "Kích thước": "150 × 250 cm",
+            "Màu sắc": "Hồng phấn"
+          },
+          "price_vnd": 690000,
+          "stock": 19,
+          "weight_grams": 820,
+          "image": "chan-ga/rem-mau-lua-2"
+        },
+        {
+          "sku_code": "CGV-PK38-TRUONG",
+          "name": "Bộ rèm trướng giường 200 × 240 cm (4 tấm) — Kem mộc",
+          "attributes": {
+            "Kích thước": "Bộ 4 tấm 200 × 240 cm",
+            "Màu sắc": "Kem mộc"
+          },
+          "price_vnd": 1850000,
+          "stock": 4,
+          "weight_grams": 2200,
+          "image": "chan-ga/rem-mau-lua-3"
+        }
+      ],
+      "images": [
+        "chan-ga/rem-mau-lua-1",
+        "chan-ga/rem-mau-lua-2",
+        "chan-ga/rem-mau-lua-3"
+      ]
+    },
+    {
+      "key": "tui-rut-lua-satin-bao-quan-do-ngu-va-trang-suc",
+      "name": "Túi dây rút lụa Satin và lụa gấm bảo quản đồ ngủ, trang sức du lịch",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Túi dây rút đa năng may hai lớp từ vải lụa Satin đen bóng lót xanh lam cổ điển hoặc lụa gấm dệt họa tiết truyền thống, bảo vệ đồ ngủ lụa, khăn choàng, trang sức và phụ kiện cá nhân khỏi trầy xước khi xếp trong vali du lịch hay ngăn kéo đầu giường. Dây ruy băng lụa đôi luồn miệng túi kết hợp đầu chụp kim loại ánh vàng chắc chắn, dễ thắt mở nhẹ nhàng chỉ với một thao tác. Đường may bọc kín mặt trong không để lộ chỉ thừa, hạn chế mắc sợi tơ mảnh của đồ lụa bên trong. Có hai kích thước tiện dụng gồm cỡ nhỏ 18 × 24 cm đựng trang sức, mỹ phẩm và cỡ lớn 30 × 40 cm đựng bộ đồ ngủ hoặc vỏ gối lụa khi đi công tác; giặt tay nước lạnh và phơi râm.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK39-DEN18",
+          "name": "Cỡ nhỏ 18 × 24 cm — Lụa Satin đen lót xanh",
+          "attributes": {
+            "Kích thước": "18 × 24 cm",
+            "Phiên bản": "Lụa Satin đen"
+          },
+          "price_vnd": 125000,
+          "stock": 84,
+          "weight_grams": 85,
+          "image": "chan-ga/tui-rut-lua-1"
+        },
+        {
+          "sku_code": "CGV-PK39-DEN30",
+          "name": "Cỡ lớn 30 × 40 cm — Lụa Satin đen đựng đồ ngủ",
+          "attributes": {
+            "Kích thước": "30 × 40 cm",
+            "Phiên bản": "Lụa Satin đen"
+          },
+          "price_vnd": 195000,
+          "stock": 52,
+          "weight_grams": 135,
+          "image": "chan-ga/tui-rut-lua-1"
+        },
+        {
+          "sku_code": "CGV-PK39-GAM2",
+          "name": "Bộ 2 túi 18 × 24 cm — Lụa gấm hoa văn cổ điển",
+          "attributes": {
+            "Kích thước": "18 × 24 cm (2 túi)",
+            "Phiên bản": "Lụa gấm hoa văn"
+          },
+          "price_vnd": 220000,
+          "stock": 39,
+          "weight_grams": 160,
+          "image": "chan-ga/tui-rut-lua-2"
+        }
+      ],
+      "images": [
+        "chan-ga/tui-rut-lua-1",
+        "chan-ga/tui-rut-lua-2"
+      ]
+    },
+    {
+      "key": "tam-vai-lua-to-tam-gam-van-phuc-cat-theo-met",
+      "name": "Tấm vải lụa tơ tằm và lụa gấm Vạn Phúc khổ 1,4 m may đồ phòng ngủ",
+      "category_slug": "phu-kien-lua-phong-ngu",
+      "description": "Vải lụa nguyên khổ dệt tại xưởng Vạn Phúc phục vụ khách hàng tự đặt may vỏ gối lụa theo kích cỡ riêng, tấm trải bàn trang điểm, đồ mặc nhà hoặc làm quà biếu truyền thống. Khổ vải tiêu chuẩn rộng 140 cm, định lượng 19 momme dày dặn ít nhăn với ba lựa chọn nổi bật: lụa gấm hoa văn chìm sắc đỏ tím vàng, lụa trơn dệt tơ nhuộm hồng tím cam rực rỡ và lụa satin xanh lam đậm óng mượt. Mỗi đơn vị bán cắt liền tấm dài 2 m (hoặc 3 m) đã kiểm soi kỹ bề mặt dưới đèn trước khi gấp gọn trong hộp giấy cứng có giấy nến chống ẩm. Nên ngâm sơ nước lạnh pha chút giấm loãng trước khi cắt may để ổn định độ co tự nhiên 2–3% của sợi tơ tằm, chỉ giặt tay nước mát và phơi nơi râm gió.",
+      "skus": [
+        {
+          "sku_code": "CGV-PK40-GAM2M",
+          "name": "Tấm 2 m × 1,4 m — Lụa gấm hoa văn chìm (19 momme)",
+          "attributes": {
+            "Quy cách tấm": "2,0 × 1,4 m",
+            "Loại lụa": "Lụa gấm hoa văn"
+          },
+          "price_vnd": 1180000,
+          "stock": 22,
+          "weight_grams": 340,
+          "image": "chan-ga/vai-lua-vp-1"
+        },
+        {
+          "sku_code": "CGV-PK40-TRON2M",
+          "name": "Tấm 2 m × 1,4 m — Lụa tơ tằm trơn sắc hồng tím",
+          "attributes": {
+            "Quy cách tấm": "2,0 × 1,4 m",
+            "Loại lụa": "Lụa trơn nhuộm tay"
+          },
+          "price_vnd": 960000,
+          "stock": 31,
+          "weight_grams": 310,
+          "image": "chan-ga/vai-lua-vp-2"
+        },
+        {
+          "sku_code": "CGV-PK40-SAT3M",
+          "name": "Tấm 3 m × 1,4 m — Lụa Satin xanh lam đậm",
+          "attributes": {
+            "Quy cách tấm": "3,0 × 1,4 m",
+            "Loại lụa": "Lụa Satin xanh lam"
+          },
+          "price_vnd": 1420000,
+          "stock": 0,
+          "weight_grams": 450,
+          "image": "chan-ga/vai-lua-vp-3"
+        }
+      ],
+      "images": [
+        "chan-ga/vai-lua-vp-1",
+        "chan-ga/vai-lua-vp-2",
+        "chan-ga/vai-lua-vp-3"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "chan-ga-lua-to-tam-van-phuc",
+      "title": "Chăn Ga & Phụ Kiện Lụa Tơ Tằm Vạn Phúc",
+      "description": "Tuyển chọn bộ chăn ga gối lụa tơ tằm 19 momme, vỏ gối 22 momme, ga trải giường satin, váy giường, khăn choàng, túi rút và tấm vải lụa Vạn Phúc.",
+      "cover_image": "chan-ga/bo-lua-champagne-1",
+      "product_keys": [
+        "bo-chan-ga-goi-lua-to-tam-van-phuc-champagne",
+        "bo-chan-ga-goi-lua-satin-xanh-ngoc-luc-bao",
+        "chan-chan-bong-cotton-lua-he-thu-hai-mat",
+        "vo-goi-lua-to-tam-van-phuc-22-momme-cao-cap",
+        "ga-trai-giuong-lua-satin-van-phuc-19-momme",
+        "vay-giuong-phu-chan-nem-lua-satin-xep-ly",
+        "khan-choang-lua-to-tam-van-phuc-nhuom-thu-cong",
+        "khan-choang-lua-pha-len-tua-rua-phong-dieu-hoa",
+        "tui-rut-lua-satin-bao-quan-do-ngu-va-trang-suc",
+        "tam-vai-lua-to-tam-gam-van-phuc-cat-theo-met"
+      ]
+    },
+    {
+      "slug": "bo-chan-ga-goi-cotton-linen-tencel",
+      "title": "Bộ Chăn Ga Gối Cotton, Linen & Tencel",
+      "description": "Các bộ chăn ga gối Cotton Satin T400 chuẩn khách sạn, vải lanh Linen tự nhiên 170 gsm, Tencel 60s thoáng mát và Cotton thêu hoa cổ điển.",
+      "cover_image": "chan-ga/bo-linen-toi-gian-1",
+      "product_keys": [
+        "bo-chan-ga-goi-cotton-satin-t400-trang-khach-san",
+        "bo-chan-ga-goi-linen-tu-nhien-toi-gian-4-mon",
+        "bo-chan-ga-goi-tencel-60s-phoi-mau-hien-dai",
+        "bo-chan-ga-goi-cotton-tran-bong-theu-hoa-co-dien",
+        "bo-chan-ga-goi-cotton-hoa-nhi-chan-he-4-mon",
+        "bo-chan-ga-goi-cotton-satin-xanh-than-ghi-sang",
+        "ga-trai-giuong-vai-lanh-linen-nhuom-tu-nhien",
+        "ga-trai-giuong-cotton-moc-khong-tay-tu-nhien"
+      ]
+    },
+    {
+      "slug": "chan-men-phu-giuong-bon-mua",
+      "title": "Chăn & Mền Phủ Giường Bốn Mùa",
+      "description": "Chăn hè thu chần bông Cotton pha lụa, chăn phủ Linen quả trám, mền dệt vặn thừng tua rua, mền kẻ ca rô pha len và chăn tổ ong giữ nhiệt.",
+      "cover_image": "chan-ga/men-van-thung-1",
+      "product_keys": [
+        "chan-chan-bong-cotton-lua-he-thu-hai-mat",
+        "chan-phu-giuong-linen-chan-tram-kem-nga",
+        "chan-phu-giuong-chan-bong-trang-khach-san",
+        "men-det-len-van-thung-tua-rua-kem-sua",
+        "men-phu-cuoi-giuong-det-kim-tua-rua-bac-au",
+        "men-len-ke-caro-det-thoi-giu-am-mua-dong",
+        "men-det-thoi-soi-tu-nhien-tua-rua-tong-dat",
+        "chan-det-to-ong-va-ni-nhung-am-ap-mua-dong"
+      ]
+    },
+    {
+      "slug": "goi-ngu-vo-goi-va-cham-soc-nem",
+      "title": "Gối Ngủ, Vỏ Gối & Chăm Sóc Nệm",
+      "description": "Gối ngủ Microfiber chuẩn khách sạn, vỏ gối lụa tơ tằm, vỏ gối Linen viền Oxford, gối tựa thêu thủ công, tấm bảo vệ nệm và tấm Topper êm lưng.",
+      "cover_image": "chan-ga/vo-goi-oxford-1",
+      "product_keys": [
+        "vo-goi-lua-to-tam-van-phuc-22-momme-cao-cap",
+        "cap-goi-ngu-long-vu-nhan-tao-khach-san",
+        "bo-vo-goi-linen-vien-tai-beo-oxford-tu-nhien",
+        "vo-goi-linen-vien-nhun-that-no-co-dien",
+        "bo-vo-goi-cotton-satin-ke-soc-toi-gian",
+        "goi-tua-lung-phong-ngu-vai-linen-tron-kem-ruot",
+        "vo-goi-tua-theu-hoa-va-det-gam-thu-cong",
+        "vo-goi-tua-nhung-theu-chi-vang-va-hinh-hoc",
+        "tam-bao-ve-nem-chan-bong-cotton-thoang-khi",
+        "ga-boc-chun-cotton-satin-t400-trang-khach-san",
+        "ga-boc-chun-cotton-huu-co-hoa-la-ke-soc",
+        "tam-topper-lam-mem-nem-bong-chan-day-7cm"
+      ]
+    },
+    {
+      "slug": "phu-kien-lua-va-qua-tang-phong-ngu",
+      "title": "Phụ Kiện Lụa & Quà Tặng Phòng Ngủ",
+      "description": "Khăn choàng lụa Vạn Phúc nhuộm tay, áo choàng Kimono lụa pha Linen, tấm phủ cuối giường lụa Satin, rèm voan lụa xuyên sáng và vải lụa gấm nguyên khổ.",
+      "cover_image": "chan-ga/khan-lua-vp-1",
+      "product_keys": [
+        "khan-choang-lua-to-tam-van-phuc-nhuom-thu-cong",
+        "khan-choang-lua-pha-len-tua-rua-phong-dieu-hoa",
+        "ao-choang-ngu-lua-pha-linen-dang-kimono",
+        "tam-phu-cuoi-giuong-lua-satin-gam-van-phuc",
+        "rem-voan-lua-xuyen-sang-phong-ngu-toi-gian",
+        "rem-cua-va-man-truong-lua-phong-ngu-can-sang-nhe",
+        "tui-rut-lua-satin-bao-quan-do-ngu-va-trang-suc",
+        "tam-vai-lua-to-tam-gam-van-phuc-cat-theo-met"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "VANPHUC10",
+      "name": "Giảm 10% tối đa 250.000₫ cho đơn chăn ga lụa từ 1.000.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 250000,
+      "min_order_vnd": 1000000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "LUAVP50",
+      "name": "Giảm 50.000₫ cho đơn từ 450.000₫ tại Chăn Ga Lụa Vạn Phúc",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 450000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "CHANGA150",
+      "name": "Giảm 150.000₫ cho đơn bộ chăn ga cao cấp từ 2.500.000₫",
+      "discount_type": "FIXED",
+      "value": 150000,
+      "max_discount_vnd": 150000,
+      "min_order_vnd": 2500000,
+      "quota": 120,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "luxury-maison",
+    "config": {
+      "schema_version": 2,
+      "template_id": "luxury-maison",
+      "theme": {
+        "bg_color": "#FAF6F0",
+        "surface_color": "#FFFFFF",
+        "text_color": "#231A17",
+        "accent_color": "#7A2E3B",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:chan-ga/logo",
+        "banner_url": "img:chan-ga/banner",
+        "brand_name": "Chăn Ga Lụa Vạn Phúc",
+        "tagline": "Chăn ga gối lụa tơ tằm Vạn Phúc, Linen tự nhiên và phụ kiện lụa phòng ngủ Hà Đông",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "luxury-maison",
+        "header_style": "maison-centered",
+        "footer_style": "maison-minimal",
+        "container_width": "narrow",
+        "card_style": "luxury",
+        "show_announcement": false,
+        "announcement_text": "",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "cgv-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "luxury-framed",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Làng lụa Vạn Phúc, Hà Đông",
+            "title": "Nét óng mượt của lụa tơ tằm cho giấc ngủ êm sâu",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu chăn ga gối lụa tơ tằm 19–22 momme, vải lanh Linen, Tencel 60s, Cotton Satin T400 và phụ kiện lụa phòng ngủ hoàn thiện tại Vạn Phúc, Hà Nội.",
+            "image_url": "img:chan-ga/banner",
+            "cta_label": "Khám phá 40 sản phẩm",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "cgv-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-2",
+          "settings": {
+            "surface": "surface",
+            "padding": "generous",
+            "columns": 2
+          },
+          "props": {
+            "title": "Tuyển chọn chăn ga và lụa phòng ngủ tiêu biểu",
+            "subtitle": "Tơ tằm tự nhiên mật độ 19–22 momme, Linen giặt mềm, Cotton Satin T400 và phụ kiện lụa dệt thủ công.",
+            "limit": 6,
+            "product_ids": [
+              "bo-chan-ga-goi-lua-to-tam-van-phuc-champagne",
+              "bo-chan-ga-goi-linen-tu-nhien-toi-gian-4-mon",
+              "men-det-len-van-thung-tua-rua-kem-sua",
+              "vo-goi-lua-to-tam-van-phuc-22-momme-cao-cap",
+              "tam-bao-ve-nem-chan-bong-cotton-thoang-khi",
+              "khan-choang-lua-to-tam-van-phuc-nhuom-thu-cong"
+            ]
+          }
+        },
+        {
+          "id": "cgv-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "duo-split",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous"
+          },
+          "props": {
+            "title": "Từ khung cửi Vạn Phúc đến không gian nghỉ ngơi",
+            "subtitle": "Từng đường may giấu chỉ và thớ lụa tự nhiên mang lại cảm giác thoáng dịu quanh năm.",
+            "cta_label": "Xem giới thiệu cửa hàng",
+            "cta_href": "/about"
+          },
+          "blocks": [
+            {
+              "id": "cgv-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:chan-ga/bo-lua-champagne-1",
+                "alt": "Bộ chăn ga gối lụa tơ tằm ánh vàng sâm panh trong phòng ngủ sáng ấm",
+                "caption": "Chăn ga gối lụa tơ tằm 19 momme ánh vàng sâm panh dịu nhẹ",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "cgv-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:chan-ga/khan-lua-vp-1",
+                "alt": "Khăn choàng lụa tơ tằm Vạn Phúc màu đỏ son cuộn mép thủ công",
+                "caption": "Khăn choàng, áo choàng và phụ kiện lụa tơ tằm cho phòng ngủ",
+                "aspect": "3:4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cgv-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal"
+          },
+          "props": {
+            "title": "Mã giảm giá Chăn Ga Lụa Vạn Phúc",
+            "subtitle": "Lưu mã giảm giá của cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "cgv-philosophy",
+          "type": "text",
+          "visible": true,
+          "variant": "monograph",
+          "settings": {
+            "surface": "bg",
+            "padding": "generous",
+            "align": "center"
+          },
+          "props": {
+            "title": "Nghề dệt lụa thanh nhã tại Vạn Phúc, Hà Đông",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Chăn Ga Lụa Vạn Phúc đặt xưởng tại số 36 phố Lụa Vạn Phúc, phường Hà Đông, Thành phố Hà Nội, tuyển chọn và may hoàn thiện 40 dòng sản phẩm từ bộ chăn ga gối lụa tơ tằm 19–22 momme, vải lanh Linen, Tencel 60s, Cotton Satin T400 đến chăn mền bốn mùa, gối ngủ, tấm bảo vệ nệm và phụ kiện lụa phòng ngủ.\n\nMỗi sản phẩm đều được soi kiểm mật độ sợi, độ đều đường may khóa ẩn và đóng gói chống ẩm trong túi vải hoặc hộp quà giấy cứng trước khi gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "cgv-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "cards",
+          "settings": {
+            "surface": "surface",
+            "padding": "normal",
+            "columns": 3
+          },
+          "props": {
+            "title": "Cam kết chất liệu và giao nhận",
+            "items": [
+              {
+                "heading": "Thông số sợi vải minh bạch",
+                "detail": "Ghi rõ thành phần sợi, mật độ momme, chỉ số T300–T400, định lượng gsm và hướng dẫn giặt ủi cho từng sản phẩm."
+              },
+              {
+                "heading": "Đóng gói chống ẩm và tặng quà",
+                "detail": "Bọc giấy nến và túi vải chống bụi sạch sẽ, hỗ trợ đồng kiểm ngoại quan khi nhận đơn hàng giao toàn quốc."
+              },
+              {
+                "heading": "Đổi trả minh bạch trong 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền hoặc đổi kích cỡ trong 7 ngày khi sản phẩm còn nguyên tem mác, chưa qua giặt."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "luxury-curated",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": false,
+          "show_sku_matrix": false,
+          "intro_title": "Bộ sưu tập chăn ga và lụa Vạn Phúc",
+          "intro_subtitle": "40 mẫu bộ chăn ga gối, chăn mền bốn mùa, gối ngủ vỏ gối, ga bảo vệ nệm và phụ kiện lụa phòng ngủ.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "luxury-framed",
+          "gallery_style": "framed",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "luxury-folio",
+          "show_vouchers": true,
+          "show_addons": false,
+          "trust_note": "Đóng gói chống ẩm sạch sẽ, hỗ trợ đồng kiểm khi nhận hàng.",
+          "sections": []
+        },
+        "info": {
+          "layout": "luxury-maison",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Chăn Ga Lụa Vạn Phúc — Chăn ga tơ tằm và Linen Hà Đông",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. 40 mẫu chăn ga gối lụa tơ tằm Vạn Phúc, Linen, Tencel, Cotton Satin và phụ kiện lụa phòng ngủ.",
+        "og_image_url": "img:chan-ga/banner"
+      }
+    }
+  }
+}

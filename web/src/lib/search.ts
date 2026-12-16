@@ -1,5 +1,6 @@
 import { PRODUCTS, type Product } from "../data/products";
 import { SHOPS } from "../data/shops";
+import { stripSeedImageTokens } from "./product-image.ts";
 
 /**
  * Strips Vietnamese diacritics, maps đ/Đ -> d, lowercases and collapses whitespace.
@@ -122,7 +123,7 @@ export function searchProducts(
 ): Product[] {
   const clean = normalizeVietnamese(query);
   const pool = options?.shopId ? catalog.filter((p) => p.shopId === options.shopId) : catalog;
-  if (!clean) return pool;
+  if (!clean) return pool.map((p) => stripSeedImageTokens(p));
 
   const phrases = expandQueryTerms(clean);
   const baseTokens = clean.split(" ").filter((t) => t.length >= 2);
@@ -171,7 +172,7 @@ export function searchProducts(
 
   return scored
     .sort((a, b) => b.score - a.score || (a.product.salesRank ?? 99) - (b.product.salesRank ?? 99))
-    .map((entry) => entry.product);
+    .map((entry) => stripSeedImageTokens(entry.product));
 }
 
 function levenshtein(a: string, b: string): number {

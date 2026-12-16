@@ -1,6 +1,6 @@
 # Storefront site — đủ 21 trang của (site)/s/[host] + 4 tab /account?tab=...
-# Mặc định dùng slug sản phẩm của site bach-dang; placeholder {order}, {payment} được thay bằng ID đầu tiên từ /api/orders của phiên người mua (--site bach-dang --login buyer).
-# Các site seed khác có file riêng site-{sai-gon,da-nang,ha-noi}.txt do cô lập tenant theo Host.
+# Mặc định dùng slug sản phẩm của site bachdang-cotton; placeholder {order}, {payment} được thay bằng ID đầu tiên từ /api/orders của phiên người mua (--site bachdang-cotton --login buyer).
+# Các site seed khác có file riêng site-{saigon-basics,danang-naturals,hanoi-knit}.txt do cô lập tenant theo Host.
 /
 /products
 /products/combo-3-quan-lot-boxer-modal
