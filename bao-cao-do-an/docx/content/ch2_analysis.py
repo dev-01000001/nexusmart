@@ -27,7 +27,7 @@ from docx_helpers import (
 
 
 def build_chapter_2(doc: Document) -> None:
-    add_chapter_heading(doc, "CHƯƠNG II. PHÂN TÍCH HỆ THỐNG", page_break=True)
+    add_chapter_heading(doc, "CHƯƠNG 2. PHÂN TÍCH HỆ THỐNG", page_break=True)
 
     # ------------------------------------------------------------------
     # 2.1 Các tác nhân và quyền sử dụng
@@ -50,10 +50,10 @@ def build_chapter_2(doc: Document) -> None:
             ["5", "Kỹ sư vận hành\n(Ops / SRE)", "Người dùng", "Xem 5 bảng điều khiển Grafana (RED/SLO), nhận cảnh báo Telegram và RCA từ AIOps khi chạy cục bộ (make obs-up, mặc định dry-run); kiểm 14 Helm chart trên kind; sao lưu/khôi phục."],
             ["6", "Cổng thanh toán\n(VietQR / ZaloPay)", "Hệ thống ngoài", "Tạo mã QR/giao dịch và gửi webhook ký HMAC về payment. Hiện chạy mock trên cả cục bộ và prod; chi hộ ngân hàng chạy mô phỏng."],
             ["7", "Đơn vị vận chuyển\n(GHN / GHTK)", "Hệ thống ngoài", "Tính phí vận chuyển, tạo vận đơn, gửi webhook hành trình về shipping. Hiện chạy adapter mock (Chuyển phát Nexus)."],
-            ["8", "Nhà cung cấp AI\n(LLM / Embedding)", "Hệ thống ngoài", "Sinh tư vấn, mô tả, tóm tắt đánh giá, gợi ý Tin nhắn, Báo cáo AI, RCA và vector 1.536 chiều. Prod dùng Claude Sonnet 5.5 (dự phòng Haiku 5.5); cục bộ/eval dùng LLM mock; embedding chạy mock."],
+            ["8", "Nhà cung cấp AI\n(LLM / Embedding)", "Hệ thống ngoài", "Sinh tư vấn, mô tả, tóm tắt đánh giá, gợi ý Tin nhắn, Báo cáo AI, RCA và vector 1.536 chiều. Prod dùng LLM Claude (gọi qua API của nhà cung cấp bên thứ ba, có mô hình dự phòng); cục bộ/eval dùng LLM mock; embedding chạy mock."],
             ["9", "Email & Cảnh báo\n(Resend / Mailpit / Telegram)", "Hệ thống ngoài", "Gửi email OTP, bảo mật và đơn hàng (prod gửi thật qua SMTP Resend; cục bộ dùng Mailpit); Alertmanager và AIOps gửi cảnh báo qua Telegram relay cục bộ."],
         ],
-        col_widths=[0.9, 3.2, 2.1, 9.8],
+        col_widths=[1.2, 3.2, 2.1, 9.5],
         table_num="2.1",
         caption="Tác nhân người dùng và hệ thống bên ngoài của NexusMart",
         font_size=10.5,
@@ -209,7 +209,7 @@ def build_chapter_2(doc: Document) -> None:
     add_para(
         doc,
         "Bảng 2.4 nêu ngưỡng mục tiêu nghiệm thu của các yêu cầu phi chức năng (kết quả đo thực tế đối chiếu "
-        "ở Chương IV); Bảng 2.5 tóm tắt 06 quy tắc nghiệp vụ được ràng buộc trong mã nguồn và CSDL.",
+        "ở Chương 4); Bảng 2.5 tóm tắt 06 quy tắc nghiệp vụ được ràng buộc trong mã nguồn và CSDL.",
     )
 
     add_styled_table(
@@ -358,9 +358,9 @@ def build_chapter_2(doc: Document) -> None:
         precondition="Tài khoản ở trạng thái ACTIVE, không bị khóa.",
         postcondition="Đăng nhập thành công; phiên thiết bị khác bị thu hồi; email được đổi qua OTP.",
         main_flow=[
-            "1. Người mua A mở bach-dang.nexusmartai.store/login (hiển thị Email, Mật khẩu, Đăng nhập; 2 tab Khách hàng/Người bán chỉ có trên host nền tảng; Google OAuth đang tắt trên prod), nhập thông tin và chọn Đăng nhập.",
+            "1. Người mua A mở bachdang-cotton.nexusmartai.store/login (hiển thị Email, Mật khẩu, Đăng nhập; 2 tab Khách hàng/Người bán chỉ có trên host nền tảng; Google OAuth đang tắt trên prod), nhập thông tin và chọn Đăng nhập.",
             "2. Gateway kiểm giới hạn 30 yêu cầu/phút/IP; dịch vụ user xác thực Argon2id, cấp Access JWT Ed25519 (15 phút) và Refresh Token (7 ngày, theo family_id); BFF đặt cookie HttpOnly theo host (__Host-nm_at/rt trên HTTPS) và mở /account (5 tab: Hồ sơ, Thông báo, Sổ địa chỉ, Mã giảm giá, Yêu thích).",
-            "3. Trong mục quản lý phiên, A xem danh sách thiết bị (ví dụ: Chrome Windows 10:58, 12/12/2026 – hiện tại; Safari iPhone 21:14, 10/12/2026) và chọn Thu hồi các thiết bị khác: refresh token thiết bị khác bị hủy ngay (access token cũ hết hạn tự nhiên tối đa sau 15 phút).",
+            "3. Trong mục quản lý phiên, A xem danh sách thiết bị (ví dụ: Chrome trên Windows – phiên hiện tại; Safari trên iPhone) và chọn Thu hồi các thiết bị khác: refresh token thiết bị khác bị hủy ngay (access token cũ hết hạn tự nhiên tối đa sau 15 phút).",
             "4. A chọn Đổi email, nhập mật khẩu hiện tại và email mới, nhận OTP tại email mới rồi xác nhận. Hệ thống cập nhật email, đặt mốc thu hồi phiên cũ và gửi thư cảnh báo tới email cũ.",
         ],
         exceptions=[
@@ -503,7 +503,7 @@ def build_chapter_2(doc: Document) -> None:
             "1. Người bán B mở /seller/site (Thiết kế website). Cửa hàng đã có website sẽ mở thẳng tab Tùy chỉnh với khung xem trước dùng dữ liệu thật, nút Hoàn tác / Làm lại (50 bước), Lưu nháp, Xuất bản, các tab Mẫu (8), Tùy chỉnh, Điều hướng, Tối ưu tìm kiếm, Tên miền, Phiên bản và chế độ Mã JSON.",
             "2. Ở tab Mẫu, B chọn 1 trong 8 mẫu: minimal-fashion, editorial, dense-grid, craft-atelier, one-page-launch, multi-sku-catalog (nền sáng) hoặc sport-active, luxury-maison (nền tối); có nút Hoàn tác đổi mẫu.",
             "3. B chọn khối trực tiếp trên khung xem trước, kéo thả sắp xếp khối, chỉnh màu nhấn/phông/banner hoặc mở chế độ Mã JSON để sửa đồng bộ; rời trang chưa lưu có cảnh báo.",
-            "4. B chọn Xuất bản. Dịch vụ user kiểm cấu hình (<= 128 KiB, sâu JSON <= 8, <= 20 khối trang chủ, không trùng khóa, chặn javascript:/data:/URL nội bộ, tương phản WCAG AA >= 4,5:1), tạo phiên bản mới trong site_versions (ví dụ v3 lúc 14:05, 12/12/2026; hỗ trợ Khôi phục bản cũ) và website hiển thị ngay.",
+            "4. B chọn Xuất bản. Dịch vụ user kiểm cấu hình (<= 128 KiB, sâu JSON <= 8, <= 20 khối trang chủ, không trùng khóa, chặn javascript:/data:/URL nội bộ, tương phản WCAG AA >= 4,5:1), tạo phiên bản mới trong site_versions (ví dụ phiên bản v3; hỗ trợ Khôi phục bản cũ) và website hiển thị ngay.",
             "5. Tab Tên miền cấp bản ghi TXT xác minh DNS cho tên miền riêng (hiện môi trường vận hành chạy Cloudflare DNS ở chế độ mock).",
         ],
         exceptions=[
@@ -569,7 +569,7 @@ def build_chapter_2(doc: Document) -> None:
             "3. A chọn gợi ý sản phẩm: trợ lý truy xuất RAG theo shop_id và trả luồng SSE kèm thẻ sản phẩm thật (179.000₫–189.000₫). Khi A hỏi tình trạng đơn, trợ lý gọi get_order_status bằng JWT của A (add_to_cart chỉ trả thẻ xác nhận).",
             "4. A chọn \"Chuyển cho nhân viên\": hệ thống tạo phiếu kèm tóm tắt hội thoại, báo thời gian phản hồi theo giờ làm việc, bật khóa chuyển tiếp và thông báo tới nhân viên có quyền support_tickets.write.",
             "5. Nhân viên CSKH mở /admin/support (4 tab: Chờ tiếp nhận, Đang xử lý, Đã giải quyết, Đã đóng + Chất lượng Trợ lý AI), tiếp nhận, trả lời trong cùng hội thoại và đóng phiếu.",
-            ("note", "(UC-AI12 Một phần: trên LLM thật chưa cưỡng bức chuyển nhân viên bằng luật cứng cho mọi câu hỏi về tiền/khiếu nại mà phụ thuộc chủ đề cấu hình và đề nghị của mô hình.)"),
+            ("note", "(UC-AI12 Một phần: trên Claude thật chưa cưỡng bức chuyển nhân viên bằng luật cứng cho mọi câu hỏi về tiền/khiếu nại mà phụ thuộc chủ đề cấu hình và đề nghị của mô hình.)"),
         ],
         exceptions=[
             "3. Prompt injection hoặc ký tự ẩn: bộ lọc chuẩn hóa ký tự ẩn và chặn (51/51 ở mock); vi phạm 5 lần/15 phút khóa tạm chat AI.",
@@ -680,10 +680,10 @@ def build_chapter_2(doc: Document) -> None:
 
     add_callout(
         doc,
-        "Tóm lược Chương II",
+        "Tóm lược Chương 2",
         [
-            "Chương II xác định 09 tác nhân, ma trận RBAC 06 vai trò / 56 quyền, 07 nhóm FR ánh xạ 100 Use Case "
+            "Chương 2 xác định 09 tác nhân, ma trận RBAC 06 vai trò / 56 quyền, 07 nhóm FR ánh xạ 100 Use Case "
             "(65 Đủ, 27 Một phần, 8 mức Thấp chưa cài), 09 nhóm NFR và 06 quy tắc nghiệp vụ. Phần cuối đặc tả "
-            "12 nhóm Use Case cốt lõi cùng 12 sơ đồ UML làm đầu vào cho thiết kế hệ thống ở Chương III.",
+            "12 nhóm Use Case cốt lõi cùng 12 sơ đồ UML làm đầu vào cho thiết kế hệ thống ở Chương 3.",
         ],
     )

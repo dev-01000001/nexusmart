@@ -15,45 +15,52 @@ PHẦN ĐẦU QUYỂN (theo chuẩn PTIT và khung templates.md):
 from __future__ import annotations
 
 from docx import Document
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls, qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Emu, Pt, RGBColor
 
 from config import (
     ACADEMIC_YEAR,
     ADVISOR_NAME,
-    CLASS_NAME,
+    COHORT_NAME,
+    COVER_FRAME_PNG,
+    COVER_LOGO_PNG,
     FACULTY_NAME,
     FONT_MAIN,
     GROUP_MEMBERS,
-    MAJOR_NAME,
     REPORT_TYPE,
     REVIEWER_NAME,
-    THESIS_SUBTITLE,
     THESIS_TITLE,
+    TRAINING_SYSTEM,
     UNIVERSITY_NAME,
 )
 from docx_helpers import (
     INK_RGB,
     MUTED_RGB,
-    PRINT_WIDTH_CM,
     _set_cell_margins,
     _set_cell_width,
     _set_row_cant_split,
     _set_run_font,
     _set_table_width,
     add_bullet,
-    add_callout,
+    add_dot_fill_line,
     add_front_heading,
     add_lof_field,
     add_lot_field,
+    add_page_background_image,
     add_para,
     add_styled_table,
     add_toc_field,
     start_front_matter_section,
 )
+
+COVER_RED_RGB = RGBColor(0xFF, 0x00, 0x00)
+COVER_FRAME_WIDTH_EMU = 6678930   # 18.55 cm (theo mẫu PTIT)
+COVER_FRAME_HEIGHT_EMU = 9982200  # 27.73 cm (theo mẫu PTIT)
+COVER_LOGO_WIDTH_EMU = 2105025    # 5.85 cm (theo mẫu PTIT)
+COVER_LOGO_HEIGHT_EMU = 2668905   # 7.41 cm (theo mẫu PTIT)
 
 
 def _set_borderless_table(table) -> None:
@@ -75,135 +82,149 @@ def _set_borderless_table(table) -> None:
 
 
 def _render_single_cover(doc: Document, is_inner_cover: bool = False) -> None:
-    """Vẽ một trang bìa chuẩn PTIT (dùng chung cho Bìa chính và Bìa phụ)."""
+    """Vẽ một trang bìa chuẩn mẫu PTIT (khung hoa văn anchor, logo PTIT, 2 dòng đầu đỏ)."""
     p_uni = doc.add_paragraph()
     p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_uni.paragraph_format.space_before = Pt(12)
-    p_uni.paragraph_format.space_after = Pt(4)
+    p_uni.paragraph_format.page_break_before = is_inner_cover
+    p_uni.paragraph_format.space_before = Pt(4)
+    p_uni.paragraph_format.space_after = Pt(6)
+    p_uni.paragraph_format.line_spacing = 1.15
     p_uni.paragraph_format.first_line_indent = Cm(0)
+    add_page_background_image(
+        p_uni,
+        COVER_FRAME_PNG,
+        width_emu=COVER_FRAME_WIDTH_EMU,
+        height_emu=COVER_FRAME_HEIGHT_EMU,
+        name="CoverFrameInner" if is_inner_cover else "CoverFrameMain",
+    )
     r_uni = p_uni.add_run(UNIVERSITY_NAME)
-    _set_run_font(r_uni, FONT_MAIN, size_pt=14.0, bold=True, color=INK_RGB)
+    _set_run_font(r_uni, FONT_MAIN, size_pt=16.0, bold=True, color=COVER_RED_RGB)
 
     p_fac = doc.add_paragraph()
     p_fac.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_fac.paragraph_format.space_before = Pt(0)
-    p_fac.paragraph_format.space_after = Pt(6)
+    p_fac.paragraph_format.space_after = Pt(22 if not is_inner_cover else 16)
+    p_fac.paragraph_format.line_spacing = 1.15
     p_fac.paragraph_format.first_line_indent = Cm(0)
     r_fac = p_fac.add_run(FACULTY_NAME)
-    _set_run_font(r_fac, FONT_MAIN, size_pt=13.5, bold=True, color=INK_RGB)
+    _set_run_font(r_fac, FONT_MAIN, size_pt=16.0, bold=True, color=COVER_RED_RGB)
 
-    p_sep = doc.add_paragraph()
-    p_sep.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_sep.paragraph_format.space_before = Pt(0)
-    p_sep.paragraph_format.space_after = Pt(36)
-    p_sep.paragraph_format.first_line_indent = Cm(0)
-    r_sep = p_sep.add_run("─────────────── ★ ───────────────")
-    _set_run_font(r_sep, FONT_MAIN, size_pt=12.0, color=MUTED_RGB)
+    p_logo = doc.add_paragraph()
+    p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_logo.paragraph_format.space_before = Pt(0)
+    p_logo.paragraph_format.space_after = Pt(24 if not is_inner_cover else 18)
+    p_logo.paragraph_format.line_spacing = 1.0
+    p_logo.paragraph_format.first_line_indent = Cm(0)
+    p_logo.add_run().add_picture(
+        str(COVER_LOGO_PNG),
+        width=Emu(COVER_LOGO_WIDTH_EMU),
+        height=Emu(COVER_LOGO_HEIGHT_EMU),
+    )
 
     p_type = doc.add_paragraph()
     p_type.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_type.paragraph_format.space_before = Pt(8)
-    p_type.paragraph_format.space_after = Pt(18)
+    p_type.paragraph_format.space_before = Pt(0)
+    p_type.paragraph_format.space_after = Pt(10 if not is_inner_cover else 6)
+    p_type.paragraph_format.line_spacing = 1.15
     p_type.paragraph_format.first_line_indent = Cm(0)
     r_type = p_type.add_run(REPORT_TYPE)
-    _set_run_font(r_type, FONT_MAIN, size_pt=18.0, bold=True, color=INK_RGB)
-
-    p_lbl = doc.add_paragraph()
-    p_lbl.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_lbl.paragraph_format.space_before = Pt(4)
-    p_lbl.paragraph_format.space_after = Pt(10)
-    p_lbl.paragraph_format.first_line_indent = Cm(0)
-    r_lbl = p_lbl.add_run("ĐỀ TÀI:")
-    _set_run_font(r_lbl, FONT_MAIN, size_pt=13.5, bold=True, color=MUTED_RGB)
+    _set_run_font(r_type, FONT_MAIN, size_pt=22.0, bold=True, color=INK_RGB)
 
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(4)
-    p_title.paragraph_format.space_after = Pt(10)
-    p_title.paragraph_format.line_spacing = 1.3
-    p_title.paragraph_format.left_indent = Cm(0.5)
-    p_title.paragraph_format.right_indent = Cm(0.5)
+    p_title.paragraph_format.space_before = Pt(0)
+    p_title.paragraph_format.space_after = Pt(28 if not is_inner_cover else 24)
+    p_title.paragraph_format.line_spacing = 1.18
     p_title.paragraph_format.first_line_indent = Cm(0)
-    r_title = p_title.add_run(THESIS_TITLE)
-    _set_run_font(r_title, FONT_MAIN, size_pt=16.5, bold=True, color=RGBColor(0x00, 0x00, 0x00))
+    r_title = p_title.add_run(f"ĐỀ TÀI: {THESIS_TITLE}")
+    _set_run_font(r_title, FONT_MAIN, size_pt=18.0, bold=True, color=INK_RGB)
 
-    if is_inner_cover:
-        p_sub = doc.add_paragraph()
-        p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_sub.paragraph_format.space_before = Pt(2)
-        p_sub.paragraph_format.space_after = Pt(28)
-        p_sub.paragraph_format.left_indent = Cm(0.8)
-        p_sub.paragraph_format.right_indent = Cm(0.8)
-        p_sub.paragraph_format.first_line_indent = Cm(0)
-        r_sub = p_sub.add_run(f"({THESIS_SUBTITLE})")
-        _set_run_font(r_sub, FONT_MAIN, size_pt=12.0, italic=True, color=MUTED_RGB)
-    else:
-        p_sp = doc.add_paragraph()
-        p_sp.paragraph_format.space_after = Pt(34)
-
-    # Bảng thông tin GVHD + Nhóm 5 SV căn gọn giữa trang
-    info_rows = [
-        ("Giảng viên hướng dẫn:", ADVISOR_NAME),
+    # Khối thông tin: bảng không viền 3 cột (nhãn | dấu : | giá trị) thẳng hàng tuyệt đối
+    student_lines = [f"{m['name']} – {m['student_id']}" for m in GROUP_MEMBERS]
+    info_rows: list[tuple[str, list[str]]] = [
+        ("Giảng viên hướng dẫn", [ADVISOR_NAME]),
     ]
     if is_inner_cover:
-        info_rows.append(("Giảng viên phản biện:", REVIEWER_NAME))
-    for idx, m in enumerate(GROUP_MEMBERS):
-        lbl = "Sinh viên thực hiện:" if idx == 0 else ""
-        info_rows.append((lbl, f"{m['stt']}. {m['name']} – {m['student_id']}"))
-    info_rows.append(("Lớp / Khóa:", CLASS_NAME))
-    info_rows.append(("Ngành đào tạo:", MAJOR_NAME))
+        info_rows.append(("Giảng viên phản biện", [REVIEWER_NAME]))
+    info_rows.append(("Sinh viên thực hiện", student_lines))
+    info_rows.append(("Khóa", [COHORT_NAME]))
+    info_rows.append(("Hệ", [TRAINING_SYSTEM]))
 
-    tbl = doc.add_table(rows=len(info_rows), cols=2)
+    tbl = doc.add_table(rows=len(info_rows), cols=3)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _set_table_width(tbl, 14.6)
+    _set_table_width(tbl, 15.75)
     _set_borderless_table(tbl)
-    for i, (k, v) in enumerate(info_rows):
+    row_pad_v = 55 if not is_inner_cover else 40
+    student_after_pt = 2.0 if not is_inner_cover else 1.5
+    for i, (label, values) in enumerate(info_rows):
         row = tbl.rows[i]
         _set_row_cant_split(row)
-        c0, c1 = row.cells[0], row.cells[1]
-        _set_cell_width(c0, 5.2)
-        _set_cell_width(c1, 9.4)
-        _set_cell_margins(c0, top=45, bottom=45, left=60, right=60)
-        _set_cell_margins(c1, top=45, bottom=45, left=60, right=60)
+        c0, c1, c2 = row.cells[0], row.cells[1], row.cells[2]
+        _set_cell_width(c0, 5.05)
+        _set_cell_width(c1, 0.35)
+        _set_cell_width(c2, 10.35)
+        _set_cell_margins(c0, top=row_pad_v, bottom=row_pad_v, left=25, right=15)
+        _set_cell_margins(c1, top=row_pad_v, bottom=row_pad_v, left=5, right=5)
+        _set_cell_margins(c2, top=row_pad_v, bottom=row_pad_v, left=15, right=15)
+        c0.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c1.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c2.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
         p0 = c0.paragraphs[0]
         p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p0.paragraph_format.space_before = Pt(0)
         p0.paragraph_format.space_after = Pt(0)
+        p0.paragraph_format.line_spacing = 1.15
         p0.paragraph_format.first_line_indent = Cm(0)
-        r0 = p0.add_run(k)
-        _set_run_font(r0, FONT_MAIN, size_pt=13.0, bold=True, color=INK_RGB)
+        r0 = p0.add_run(label)
+        _set_run_font(r0, FONT_MAIN, size_pt=14.0, bold=True, color=INK_RGB)
 
         p1 = c1.paragraphs[0]
-        p1.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p1.paragraph_format.space_before = Pt(0)
         p1.paragraph_format.space_after = Pt(0)
+        p1.paragraph_format.line_spacing = 1.15
         p1.paragraph_format.first_line_indent = Cm(0)
-        r1 = p1.add_run(v)
-        _set_run_font(r1, FONT_MAIN, size_pt=13.0, bold=(i == 0), color=INK_RGB)
+        r1 = p1.add_run(":")
+        _set_run_font(r1, FONT_MAIN, size_pt=14.0, bold=True, color=INK_RGB)
+
+        for vi, val in enumerate(values):
+            p2 = c2.paragraphs[0] if vi == 0 else c2.add_paragraph()
+            p2.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p2.paragraph_format.space_before = Pt(0)
+            p2.paragraph_format.space_after = Pt(student_after_pt if vi < len(values) - 1 else 0)
+            p2.paragraph_format.line_spacing = 1.15
+            p2.paragraph_format.first_line_indent = Cm(0)
+            r2 = p2.add_run(val)
+            _set_run_font(r2, FONT_MAIN, size_pt=14.0, bold=True, color=INK_RGB)
 
     p_year = doc.add_paragraph()
     p_year.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_year.paragraph_format.space_before = Pt(64 if not is_inner_cover else 40)
+    p_year.paragraph_format.space_before = Pt(58 if not is_inner_cover else 33)
     p_year.paragraph_format.space_after = Pt(0)
+    p_year.paragraph_format.line_spacing = 1.15
     p_year.paragraph_format.first_line_indent = Cm(0)
     r_year = p_year.add_run(ACADEMIC_YEAR)
-    _set_run_font(r_year, FONT_MAIN, size_pt=13.5, bold=True, color=INK_RGB)
+    _set_run_font(r_year, FONT_MAIN, size_pt=14.0, bold=True, color=INK_RGB)
 
 
 def _add_assignment_sheet(doc: Document) -> None:
     """Phiếu giao nhiệm vụ đồ án tốt nghiệp chuẩn khung PTIT."""
     add_front_heading(doc, "PHIẾU GIAO NHIỆM VỤ ĐỒ ÁN TỐT NGHIỆP", page_break=False)
 
-    add_para(
+    p_grp = add_para(
         doc,
-        f"1. Nhóm sinh viên thực hiện ({len(GROUP_MEMBERS)} thành viên – Ngành {MAJOR_NAME}, Lớp {CLASS_NAME}):",
+        "",
         indent=False,
-        bold_prefix="",
+        bold_prefix="1. Nhóm sinh viên thực hiện:",
         space_after=4,
     )
+    p_grp.alignment = WD_ALIGN_PARAGRAPH.LEFT
     add_styled_table(
         doc,
         headers=["STT", "Họ và tên sinh viên", "Mã sinh viên", "Phân hệ phụ trách chính"],
         rows=[[m["stt"], m["name"], m["student_id"], m["role"]] for m in GROUP_MEMBERS],
-        col_widths=[1.1, 4.7, 3.0, 7.2],
+        col_widths=[1.1, 5.2, 3.0, 6.7],
         font_size=10.0,
         align_cols=["C", "L", "C", "L"],
     )
@@ -228,35 +249,29 @@ def _add_assignment_sheet(doc: Document) -> None:
         bold_prefix="4. Sản phẩm giao nộp: ",
         space_after=3,
     )
-    add_para(doc, "từ ngày …/…/20…… đến ngày …/…/20……", indent=False, bold_prefix="5. Thời gian thực hiện: ", space_after=4)
+    add_para(doc, "từ ngày 12/9/2026 đến ngày 13/12/2026", indent=False, bold_prefix="5. Thời gian thực hiện: ", space_after=4)
 
-    # Khung chữ ký
-    sig = doc.add_table(rows=1, cols=2)
-    sig.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _set_table_width(sig, PRINT_WIDTH_CM)
-    _set_borderless_table(sig)
-    _set_row_cant_split(sig.rows[0])
-    for idx, (top_txt, sub_txt) in enumerate(
-        [
-            ("TRƯỞNG BỘ MÔN\n(Ký và ghi rõ họ tên)", "\n\n\n............................................"),
-            ("GIẢNG VIÊN HƯỚNG DẪN\n(Ký và ghi rõ họ tên)", f"\n\n\n{ADVISOR_NAME}"),
-        ]
-    ):
-        c = sig.cell(0, idx)
-        _set_cell_width(c, 8.0)
-        p = c.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(8)
-        p.paragraph_format.first_line_indent = Cm(0)
-        r1 = p.add_run(top_txt)
-        _set_run_font(r1, FONT_MAIN, size_pt=12.0, bold=True)
-        r2 = p.add_run(sub_txt)
-        _set_run_font(r2, FONT_MAIN, size_pt=11.5, italic=True)
+    # Khung chữ ký (chỉ Giảng viên hướng dẫn đặt bên phải trang)
+    p_sign = doc.add_paragraph()
+    p_sign.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_sign.paragraph_format.left_indent = Cm(8.0)
+    p_sign.paragraph_format.right_indent = Cm(0)
+    p_sign.paragraph_format.space_before = Pt(8)
+    p_sign.paragraph_format.space_after = Pt(0)
+    p_sign.paragraph_format.first_line_indent = Cm(0)
+    p_sign.paragraph_format.keep_together = True
+    r1 = p_sign.add_run("GIẢNG VIÊN HƯỚNG DẪN\n")
+    _set_run_font(r1, FONT_MAIN, size_pt=12.0, bold=True)
+    r2 = p_sign.add_run("(Ký và ghi rõ họ tên)\n\n\n")
+    _set_run_font(r2, FONT_MAIN, size_pt=11.5, italic=True)
+    r3 = p_sign.add_run(ADVISOR_NAME)
+    _set_run_font(r3, FONT_MAIN, size_pt=12.0, bold=True)
 
 
 def _add_evaluation_sheet(doc: Document, heading: str, role_title: str, signer_name: str) -> None:
     """Trang nhận xét của GVHD hoặc GVPB chuẩn mẫu PTIT."""
-    add_front_heading(doc, heading, page_break=True)
+    p_hdr = add_front_heading(doc, heading, page_break=True)
+    p_hdr.paragraph_format.space_before = Pt(0)
 
     criteria = [
         "1. Đánh giá về tinh thần, thái độ làm việc và mức độ hoàn thành tiến độ:",
@@ -266,29 +281,42 @@ def _add_evaluation_sheet(doc: Document, heading: str, role_title: str, signer_n
     ]
     for c_title in criteria:
         p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.space_before = Pt(8)
         p.paragraph_format.space_after = Pt(4)
         p.paragraph_format.first_line_indent = Cm(0)
         r = p.add_run(c_title)
         _set_run_font(r, FONT_MAIN, size_pt=12.5, bold=True, color=INK_RGB)
         for _ in range(4):
-            pd = doc.add_paragraph()
-            pd.paragraph_format.space_before = Pt(0)
-            pd.paragraph_format.space_after = Pt(5)
-            pd.paragraph_format.first_line_indent = Cm(0)
-            rd = pd.add_run("." * 108)
-            _set_run_font(rd, FONT_MAIN, size_pt=12.0, color=MUTED_RGB)
+            add_dot_fill_line(
+                doc,
+                dot_size_pt=12.0,
+                space_before_pt=0.0,
+                space_after_pt=5.0,
+            )
+
+    add_dot_fill_line(
+        doc,
+        prefix="Kết luận (Đề nghị cho bảo vệ / Không cho bảo vệ): ",
+        prefix_size_pt=12.5,
+        prefix_bold=True,
+        dot_size_pt=12.0,
+        space_before_pt=12.0,
+        space_after_pt=0.0,
+    )
 
     p_score = doc.add_paragraph()
-    p_score.paragraph_format.space_before = Pt(12)
+    p_score.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_score.paragraph_format.space_before = Pt(0)
     p_score.paragraph_format.space_after = Pt(18)
     p_score.paragraph_format.first_line_indent = Cm(0)
-    rs = p_score.add_run("Kết luận (Đề nghị cho bảo vệ / Không cho bảo vệ): ....................................................   Điểm đánh giá: ....... / 10")
+    rs = p_score.add_run("Điểm đánh giá: ....... / 10")
     _set_run_font(rs, FONT_MAIN, size_pt=12.5, bold=True, color=INK_RGB)
 
     p_sign = doc.add_paragraph()
-    p_sign.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_sign.paragraph_format.right_indent = Cm(1.0)
+    p_sign.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_sign.paragraph_format.left_indent = Cm(8.0)
+    p_sign.paragraph_format.right_indent = Cm(0)
     p_sign.paragraph_format.space_before = Pt(12)
     p_sign.paragraph_format.first_line_indent = Cm(0)
     r_date = p_sign.add_run("Hà Nội, ngày ..... tháng ..... năm 2026\n")
@@ -303,9 +331,8 @@ def _add_evaluation_sheet(doc: Document, heading: str, role_title: str, signer_n
 
 def build_front_matter(doc: Document) -> None:
     """Xây dựng trọn bộ Phần đầu quyển theo đúng thứ tự templates.md."""
-    # 1. Bìa chính & Bìa phụ (trong Section 0 - có khung viền đôi PTIT, không số trang)
+    # 1. Bìa chính & Bìa phụ (trong Section 0 - khung ảnh hoa văn PTIT, không số trang)
     _render_single_cover(doc, is_inner_cover=False)
-    doc.add_page_break()
     _render_single_cover(doc, is_inner_cover=True)
 
     # Chuyển sang Section 1: gỡ viền bìa, đánh số La Mã (i, ii, iii...)
@@ -445,7 +472,7 @@ def build_front_matter(doc: Document) -> None:
     )
 
     # 9. Bảng phân công nhiệm vụ & tỷ lệ đóng góp thành viên
-    add_front_heading(doc, "BẢNG PHÂN CÔNG NHIỆM VỤ VÀ TỶ LỆ ĐÓNG GÓP THÀNH VIÊN", page_break=True)
+    add_front_heading(doc, "PHÂN CÔNG NHIỆM VỤ VÀ TỶ LỆ ĐÓNG GÓP", page_break=True)
     add_para(
         doc,
         "Bảng 0.1 tóm tắt phân công theo dịch vụ và tỷ lệ đóng góp của 05 thành viên.",
@@ -460,7 +487,7 @@ def build_front_matter(doc: Document) -> None:
         doc,
         headers=["STT", "Thành viên (Mã SV)", "Phân hệ và phạm vi thực hiện chính", "Tỷ lệ"],
         rows=member_rows,
-        col_widths=[0.9, 3.4, 10.5, 1.2],
+        col_widths=[1.2, 3.4, 10.2, 1.2],
         table_num="0.1",
         caption="Phân công nhiệm vụ và tỷ lệ đóng góp của các thành viên trong nhóm thực hiện",
         font_size=10.5,
@@ -489,8 +516,8 @@ def build_front_matter(doc: Document) -> None:
         "Báo cáo tập trung vào thiết kế, cài đặt và kết quả kiểm chứng, không trình bày lại lý thuyết phổ thông. "
         "Nội dung gồm 05 chương, Kết luận, Tài liệu tham khảo và 04 Phụ lục:",
     )
-    add_bullet(doc, "Bài toán, mục tiêu, phạm vi 100 Use Case (65 Đủ, 27 Một phần, 8 Chưa có mức Thấp), đối tượng và quy trình tổng quát.", bold_prefix="Chương I – Tổng quan hệ thống NexusMart: ")
-    add_bullet(doc, "Tác nhân, phân quyền (6 vai trò, 56 quyền), yêu cầu, quy tắc nghiệp vụ, sơ đồ Use Case, đặc tả 12 Use Case, biểu đồ hoạt động và tuần tự.", bold_prefix="Chương II – Phân tích hệ thống: ")
-    add_bullet(doc, "Công nghệ, kiến trúc 13 dịch vụ, 11 CSDL, hợp đồng REST/gRPC/NATS, Checkout Saga, Flash Sale, sổ cái kép, Outbox/DLQ, tách Host, Trợ lý AI, bảo mật và giao diện.", bold_prefix="Chương III – Thiết kế hệ thống: ")
-    add_bullet(doc, "Môi trường triển khai, kết quả cài đặt các phân hệ (kèm ảnh chụp giao diện) và kết quả kiểm thử chức năng, tải, độ tin cậy, bảo mật và Trợ lý AI.", bold_prefix="Chương IV – Cài đặt và kiểm thử: ")
-    add_bullet(doc, "Đánh giá hoàn thành so với đặc tả, số liệu thực nghiệm, hạn chế (tích hợp còn mock, tải một bản sao, chưa chạy Kubernetes trên prod) và hướng phát triển.", bold_prefix="Chương V – Đánh giá kết quả và hướng phát triển: ")
+    add_bullet(doc, "Bài toán, mục tiêu, phạm vi 100 Use Case (65 Đủ, 27 Một phần, 8 Chưa có mức Thấp), đối tượng và quy trình tổng quát.", bold_prefix="Chương 1 – Tổng quan hệ thống NexusMart: ")
+    add_bullet(doc, "Tác nhân, phân quyền (6 vai trò, 56 quyền), yêu cầu, quy tắc nghiệp vụ, sơ đồ Use Case, đặc tả 12 Use Case, biểu đồ hoạt động và tuần tự.", bold_prefix="Chương 2 – Phân tích hệ thống: ")
+    add_bullet(doc, "Công nghệ, kiến trúc 13 dịch vụ, 11 CSDL, hợp đồng REST/gRPC/NATS, Checkout Saga, Flash Sale, sổ cái kép, Outbox/DLQ, tách Host, Trợ lý AI, bảo mật và giao diện.", bold_prefix="Chương 3 – Thiết kế hệ thống: ")
+    add_bullet(doc, "Môi trường triển khai, kết quả cài đặt các phân hệ (kèm ảnh chụp giao diện) và kết quả kiểm thử chức năng, tải, độ tin cậy, bảo mật và Trợ lý AI.", bold_prefix="Chương 4 – Cài đặt và kiểm thử: ")
+    add_bullet(doc, "Đánh giá hoàn thành so với đặc tả, số liệu thực nghiệm, hạn chế (tích hợp còn mock, tải một bản sao, chưa chạy Kubernetes trên prod) và hướng phát triển.", bold_prefix="Chương 5 – Đánh giá kết quả và hướng phát triển: ")

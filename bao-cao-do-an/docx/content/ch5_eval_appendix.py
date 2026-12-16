@@ -57,8 +57,8 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
         "UC-B06": "Một phần (thiếu VNPay/MoMo; mã lỗi hủy checkout)",
         "UC-B15": "Một phần (site chỉ dùng mã shop, không dùng mã/xu sàn)",
         "UC-B20": "Một phần (bỏ trang chủ sàn; gợi ý chưa cá nhân hóa)",
-        "UC-PAY01": "Một phần (mock; chưa hủy link PayOS; SSE 1 tiến trình)",
-        "UC-PAY06": "Một phần (watchdog order chưa hỏi lại VietQR/hủy PayOS)",
+        "UC-PAY01": "Một phần (mock; SSE 1 tiến trình)",
+        "UC-PAY06": "Một phần (watchdog order chưa đối soát lại trạng thái VietQR)",
         "UC-SHIP01": "Một phần (chưa lưu mã hãng trên địa chỉ; seller thiếu quy đổi)",
         "UC-SHIP02": "Một phần (mock; chưa tính kích thước; UI chưa báo ngoài vùng)",
         "UC-OPS02": "Một phần (cục bộ; chưa tự bật bảo trì khi deploy)",
@@ -66,7 +66,7 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
         # Mức Trung bình (10)
         "UC-A04": "Một phần (UI bảng phẳng, thiếu đổi danh mục cha)",
         "UC-AI11": "Một phần (thiếu chat FAQ trên seller và trang slug gốc)",
-        "UC-AI12": "Một phần (chưa ép luật cứng chuyển người cho ca tiền ở LLM thật)",
+        "UC-AI12": "Một phần (chưa ép luật cứng chuyển người cho ca tiền trên Claude thật)",
         "UC-B23": "Một phần (UI tài khoản thiếu lọc theo nhóm thông báo)",
         "UC-PAY03": "Một phần (chỉ nhập CSV tay, chưa tự kéo API hãng)",
         "UC-PAY04": "Một phần (ZaloPay timeout chưa tự chuyển rà soát tay)",
@@ -86,11 +86,11 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
         # --- Một số Use Case Đủ có lưu ý chế độ mock / môi trường ---
         "UC-B07": "Đủ (VietQR/ZaloPay chạy mock)",
         "UC-B11": "Đủ (Google OAuth tắt trên prod)",
-        "UC-AI01": "Đủ (prod Anthropic; cục bộ & embed mock)",
+        "UC-AI01": "Đủ (prod Claude; cục bộ & embed mock)",
         "UC-AI02": "Đủ (RRF; embedding chạy mock)",
-        "UC-AI05": "Đủ (prod Anthropic; cục bộ mock)",
-        "UC-AI06": "Đủ (prod Anthropic; cục bộ mock)",
-        "UC-AI10": "Đủ (prod Anthropic; cục bộ mock)",
+        "UC-AI05": "Đủ (prod Claude; cục bộ mock)",
+        "UC-AI06": "Đủ (prod Claude; cục bộ mock)",
+        "UC-AI10": "Đủ (prod Claude; cục bộ mock)",
         "UC-AI13": "Đủ (eval 109+51 mới chấm mock)",
         "UC-OPS01": "Đủ (chạy cục bộ make obs-up)",
         "UC-OPS03": "Đủ (cục bộ make obs-up; RCA mock)",
@@ -123,9 +123,9 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
 
 def build_chapter_5_and_ending(doc: Document) -> None:
     # ==================================================================
-    # CHƯƠNG V. ĐÁNH GIÁ KẾT QUẢ VÀ HƯỚNG PHÁT TRIỂN
+    # CHƯƠNG 5. ĐÁNH GIÁ KẾT QUẢ VÀ HƯỚNG PHÁT TRIỂN
     # ==================================================================
-    add_chapter_heading(doc, "CHƯƠNG V. ĐÁNH GIÁ KẾT QUẢ VÀ HƯỚNG PHÁT TRIỂN", page_break=True)
+    add_chapter_heading(doc, "CHƯƠNG 5. ĐÁNH GIÁ KẾT QUẢ VÀ HƯỚNG PHÁT TRIỂN", page_break=True)
 
     # 5.1
     add_h2(doc, "5.1. Mức độ hoàn thành mục tiêu và chức năng")
@@ -150,7 +150,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
             ["Vận hành (UC-OPS)", "9", "5", "4", "0", "OTel, 5 dashboard, 14 Helm (kind), AIOps dry-run; cục bộ."],
             ["Tổng cộng", "100", "65", "27", "8", "65 Đủ, 27 Một phần, 8 Chưa có (cả 8 mức Thấp, không bắt buộc)."],
         ],
-        col_widths=[3.4, 0.9, 0.9, 1.4, 1.3, 8.1],
+        col_widths=[3.4, 1.3, 1.0, 1.4, 1.3, 7.6],
         table_num="5.1",
         caption="Tổng hợp mức độ hoàn thành 100 Use Case theo 07 nhóm phân hệ",
         font_size=10.0,
@@ -161,25 +161,25 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "5.2. Đánh giá kết quả kỹ thuật và số liệu thực nghiệm chính")
     add_para(
         doc,
-        "Từ các kết quả kiểm thử ở Chương IV, nhóm rút ra 05 nhận xét kỹ thuật chính:",
+        "Từ các kết quả kiểm thử ở Chương 4, nhóm rút ra 05 nhận xét kỹ thuật chính:",
     )
     add_bullet(
         doc,
         "11 dịch vụ Go thuận lợi phát triển nghiệp vụ, còn 02 dịch vụ Rust đảm nhận tài chính và giám sát: "
         "payment tính tiền bằng số nguyên int64 VND (coverage 87,54% trên PG thật) và aiops dùng 20,83 MiB "
-        "RAM khi chạy nền (đo 21/11/2026).",
+        "RAM khi chạy nền.",
         bold_prefix="Kết hợp Go và Rust: ",
     )
     add_bullet(
         doc,
         "Khóa lạc quan, Redis Lua, sổ cái ghi kép và Outbox/DLQ giữ nhất quán trong các phép thử: "
         "100/100 suất Flash Sale không bán vượt, lặp 10 lần webhook chỉ ghi 01 bút toán, hoàn đúng từng "
-        "khoản phụ phí, chặn duyệt rút tiền khi nợ phí vượt khả dụng và đồng bộ tìm kiếm ~0,37 s (21/11).",
+        "khoản phụ phí, chặn duyệt rút tiền khi nợ phí vượt khả dụng và đồng bộ tìm kiếm ~0,37 s.",
         bold_prefix="Nhất quán tồn kho và tài chính: ",
     )
     add_bullet(
         doc,
-        "Declarative Theme JSON v2 cùng BFF tách theo Host cho phép 14 cửa hàng dùng 08 mẫu giao diện "
+        "Declarative Theme JSON v2 cùng BFF tách theo Host cho phép 24 cửa hàng dùng 08 mẫu giao diện "
         "riêng, chặn 11/11 payload XSS/SSRF/SVG và đạt 97/97 ca E2E web về cô lập cookie và dữ liệu.",
         bold_prefix="Tùy biến và cô lập đa cửa hàng: ",
     )
@@ -187,7 +187,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         "07 công cụ Trợ lý AI chuyển tiếp JWT người dùng (không có khóa đặc quyền), bộ lọc chặn 51/51 "
         "ca prompt injection (mock), tách hỏi thử khỏi thống kê và áp hạn mức ngày; ranh giới phân quyền "
-        "giữ nguyên khi chạy mô hình Anthropic thật trên môi trường vận hành.",
+        "giữ nguyên khi dùng LLM Claude (gọi qua API của nhà cung cấp bên thứ ba, có mô hình dự phòng) trên môi trường vận hành.",
         bold_prefix="Trợ lý AI chạy bằng JWT người dùng: ",
     )
     add_bullet(
@@ -202,14 +202,14 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "5.3. Hạn chế và các phần chưa hoàn thiện")
     add_para(
         doc,
-        "Ở bản phát hành v1.0.2 còn 06 hạn chế chính cần nêu rõ:",
+        "Ở bản phát hành v1.0.2 còn 04 hạn chế chính cần nêu rõ:",
     )
     add_numbered_item(
         doc,
         "1.",
         "Trên cả cục bộ lẫn prod (https://nexusmartai.store), VietQR, Ví ZaloPay, GHN/GHTK, chi hộ ngân "
         "hàng, Cloudflare DNS và embedding đều chạy mock; Google OAuth đang tắt (chưa thử tài khoản thật, "
-        "chưa có gỡ liên kết). Prod chỉ dùng Anthropic thật và SMTP Resend thật. Trước khi bật tích hợp "
+        "chưa có gỡ liên kết). Prod chỉ dùng LLM Claude và SMTP Resend thật. Trước khi bật tích hợp "
         "thật cần đóng các điều kiện bảo mật mở (đối khớp webhook theo mã đơn đã ký, chuẩn hóa mã giao "
         "dịch, tách khóa HMAC theo từng đơn vị vận chuyển, loại trừ đặt lại mật khẩu và mã chuyển phiên "
         "khỏi tên miền riêng).",
@@ -218,9 +218,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_numbered_item(
         doc,
         "2.",
-        "109/109 ca eval RAG, 51/51 ca prompt injection và TTFT 46,43 ms mới chấm ở LLM_MODE=mock và "
-        "EMBEDDING_MODE=mock, chưa chấm trên mô hình Anthropic thật nên chưa đo được chất lượng diễn đạt "
-        "hay độ trễ thực tế của LLM.",
+        "109/109 ca eval RAG, 51/51 ca prompt injection và TTFT 46,43 ms mới chấm ở chế độ LLM mock và "
+        "embedding mock, chưa chấm trên Claude thật nên chưa đo được chất lượng diễn đạt "
+        "hay độ trễ thực tế của mô hình.",
         bold_prefix="Bộ eval Trợ lý AI chưa chấm trên mô hình thật: ",
     )
     add_numbered_item(
@@ -236,48 +236,27 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         "4.",
         "8 Use Case mức Thấp chưa cài đặt (UC-A08 đã bỏ sàn chung, UC-A16, UC-AI08, UC-B24, UC-B27, "
-        "UC-PAY08, UC-S14, UC-S16) và 27 Use Case đạt một phần (xem phần thiếu ở Phụ lục A, như phí vận "
-        "chuyển chưa xét kích thước, chưa gọi hủy liên kết PayOS khi hết hạn, danh mục dạng bảng phẳng).",
+        "UC-PAY08, UC-S14, UC-S16) và 27 Use Case đạt một phần (chi tiết phần thiếu xem Phụ lục A).",
         bold_prefix="8 Use Case Thấp chưa cài và 27 Use Case một phần: ",
-    )
-    add_numbered_item(
-        doc,
-        "5.",
-        "(a) Nội bộ dùng chung tài khoản PostgreSQL, NATS chưa bật xác thực/TLS/ACL, gRPC nội bộ và SSE "
-        "thanh toán chưa kiểm thu hồi jti, /metrics ở Gateway chưa xác thực; (b) trả hàng kẹt đang hoàn "
-        "quá 24 giờ mới ghi cảnh báo, còn cửa sổ tranh chấp đồng thời lúc chốt hoàn nếu chạy đa bản sao "
-        "order hoặc hoàn thủ công chen ngang, cùng ca biên chi hộ thất bại/đối soát COD đơn hủy/xác nhận "
-        "chuyển bù đồng thời; (c) bộ lọc luồng AI có thể tách giá trị sau biến môi trường (lọc toàn văn "
-        "vẫn che), cửa hàng > 500 SP dùng danh sách cắt gọn tra thuộc tính phụ và tab Trả hàng/Hoàn tiền "
-        "ở Kênh Người Bán còn lỗi đè chữ nhỏ ở khổ 1440 px.",
-        bold_prefix="Tồn đọng kỹ thuật ở hạ tầng nội bộ, biên hoàn tiền và giao diện: ",
-    )
-    add_numbered_item(
-        doc,
-        "6.",
-        "11 dịch vụ Go đang dùng Go 1.22 (đã hết thời gian hỗ trợ bảo mật), cần nâng lên bản còn duy trì.",
-        bold_prefix="Phiên bản Go 1.22 hết vòng đời hỗ trợ: ",
     )
 
     # 5.4
     add_h2(doc, "5.4. Hướng phát triển")
     add_para(
         doc,
-        "Từ 06 hạn chế trên, hướng phát triển tiếp theo chia thành 03 giai đoạn:",
+        "Từ 04 hạn chế trên, hướng phát triển tiếp theo chia thành 03 giai đoạn:",
     )
     add_bullet(
         doc,
-        "Nâng Go lên bản còn hỗ trợ; chạy lại 109 ca eval và 51 ca prompt injection trên Anthropic thật; "
-        "thêm lease chốt hoàn tiền, leo thang kẹt quá 24 giờ và sửa các ca biên sổ cái/giao diện; đóng "
-        "điều kiện bảo mật chặn bật tích hợp thật (PayOS, ZaloPay, GHN/GHTK, Cloudflare DNS, Google OAuth); "
+        "Chạy lại 109 ca eval và 51 ca prompt injection trên Claude thật; đóng điều kiện bảo mật "
+        "chặn bật tích hợp thật (VietQR, Ví ZaloPay, GHN/GHTK, Cloudflare DNS, Google OAuth); "
         "chỉnh pgxpool, thêm backoff rồi đo lại kịch bản đặt hàng 200 VU.",
         bold_prefix="Ngắn hạn: ",
     )
     add_bullet(
         doc,
-        "Tách 11 tài khoản PostgreSQL quyền tối thiểu (không SUPERUSER); bật xác thực/TLS/ACL trên NATS; "
-        "kiểm thu hồi jti ở gRPC nội bộ, SSE thanh toán và bảo vệ /metrics; triển khai 14 Helm chart kèm "
-        "giám sát/aiops lên K8s đám mây với TLS tự động (cert-manager), HPA và diễn tập PITR.",
+        "Triển khai 14 Helm chart kèm giám sát/aiops lên K8s đám mây với TLS tự động (cert-manager), "
+        "HPA và diễn tập PITR.",
         bold_prefix="Trung hạn: ",
     )
     add_bullet(
@@ -303,8 +282,8 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         "Tại bản phát hành v1.0.2, hệ thống gồm 13 dịch vụ backend (11 Go, 2 Rust), 11 CSDL PostgreSQL "
         "(137 tệp migration), 11 tệp Protobuf (293 RPC) và ứng dụng web Next.js 15 (67 trang, 263 BFF "
-        "route), đạt 65/100 Use Case Đủ, 27 Một phần và 8 Chưa có (đều mức Thấp). Trên mã nguồn 593ec39a "
-        "(15/12/2026), các bộ kiểm thử đều đạt: make up/lint rc=0, make test (122 gói Go, 399 Rust), "
+        "route), đạt 65/100 Use Case Đủ, 27 Một phần và 8 Chưa có (đều mức Thấp). Các bộ kiểm thử tự động "
+        "đều đạt: make up/lint rc=0, make test (122 gói Go, 399 Rust), "
         "make test-db 11/11 dịch vụ 0 skip, make e2e (73 tệp, 122 bài cấp trên + 359 kiểm thử con: 481 "
         "đạt, 0 lỗi, 1 bỏ qua có chủ đích), make e2e-web 25 tệp 97/97, unit web 1.617/1.617, ui-flows "
         "90/90, eval AI 109/109 và prompt injection 51/51 (mock), coverage 78,6%–87,54% ở 03 dịch vụ lõi "
@@ -323,24 +302,16 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     # ==================================================================
     add_front_heading(doc, "TÀI LIỆU THAM KHẢO", page_break=True, in_toc=True)
     refs = [
-        "Chris Richardson (2018), Microservices Patterns: With examples in Java, Manning Publications (tham khảo mẫu kiến trúc Database-per-Service, Orchestration Saga và Transactional Outbox).",
-        "Martin Kleppmann (2017), Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems, O'Reilly Media.",
-        "Sam Newman (2021), Building Microservices: Designing Fine-Grained Systems (2nd Edition), O'Reilly Media.",
-        "Gordon V. Cormack, Charles L. A. Clarke, Stefan Buettcher (2009), \"Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods\", Proceedings of the 32nd International ACM SIGIR Conference.",
-        "OWASP Foundation (2023), OWASP API Security Top 10 – 2023 (BOLA/IDOR, Broken Authentication, SSRF) và OWASP Top 10 for Large Language Model Applications (LLM01 Prompt Injection, LLM06 Excessive Agency).",
-        "IETF RFC 9106 (2021), Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications.",
-        "IETF RFC 8032 (2017) & RFC 7519 (2015), Edwards-Curve Digital Signature Algorithm (EdDSA / Ed25519) và JSON Web Token (JWT).",
-        "W3C Recommendation (2023), Web Content Accessibility Guidelines (WCAG) 2.1 / 2.2 (tỷ lệ tương phản AA >= 4,5:1) và W3C Trace Context (traceparent).",
-        "Thủ tướng Chính phủ (2025), Quyết định số 19/2025/QĐ-TTg về ban hành Bảng danh mục và mã số các đơn vị hành chính Việt Nam (cấu trúc 34 tỉnh/thành phố và 3.321 đơn vị hành chính cấp xã).",
-        "Go Team, Go 1.22 Documentation & gRPC-Go Official Guide, https://go.dev/doc/ và https://grpc.io/docs/languages/go/.",
-        "Rust Foundation, Tokio Asynchronous Runtime, Axum Web Framework, Tonic gRPC & SQLx Documentation, https://docs.rs/.",
-        "Vercel, Next.js 15 App Router & Middleware Documentation, https://nextjs.org/docs.",
-        "PostgreSQL Global Development Group, PostgreSQL 16 Documentation & pgvector HNSW Index Guide, https://www.postgresql.org/docs/16/ và https://github.com/pgvector/pgvector.",
-        "Meilisearch, Meilisearch Documentation (Vietnamese Tokenization, Filtering & Faceted Search), https://www.meilisearch.com/docs.",
-        "Synadia / CNCF, NATS JetStream Documentation (Streams, Consumers, Deduplication & Dead-Letter Patterns), https://docs.nats.io/.",
-        "Redis Ltd., Redis 7 Documentation (Scripting with Lua, Pub/Sub & Rate Limiting Patterns), https://redis.io/docs/.",
-        "CNCF OpenTelemetry, Prometheus, Grafana Loki & Grafana Tempo Documentation, https://opentelemetry.io/docs/ và https://grafana.com/docs/.",
-        "CNCF Kubernetes & Helm Documentation, HorizontalPodAutoscaler, RollingUpdate Strategy & Chart Best Practices, https://kubernetes.io/docs/ và https://helm.sh/docs/.",
+        "Trần Đình Quế. Phân tích và thiết kế hệ thống thông tin. Học viện Công nghệ Bưu chính Viễn thông, 2018.",
+        "Trần Đình Quế, Nguyễn Mạnh Hùng. Giáo trình Nhập môn công nghệ phần mềm. Học viện Công nghệ Bưu chính Viễn thông.",
+        "C. Richardson. Microservices Patterns. Manning Publications, 2018.",
+        "S. Newman. Building Microservices, 2nd Edition. O'Reilly Media, 2021.",
+        "M. Kleppmann. Designing Data-Intensive Applications. O'Reilly Media, 2017.",
+        "G. V. Cormack, C. L. A. Clarke, S. Buettcher. Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods. ACM SIGIR, 2009.",
+        "OWASP Foundation. OWASP API Security Top 10 và OWASP Top 10 for LLM Applications, 2023.",
+        "IETF. RFC 9106 (Argon2), RFC 8032 (EdDSA), RFC 7519 (JWT).",
+        "Tài liệu chính thức: Go và gRPC (https://go.dev/doc), Next.js (https://nextjs.org/docs), PostgreSQL và pgvector (https://www.postgresql.org/docs), NATS JetStream (https://docs.nats.io), Meilisearch (https://www.meilisearch.com/docs).",
+        "Tài liệu chính thức: OpenTelemetry (https://opentelemetry.io/docs), Kubernetes và Helm (https://kubernetes.io/docs, https://helm.sh/docs).",
     ]
     for idx, ref in enumerate(refs, start=1):
         add_numbered_item(doc, f"[{idx}]", ref)
@@ -354,7 +325,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_h2(doc, "Phụ lục A. Ma trận tổng hợp 100 Use Case và trạng thái cài đặt thực tế")
     add_para(
         doc,
-        "Bảng PL.1 liệt kê 100 Use Case từ docs/spec.md đối chiếu mã nguồn bản v1.0.2 (15/12/2026): "
+        "Bảng PL.1 liệt kê 100 Use Case từ docs/spec.md đối chiếu mã nguồn bản v1.0.2: "
         "65 Đủ, 27 Một phần (ghi ngắn phần thiếu) và 8 Chưa có (đều mức Thấp).",
     )
     uc_rows = _load_100_usecases_from_spec()
@@ -511,7 +482,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         "# 2. Cổng mặc định (đổi *_PORT trong .env nếu trùng;\n"
         "#    0 cổng gRPC 50051-50061 mở ra host)\n"
         "# Web (nền tảng/seller/admin): http://nexusmart.localhost:3300\n"
-        "# Site mẫu: http://bach-dang.nexusmart.localhost:3300\n"
+        "# Site mẫu: http://bachdang-cotton.nexusmart.localhost:3300\n"
         "# Gateway: http://127.0.0.1:8080/healthz | Mailpit: :8025\n"
         "# Hồ sơ obs (Grafana/Prom/Alert/AIOps): :3400/:9090/:9093/:8092\n\n"
         "# 3. Kiểm tĩnh, kiểm thử và đánh giá\n"
@@ -535,7 +506,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         "Tài khoản mẫu và chế độ cục bộ",
         [
-            "make demo / make seed tạo tài khoản người mua mẫu, 14 tài khoản người bán trưng bày và dùng "
+            "make demo / make seed tạo tài khoản người mua mẫu, 24 tài khoản người bán trưng bày và dùng "
             "tài khoản quản trị khởi tạo (xem docs/DEMO.md mục 2 và tools/seed/README.md). Cục bộ chạy "
             "mock toàn bộ tích hợp ngoài; email OTP và thông báo đơn xem trên Mailpit (http://127.0.0.1:8025).",
         ],

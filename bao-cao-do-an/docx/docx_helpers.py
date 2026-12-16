@@ -17,10 +17,15 @@ from PIL import Image
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+from docx.enum.text import (
+    WD_ALIGN_PARAGRAPH,
+    WD_LINE_SPACING,
+    WD_TAB_ALIGNMENT,
+    WD_TAB_LEADER,
+)
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Emu, Pt, RGBColor
 
 from config import (
     DIAGRAMS_PNG_DIR,
@@ -266,20 +271,63 @@ def _set_page_numbering(section, fmt: str = "decimal", start: int | None = None)
     sectPr.append(pgNumType)
 
 
-def apply_cover_border(section) -> None:
-    """Áp dụng khung viền đôi chuẩn bìa đồ án PTIT cho Section bìa."""
-    sectPr = section._sectPr
-    for old in sectPr.findall(qn("w:pgBorders")):
-        sectPr.remove(old)
-    pgBorders = parse_xml(
-        f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
-        f'  <w:top w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
-        f'  <w:left w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
-        f'  <w:bottom w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
-        f'  <w:right w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
-        f"</w:pgBorders>"
+def _configure_cover_page_setup(section) -> None:
+    """Trang bìa A4 với lề cân đối bên trong khung hoa văn PTIT (tối thiểu 2.0 cm)."""
+    section.page_width = Cm(21.0)
+    section.page_height = Cm(29.7)
+    section.left_margin = Cm(2.5)
+    section.right_margin = Cm(2.5)
+    section.top_margin = Cm(2.1)
+    section.bottom_margin = Cm(2.0)
+    section.header_distance = Cm(1.1)
+    section.footer_distance = Cm(1.1)
+
+
+def add_page_background_image(
+    paragraph,
+    image_path: Path,
+    width_emu: int,
+    height_emu: int,
+    name: str = "CoverFrame",
+) -> None:
+    """Chèn ảnh khung nền dạng anchor behindDoc=1 căn giữa cả hai chiều theo trang A4."""
+    if not image_path.exists():
+        raise FileNotFoundError(f"Thiếu file ảnh khung bìa: {image_path}")
+
+    run = paragraph.add_run()
+    run.add_picture(str(image_path), width=Emu(width_emu), height=Emu(height_emu))
+    drawing = run._r.find(qn("w:drawing"))
+    inline = drawing.find(qn("wp:inline"))
+
+    extent = inline.find(qn("wp:extent"))
+    doc_pr = inline.find(qn("wp:docPr"))
+    if doc_pr is not None:
+        doc_pr.set("name", name)
+    c_nv_gf = inline.find(qn("wp:cNvGraphicFramePr"))
+    graphic = inline.find(qn("a:graphic"))
+
+    anchor = parse_xml(
+        f'<wp:anchor {nsdecls("wp", "a", "pic", "r")} '
+        f'distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+        f'relativeHeight="251658240" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">'
+        f'  <wp:simplePos x="0" y="0"/>'
+        f'  <wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH>'
+        f'  <wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV>'
+        f"</wp:anchor>"
     )
-    sectPr.append(pgBorders)
+    anchor.append(extent)
+    anchor.append(
+        parse_xml(f'<wp:effectExtent {nsdecls("wp")} l="0" t="0" r="0" b="0"/>')
+    )
+    anchor.append(parse_xml(f'<wp:wrapNone {nsdecls("wp")}/>'))
+    if doc_pr is not None:
+        anchor.append(doc_pr)
+    if c_nv_gf is not None:
+        anchor.append(c_nv_gf)
+    anchor.append(graphic)
+
+    drawing.remove(inline)
+    drawing.append(anchor)
 
 
 def remove_page_border(section) -> None:
@@ -306,12 +354,12 @@ def create_ptit_document(prompt_update_fields: bool = False) -> Document:
     if prompt_update_fields:
         enable_auto_update_fields(doc)
 
-    # Section 0: Bìa chính & Bìa phụ
+    # Section 0: Bìa chính & Bìa phụ (dùng khung ảnh hoa văn anchor behindDoc, không pgBorders)
     sec0 = doc.sections[0]
-    _configure_page_setup(sec0)
+    _configure_cover_page_setup(sec0)
     sec0.header.is_linked_to_previous = False
     sec0.footer.is_linked_to_previous = False
-    apply_cover_border(sec0)
+    remove_page_border(sec0)
 
     # Normal style: Times New Roman 13pt, giãn dòng 1.35, căn đều
     normal = doc.styles["Normal"]
@@ -439,7 +487,7 @@ def _configure_running_header_footer(section, right_header_text: str, left_foote
         if first_p.getparent() is not None and len(container.paragraphs) >= 1:
             first_p.getparent().remove(first_p)
 
-    _build_hf_bar(section.header, "Đồ án tốt nghiệp đại học – NexusMart", right_header_text, border_side="bottom", is_page_num=False)
+    _build_hf_bar(section.header, "Nền tảng TMĐT đa cửa hàng, Trợ lý AI và AIOps", right_header_text, border_side="bottom", is_page_num=False)
     _build_hf_bar(section.footer, left_footer_text, None, border_side="top", is_page_num=True)
 
 
@@ -568,6 +616,48 @@ def add_numbered_item(doc: Document, index_label: str, text: str, bold_prefix: s
         _set_run_font(rp, FONT_MAIN, size_pt=13.0, bold=True)
     rt = p.add_run(text)
     _set_run_font(rt, FONT_MAIN, size_pt=13.0)
+    return p
+
+
+def add_dot_fill_line(
+    doc: Document,
+    prefix: str = "",
+    prefix_size_pt: float = 12.5,
+    prefix_bold: bool = False,
+    dot_size_pt: float = 12.0,
+    space_before_pt: float = 0.0,
+    space_after_pt: float = 5.0,
+    width_cm: float = PRINT_WIDTH_CM,
+):
+    """Thêm đoạn có tab stop căn phải ở lề phải vùng chữ với tab leader chấm (w:leader='dot')."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.space_before = Pt(space_before_pt)
+    p.paragraph_format.space_after = Pt(space_after_pt)
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.tab_stops.add_tab_stop(
+        Cm(width_cm), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+    )
+    if prefix:
+        rp = p.add_run(prefix)
+        _set_run_font(rp, FONT_MAIN, size_pt=prefix_size_pt, bold=prefix_bold, color=INK_RGB)
+    else:
+        # Đặt cỡ chữ cho dấu kết thúc đoạn (pPr/rPr) để Word tính chiều cao dòng đúng theo dot_size_pt,
+        # không kéo cao theo cỡ 13pt của style Normal khi đoạn chỉ có ký tự tab.
+        pPr = p._p.get_or_add_pPr()
+        p_rPr = pPr.find(qn("w:rPr"))
+        if p_rPr is None:
+            p_rPr = OxmlElement("w:rPr")
+            pPr.append(p_rPr)
+        half_pt = str(int(round(dot_size_pt * 2)))
+        for tag in ("w:sz", "w:szCs"):
+            el = p_rPr.find(qn(tag))
+            if el is None:
+                el = OxmlElement(tag)
+                p_rPr.append(el)
+            el.set(qn("w:val"), half_pt)
+    rt = p.add_run("\t")
+    _set_run_font(rt, FONT_MAIN, size_pt=dot_size_pt, bold=False, color=MUTED_RGB)
     return p
 
 
@@ -780,7 +870,8 @@ def add_screenshot(
     width_cm: float = 15.6,
     max_height_cm: float = 18.0,
 ) -> Path:
-    """Chèn ảnh chụp màn hình thật (screenshots/<key>.jpg), kèm dòng nguồn URL dưới ảnh."""
+    """Chèn ảnh chụp màn hình thật (screenshots/<key>.jpg)."""
+    _ = source_url
     img_path = SCREENSHOTS_DIR / f"{shot_key}.jpg"
     if not img_path.exists():
         raise FileNotFoundError(f"Thiếu ảnh chụp màn hình: {img_path}")
@@ -793,20 +884,10 @@ def add_screenshot(
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.space_after = Pt(2)
     p.paragraph_format.first_line_indent = Cm(0)
     p.paragraph_format.keep_with_next = True
     p.add_run().add_picture(str(img_path), width=Cm(target_w))
-
-    src = doc.add_paragraph()
-    src.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    src.paragraph_format.space_before = Pt(2)
-    src.paragraph_format.space_after = Pt(0)
-    src.paragraph_format.first_line_indent = Cm(0)
-    src.paragraph_format.keep_with_next = True
-    r = src.add_run(f"Nguồn: {source_url}")
-    r.italic = True
-    r.font.size = Pt(9.5)
 
     add_figure_caption(doc, fig_num, caption)
     return img_path
@@ -821,6 +902,7 @@ def add_screenshot_placeholder(
     capture_notes: str = "",
 ):
     """Khung chèn ảnh chụp màn hình chuẩn hóa (dễ dàng bấm vào ô và dán ảnh thật trong Word)."""
+    _ = route_url
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, 15.2)
@@ -864,11 +946,7 @@ def add_screenshot_placeholder(
     p2.paragraph_format.space_before = Pt(0)
     p2.paragraph_format.space_after = Pt(4)
     p2.paragraph_format.first_line_indent = Cm(0)
-    r2a = p2.add_run("URL / Tuyến trang: ")
-    _set_run_font(r2a, FONT_MAIN, size_pt=10.5, bold=True, color=MUTED_RGB)
-    r2b = p2.add_run(route_url)
-    _set_run_font(r2b, FONT_MONO, size_pt=9.5, color=MUTED_RGB)
-    r2c = p2.add_run(f"   |   Khung hình gợi ý: {viewport}")
+    r2c = p2.add_run(f"Khung hình gợi ý: {viewport}")
     _set_run_font(r2c, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
 
     if capture_notes:

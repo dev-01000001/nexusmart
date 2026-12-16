@@ -24,7 +24,7 @@ from docx_helpers import (
 
 
 def build_chapter_1(doc: Document) -> None:
-    add_chapter_heading(doc, "CHƯƠNG I. TỔNG QUAN HỆ THỐNG NEXUSMART", page_break=False)
+    add_chapter_heading(doc, "CHƯƠNG 1. TỔNG QUAN HỆ THỐNG NEXUSMART", page_break=False)
 
     # 1.1
     add_h2(doc, "1.1. Giới thiệu đề tài và bài toán")
@@ -133,7 +133,7 @@ def build_chapter_1(doc: Document) -> None:
                 "Trợ lý AI\n(UC-AI01..14)",
                 "14\n(9/4/1)",
                 "SSE, RAG sản phẩm, chính sách nền tảng & chính sách/câu hỏi thường gặp cửa hàng theo shop_id, 7 công cụ JWT người dùng, 4 lớp guardrail, eval 109 ca & 51/51 prompt injection, tóm tắt đánh giá, sinh mô tả, gợi ý trả lời Tin nhắn, Báo cáo AI, chuyển CSKH (UC-AI12), ngân sách ngày.",
-                "Chưa cài 1 UC Thấp: UC-AI08 (tìm bằng ảnh). Prod dùng LLM thật (Claude Sonnet 5.5, dự phòng Haiku 5.5) và embedding mock; cục bộ mặc định mock; bộ eval 109 ca mới chấm ở chế độ mock.",
+                "Chưa cài 1 UC Thấp: UC-AI08 (tìm bằng ảnh). Prod dùng LLM Claude (gọi qua API của nhà cung cấp bên thứ ba, có mô hình dự phòng) và embedding mock; cục bộ mặc định mock; bộ eval 109 ca mới chấm ở chế độ mock.",
             ],
             [
                 "Vận hành & AIOps\n(UC-OPS01..09)",
@@ -148,7 +148,7 @@ def build_chapter_1(doc: Document) -> None:
                 "8 UC Chưa có đều thuộc mức Thấp (không bắt buộc theo docs/spec.md).",
             ],
         ],
-        col_widths=[2.5, 1.9, 6.4, 5.2],
+        col_widths=[2.5, 2.5, 6.0, 5.0],
         table_num="1.2",
         caption="Phạm vi 100 Use Case theo 07 nhóm phân hệ và giới hạn của đồ án",
         font_size=10.0,
@@ -163,7 +163,7 @@ def build_chapter_1(doc: Document) -> None:
         "trang, 263 BFF route). Ở cấu hình Docker Compose cục bộ, chỉ web (cổng 3300) và API Gateway (cổng 8080) "
         "mở ra ngoài; 12 dịch vụ còn lại giao tiếp nội bộ qua gRPC (11 tệp .proto, 293 RPC) và NATS JetStream. "
         "Go 1.22 dùng cho Gateway cùng 10 dịch vụ nghiệp vụ; Rust dùng cho payment (sổ cái VND) và aiops (20,83 "
-        "MiB RAM, đo ngày 21/11/2026). Hạ tầng dữ liệu gồm 11 CSDL PostgreSQL tách biệt (10 DB trên postgres và "
+        "MiB RAM). Hạ tầng dữ liệu gồm 11 CSDL PostgreSQL tách biệt (10 DB trên postgres và "
         "search_db trên search-postgres tích hợp pgvector; 137 tệp migration SQL), Redis 7, Meilisearch (toàn văn), "
         "pgvector (HNSW) và SeaweedFS (S3).",
     )
@@ -180,7 +180,7 @@ def build_chapter_1(doc: Document) -> None:
         doc,
         "Trên môi trường vận hành https://nexusmartai.store, hệ thống chạy Docker Compose trên một máy chủ qua "
         "Cloudflare Tunnel (đẩy nhánh main tự build, đổi bản, kiểm health và tự quay về bản trước nếu lỗi). Trợ lý "
-        "AI dùng LLM thật (LLM_MODE=anthropic: Claude Sonnet 5.5, dự phòng Claude Haiku 5.5) với embedding mock; "
+        "AI dùng LLM Claude với embedding mock; "
         "email gửi thật qua SMTP Resend (cục bộ dùng Mailpit). VietQR, Ví ZaloPay, GHN, GHTK, chi hộ ngân hàng và "
         "Cloudflare DNS chạy mock; Google OAuth tắt. Stack giám sát và aiops không chạy trên prod mà chạy cục bộ "
         "bằng make obs-up (profile obs, dry-run mặc định); 14 Helm chart chỉ kiểm bằng lint, kubeconform và cụm "
@@ -193,7 +193,7 @@ def build_chapter_1(doc: Document) -> None:
         doc,
         "NexusMart không có sàn chung: host nền tảng (nexusmartai.store hoặc nexusmart.localhost) chỉ giới thiệu, "
         "liệt kê cửa hàng và dẫn vào /seller, /admin; toàn bộ mua hàng diễn ra trên website riêng (<slug>.nexusmartai.store, "
-        "<slug>.nexusmart.localhost ví dụ bach-dang.nexusmart.localhost, hoặc tên miền riêng). Middleware Next.js "
+        "<slug>.nexusmart.localhost ví dụ bachdang-cotton.nexusmart.localhost, hoặc tên miền riêng). Middleware Next.js "
         "phân giải header Host thành shop_id và tách theo 04 lớp:",
     )
     add_bullet(doc, "Cookie phiên HttpOnly chỉ gắn đúng host đang truy cập; BFF kiểm tra Origin/Host chống CSRF.", bold_prefix="Tách phiên: ")
@@ -264,10 +264,10 @@ def build_chapter_1(doc: Document) -> None:
 
     add_callout(
         doc,
-        "Tóm lược Chương I",
+        "Tóm lược Chương 1",
         [
-            "Chương I xác định mô hình đa cửa hàng với website riêng theo Host trên hạ tầng 13 dịch vụ Microservice, "
+            "Chương 1 xác định mô hình đa cửa hàng với website riêng theo Host trên hạ tầng 13 dịch vụ Microservice, "
             "phạm vi 100 Use Case (65 Đủ, 27 Một phần, 8 Chưa có mức Thấp) và hiện trạng môi trường vận hành. "
-            "Chương II tiếp tục phân tích tác nhân, phân quyền, yêu cầu và các luồng nghiệp vụ trọng yếu.",
+            "Chương 2 tiếp tục phân tích tác nhân, phân quyền, yêu cầu và các luồng nghiệp vụ trọng yếu.",
         ],
     )

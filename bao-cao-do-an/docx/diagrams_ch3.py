@@ -144,7 +144,7 @@ def fig_3_2_component_diagram() -> str:
     p.append(uml_component(950, 186, 190, 68, ["Redis 7 &", "Meilisearch"]))
     p.append(uml_component(950, 282, 190, 68, ["NATS JetStream", "(NEXUSMART + DLQ)"]))
     p.append(uml_component(950, 378, 190, 68, ["SeaweedFS S3", "& Resend / Mailpit"]))
-    p.append(uml_component(950, 474, 190, 74, ["Anthropic LLM &", "TT/VC (mock)"], fill=VP_YELLOW))
+    p.append(uml_component(950, 474, 190, 74, ["Claude LLM &", "TT/VC (mock)"], fill=VP_YELLOW))
 
     # Connectors
     p.append(polyline_connector([(248, 449), (295, 449), (295, 126), (344, 126)], dashed=True, label="Mạng bff", label_pos=(295, 112)))

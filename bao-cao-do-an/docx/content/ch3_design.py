@@ -30,7 +30,7 @@ from docx_helpers import (
 
 
 def build_chapter_3(doc: Document) -> None:
-    add_chapter_heading(doc, "CHƯƠNG III. THIẾT KẾ HỆ THỐNG", page_break=True)
+    add_chapter_heading(doc, "CHƯƠNG 3. THIẾT KẾ HỆ THỐNG", page_break=True)
 
     # ------------------------------------------------------------------
     # 3.1 Công nghệ và công cụ sử dụng
@@ -176,7 +176,7 @@ def build_chapter_3(doc: Document) -> None:
 
     add_styled_table(
         doc,
-        headers=["CSDL", "Dịch vụ", "Migration", "Các bảng dữ liệu chính"],
+        headers=["CSDL", "Dịch vụ", "Số tệp SQL", "Các bảng dữ liệu chính"],
         rows=[
             ["user_db", "user", "21", "users, refresh_tokens, shops, sites, site_versions, site_pages, domains, shop_bank_accounts, audit_logs, outbox_events (19 bảng)"],
             ["product_db", "product", "17", "categories, category_fee_schedules, products, skus, stock_reservations, flash_sale_stock_reservations, product_reviews, banned_keywords, shop_collections, outbox/processed/dlq (19 bảng)"],
@@ -191,7 +191,7 @@ def build_chapter_3(doc: Document) -> None:
             ["aiops_db", "aiops", "1", "incidents, rca_reports, deploy_events, maintenance_windows (4 bảng)"],
             ["Tổng: 11 CSDL", "11 dịch vụ", "137", "cart chỉ dùng Redis; gateway không có CSDL quan hệ."],
         ],
-        col_widths=[2.5, 2.1, 1.7, 9.7],
+        col_widths=[2.5, 2.1, 2.2, 9.2],
         table_num="3.3",
         caption="11 CSDL tách biệt và số tệp migration SQL của từng CSDL",
         font_size=9.5,
@@ -356,7 +356,7 @@ def build_chapter_3(doc: Document) -> None:
         doc, "3.16", "payment_db", "webhook_events", "Nhật ký Webhook thanh toán và khử trùng lặp",
         [
             ("id / payment_id", "UUID", "NULL (pay)", "PK; FK REFERENCES payments(id)"),
-            ("provider / provider_tx_id", "TEXT", "NOT NULL", "vietqr/zalopay/payos/sepay; UNIQUE provider_tx_id"),
+            ("provider / provider_tx_id", "TEXT", "NOT NULL", "vietqr/zalopay/mock; UNIQUE provider_tx_id"),
             ("amount_vnd", "BIGINT", "NOT NULL", "Số tiền cổng báo về để đối chiếu lệch khớp"),
             ("status", "TEXT", "NOT NULL", "processed|mismatched|late_refund_queued|ignored"),
             ("signature_verified / raw_payload", "BOOL / JSONB", "NOT NULL", "Kết quả HMAC-SHA256 thời gian hằng và payload gốc"),
@@ -690,8 +690,8 @@ def build_chapter_3(doc: Document) -> None:
         "và lọc luồng streamingOutputRedactor (đệm nhìn trước 32 ký tự) che số điện thoại, JWT, khóa API và DSN "
         "kể cả khi tách đoạn SSE hoặc xen ký tự ẩn; (4) hạn mức Redis: 50.000 token/người dùng/ngày, 50.000₫/"
         "cửa hàng/ngày (áp cả cho tóm tắt đánh giá) và 500.000₫/ngày toàn hệ thống. Trên vận hành "
-        "https://nexusmartai.store, Trợ lý AI chạy mô hình thật (LLM_MODE=anthropic: chính Claude Sonnet 5.5, "
-        "dự phòng Claude Haiku 5.5), còn embedding chạy mock; cục bộ qua make demo chạy mock cả hai.",
+        "https://nexusmartai.store, Trợ lý AI dùng LLM Claude (gọi qua API của nhà cung cấp bên thứ ba, "
+        "có mô hình dự phòng), còn embedding chạy mock; cục bộ qua make demo chạy mock cả hai.",
     )
 
     # ------------------------------------------------------------------
@@ -706,7 +706,7 @@ def build_chapter_3(doc: Document) -> None:
     add_bullet(
         doc,
         "Bản đang chạy tại https://nexusmartai.store dùng Docker Compose trên một máy chủ qua Cloudflare Tunnel; "
-        "push main tự build, đổi bản, kiểm health và quay về bản cũ nếu lỗi. Trợ lý AI (Claude Sonnet/Haiku 5.5) "
+        "push main tự build, đổi bản, kiểm health và quay về bản cũ nếu lỗi. Trợ lý AI (dùng LLM Claude) "
         "và email (SMTP Resend) chạy thật; VietQR, Ví ZaloPay, GHN, GHTK, chi hộ, Cloudflare DNS và embedding "
         "chạy mock; Google OAuth tắt. Cục bộ dựng bằng make demo (docs/INSTALL.md, dùng Mailpit).",
         bold_prefix="(a) Môi trường vận hành thật (Docker Compose một máy chủ): ",
@@ -773,7 +773,7 @@ def build_chapter_3(doc: Document) -> None:
                 "Nền tảng & Danh sách\ncửa hàng ((shop))",
                 "8",
                 "/, /about, /help, /shops, /login, /register, /forgot-password, /reset-password",
-                "Giới thiệu nền tảng, danh sách cửa hàng (seed có 14 cửa hàng trưng bày + 1 cửa hàng đại lý), đăng ký/đăng nhập.",
+                "Giới thiệu nền tảng, danh sách cửa hàng (seed có 24 cửa hàng trưng bày), đăng ký/đăng nhập.",
             ],
             [
                 "Website cửa hàng\n((site)/s/[host])",
@@ -794,7 +794,7 @@ def build_chapter_3(doc: Document) -> None:
                 "Menu theo quyền: duyệt KYC, kiểm duyệt sản phẩm, đối soát và sổ cái, khiếu nại, phiếu hỗ trợ, chính sách/kiểm soát AI, cài đặt nền tảng, nhật ký hoạt động.",
             ],
         ],
-        col_widths=[3.1, 1.2, 5.2, 6.5],
+        col_widths=[3.1, 1.5, 5.1, 6.3],
         table_num="3.26",
         caption="Phân nhóm 67 trang (page.tsx) của ứng dụng web NexusMart theo route group",
         font_size=10.0,
@@ -803,9 +803,9 @@ def build_chapter_3(doc: Document) -> None:
 
     add_callout(
         doc,
-        "Tóm lược Chương III",
+        "Tóm lược Chương 3",
         [
-            "Chương III trình bày thiết kế kỹ thuật của NexusMart gồm 13 dịch vụ backend (Go/Rust), ứng dụng web "
+            "Chương 3 trình bày thiết kế kỹ thuật của NexusMart gồm 13 dịch vụ backend (Go/Rust), ứng dụng web "
             "Next.js (67 trang, 263 BFF route), 11 CSDL tách biệt (137 migration SQL) và 11 hợp đồng Protobuf "
             "(293 RPC). Các cơ chế trọng yếu bao gồm Checkout Saga, Flash Sale bằng Lua Redis, sổ cái ghi kép kèm "
             "hoàn tiền từng khoản và kiểm soát nợ phí, Outbox/DLQ, website cửa hàng theo Host (8 mẫu JSON v2) và "
