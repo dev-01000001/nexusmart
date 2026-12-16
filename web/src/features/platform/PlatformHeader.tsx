@@ -51,7 +51,7 @@ const SHOPS_NAV_ITEM = NAV_ITEMS[0];
 const DIRECT_NAV_ITEMS = NAV_ITEMS.slice(1);
 
 const MEGA_CONTENT_CLS =
-  "w-full p-0 md:relative md:w-full data-[motion^=to-]:md:absolute data-[motion^=to-]:md:inset-x-0 data-[motion^=to-]:md:top-0";
+  "w-full p-0 lg:relative lg:w-full data-[motion^=to-]:lg:absolute data-[motion^=to-]:lg:inset-x-0 data-[motion^=to-]:lg:top-0";
 
 function shortName(fullName: string, email: string): string {
   const clean = fullName.trim();
@@ -128,7 +128,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
 
   const triggerClass = (active = false) =>
     cn(
-      "min-h-10 rounded-md bg-transparent px-2.5 text-sm font-medium whitespace-nowrap lg:px-3",
+      "min-h-10 rounded-md bg-transparent px-3 text-sm font-medium whitespace-nowrap",
       isHomeRoute
         ? `text-background/85 hover:bg-background/10 hover:text-background focus:bg-background/10 focus:text-background data-[state=open]:bg-background/15 data-[state=open]:text-background ${HOME_DARK_FOCUS}`
         : cn(
@@ -140,7 +140,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
   const shopsActive = isActive(SHOPS_NAV_ITEM.matchPath);
 
   return (
-    <UiScope>
+    <UiScope className="contents">
       <a
         href="#main-content"
         className={cn(
@@ -156,7 +156,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
 
       <header
         className={cn(
-          "sticky top-0 z-40 h-16 w-full border-b transition-colors duration-200 motion-reduce:transition-none",
+          "sticky top-0 z-40 h-16 w-full shrink-0 border-b transition-colors duration-200 motion-reduce:transition-none",
           isHomeRoute
             ? isSolidDarkHeader
               ? "border-background/15 bg-foreground text-background"
@@ -165,9 +165,9 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
         )}
       >
         <div
-          className={`${PLATFORM_CONTAINER} flex h-full items-center justify-between gap-3 lg:gap-8`}
+          className={`${PLATFORM_CONTAINER} flex h-full items-center justify-between gap-4 lg:gap-8`}
         >
-          <div className="flex min-w-0 items-center gap-3 lg:gap-6">
+          <div className="flex min-w-0 items-center gap-4 lg:gap-6">
             <Link
               href="/"
               className={cn(
@@ -194,10 +194,10 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
                   ? "border-background/15 bg-foreground text-background"
                   : "border-border bg-card text-foreground"
               )}
-              className="static hidden max-w-none flex-none justify-start md:flex"
+              className="static hidden max-w-none flex-none justify-start lg:flex"
               aria-label="Điều hướng nền tảng"
             >
-              <NavigationMenuList className="gap-0.5 lg:gap-1">
+              <NavigationMenuList className="gap-1">
                 <NavigationMenuItem value="features" className="static">
                   <NavigationMenuTrigger className={triggerClass(false)}>
                     Tính năng
@@ -250,11 +250,11 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
                           href={item.href}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "relative inline-flex min-h-10 flex-row items-center rounded-md px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors lg:px-3",
+                            "relative inline-flex min-h-10 flex-row items-center rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
                             isHomeRoute
                               ? `text-background/85 hover:bg-background/10 hover:text-background focus:bg-background/10 focus:text-background ${HOME_DARK_FOCUS}`
                               : active
-                                ? "bg-transparent text-brand hover:bg-accent hover:text-brand after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand lg:after:inset-x-3"
+                                ? "bg-transparent text-brand hover:bg-accent hover:text-brand after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
                                 : "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
                           )}
                         >
@@ -268,13 +268,13 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
             </NavigationMenu>
           </div>
 
-          <div className="hidden items-center justify-end gap-2 md:flex">
+          <div className="hidden items-center justify-end gap-2 lg:flex">
             {isAuthenticated && user ? (
               <>
                 {isSeller && (
                   <Button
                     variant="ghost"
-                    className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
+                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
                     asChild
                   >
                     <Link href="/seller">Kênh Người Bán</Link>
@@ -283,7 +283,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
                 {isAdmin && (
                   <Button
                     variant="ghost"
-                    className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
+                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
                     asChild
                   >
                     <Link href="/admin">Trang quản trị</Link>
@@ -299,7 +299,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
                       className={isHomeRoute ? HOME_DARK_OUTLINE : undefined}
                     >
                       <User className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="max-w-20 truncate lg:max-w-32">{displayName}</span>
+                      <span className="max-w-32 truncate">{displayName}</span>
                       <ChevronDown
                         className={cn(
                           "size-4 shrink-0 transition-transform",
@@ -365,7 +365,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
               <>
                 <Button
                   variant="ghost"
-                  className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
+                  className={isHomeRoute ? HOME_DARK_GHOST : undefined}
                   asChild
                 >
                   <Link href="/login" aria-current={isLoginRoute ? "page" : undefined}>
@@ -379,9 +379,13 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 md:hidden">
+          <div className="flex items-center justify-end gap-2 lg:hidden">
             <Button size="lg" className={isHomeRoute ? HOME_DARK_PILL : undefined} asChild>
-              <Link href="/register?role=seller">Mở cửa hàng</Link>
+              {isAuthenticated && isSeller ? (
+                <Link href="/seller">Kênh Người Bán</Link>
+              ) : (
+                <Link href="/register?role=seller">Mở cửa hàng</Link>
+              )}
             </Button>
 
             <HeaderMobileDrawer
@@ -389,6 +393,7 @@ export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderPro
               onOpenChange={setDrawerOpen}
               isHomeRoute={isHomeRoute}
               isAuthenticated={isAuthenticated}
+              userName={user ? user.fullName || "Tài khoản" : undefined}
               userEmail={user?.email}
               isSeller={isSeller}
               isAdmin={isAdmin}

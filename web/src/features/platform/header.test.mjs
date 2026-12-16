@@ -103,6 +103,11 @@ test("PlatformHeader uses NavigationMenu, transparent scroll on /, /shops link, 
     headerSrc.includes("bg-transparent") && headerSrc.includes("bg-foreground"),
     "PlatformHeader must transition between transparent and solid dark header on /"
   );
+  assert.match(
+    headerSrc,
+    /<UiScope\b[^>]*className="[^"]*\bcontents\b[^"]*"/,
+    "PlatformHeader must render UiScope with className containing 'contents' so sticky header stays pinned across full page scroll"
+  );
 
   const mobileSrc = readFileSync(resolve(__dirname, "HeaderMobileDrawer.tsx"), "utf8");
   assert.ok(mobileSrc.includes("Accordion"), "Mobile drawer must use Accordion for menu groups");

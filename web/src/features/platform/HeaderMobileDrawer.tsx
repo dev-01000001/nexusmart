@@ -28,6 +28,7 @@ export interface HeaderMobileDrawerProps {
   onOpenChange: (open: boolean) => void;
   isHomeRoute: boolean;
   isAuthenticated: boolean;
+  userName?: string;
   userEmail?: string;
   isSeller: boolean;
   isAdmin: boolean;
@@ -43,6 +44,7 @@ export function HeaderMobileDrawer({
   onOpenChange,
   isHomeRoute,
   isAuthenticated,
+  userName,
   userEmail,
   isSeller,
   isAdmin,
@@ -178,9 +180,14 @@ export function HeaderMobileDrawer({
         </nav>
 
         <div className="flex shrink-0 flex-col gap-2.5 border-t border-border px-6 py-5">
-          {isAuthenticated && userEmail ? (
+          {isAuthenticated && (userName || userEmail) ? (
             <>
-              <p className="mb-1 truncate text-xs text-muted-foreground">{userEmail}</p>
+              <div className="mb-1 flex flex-col gap-0.5">
+                {userName && (
+                  <p className="truncate text-sm font-semibold text-foreground">{userName}</p>
+                )}
+                {userEmail && <p className="truncate text-xs text-muted-foreground">{userEmail}</p>}
+              </div>
               {isSeller && (
                 <Button size="lg" className="w-full" asChild>
                   <Link href="/seller" onClick={closeDrawer}>
