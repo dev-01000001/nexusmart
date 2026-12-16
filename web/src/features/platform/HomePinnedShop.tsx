@@ -28,15 +28,21 @@ export function HomePinnedShop({ directory }: HomePinnedShopProps) {
           </p>
         </div>
 
-        <div className="relative" data-reveal="scale">
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted md:aspect-video">
-            <Image
-              src="/banners/campaign-running.jpg"
-              alt="Hai vận động viên chạy bộ sáng sớm trong trang phục thể thao bán trên website cửa hàng"
-              fill
-              sizes="(max-width: 768px) calc(100vw - 2rem), (max-width: 1280px) calc(100vw - 3rem), 1216px"
-              className="object-cover object-center"
-            />
+        <div className="group relative">
+          <div
+            className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted md:aspect-video"
+            data-reveal="clip"
+          >
+            <div className="relative size-full transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+              <Image
+                src="/banners/campaign-running.jpg"
+                alt="Hai vận động viên chạy bộ sáng sớm trong trang phục thể thao bán trên website cửa hàng"
+                fill
+                loading="lazy"
+                sizes="(max-width: 768px) calc(100vw - 2rem), (max-width: 1280px) calc(100vw - 3rem), 1216px"
+                className="object-cover object-center"
+              />
+            </div>
           </div>
 
           <div className="relative z-10 mx-4 -mt-12 flex flex-col gap-4 rounded-xl bg-card p-5 text-foreground shadow-overlay md:absolute md:bottom-6 md:left-6 md:mx-0 md:mt-0 md:w-full md:max-w-md md:p-6 lg:bottom-8 lg:left-8">
@@ -71,10 +77,13 @@ export function HomePinnedShop({ directory }: HomePinnedShopProps) {
                 ) : null}
 
                 <div className="pt-1">
-                  <Button size="lg" className="rounded-full px-6" asChild>
+                  <Button size="lg" className="group/btn rounded-full px-6" asChild>
                     <a href={pinnedSite.origin}>
                       <span>Xem website</span>
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
+                      <ArrowUpRight
+                        className="size-4 transition-transform duration-200 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 motion-reduce:transition-none"
+                        aria-hidden="true"
+                      />
                     </a>
                   </Button>
                 </div>

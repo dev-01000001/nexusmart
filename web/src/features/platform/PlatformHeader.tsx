@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, Menu, Shield, Store, User, X } from "lucide-react";
+import { ArrowRight, ChevronDown, LogOut, Shield, Store, User } from "lucide-react";
 import { NexusMark } from "@/components/Icons";
 import { useSession } from "@/components/SessionProvider";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
 import { UiScope } from "@/components/ui/ui-scope";
 import { cn } from "@/lib/utils";
+import { HeaderFeaturesPanel } from "./HeaderFeaturesPanel";
+import { HeaderMobileDrawer } from "./HeaderMobileDrawer";
 import {
   HOME_DARK_FOCUS,
   HOME_DARK_GHOST,
@@ -38,6 +47,12 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Trợ giúp", href: "/help", matchPath: "/help" },
 ];
 
+const SHOPS_NAV_ITEM = NAV_ITEMS[0];
+const DIRECT_NAV_ITEMS = NAV_ITEMS.slice(1);
+
+const MEGA_CONTENT_CLS =
+  "w-full p-0 md:relative md:w-full data-[motion^=to-]:md:absolute data-[motion^=to-]:md:inset-x-0 data-[motion^=to-]:md:top-0";
+
 function shortName(fullName: string, email: string): string {
   const clean = fullName.trim();
   if (clean) {
@@ -47,28 +62,58 @@ function shortName(fullName: string, email: string): string {
   return email.split("@")[0]?.trim() || "Tài khoản";
 }
 
-export function PlatformHeader() {
+export interface PlatformHeaderProps {
+  shopsSlot?: React.ReactNode;
+  mobileShopsSlot?: React.ReactNode;
+}
+
+export function PlatformHeader({ shopsSlot, mobileShopsSlot }: PlatformHeaderProps = {}) {
   const pathname = usePathname();
   const { user, isAuthenticated, loading: sessionLoading, logout } = useSession();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [menuValue, setMenuValue] = useState("");
+  const [scrolled, setScrolled] = useState(false);
 
   const isSeller = user?.role === "seller";
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const displayName = user ? shortName(user.fullName, user.email) : "";
 
+  const isLoginRoute = pathname === "/login";
+  const isHomeRoute = pathname === "/";
+  const menuOpen = menuValue !== "";
+  const isSolidDarkHeader = isHomeRoute && (scrolled || menuOpen);
+
   useEffect(() => {
     setDrawerOpen(false);
     setUserMenuOpen(false);
+    setMenuValue("");
   }, [pathname]);
+
+  useEffect(() => {
+    if (!isHomeRoute) {
+      setScrolled(false);
+      return;
+    }
+    const handleScroll = () => {
+      const next = window.scrollY >= 16;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [isHomeRoute]);
 
   const isActive = (matchPath?: string) =>
     Boolean(matchPath && (pathname === matchPath || pathname.startsWith(`${matchPath}/`)));
 
+  const closeMenu = () => setMenuValue("");
+
   const handleLogout = async () => {
     setUserMenuOpen(false);
     setDrawerOpen(false);
+    setMenuValue("");
     await logout("/");
   };
 
@@ -81,8 +126,18 @@ export function PlatformHeader() {
     }
   };
 
-  const isLoginRoute = pathname === "/login";
-  const isHomeRoute = pathname === "/";
+  const triggerClass = (active = false) =>
+    cn(
+      "min-h-10 rounded-md bg-transparent px-2.5 text-sm font-medium whitespace-nowrap lg:px-3",
+      isHomeRoute
+        ? `text-background/85 hover:bg-background/10 hover:text-background focus:bg-background/10 focus:text-background data-[state=open]:bg-background/15 data-[state=open]:text-background ${HOME_DARK_FOCUS}`
+        : cn(
+            "hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
+            active ? "text-brand" : "text-muted-foreground"
+          )
+    );
+
+  const shopsActive = isActive(SHOPS_NAV_ITEM.matchPath);
 
   return (
     <UiScope>
@@ -101,16 +156,18 @@ export function PlatformHeader() {
 
       <header
         className={cn(
-          "sticky top-0 z-40 h-16 w-full border-b",
+          "sticky top-0 z-40 h-16 w-full border-b transition-colors duration-200 motion-reduce:transition-none",
           isHomeRoute
-            ? "border-background/15 bg-foreground text-background"
+            ? isSolidDarkHeader
+              ? "border-background/15 bg-foreground text-background"
+              : "border-transparent bg-transparent text-background"
             : "border-border bg-card text-foreground"
         )}
       >
         <div
-          className={`${PLATFORM_CONTAINER} flex h-full items-center justify-between gap-4 lg:gap-8`}
+          className={`${PLATFORM_CONTAINER} flex h-full items-center justify-between gap-3 lg:gap-8`}
         >
-          <div className="flex min-w-0 items-center gap-8">
+          <div className="flex min-w-0 items-center gap-3 lg:gap-6">
             <Link
               href="/"
               className={cn(
@@ -126,28 +183,89 @@ export function PlatformHeader() {
               <span className="text-base font-semibold tracking-tight">NexusMart</span>
             </Link>
 
-            <nav className="hidden items-center gap-6 md:flex" aria-label="Điều hướng nền tảng">
-              {NAV_ITEMS.map((item) => {
-                const active = isActive(item.matchPath);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative inline-flex min-h-10 items-center text-sm font-medium whitespace-nowrap transition-colors",
-                      isHomeRoute
-                        ? `rounded-md text-background/75 hover:text-background ${HOME_DARK_FOCUS}`
-                        : active
-                          ? "text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
-                          : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            <NavigationMenu
+              value={menuValue}
+              onValueChange={setMenuValue}
+              delayDuration={120}
+              viewportVariant="full"
+              viewportClassName={cn(
+                "border-b",
+                isHomeRoute
+                  ? "border-background/15 bg-foreground text-background"
+                  : "border-border bg-card text-foreground"
+              )}
+              className="static hidden max-w-none flex-none justify-start md:flex"
+              aria-label="Điều hướng nền tảng"
+            >
+              <NavigationMenuList className="gap-0.5 lg:gap-1">
+                <NavigationMenuItem value="features" className="static">
+                  <NavigationMenuTrigger className={triggerClass(false)}>
+                    Tính năng
+                  </NavigationMenuTrigger>
+                  <NavigationMenuContent className={MEGA_CONTENT_CLS}>
+                    <HeaderFeaturesPanel dark={isHomeRoute} onNavigate={closeMenu} />
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+
+                <NavigationMenuItem value="shops" className="static">
+                  <NavigationMenuTrigger className={triggerClass(shopsActive)}>
+                    {SHOPS_NAV_ITEM.label}
+                  </NavigationMenuTrigger>
+                  <NavigationMenuContent className={MEGA_CONTENT_CLS}>
+                    <div
+                      className={`${PLATFORM_CONTAINER} group/panel max-h-[calc(100svh-5rem)] overflow-y-auto py-8`}
+                      data-tone={isHomeRoute ? "dark" : "light"}
+                    >
+                      <div className="flex flex-col gap-5">
+                        {shopsSlot}
+
+                        <div className="flex items-center justify-between">
+                          <NavigationMenuLink asChild>
+                            <Link
+                              href="/shops"
+                              onClick={closeMenu}
+                              className={cn(
+                                "-ml-3 inline-flex min-h-10 flex-row items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                                isHomeRoute
+                                  ? `text-background hover:bg-background/10 hover:text-background focus:bg-background/10 focus:text-background ${HOME_DARK_FOCUS}`
+                                  : "text-brand hover:bg-accent hover:text-brand focus:bg-accent focus:text-brand"
+                              )}
+                            >
+                              <span>Xem tất cả cửa hàng</span>
+                              <ArrowRight className="size-4 text-current" aria-hidden="true" />
+                            </Link>
+                          </NavigationMenuLink>
+                        </div>
+                      </div>
+                    </div>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+
+                {DIRECT_NAV_ITEMS.map((item) => {
+                  const active = isActive(item.matchPath);
+                  return (
+                    <NavigationMenuItem key={item.href}>
+                      <NavigationMenuLink asChild active={active}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "relative inline-flex min-h-10 flex-row items-center rounded-md px-2.5 py-2 text-sm font-medium whitespace-nowrap transition-colors lg:px-3",
+                            isHomeRoute
+                              ? `text-background/85 hover:bg-background/10 hover:text-background focus:bg-background/10 focus:text-background ${HOME_DARK_FOCUS}`
+                              : active
+                                ? "bg-transparent text-brand hover:bg-accent hover:text-brand after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand lg:after:inset-x-3"
+                                : "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                          )}
+                        >
+                          {item.label}
+                        </Link>
+                      </NavigationMenuLink>
+                    </NavigationMenuItem>
+                  );
+                })}
+              </NavigationMenuList>
+            </NavigationMenu>
           </div>
 
           <div className="hidden items-center justify-end gap-2 md:flex">
@@ -156,7 +274,7 @@ export function PlatformHeader() {
                 {isSeller && (
                   <Button
                     variant="ghost"
-                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                    className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
                     asChild
                   >
                     <Link href="/seller">Kênh Người Bán</Link>
@@ -165,7 +283,7 @@ export function PlatformHeader() {
                 {isAdmin && (
                   <Button
                     variant="ghost"
-                    className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                    className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
                     asChild
                   >
                     <Link href="/admin">Trang quản trị</Link>
@@ -181,7 +299,7 @@ export function PlatformHeader() {
                       className={isHomeRoute ? HOME_DARK_OUTLINE : undefined}
                     >
                       <User className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="max-w-32 truncate">{displayName}</span>
+                      <span className="max-w-20 truncate lg:max-w-32">{displayName}</span>
                       <ChevronDown
                         className={cn(
                           "size-4 shrink-0 transition-transform",
@@ -247,7 +365,7 @@ export function PlatformHeader() {
               <>
                 <Button
                   variant="ghost"
-                  className={isHomeRoute ? HOME_DARK_GHOST : undefined}
+                  className={cn("px-2.5 lg:px-4", isHomeRoute ? HOME_DARK_GHOST : undefined)}
                   asChild
                 >
                   <Link href="/login" aria-current={isLoginRoute ? "page" : undefined}>
@@ -266,116 +384,22 @@ export function PlatformHeader() {
               <Link href="/register?role=seller">Mở cửa hàng</Link>
             </Button>
 
-            <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-lg"
-                  className={isHomeRoute ? HOME_DARK_GHOST : undefined}
-                  aria-label="Mở trình đơn điều hướng"
-                >
-                  <Menu className="size-5" aria-hidden="true" />
-                </Button>
-              </SheetTrigger>
-
-              <SheetContent
-                side="right"
-                showCloseButton={false}
-                className="flex w-full max-w-sm flex-col justify-between border-border bg-card p-6 text-foreground shadow-overlay"
-              >
-                <div>
-                  <SheetHeader className="flex-row items-center justify-between p-0">
-                    <SheetTitle asChild className="text-foreground">
-                      <Link
-                        href="/"
-                        className="inline-flex min-h-10 items-center gap-2 text-base font-semibold tracking-tight text-foreground"
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <NexusMark size={20} accentColor="var(--ui-brand)" />
-                        <span>NexusMart</span>
-                      </Link>
-                    </SheetTitle>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-lg"
-                      onClick={() => setDrawerOpen(false)}
-                      aria-label="Đóng trình đơn"
-                    >
-                      <X className="size-5" aria-hidden="true" />
-                    </Button>
-                  </SheetHeader>
-
-                  <nav className="mt-6 flex flex-col gap-1" aria-label="Điều hướng di động">
-                    {NAV_ITEMS.map((item) => {
-                      const active = isActive(item.matchPath);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          aria-current={active ? "page" : undefined}
-                          className={cn(
-                            "flex min-h-11 items-center rounded-md px-3 text-base font-medium transition-colors",
-                            active
-                              ? "bg-secondary text-foreground"
-                              : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                          )}
-                          onClick={() => setDrawerOpen(false)}
-                        >
-                          {item.label}
-                        </Link>
-                      );
-                    })}
-                  </nav>
-                </div>
-
-                <div className="flex flex-col gap-2.5 border-t border-border pt-5">
-                  {isAuthenticated && user ? (
-                    <>
-                      <p className="mb-1 truncate text-xs text-muted-foreground">{user.email}</p>
-                      {isSeller && (
-                        <Button size="lg" className="w-full" asChild>
-                          <Link href="/seller" onClick={() => setDrawerOpen(false)}>
-                            Kênh Người Bán
-                          </Link>
-                        </Button>
-                      )}
-                      {isAdmin && (
-                        <Button size="lg" className="w-full" asChild>
-                          <Link href="/admin" onClick={() => setDrawerOpen(false)}>
-                            Trang quản trị
-                          </Link>
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        className="w-full"
-                        onClick={() => void handleLogout()}
-                        disabled={sessionLoading}
-                      >
-                        {sessionLoading ? "Đang đăng xuất..." : "Đăng xuất"}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button size="lg" className="w-full" asChild>
-                        <Link href="/register?role=seller" onClick={() => setDrawerOpen(false)}>
-                          Mở cửa hàng
-                        </Link>
-                      </Button>
-                      <Button variant="outline" size="lg" className="w-full" asChild>
-                        <Link href="/login" onClick={() => setDrawerOpen(false)}>
-                          Đăng nhập
-                        </Link>
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
+            <HeaderMobileDrawer
+              open={drawerOpen}
+              onOpenChange={setDrawerOpen}
+              isHomeRoute={isHomeRoute}
+              isAuthenticated={isAuthenticated}
+              userEmail={user?.email}
+              isSeller={isSeller}
+              isAdmin={isAdmin}
+              sessionLoading={sessionLoading}
+              onLogout={() => {
+                void handleLogout();
+              }}
+              isActive={isActive}
+              directLinks={DIRECT_NAV_ITEMS}
+              mobileShopsSlot={mobileShopsSlot}
+            />
           </div>
         </div>
       </header>

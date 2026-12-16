@@ -21,6 +21,14 @@ import { checkSubdomain, resolveAfterRegisterHref, suggestSubdomain } from "./su
 import { legacySiteTarget, shopMatchesLegacySlug } from "./legacyModel.ts";
 import { legacyNotFound, legacyRedirect, safeDecode } from "./legacyResponse.ts";
 import { PLATFORM_SUPPORT_EMAIL, PLATFORM_SUPPORT_MAILTO } from "./platformConfig.ts";
+import {
+  buildHomeStats,
+  nextCycleId,
+  resolveActiveSiteIndex,
+  shouldAnimateMarquee,
+  shouldShowStickyCta,
+} from "./homeModel.ts";
+import { PROVINCES } from "../../lib/provinces.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -28,9 +36,14 @@ const HOME_SOURCE_FILES = [
   "PlatformHome.tsx",
   "HomeHero.tsx",
   "HomeHeroVideo.tsx",
+  "HomeBrandMarquee.tsx",
+  "HomeStats.tsx",
   "HomePinnedShop.tsx",
   "HomeFeatures.tsx",
+  "HomeSellerBento.tsx",
   "HomeShopsSection.tsx",
+  "HomeFaq.tsx",
+  "HomeStickyCta.tsx",
 ];
 
 function readHomeSources() {
@@ -529,4 +542,130 @@ test("AuthForms follows voice, empty-password login validation, and resumed OTP 
   assert.ok(authSrc.includes("Xác thực email"));
   assert.equal(authSrc.includes("Nhập mã 6 chữ số đã gửi tới"), false);
   assert.ok(authSrc.includes("Mã đã được gửi tới"));
+});
+
+test("homeModel builds real metrics, hides active-shops on failure/zero, and handles marquee/cycle/sticky branches", () => {
+  const fullStats = buildHomeStats({
+    directoryOk: true,
+    directoryTotal: 12,
+    templateCount: 8,
+    provinceCount: PROVINCES.length,
+    wardCount: 3321,
+  });
+  assert.equal(fullStats.length, 4);
+  assert.equal(fullStats[0].id, "active-shops");
+  assert.equal(fullStats[0].value, 12);
+  assert.equal(fullStats[1].value, 8);
+  assert.equal(fullStats[2].value, 34);
+  assert.equal(fullStats[3].value, 3321);
+
+  const failedDirStats = buildHomeStats({
+    directoryOk: false,
+    directoryTotal: 12,
+    templateCount: 8,
+    provinceCount: 34,
+    wardCount: 3321,
+  });
+  assert.deepEqual(
+    failedDirStats.map((s) => s.id),
+    ["templates", "provinces", "wards"]
+  );
+
+  const zeroDirStats = buildHomeStats({
+    directoryOk: true,
+    directoryTotal: 0,
+    templateCount: 8,
+    provinceCount: 34,
+    wardCount: 3321,
+  });
+  assert.deepEqual(
+    zeroDirStats.map((s) => s.id),
+    ["templates", "provinces", "wards"]
+  );
+
+  assert.equal(shouldAnimateMarquee(0), false);
+  assert.equal(shouldAnimateMarquee(3), false);
+  assert.equal(shouldAnimateMarquee(4), true);
+  assert.equal(shouldAnimateMarquee(8), true);
+
+  assert.equal(nextCycleId(["a", "b", "c"], "a"), "b");
+  assert.equal(nextCycleId(["a", "b", "c"], "c"), "a");
+  assert.equal(nextCycleId(["a", "b", "c"], "missing"), "a");
+  assert.equal(nextCycleId([], "a"), "");
+
+  const sites = [{ siteId: "s1" }, { siteId: "s2" }, { siteId: "s3" }];
+  assert.equal(resolveActiveSiteIndex(sites, "s2"), 1);
+  assert.equal(resolveActiveSiteIndex(sites, "unknown"), 0);
+  assert.equal(resolveActiveSiteIndex([], "s1"), -1);
+
+  assert.equal(
+    shouldShowStickyCta({ heroInView: true, finalCtaInView: false, footerInView: false }),
+    false
+  );
+  assert.equal(
+    shouldShowStickyCta({ heroInView: false, finalCtaInView: true, footerInView: false }),
+    false
+  );
+  assert.equal(
+    shouldShowStickyCta({ heroInView: false, finalCtaInView: false, footerInView: true }),
+    false
+  );
+  assert.equal(
+    shouldShowStickyCta({
+      heroInView: false,
+      finalCtaInView: false,
+      footerInView: false,
+      extraCtaInView: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldShowStickyCta({
+      heroInView: false,
+      finalCtaInView: false,
+      footerInView: false,
+      extraCtaInView: false,
+    }),
+    true
+  );
+});
+
+test("homepage keeps required anchors, unique static images, and shared marquee CSS hooks", () => {
+  const homeSrc = readHomeSources();
+  for (const anchor of [
+    'id="tinh-nang"',
+    'id="kenh-nguoi-ban"',
+    'id="shop-directory"',
+    'id="cau-hoi"',
+  ]) {
+    assert.ok(homeSrc.includes(anchor), `Homepage must expose anchor ${anchor}`);
+  }
+
+  // Static photo assets (excluding hero poster shared by <Image> and <video poster>) appear at most once.
+  const photoRe = /\/(?:models|banners|atmosphere)\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)/gi;
+  const counts = new Map();
+  for (const file of HOME_SOURCE_FILES) {
+    if (file === "HomeHeroVideo.tsx") continue;
+    const src = readFileSync(resolve(__dirname, file), "utf8");
+    for (const match of src.matchAll(photoRe)) {
+      const asset = match[0];
+      counts.set(asset, (counts.get(asset) ?? 0) + 1);
+    }
+  }
+  const duplicates = [...counts.entries()].filter(([, n]) => n > 1);
+  assert.deepEqual(
+    duplicates,
+    [],
+    `Static homepage images must not repeat across sections: ${JSON.stringify(duplicates)}`
+  );
+
+  const uiCss = readFileSync(resolve(__dirname, "../../styles/ui.css"), "utf8");
+  for (const cls of [
+    ".nm-marquee-x",
+    ".nm-marquee-y",
+    ".nm-marquee-reverse",
+    ".nm-marquee-pause",
+  ]) {
+    assert.ok(uiCss.includes(cls), `ui.css must define shared marquee class ${cls}`);
+  }
 });

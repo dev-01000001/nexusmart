@@ -153,6 +153,31 @@ export function filterHomeDirectorySites(
   return sites.filter((site) => !HOME_EXCLUDED_SUBDOMAINS.has(site.subdomain)).slice(0, limit);
 }
 
+/**
+ * Pick up to `limit` distinct sites for the header mega menu:
+ * pinned subdomains (`HOME_PINNED_SUBDOMAINS`) first when present, then newest remaining sites.
+ */
+export function pickHeaderShops(sites: readonly DirectorySite[], limit = 4): DirectorySite[] {
+  const max = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+  if (max === 0 || sites.length === 0) return [];
+  const seen = new Set<string>();
+  const picked: DirectorySite[] = [];
+  const push = (site: DirectorySite) => {
+    if (picked.length >= max || seen.has(site.siteId)) return;
+    seen.add(site.siteId);
+    picked.push(site);
+  };
+  for (const sub of HOME_PINNED_SUBDOMAINS) {
+    for (const site of sites) {
+      if (site.subdomain === sub) push(site);
+    }
+  }
+  for (const site of sites) {
+    push(site);
+  }
+  return picked;
+}
+
 export function normalizeDirectoryResponse(
   raw: RawDirectoryResponse | null | undefined,
   ctx: DirectoryContext,

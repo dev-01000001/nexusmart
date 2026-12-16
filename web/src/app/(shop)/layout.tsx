@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import React from "react";
+import React, { Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { HeaderShopsFallback, HeaderShopsSlot } from "@/features/platform/HeaderShopsSlot";
 import { PlatformFooter } from "@/features/platform/PlatformFooter";
 import { PlatformHeader } from "@/features/platform/PlatformHeader";
 import { PLATFORM_PUBLIC_VARS, PLATFORM_SHELL_ROOT } from "@/features/platform/platformStyles";
@@ -20,7 +21,18 @@ export default function ShopRootLayout({ children }: { children: React.ReactNode
       style={PLATFORM_PUBLIC_VARS}
       className={`${PLATFORM_SHELL_ROOT} [&>.nm-page-enter]:flex [&>.nm-page-enter]:min-w-0 [&>.nm-page-enter]:flex-1 [&>.nm-page-enter]:flex-col`}
     >
-      <PlatformHeader />
+      <PlatformHeader
+        shopsSlot={
+          <Suspense fallback={<HeaderShopsFallback variant="desktop" />}>
+            <HeaderShopsSlot variant="desktop" />
+          </Suspense>
+        }
+        mobileShopsSlot={
+          <Suspense fallback={<HeaderShopsFallback variant="mobile" />}>
+            <HeaderShopsSlot variant="mobile" />
+          </Suspense>
+        }
+      />
       {children}
       <PlatformFooter />
       <Toaster />

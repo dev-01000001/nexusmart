@@ -135,7 +135,8 @@ nhập, seller, admin, site cửa hàng) vẫn theo §1–§4.
 - Video nền: một `<video>` muted, autoplay, loop (`jacquard-loom-loop.webm`) sau lớp phủ đặc, có nút tạm dừng/phát với `aria-label` tiếng
   Việt (WCAG 2.2.2), ẩn bằng `motion-reduce:hidden` để lộ ảnh poster khi người xem giảm chuyển động.
 - Lớp phủ đặc trên ảnh/video `bg-foreground/70`–`/80`, đủ để chữ trắng đạt ≥ 4.5:1.
-- Giá trị tuỳ ý: đúng một `min-h-[calc(100svh-4rem)]` cho hero; `aspect-[4/5]`, `aspect-[4/3]` cho khung ảnh (§1 đã cho phép `aspect-[..]`).
+- Hero `-mt-16 min-h-svh` nằm dưới header; header trên `/` trong suốt khi `scrollY < 16`, cuộn xuống (hoặc khi mega menu mở) thì
+  `bg-foreground`. `aspect-[4/5]`, `aspect-[4/3]` cho khung ảnh (§1 đã cho phép `aspect-[..]`).
 - Độ phân giải ảnh: video 854×480 chỉ dùng toàn khổ dưới lớp phủ; banner 1365×768 chỉ trong khung `max-w-7xl`; ảnh người mẫu 896×1200 tối
   đa nửa khung. Ảnh trong `web/public` qua `next/image` có `sizes`; ảnh bìa cửa hàng từ backend giữ `<img>`.
 - Cửa hàng ghim tìm theo `HOME_PINNED_SUBDOMAINS` trong `directoryModel.ts` (gồm cả tên subdomain cũ cho tới khi prod seed lại); không tìm
@@ -146,3 +147,16 @@ nhập, seller, admin, site cửa hàng) vẫn theo §1–§4.
 đánh giá hay lời chứng thực bịa.
 
 Các đợt thống nhất giao diện sau không được làm phẳng lại `/` theo §1–§4; muốn đổi trang chủ thì hỏi chủ dự án.
+
+**Bổ sung đợt `home-polish` (chủ dự án duyệt 16/12/2026, `.agents/briefs/home-polish/`):** học cách trình bày của shopify.com (free-trial,
+enterprise), chỉ UI, không backend.
+
+- Trang chủ được thêm: dải tên cửa hàng chạy vô tận (bản nhân đôi `aria-hidden` + `inert`), dải số liệu thật đếm lên (`directory.total`,
+  số mẫu giao diện, 34 tỉnh thành, 3.321 phường theo danh mục của `shipping`), accordion tính năng đổi ảnh, lưới bento tối có mini UI
+  chuyển động, danh sách cửa hàng chữ lớn rê chuột đổi ảnh bìa, thanh "Mở cửa hàng" nổi dính đáy (form `GET /register?role=seller&name=`).
+- Header mọi trang host gốc có mega menu (`components/ui/navigation-menu.tsx`, Radix): "Tính năng" (4 nhóm + thẻ ảnh Kênh Người Bán) và
+  "Cửa hàng" (4 cửa hàng thật lấy qua slot server bọc `Suspense`). Panel tối trên `/`, `bg-card` ở trang khác. Footer nhiều cột nền sáng.
+- CSS chuyển động dùng chung trong `ui.css` (chỉ chạy khi `prefers-reduced-motion: no-preference`): `.nm-marquee-x|y|reverse|pause`,
+  `data-reveal="draw|bars|slide-up"`, `.nm-feature-progress`, `.nm-sticky-cta-bottom`.
+- `/about`, `/shops`, `/help` và trang xác thực **vẫn nền sáng** theo §1–§4, không dùng các ngoại lệ trên; được thêm hiệu ứng `data-reveal`,
+  thẻ nâng nhẹ khi hover, ô tìm câu hỏi ở `/help`, mảng ảnh ghép nghiêng chạy chậm (`.nm-marquee-y`) cạnh form xác thực.

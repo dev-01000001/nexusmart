@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import React from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Store } from "lucide-react";
 import { WORKSHOP_MEDIA } from "@/data/media";
 import { directoryContext, loadSiteDirectory } from "@/features/platform/directory.server";
 import { storesDirectoryPageHref } from "@/features/platform/directoryHref";
 import { parseDirectoryPage } from "@/features/platform/directoryModel";
 import {
   PLATFORM_CONTAINER,
+  PLATFORM_HERO_H1,
   PLATFORM_LEAD,
-  PLATFORM_PAGE_H1,
-  PLATFORM_SECTION_H2,
 } from "@/features/platform/platformStyles";
+import { PublicCtaBanner } from "@/features/platform/PublicCtaBanner";
 import {
   SiteDirectoryEmpty,
   SiteDirectoryErrorBlock,
@@ -33,6 +31,12 @@ interface StoresDirectoryPageProps {
   searchParams?: Promise<{ page?: string | string[]; trang?: string | string[] }>;
 }
 
+const SHOPS_CTA_ACTIONS = [
+  { label: "Mở cửa hàng", href: "/register?role=seller", variant: "default" as const },
+  { label: "Về NexusMart", href: "/about", variant: "outline" as const },
+  { label: "Trợ giúp", href: "/help", variant: "secondary" as const },
+] as const;
+
 export default async function StoresDirectoryPage({ searchParams }: StoresDirectoryPageProps) {
   const params = searchParams ? await searchParams : {};
   const page = parseDirectoryPage(params.page ?? params.trang);
@@ -45,31 +49,53 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
   return (
     <div className="w-full overflow-x-clip bg-background text-foreground">
       {/* Band 1: Directory header + grid of published sites */}
-      <section className="py-12 md:py-16" aria-labelledby="stores-directory-heading">
-        <div className={`${PLATFORM_CONTAINER} flex flex-col gap-8`}>
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-border pb-6">
-            <div className="flex min-w-0 max-w-2xl flex-col gap-2">
-              <h1 id="stores-directory-heading" className={PLATFORM_PAGE_H1}>
-                Cửa hàng trên NexusMart
+      <section className="py-12 md:py-16 lg:py-20" aria-labelledby="stores-directory-heading">
+        <div className={`${PLATFORM_CONTAINER} flex flex-col gap-10`}>
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 border-b border-border pb-8">
+            <div className="flex min-w-0 max-w-2xl flex-col gap-3">
+              <h1 id="stores-directory-heading" className={`${PLATFORM_HERO_H1} lines`}>
+                <span className="line">
+                  <span data-line="" style={{ ["--i" as string]: 0 }}>
+                    Cửa hàng độc lập
+                  </span>
+                </span>
+                <span className="line">
+                  <span data-line="" style={{ ["--i" as string]: 1 }}>
+                    trên NexusMart
+                  </span>
+                </span>
               </h1>
-              <p className={`${PLATFORM_LEAD} text-sm md:text-base`}>
+              <p
+                className={`${PLATFORM_LEAD} text-sm md:text-base`}
+                data-rise=""
+                style={{ ["--i" as string]: 2 }}
+              >
                 Chọn thương hiệu để truy cập trực tiếp website cửa hàng với giao diện, giỏ hàng và
                 thanh toán tách bạch.
               </p>
             </div>
 
-            {directory.ok && directory.total > 0 && (
-              <div className="flex flex-col items-start gap-1 sm:items-end">
-                <p className="text-sm font-medium whitespace-nowrap text-muted-foreground tabular-nums">
-                  {directory.total} cửa hàng đang mở
-                </p>
-                {directory.totalPages > 1 && (
-                  <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                    Trang {directory.page} / {directory.totalPages}
+            {directory.ok && directory.total > 0 ? (
+              <div
+                className="flex items-center gap-3 rounded-xl border border-border bg-muted px-4 py-3"
+                data-rise=""
+                style={{ ["--i" as string]: 2 }}
+              >
+                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-brand shadow-card">
+                  <Store className="size-4" aria-hidden="true" />
+                </span>
+                <div className="flex flex-col">
+                  <p className="text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                    {directory.total} cửa hàng đang bán
                   </p>
-                )}
+                  {directory.totalPages > 1 ? (
+                    <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                      Trang {directory.page} / {directory.totalPages}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            )}
+            ) : null}
           </div>
 
           {!directory.ok ? (
@@ -80,7 +106,7 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
             <SiteDirectoryEmpty />
           ) : (
             <div className="flex flex-col gap-8">
-              <SiteDirectoryGrid sites={directory.sites} />
+              <SiteDirectoryGrid sites={directory.sites} highlightFirst={directory.page === 1} />
               <SiteDirectoryPagination
                 page={directory.page}
                 totalPages={directory.totalPages}
@@ -91,53 +117,16 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
         </div>
       </section>
 
-      {/* Band 2: Closing CTA */}
-      <section
-        className="border-t border-border bg-muted py-12 md:py-16 lg:py-20"
-        aria-labelledby="stores-cta-heading"
-      >
-        <div className={PLATFORM_CONTAINER}>
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-            <div className="flex min-w-0 flex-col items-start gap-6 lg:col-span-6" data-reveal="">
-              <div className="flex flex-col gap-3">
-                <h2 id="stores-cta-heading" className={`${PLATFORM_SECTION_H2} max-w-lg`}>
-                  Mở cửa hàng mang tên thương hiệu của bạn.
-                </h2>
-                <p className={`${PLATFORM_LEAD} max-w-prose text-sm md:text-base`}>
-                  Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ, tích hợp sẵn thanh toán COD
-                  và VietQR.
-                </p>
-              </div>
-
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-                <Button size="lg" asChild>
-                  <Link href="/register?role=seller">Mở cửa hàng</Link>
-                </Button>
-                <Button variant="outline" size="lg" asChild>
-                  <Link href="/about">Về NexusMart</Link>
-                </Button>
-                <Button variant="secondary" size="lg" asChild>
-                  <Link href="/help">Trợ giúp</Link>
-                </Button>
-              </div>
-            </div>
-
-            <figure
-              className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-card shadow-card lg:col-span-6"
-              data-reveal="scale"
-            >
-              <Image
-                src={WORKSHOP_MEDIA.greenFiber.src}
-                alt={WORKSHOP_MEDIA.greenFiber.alt}
-                fill
-                loading="eager"
-                sizes="(max-width: 1024px) 92vw, 620px"
-                className="object-cover object-center"
-              />
-            </figure>
-          </div>
-        </div>
-      </section>
+      {/* Band 2: Closing CTA overlay card */}
+      <PublicCtaBanner
+        headingId="stores-cta-heading"
+        heading="Mở cửa hàng mang tên thương hiệu của bạn."
+        description="Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ, tích hợp sẵn thanh toán COD và VietQR."
+        imageSrc={WORKSHOP_MEDIA.greenFiber.src}
+        imageAlt={WORKSHOP_MEDIA.greenFiber.alt}
+        surface="muted"
+        actions={SHOPS_CTA_ACTIONS}
+      />
     </div>
   );
 }
