@@ -74,6 +74,14 @@ Chủ dự án yêu cầu (2026-11-21): tối ưu swarm, chạy nhiều swarm c�
 
 @AGENTS.md
 
+## Bộ nhớ dự án
+
+Ghi chú tích luỹ qua các phiên Claude Code (quyết định của chủ dự án, bài học, trạng thái prod), chụp ngày 2026-12-17 trong `.claude/memory/`. Mỗi dòng chỉ mục trỏ tới một file cùng thư mục; `[[tên]]` trong file nghĩa là `.claude/memory/tên.md`. Đọc file khi việc đang làm chạm tới chủ đề đó.
+
+Đây là ghi chú tại một thời điểm trên máy của chủ dự án cũ: đường dẫn `~/…`, `.runs/`, máy prod và stack audit nằm ở đó. Kiểm lại trước khi làm theo.
+
+@.claude/memory/MEMORY.md
+
 ## Skill QA của Claude Code
 
 | Khi nào | Skill |
