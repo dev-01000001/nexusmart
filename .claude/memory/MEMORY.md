@@ -1,0 +1,17 @@
+- [agy orchestration autonomy](agy-orchestration-autonomy.md) — tự gọi phiên/spawn agent agy, không cần hỏi trước
+- [Real-browser testing](real-browser-testing.md) — nghiệm thu phải tự chạy luồng trên trình duyệt thật (Playwright), ngoài make e2e / e2e-web
+- [Prod on 100.93.43.5](prod-down-pending-decision.md) — 1c1e8656 (home-polish) since 16/12 15:26, after 2256d4f1 home redesign; disk cleaned 15/12 → ~77G free; prod on ssh dev@100.93.43.5 (push main = auto-deploy, ~17 min, auto-rollback); pve2 cloudflared shares prod tunnel 9af59fc4 — split traffic 13/12 23:16–23:59, stopped + restart=no; push main only with approval; never edit .env during a deploy; demo data (5 COD orders, tra-ca-phe chat) kept
+- [SHIP08 platform absorbs fee](ship08-platform-absorbs-fee.md) — buyer-borne return fee with no refund is booked to the platform (owner 11/12)
+- [UI unify 12/12](ui-unify-2026-12-12.md) — full UI unification done on feat/ui-unify (72e79e80, deployed to prod 12/12 09:39 and fast-forwarded to main)
+- [Assistant model choice 12/12](assistant-model-choice-2026-12-12.md) — prod assistant on Sonnet 5.5 low + Haiku 5.5 fallback since 12/12 14:20; follow-ups live in fa38b968
+- [Post-review round 12/12](post-review-round-2026-12-12.md) — research-first fix round after advisor presentation; closed 14/12, prod 8e19863c = v1.0.1; release trains 1–7 via coordinator session; open copy follow-ups listed at end
+- [Phase 2 AI config decisions 12/12](r2-tro-ly-ai-decisions.md) — owner approved all de-xuat proposals, option (b), live eval budget OK; round closed 14/12 (prod v1.0.1)
+- [zsh word split + stash](zsh-no-word-split.md) — unquoted $VAR is one word in zsh; never bare `git stash pop` in worktrees (stash list shared)
+- [agy PG tests skip silently](agy-pg-tests-skip-silently.md) — agy marks PG tests "ok" when they skipped without a DB; run on real Postgres and grep "skipping" before accepting
+- [Review + hardening 15/12 → v1.0.2](review-1412-round.md) — v1.0.2 = 1a00d288 (code 593ec39a) on prod since 15/12 14:08, main 06424c5d (all branches settled); known issues R3-01..03, R-04, R-07; open decisions PII/React/live eval
+- [agy hangs on dev server](agy-hangs-on-dev-server.md) — agy waits forever on a background `next dev`; give it a port, kill that port's process if idle
+- [Mac idle sleep breaks gates](mac-idle-sleep-breaks-gates.md) — wrap gates/agy runs in `caffeinate -dimsu`; Unauthenticated across services = machine slept, check `pmset -g log`
+- [Thesis report build on Mac](thesis-report-build-mac.md) — rebuild DOCX + LibreOffice Basic-macro PDF export; LO needs synced gridCol + TNR/Menlo in profile; 15/12 owner choices: blank cover lines, ~135 pages ok, prod shots; final 724c4181 (103 p)
+- [Home redesign 16/12](home-redesign-2026-12-16.md) — direction A homepage live on prod since 16/12 11:15 (2256d4f1); homepage-only exception = contract §5; failed-deploy lesson inside
+- [Seed data v2 16/12](seed-data-v2-round.md) — 24 shops on new subdomains (bach-dang→bachdang-cotton…), 900 products; main 086c257e deployed + prod seeded 16/12 09:42; re-seed via ~/nexusmart-prod/seed-prod-1612.sh
+- [Home polish 16/12](home-polish-round.md) — Shopify-style UI/motion polish of / + root pages, deployed to prod 1c1e8656 on 16/12 15:26; header pinned via UiScope contents, nav from lg
