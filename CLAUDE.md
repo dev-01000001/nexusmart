@@ -39,7 +39,7 @@ Ngoại lệ Claude Code được tự sửa: tài liệu điều phối (`CLAUD
 
 **Cấm tạo subagent Claude** (Agent tool, Workflow, fork). Mọi việc giao đi, kể cả nghiên cứu và review phụ, đều chạy bằng agent của agy:
 - Một việc: `./scripts/agy.sh -p "<task>"`, hoặc `--agent <tên>` với agent trong `.agents/agents/`.
-- Nhiều việc song song: nhiều tiến trình `./scripts/agy.sh` (ưu tiên, vì model đã ghim), hoặc `/swarm <task>` của agy. Dùng swarm thì ghi rõ trong prompt mọi worker chạy `gemini-4-neon-xhigh`, và không dùng subagent dựng sẵn `pro`/`flash` của agy (theo changelog, chúng chạy Gemini 4 Argon và Gemini 3.8 Flash).
+- Nhiều việc song song: nhiều tiến trình `./scripts/agy.sh` (ưu tiên, vì model đã ghim), hoặc `/swarm <task>` của agy. Dùng swarm thì ghi rõ trong prompt mọi worker chạy `gemini-helium-xhigh`, và không dùng subagent dựng sẵn `pro`/`flash` của agy (theo changelog, chúng chạy Gemini 4 Argon và Gemini 3.8 Flash).
 - Agent agy hiện có: `coolmate-researcher` (nghiên cứu tính năng Coolmate, ghi vào `.taste-skill/research/`).
 
 ## Chạy nhiều swarm song song
@@ -56,7 +56,7 @@ Chủ dự án yêu cầu (2026-11-21): tối ưu swarm, chạy nhiều swarm c�
 ## Model của agy
 
 - Chỉ spawn model Gemini mới nhất, ở mức suy nghĩ cao nhất; không cần tiết kiệm credit.
-- Hiện tại: `gemini-4-neon-xhigh`, cố định trong `scripts/agy.sh`, chỉ đổi ở đó. Chủ dự án chọn ngày 2026-11-22, thay `claude-opus-5-5-high`. Theo changelog agy, Neon có từ bản 1.5.14, mới hơn Hydrogen (1.5.10), Carbon và Argon; XHigh là mức cao nhất của Neon.
+- Hiện tại: `gemini-helium-xhigh`, cố định trong `scripts/agy.sh`, chỉ đổi ở đó. Chủ dự án chọn ngày 2026-12-19, khi agy 1.6.1 bỏ Neon (`gemini-4-neon-xhigh`, chọn 2026-11-22) khỏi `agy models`. Danh sách còn Helium và Gemini 4 Hydrogen (1.5.10); changelog không nhắc Helium. XHigh là mức cao nhất.
 - Khi `agy models` có Gemini mới hơn (xem `agy changelog`, bản mới ghi trên cùng), cập nhật wrapper.
 
 ## Bố cục
