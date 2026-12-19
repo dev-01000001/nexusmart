@@ -52,8 +52,20 @@ import {
 } from "@/components/ui/table";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
-import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
+import {
+  isoToVnLocalInput,
+  localVnInputToIso,
+  resolveSubmitVnDatetimeLocal,
+} from "@/features/admin/adminMeta";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
+import {
+  hasDiscountProgramFieldErrors,
+  isDiscountProgramFormDirty,
+  shouldConfirmDiscard,
+  validateDiscountProgramFields,
+  type DiscountProgramFieldErrors,
+  type DiscountProgramFormSnapshot,
+} from "./promotionsHelpers";
 import type { GwSellerProduct, GwSellerSku, GwShopDiscountProgram } from "./sellerApiTypes";
 import {
   buildSellerDiscountProgramUpdatePayload,
@@ -119,7 +131,20 @@ export function PromotionsDiscountProgramsTab({
   const [draftItems, setDraftItems] = useState<DraftItemRow[]>([]);
   const [quickPct, setQuickPct] = useState("15");
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<DiscountProgramFieldErrors>({ itemRows: {} });
+  const [programBaseline, setProgramBaseline] = useState<DiscountProgramFormSnapshot>(() => ({
+    name: "",
+    startsAt,
+    endsAt,
+    items: [],
+  }));
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const isProgramDirty = useMemo(
+    () => isDiscountProgramFormDirty({ name, startsAt, endsAt, items: draftItems }, programBaseline),
+    [name, startsAt, endsAt, draftItems, programBaseline]
+  );
 
   // End confirmation dialog
   const [confirmEndProgram, setConfirmEndProgram] = useState<GwShopDiscountProgram | null>(null);
@@ -168,24 +193,39 @@ export function PromotionsDiscountProgramsTab({
     if (showForm && !editingId && draftItems.length === 0 && selectableSkus.length > 0) {
       const first = selectableSkus[0].sku;
       const suggested = Math.max(1000, Math.trunc((first.price_vnd * 85) / 100));
-      setDraftItems([
+      const seeded: DraftItemRow[] = [
         {
           sku_id: first.id,
           discounted_price_vnd: String(suggested),
           per_user_limit: "0",
         },
-      ]);
+      ];
+      setDraftItems(seeded);
+      setProgramBaseline((prev) => ({ ...prev, items: seeded }));
     }
   }, [showForm, editingId, draftItems.length, selectableSkus]);
 
   const resetForm = useCallback(() => {
+    const nextStarts = isoToVnLocalInput(new Date().toISOString());
+    const nextEnds = isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString());
     setEditingProgram(null);
     setName("");
-    setStartsAt(isoToVnLocalInput(new Date().toISOString()));
-    setEndsAt(isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()));
+    setStartsAt(nextStarts);
+    setEndsAt(nextEnds);
     setDraftItems([]);
+    setProgramBaseline({ name: "", startsAt: nextStarts, endsAt: nextEnds, items: [] });
+    setFieldErrors({ itemRows: {} });
     setFormError(null);
   }, []);
+
+  const handleRequestCloseForm = () => {
+    if (shouldConfirmDiscard(isProgramDirty)) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    resetForm();
+    onCloseForm();
+  };
 
   useEffect(() => {
     if (!showForm) {
@@ -194,23 +234,24 @@ export function PromotionsDiscountProgramsTab({
   }, [showForm, resetForm]);
 
   const handleStartEdit = (program: GwShopDiscountProgram) => {
+    const nextStarts =
+      (program.starts_at ? isoToVnLocalInput(program.starts_at) : "") ||
+      isoToVnLocalInput(new Date().toISOString());
+    const nextEnds =
+      (program.ends_at ? isoToVnLocalInput(program.ends_at) : "") ||
+      isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString());
+    const nextItems = (program.items ?? []).map((it) => ({
+      sku_id: it.sku_id,
+      discounted_price_vnd: String(it.discounted_price_vnd),
+      per_user_limit: String(it.per_user_limit ?? 0),
+    }));
     setEditingProgram(program);
     setName(program.name);
-    setStartsAt(
-      (program.starts_at ? isoToVnLocalInput(program.starts_at) : "") ||
-        isoToVnLocalInput(new Date().toISOString())
-    );
-    setEndsAt(
-      (program.ends_at ? isoToVnLocalInput(program.ends_at) : "") ||
-        isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString())
-    );
-    setDraftItems(
-      (program.items ?? []).map((it) => ({
-        sku_id: it.sku_id,
-        discounted_price_vnd: String(it.discounted_price_vnd),
-        per_user_limit: String(it.per_user_limit ?? 0),
-      }))
-    );
+    setStartsAt(nextStarts);
+    setEndsAt(nextEnds);
+    setDraftItems(nextItems);
+    setProgramBaseline({ name: program.name, startsAt: nextStarts, endsAt: nextEnds, items: nextItems });
+    setFieldErrors({ itemRows: {} });
     setFormError(null);
     onOpenForm();
   };
@@ -229,6 +270,7 @@ export function PromotionsDiscountProgramsTab({
         per_user_limit: "0",
       },
     ]);
+    setFieldErrors((prev) => ({ ...prev, items: undefined, itemRows: {} }));
   };
 
   const handleApplyQuickPct = () => {
@@ -241,57 +283,45 @@ export function PromotionsDiscountProgramsTab({
         return { ...row, discounted_price_vnd: String(discounted) };
       })
     );
+    setFieldErrors((prev) => ({ ...prev, itemRows: {} }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
-    if (cleanName.length < 3) {
-      setFormError("Tên chương trình giảm giá cần tối thiểu 3 ký tự.");
+    const startsIso = editingProgram
+      ? resolveSubmitVnDatetimeLocal(startsAt, editingProgram.starts_at)
+      : localVnInputToIso(startsAt);
+    const endsIso = editingProgram
+      ? resolveSubmitVnDatetimeLocal(endsAt, editingProgram.ends_at)
+      : localVnInputToIso(endsAt);
+
+    const nextFieldErrors = validateDiscountProgramFields({
+      name: cleanName,
+      items: draftItems.map((row) => {
+        const found = skuLookup.get(row.sku_id);
+        return {
+          sku_id: row.sku_id,
+          discounted_price_vnd: row.discounted_price_vnd,
+          original_price_vnd: found?.sku.price_vnd,
+          sku_code: found?.sku.sku_code,
+        };
+      }),
+      startsIso,
+      endsIso,
+      editingProgram,
+    });
+    if (hasDiscountProgramFieldErrors(nextFieldErrors)) {
+      setFieldErrors(nextFieldErrors);
+      setFormError(null);
       return;
     }
-    if (draftItems.length === 0) {
-      setFormError("Vui lòng chọn ít nhất 1 biến thể SKU tham gia chương trình.");
-      return;
-    }
 
-    const seenSkus = new Set<string>();
-    const payloadItems: Array<{
-      sku_id: string;
-      discounted_price_vnd: number;
-      per_user_limit: number;
-    }> = [];
-
-    for (const row of draftItems) {
-      if (!row.sku_id) {
-        setFormError("Có dòng chưa chọn biến thể SKU.");
-        return;
-      }
-      if (seenSkus.has(row.sku_id)) {
-        setFormError("Mỗi biến thể SKU chỉ được thêm một lần trong cùng chương trình.");
-        return;
-      }
-      seenSkus.add(row.sku_id);
-
-      const discounted = Math.trunc(Number(row.discounted_price_vnd) || 0);
-      const perUser = Math.max(0, Math.trunc(Number(row.per_user_limit) || 0));
-      const found = skuLookup.get(row.sku_id);
-      if (discounted <= 0) {
-        setFormError("Giá sau giảm phải là số nguyên lớn hơn 0₫.");
-        return;
-      }
-      if (found && discounted >= found.sku.price_vnd) {
-        setFormError(
-          `Giá giảm của ${found.sku.sku_code} phải thấp hơn giá gốc (${formatVnd(found.sku.price_vnd)}).`
-        );
-        return;
-      }
-      payloadItems.push({
-        sku_id: row.sku_id,
-        discounted_price_vnd: discounted,
-        per_user_limit: perUser,
-      });
-    }
+    const payloadItems = draftItems.map((row) => ({
+      sku_id: row.sku_id,
+      discounted_price_vnd: Math.trunc(Number(row.discounted_price_vnd) || 0),
+      per_user_limit: Math.max(0, Math.trunc(Number(row.per_user_limit) || 0)),
+    }));
 
     let requestBody: Record<string, unknown>;
     if (editingProgram) {
@@ -310,20 +340,15 @@ export function PromotionsDiscountProgramsTab({
       }
       requestBody = built.payload;
     } else {
-      const startIso = localVnInputToIso(startsAt);
-      const endIso = localVnInputToIso(endsAt);
-      if (!startIso || !endIso || Date.parse(endIso) <= Date.parse(startIso)) {
-        setFormError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
-        return;
-      }
       requestBody = {
         name: cleanName,
-        starts_at: startIso,
-        ends_at: endIso,
+        starts_at: startsIso,
+        ends_at: endsIso,
         items: payloadItems,
       };
     }
 
+    setFieldErrors({ itemRows: {} });
     setFormError(null);
     setSubmitting(true);
     try {
@@ -684,8 +709,7 @@ export function PromotionsDiscountProgramsTab({
         open={showForm}
         onOpenChange={(open) => {
           if (!open) {
-            resetForm();
-            onCloseForm();
+            handleRequestCloseForm();
           }
         }}
       >
@@ -715,39 +739,73 @@ export function PromotionsDiscountProgramsTab({
               ) : (
                 <>
                   <FieldGroup className="gap-4">
-                    <Field>
+                    <Field data-invalid={Boolean(fieldErrors.name) || undefined}>
                       <FieldLabel htmlFor="dp-name">Tên chương trình</FieldLabel>
                       <Input
                         id="dp-name"
                         type="text"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (fieldErrors.name) {
+                            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                          }
+                        }}
                         placeholder="Ưu đãi cuối tuần giảm 15%"
                         required
+                        aria-invalid={Boolean(fieldErrors.name) || undefined}
+                        aria-describedby={fieldErrors.name ? "dp-name-error" : undefined}
                       />
+                      {fieldErrors.name ? (
+                        <FieldError id="dp-name-error">{fieldErrors.name}</FieldError>
+                      ) : null}
                     </Field>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field>
+                      <Field data-invalid={Boolean(fieldErrors.starts_at) || undefined}>
                         <FieldLabel htmlFor="dp-start">Bắt đầu áp dụng</FieldLabel>
                         <Input
                           id="dp-start"
                           type="datetime-local"
                           value={startsAt}
-                          onChange={(e) => setStartsAt(e.target.value)}
+                          onChange={(e) => {
+                            setStartsAt(e.target.value);
+                            if (fieldErrors.starts_at || fieldErrors.ends_at) {
+                              setFieldErrors((prev) => ({
+                                ...prev,
+                                starts_at: undefined,
+                                ends_at: undefined,
+                              }));
+                            }
+                          }}
                           disabled={editingProgram?.status?.toUpperCase() === "ACTIVE"}
                           required
+                          aria-invalid={Boolean(fieldErrors.starts_at) || undefined}
+                          aria-describedby={fieldErrors.starts_at ? "dp-start-error" : undefined}
                         />
+                        {fieldErrors.starts_at ? (
+                          <FieldError id="dp-start-error">{fieldErrors.starts_at}</FieldError>
+                        ) : null}
                       </Field>
-                      <Field>
+                      <Field data-invalid={Boolean(fieldErrors.ends_at) || undefined}>
                         <FieldLabel htmlFor="dp-end">Kết thúc áp dụng</FieldLabel>
                         <Input
                           id="dp-end"
                           type="datetime-local"
                           value={endsAt}
-                          onChange={(e) => setEndsAt(e.target.value)}
+                          onChange={(e) => {
+                            setEndsAt(e.target.value);
+                            if (fieldErrors.ends_at) {
+                              setFieldErrors((prev) => ({ ...prev, ends_at: undefined }));
+                            }
+                          }}
                           required
+                          aria-invalid={Boolean(fieldErrors.ends_at) || undefined}
+                          aria-describedby={fieldErrors.ends_at ? "dp-end-error" : undefined}
                         />
+                        {fieldErrors.ends_at ? (
+                          <FieldError id="dp-end-error">{fieldErrors.ends_at}</FieldError>
+                        ) : null}
                       </Field>
                     </div>
                   </FieldGroup>
@@ -788,19 +846,27 @@ export function PromotionsDiscountProgramsTab({
                       </div>
                     </div>
 
+                    {fieldErrors.items ? (
+                      <FieldError id="dp-items-error">{fieldErrors.items}</FieldError>
+                    ) : null}
+
                     <div className="space-y-3">
                       {draftItems.map((row, idx) => {
                         const found = skuLookup.get(row.sku_id);
                         const regPrice = found?.sku.price_vnd ?? 0;
                         const min30d = found?.sku.min_price_30d_vnd ?? 0;
                         const discVal = Math.trunc(Number(row.discounted_price_vnd) || 0);
+                        const rowErrors = fieldErrors.itemRows[idx];
                         return (
                           <div
                             key={`${row.sku_id}-${idx}`}
                             className="space-y-3 rounded-lg border border-border bg-muted/35 p-3"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <Field className="flex-1">
+                              <Field
+                                className="flex-1"
+                                data-invalid={Boolean(rowErrors?.sku_id) || undefined}
+                              >
                                 <FieldLabel htmlFor={`dp-sku-${idx}`}>Biến thể SKU</FieldLabel>
                                 <Select
                                   value={row.sku_id}
@@ -827,9 +893,17 @@ export function PromotionsDiscountProgramsTab({
                                           : item
                                       )
                                     );
+                                    setFieldErrors((prev) => ({ ...prev, itemRows: {} }));
                                   }}
                                 >
-                                  <SelectTrigger id={`dp-sku-${idx}`} className="w-full bg-card">
+                                  <SelectTrigger
+                                    id={`dp-sku-${idx}`}
+                                    className="w-full bg-card"
+                                    aria-invalid={Boolean(rowErrors?.sku_id) || undefined}
+                                    aria-describedby={
+                                      rowErrors?.sku_id ? `dp-sku-error-${idx}` : undefined
+                                    }
+                                  >
                                     <SelectValue>
                                       {found
                                         ? `${found.product.name} · ${found.sku.sku_code} (${formatVnd(found.sku.price_vnd)})`
@@ -853,6 +927,11 @@ export function PromotionsDiscountProgramsTab({
                                     {min30d > 0 ? ` · Thấp nhất 30 ngày: ${formatVnd(min30d)}` : ""}
                                   </FieldDescription>
                                 )}
+                                {rowErrors?.sku_id ? (
+                                  <FieldError id={`dp-sku-error-${idx}`}>
+                                    {rowErrors.sku_id}
+                                  </FieldError>
+                                ) : null}
                               </Field>
 
                               <Button
@@ -862,16 +941,19 @@ export function PromotionsDiscountProgramsTab({
                                 disabled={draftItems.length <= 1}
                                 aria-label="Bỏ SKU"
                                 className="mt-6 text-muted-foreground hover:text-destructive"
-                                onClick={() =>
-                                  setDraftItems((prev) => prev.filter((_, i) => i !== idx))
-                                }
+                                onClick={() => {
+                                  setDraftItems((prev) => prev.filter((_, i) => i !== idx));
+                                  setFieldErrors((prev) => ({ ...prev, itemRows: {} }));
+                                }}
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
                               </Button>
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <Field>
+                              <Field
+                                data-invalid={Boolean(rowErrors?.discounted_price_vnd) || undefined}
+                              >
                                 <FieldLabel htmlFor={`dp-price-${idx}`}>
                                   Giá sau giảm (₫)
                                 </FieldLabel>
@@ -881,18 +963,42 @@ export function PromotionsDiscountProgramsTab({
                                   min={1}
                                   step={1}
                                   value={row.discounted_price_vnd}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
                                     setDraftItems((prev) =>
                                       prev.map((item, i) =>
                                         i === idx
                                           ? { ...item, discounted_price_vnd: e.target.value }
                                           : item
                                       )
-                                    )
-                                  }
+                                    );
+                                    setFieldErrors((prev) => {
+                                      const cur = prev.itemRows[idx];
+                                      if (!cur?.discounted_price_vnd) return prev;
+                                      const nextRows = { ...prev.itemRows };
+                                      if (cur.sku_id) {
+                                        nextRows[idx] = { sku_id: cur.sku_id };
+                                      } else {
+                                        delete nextRows[idx];
+                                      }
+                                      return { ...prev, itemRows: nextRows };
+                                    });
+                                  }}
                                   required
+                                  aria-invalid={
+                                    Boolean(rowErrors?.discounted_price_vnd) || undefined
+                                  }
+                                  aria-describedby={
+                                    rowErrors?.discounted_price_vnd
+                                      ? `dp-price-error-${idx}`
+                                      : undefined
+                                  }
                                   className="bg-card tabular-nums"
                                 />
+                                {rowErrors?.discounted_price_vnd ? (
+                                  <FieldError id={`dp-price-error-${idx}`}>
+                                    {rowErrors.discounted_price_vnd}
+                                  </FieldError>
+                                ) : null}
                                 {regPrice > 0 && discVal > 0 && discVal < regPrice && (
                                   <FieldDescription className="text-xs tabular-nums">
                                     {formatDiscountPercent(regPrice, discVal)} (tiết kiệm{" "}
@@ -934,15 +1040,7 @@ export function PromotionsDiscountProgramsTab({
             </div>
 
             <SheetFooter className="flex-row justify-end gap-2 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  resetForm();
-                  onCloseForm();
-                }}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={handleRequestCloseForm}>
                 Hủy
               </Button>
               {selectableSkus.length > 0 && (
@@ -958,6 +1056,31 @@ export function PromotionsDiscountProgramsTab({
           </form>
         </SheetContent>
       </Sheet>
+
+      {/* Discard Program Form Changes Confirmation */}
+      <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Bỏ thay đổi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Các thay đổi chưa được lưu trong biểu mẫu chương trình giảm giá sẽ bị mất.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Tiếp tục chỉnh sửa</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmDiscardOpen(false);
+                resetForm();
+                onCloseForm();
+              }}
+            >
+              Bỏ thay đổi
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* End Program Confirmation */}
       <AlertDialog

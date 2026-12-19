@@ -19,10 +19,10 @@ import {
 } from "@/features/platform/platformStyles";
 import {
   filterHelpFaqs,
+  resolveHelpHashTarget,
   type HelpFaqItem,
   type HelpTopic,
 } from "@/features/platform/PublicHelpFilter";
-import { normalizeLegacyHash } from "@/lib/legacyPaths";
 import { cn } from "@/lib/utils";
 
 const TABS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
@@ -152,28 +152,16 @@ export default function PlatformHelpPage() {
     };
 
     const openTargetFromHash = () => {
-      const rawHash = window.location.hash.replace(/^#/, "");
-      if (!rawHash) return;
-      const hash = normalizeLegacyHash(rawHash);
-      const matched = HELP_FAQS.find((item) => item.anchor === hash || item.id === hash);
-      if (matched) {
-        setActiveTab("all");
-        setQuery("");
-        setOpenId(matched.id);
-        window.requestAnimationFrame(() => {
-          scrollToElement(document.getElementById(matched.anchor || matched.id));
-        });
-        return;
+      const target = resolveHelpHashTarget(window.location.hash, HELP_FAQS, TABS);
+      if (!target) return;
+      setActiveTab(target.tab);
+      setQuery("");
+      if (target.faqId) {
+        setOpenId(target.faqId);
       }
-
-      const matchedTopic = TABS.find((tab) => tab.id !== "all" && tab.id === hash);
-      if (matchedTopic) {
-        setActiveTab(matchedTopic.id);
-        setQuery("");
-        window.requestAnimationFrame(() => {
-          scrollToElement(document.getElementById("help-faq-panel"));
-        });
-      }
+      window.requestAnimationFrame(() => {
+        scrollToElement(document.getElementById(target.elementId));
+      });
     };
 
     openTargetFromHash();

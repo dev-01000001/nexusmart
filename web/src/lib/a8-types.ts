@@ -3,6 +3,7 @@ import type {
   GatewayOrderAddressSnapshot,
   PaginatedResponse,
 } from "@/lib/gateway-types";
+import { isValidVietnamesePhone, VN_PHONE_ERROR_MESSAGE } from "./phone.ts";
 
 // ============================================================================
 // 1. AdminApprovalsPanel actor lookup helper (Wave 3b-2 effect re-run fix)
@@ -199,15 +200,13 @@ export function validateOrderLookupInput(
 ): ValidateOrderLookupResult {
   const cleanCode = orderCode.trim();
   const cleanPhone = phone.trim();
-  const digits = cleanPhone.replace(/\D/g, "");
   const errors: OrderLookupFieldErrors = {};
 
   if (cleanCode.length < 3) {
     errors.orderCode = "Vui lòng nhập mã đơn hàng nhận được trong email hoặc mục Đơn hàng của tôi.";
   }
-  if (digits.length < 8) {
-    errors.phone =
-      "Vui lòng nhập số điện thoại người nhận đã dùng khi đặt hàng (tối thiểu 8 chữ số).";
+  if (!isValidVietnamesePhone(cleanPhone)) {
+    errors.phone = VN_PHONE_ERROR_MESSAGE;
   }
 
   if (errors.orderCode || errors.phone) {

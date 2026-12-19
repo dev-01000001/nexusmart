@@ -8,7 +8,8 @@ import { validateShopVacationInput } from "@/features/seller/sellerShopSettingsH
 const VACATION_ERROR_MESSAGES: Record<string, string> = {
   INVALID_VACATION_MODE: "Vui lòng chọn trạng thái bật hoặc tắt chế độ tạm nghỉ.",
   VACATION_MESSAGE_TOO_LONG: "Lời nhắn chế độ tạm nghỉ tối đa 200 ký tự.",
-  INVALID_VACATION_UNTIL: "Thời điểm dự kiến mở lại phải nằm trong tương lai.",
+  INVALID_VACATION_UNTIL: "Thời điểm dự kiến mở lại phải nằm trong tương lai và không quá 90 ngày.",
+  VACATION_UNTIL_TOO_FAR: "Thời điểm dự kiến mở lại không được quá 90 ngày kể từ bây giờ.",
   SHOP_SUSPENDED: "Cửa hàng đang bị tạm khóa nên không thể thay đổi chế độ tạm nghỉ.",
   SHOP_NOT_ACTIVE: "Chỉ cửa hàng đang hoạt động mới có thể bật hoặc tắt chế độ tạm nghỉ.",
 };

@@ -2,6 +2,8 @@
 import type { GwShopShippingSettings } from "./sellerApiTypes.ts";
 
 export const MAX_VACATION_MESSAGE_RUNES = 200;
+export const MAX_VACATION_DAYS = 90;
+export const MAX_VACATION_DURATION_MS = MAX_VACATION_DAYS * 24 * 60 * 60 * 1000;
 
 export interface ValidatedShopVacationInput {
   vacation_mode: boolean;
@@ -13,7 +15,11 @@ export type VacationValidationResult =
   | { ok: true; value: ValidatedShopVacationInput }
   | {
       ok: false;
-      code: "INVALID_VACATION_MODE" | "VACATION_MESSAGE_TOO_LONG" | "INVALID_VACATION_UNTIL";
+      code:
+        | "INVALID_VACATION_MODE"
+        | "VACATION_MESSAGE_TOO_LONG"
+        | "INVALID_VACATION_UNTIL"
+        | "VACATION_UNTIL_TOO_FAR";
       error: string;
     };
 
@@ -65,6 +71,13 @@ export function validateShopVacationInput(
         ok: false,
         code: "INVALID_VACATION_UNTIL",
         error: "Thời điểm dự kiến mở lại phải nằm trong tương lai.",
+      };
+    }
+    if (parsedMs > nowMs + MAX_VACATION_DURATION_MS) {
+      return {
+        ok: false,
+        code: "VACATION_UNTIL_TOO_FAR",
+        error: `Thời điểm dự kiến mở lại không được quá ${MAX_VACATION_DAYS} ngày kể từ bây giờ.`,
       };
     }
     return {

@@ -23,7 +23,10 @@ import type {
 } from "@/lib/gateway-types";
 import { localizeRefundReason } from "@/features/account/orderMeta";
 import { EMPTY_DASH } from "./adminMeta";
-import { formatAdminRefundOrderLabel } from "./AdminReconciliationHelpers";
+import {
+  formatAdminRefundOrderLabel,
+  validateRefundApprovalDecisionInput,
+} from "./AdminReconciliationHelpers";
 import { useAdminContext } from "./AdminShell";
 import { useAdminUser } from "./AdminUserContext";
 import {
@@ -237,11 +240,14 @@ export function AdminApprovalsPanel() {
 
   const handleDecideRefund = async (rf: GatewayRefund, approve: boolean) => {
     if (busyId) return;
-    const note = (noteById[rf.refund_id] ?? "").trim();
-    if (!approve && note.length < 3) {
+    const validated = validateRefundApprovalDecisionInput({
+      approve,
+      note: noteById[rf.refund_id] ?? "",
+    });
+    if (!validated.ok) {
       setActionErrorById((prev) => ({
         ...prev,
-        [rf.refund_id]: "Vui lòng nhập lý do từ chối hoàn tiền (tối thiểu 3 ký tự).",
+        [rf.refund_id]: validated.message,
       }));
       return;
     }
@@ -256,7 +262,7 @@ export function AdminApprovalsPanel() {
         `/api/admin/approvals/refund/${encodeURIComponent(rf.refund_id)}/decide`,
         {
           method: "POST",
-          json: { approve, note },
+          json: validated.value,
         }
       );
       showToast(approve ? "Đã phê duyệt lệnh hoàn tiền." : "Đã từ chối lệnh hoàn tiền.");

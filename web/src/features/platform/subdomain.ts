@@ -1,6 +1,6 @@
 // Pure preview of the address a shop name would get. Client-safe and unit tested.
 // The real subdomain is chosen and validated by the backend when the seller builds the site.
-import { RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from "../../lib/site/host.ts";
+import { isReservedSubdomain, SUBDOMAIN_PATTERN } from "../../lib/site/host.ts";
 
 const MAX_LABEL = 40;
 
@@ -22,8 +22,20 @@ export type SubdomainCheck = "empty" | "short" | "reserved" | "ok";
 export function checkSubdomain(label: string): SubdomainCheck {
   if (!label) return "empty";
   if (!SUBDOMAIN_PATTERN.test(label)) return "short";
-  if (RESERVED_SUBDOMAINS.has(label)) return "reserved";
+  if (isReservedSubdomain(label)) return "reserved";
   return "ok";
+}
+
+/** Validate raw shop-name input; non-blank strings that sanitize to empty (e.g. "---") report "short". */
+export function checkSubdomainInput(rawName: string): {
+  suggested: string;
+  status: SubdomainCheck;
+} {
+  const suggested = suggestSubdomain(rawName);
+  if (!suggested) {
+    return { suggested, status: rawName.trim() ? "short" : "empty" };
+  }
+  return { suggested, status: checkSubdomain(suggested) };
 }
 
 export type PlatformRegisterRole = "seller" | "buyer";

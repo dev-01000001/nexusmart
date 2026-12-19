@@ -863,7 +863,7 @@ test("qa-buyer3-07: validateOrderLookupInput isolates per-field errors and signa
   const badPhone = validateOrderLookupInput("NM-20261202-8B446210", "abc@test.com");
   assert.equal(badPhone.ok, false);
   assert.equal(badPhone.errors.orderCode, undefined);
-  assert.match(badPhone.errors.phone ?? "", /tối thiểu 8 chữ số/i);
+  assert.match(badPhone.errors.phone ?? "", /chưa đúng định dạng/i);
 
   // Invalid order code + valid phone -> ONLY orderCode error, NO phone error
   const badCode = validateOrderLookupInput("NM", "0905120399");

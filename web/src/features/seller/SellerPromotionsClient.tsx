@@ -59,7 +59,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
+import {
+  isoToVnLocalInput,
+  localVnInputToIso,
+  resolveSubmitVnDatetimeLocal,
+} from "@/features/admin/adminMeta";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import {
   buildFlashWindowTabs,
@@ -69,12 +73,20 @@ import {
   filterSellerFlashRows,
   filterSellerVouchers,
   getRawVoucherStatusKey,
+  hasVoucherFieldErrors,
+  isVoucherFormDirty,
   parseVoucherFilterStatus,
   resolveFlashWindowStatus,
   resolveVoucherDisplayBadge,
+  shouldConfirmDiscard,
+  validateSellerVoucherCreateFields,
+  validateSellerVoucherEditFields,
   VOUCHER_FILTER_TAB_OPTIONS,
   type FlashWindowStatus,
+  type VoucherFieldErrors,
   type VoucherFilterStatus,
+  type VoucherFormField,
+  type VoucherFormSnapshot,
 } from "./promotionsHelpers";
 import { useSellerContext } from "./SellerShell";
 import { PromotionsDiscountProgramsTab } from "./PromotionsDiscountProgramsTab";
@@ -289,6 +301,73 @@ export function SellerPromotionsClient({
   const [vNewUserOnly, setVNewUserOnly] = useState(false);
   const [vBusy, setVBusy] = useState(false);
   const [vError, setVError] = useState<string | null>(null);
+  const [vFieldErrors, setVFieldErrors] = useState<VoucherFieldErrors>({});
+  const [confirmDiscardVoucher, setConfirmDiscardVoucher] = useState(false);
+  const defaultVoucherSnapshot = useMemo<VoucherFormSnapshot>(
+    () => ({
+      code: "",
+      name: "",
+      type: "FIXED",
+      value: "25000",
+      maxDiscount: "50000",
+      minOrder: "300000",
+      quota: "100",
+      perUser: "1",
+      budget: "2500000",
+      startsAt: defaultStarts,
+      endsAt: defaultEnds,
+      newUserOnly: false,
+    }),
+    [defaultStarts, defaultEnds]
+  );
+  const [voucherBaseline, setVoucherBaseline] = useState<VoucherFormSnapshot>(
+    () => defaultVoucherSnapshot
+  );
+
+  const isVoucherDirty = useMemo(
+    () =>
+      isVoucherFormDirty(
+        {
+          code: vCode,
+          name: vName,
+          type: vType,
+          value: vValue,
+          maxDiscount: vMaxDiscount,
+          minOrder: vMinOrder,
+          quota: vQuota,
+          perUser: vPerUser,
+          budget: vBudget,
+          startsAt: vStartsAt,
+          endsAt: vEndsAt,
+          newUserOnly: vNewUserOnly,
+        },
+        voucherBaseline
+      ),
+    [
+      vCode,
+      vName,
+      vType,
+      vValue,
+      vMaxDiscount,
+      vMinOrder,
+      vQuota,
+      vPerUser,
+      vBudget,
+      vStartsAt,
+      vEndsAt,
+      vNewUserOnly,
+      voucherBaseline,
+    ]
+  );
+
+  const clearVoucherFieldError = (field: VoucherFormField) => {
+    setVFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const allSkus = useMemo(() => {
     const out: Array<{ product: GwSellerProduct; sku: GwSellerSku }> = [];
@@ -417,37 +496,62 @@ export function SellerPromotionsClient({
 
   const resetVoucherForm = () => {
     setEditingVoucher(null);
-    setVCode("");
-    setVName("");
-    setVType("FIXED");
-    setVValue("25000");
-    setVMaxDiscount("50000");
-    setVMinOrder("300000");
-    setVQuota("100");
-    setVPerUser("1");
-    setVBudget("2500000");
-    setVStartsAt(defaultStarts);
-    setVEndsAt(defaultEnds);
-    setVNewUserOnly(false);
+    setVCode(defaultVoucherSnapshot.code);
+    setVName(defaultVoucherSnapshot.name);
+    setVType(defaultVoucherSnapshot.type);
+    setVValue(defaultVoucherSnapshot.value);
+    setVMaxDiscount(defaultVoucherSnapshot.maxDiscount);
+    setVMinOrder(defaultVoucherSnapshot.minOrder);
+    setVQuota(defaultVoucherSnapshot.quota);
+    setVPerUser(defaultVoucherSnapshot.perUser);
+    setVBudget(defaultVoucherSnapshot.budget);
+    setVStartsAt(defaultVoucherSnapshot.startsAt);
+    setVEndsAt(defaultVoucherSnapshot.endsAt);
+    setVNewUserOnly(defaultVoucherSnapshot.newUserOnly);
+    setVoucherBaseline(defaultVoucherSnapshot);
+    setVFieldErrors({});
     setVError(null);
   };
 
+  const handleRequestCloseVoucherForm = () => {
+    if (shouldConfirmDiscard(isVoucherDirty)) {
+      setConfirmDiscardVoucher(true);
+      return;
+    }
+    resetVoucherForm();
+    setShowVoucherForm(false);
+  };
+
   const handleOpenEditVoucher = (v: GwSellerVoucher) => {
+    const nextSnap: VoucherFormSnapshot = {
+      code: v.code,
+      name: v.name,
+      type: v.discount_type.toUpperCase() === "PERCENT" ? "PERCENT" : "FIXED",
+      value: String(v.discount_type.toUpperCase() === "PERCENT" ? v.discount_percent : v.value_vnd),
+      maxDiscount: String(v.max_discount_vnd ?? 0),
+      minOrder: String(v.min_order_vnd ?? 0),
+      quota: String(v.quota),
+      perUser: String(v.per_user_limit || 1),
+      budget: String(v.budget_vnd ?? 0),
+      startsAt: v.starts_at ? isoToVnLocalInput(v.starts_at) || defaultStarts : defaultStarts,
+      endsAt: v.ends_at ? isoToVnLocalInput(v.ends_at) || defaultEnds : defaultEnds,
+      newUserOnly: Boolean(v.new_user_only),
+    };
     setEditingVoucher(v);
-    setVCode(v.code);
-    setVName(v.name);
-    setVType(v.discount_type.toUpperCase() === "PERCENT" ? "PERCENT" : "FIXED");
-    setVValue(
-      String(v.discount_type.toUpperCase() === "PERCENT" ? v.discount_percent : v.value_vnd)
-    );
-    setVMaxDiscount(String(v.max_discount_vnd ?? 0));
-    setVMinOrder(String(v.min_order_vnd ?? 0));
-    setVQuota(String(v.quota));
-    setVPerUser(String(v.per_user_limit || 1));
-    setVBudget(String(v.budget_vnd ?? 0));
-    setVStartsAt(v.starts_at ? isoToVnLocalInput(v.starts_at) || defaultStarts : defaultStarts);
-    setVEndsAt(v.ends_at ? isoToVnLocalInput(v.ends_at) || defaultEnds : defaultEnds);
-    setVNewUserOnly(Boolean(v.new_user_only));
+    setVCode(nextSnap.code);
+    setVName(nextSnap.name);
+    setVType(nextSnap.type);
+    setVValue(nextSnap.value);
+    setVMaxDiscount(nextSnap.maxDiscount);
+    setVMinOrder(nextSnap.minOrder);
+    setVQuota(nextSnap.quota);
+    setVPerUser(nextSnap.perUser);
+    setVBudget(nextSnap.budget);
+    setVStartsAt(nextSnap.startsAt);
+    setVEndsAt(nextSnap.endsAt);
+    setVNewUserOnly(nextSnap.newUserOnly);
+    setVoucherBaseline(nextSnap);
+    setVFieldErrors({});
     setVError(null);
     setShowVoucherForm(true);
   };
@@ -470,6 +574,23 @@ export function SellerPromotionsClient({
     const maxDisc = vType === "PERCENT" ? Math.max(0, Math.trunc(Number(vMaxDiscount) || 0)) : 0;
 
     if (editingVoucher) {
+      const editFieldErrors = validateSellerVoucherEditFields(
+        {
+          discountType: vType,
+          value: val,
+          quota,
+          budgetVnd,
+          startsIso: resolveSubmitVnDatetimeLocal(vStartsAt, editingVoucher.starts_at),
+          endsIso: resolveSubmitVnDatetimeLocal(vEndsAt, editingVoucher.ends_at),
+        },
+        editingVoucher
+      );
+      if (hasVoucherFieldErrors(editFieldErrors)) {
+        setVFieldErrors(editFieldErrors);
+        setVError(null);
+        return;
+      }
+
       const built = buildSellerVoucherUpdatePayload(
         {
           name: vName,
@@ -491,6 +612,7 @@ export function SellerPromotionsClient({
         return;
       }
 
+      setVFieldErrors({});
       setVError(null);
       setVBusy(true);
       try {
@@ -523,29 +645,23 @@ export function SellerPromotionsClient({
       return;
     }
 
-    if (code.length < 3) {
-      setVError("Mã giảm giá cần tối thiểu 3 ký tự liền nhau.");
-      return;
-    }
-    if (vType === "FIXED" && val < 1000) {
-      setVError("Mức giảm cố định tối thiểu 1.000₫.");
-      return;
-    }
-    if (vType === "PERCENT" && (val < 1 || val > 90)) {
-      setVError("Mức giảm phần trăm hợp lệ từ 1% đến 90%.");
-      return;
-    }
-    if (quota < 1) {
-      setVError("Tổng lượt phát hành tối thiểu 1 suất.");
-      return;
-    }
     const startIso = localVnInputToIso(vStartsAt);
     const endIso = localVnInputToIso(vEndsAt);
-    if (!startIso || !endIso || Date.parse(endIso) <= Date.parse(startIso)) {
-      setVError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+    const createFieldErrors = validateSellerVoucherCreateFields({
+      code,
+      discountType: vType,
+      value: val,
+      quota,
+      startIso,
+      endIso,
+    });
+    if (hasVoucherFieldErrors(createFieldErrors)) {
+      setVFieldErrors(createFieldErrors);
+      setVError(null);
       return;
     }
 
+    setVFieldErrors({});
     setVError(null);
     setVBusy(true);
     try {
@@ -1408,8 +1524,7 @@ export function SellerPromotionsClient({
         open={showVoucherForm}
         onOpenChange={(open) => {
           if (!open) {
-            resetVoucherForm();
-            setShowVoucherForm(false);
+            handleRequestCloseVoucherForm();
           }
         }}
       >
@@ -1438,16 +1553,24 @@ export function SellerPromotionsClient({
                 {vError ? <FieldError>{vError}</FieldError> : null}
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field>
+                  <Field data-invalid={Boolean(vFieldErrors.code) || undefined}>
                     <FieldLabel htmlFor="v-code">Mã giảm giá</FieldLabel>
                     <Input
                       id="v-code"
                       type="text"
                       value={vCode}
-                      onChange={(e) => setVCode(e.target.value)}
+                      onChange={(e) => {
+                        setVCode(e.target.value);
+                        clearVoucherFieldError("code");
+                      }}
                       placeholder="GIAM30K"
                       disabled={Boolean(editingVoucher)}
+                      aria-invalid={Boolean(vFieldErrors.code) || undefined}
+                      aria-describedby={vFieldErrors.code ? "v-code-error" : undefined}
                     />
+                    {vFieldErrors.code ? (
+                      <FieldError id="v-code-error">{vFieldErrors.code}</FieldError>
+                    ) : null}
                   </Field>
 
                   <Field>
@@ -1457,7 +1580,7 @@ export function SellerPromotionsClient({
                       type="text"
                       value={vName}
                       onChange={(e) => setVName(e.target.value)}
-                      placeholder="Giảm 25.000₫ đơn từ 300.000₫"
+                      placeholder="Ví dụ: Giảm 25.000₫"
                     />
                   </Field>
                 </div>
@@ -1467,7 +1590,10 @@ export function SellerPromotionsClient({
                     <FieldLabel htmlFor="v-type">Kiểu giảm</FieldLabel>
                     <Select
                       value={vType}
-                      onValueChange={(val) => setVType(val as "FIXED" | "PERCENT")}
+                      onValueChange={(val) => {
+                        setVType(val as "FIXED" | "PERCENT");
+                        clearVoucherFieldError("value");
+                      }}
                       disabled={
                         Boolean(editingVoucher) &&
                         !canEditVoucherField(editingVoucher!, "discount_type")
@@ -1485,7 +1611,7 @@ export function SellerPromotionsClient({
                     </Select>
                   </Field>
 
-                  <Field>
+                  <Field data-invalid={Boolean(vFieldErrors.value) || undefined}>
                     <FieldLabel htmlFor="v-val">
                       {vType === "FIXED" ? "Mức giảm (₫)" : "Phần trăm (%)"}
                     </FieldLabel>
@@ -1494,7 +1620,10 @@ export function SellerPromotionsClient({
                       type="number"
                       step={1}
                       value={vValue}
-                      onChange={(e) => setVValue(e.target.value)}
+                      onChange={(e) => {
+                        setVValue(e.target.value);
+                        clearVoucherFieldError("value");
+                      }}
                       disabled={
                         Boolean(editingVoucher) &&
                         !canEditVoucherField(
@@ -1502,8 +1631,13 @@ export function SellerPromotionsClient({
                           vType === "FIXED" ? "value_vnd" : "discount_percent"
                         )
                       }
+                      aria-invalid={Boolean(vFieldErrors.value) || undefined}
+                      aria-describedby={vFieldErrors.value ? "v-val-error" : undefined}
                       className="tabular-nums"
                     />
+                    {vFieldErrors.value ? (
+                      <FieldError id="v-val-error">{vFieldErrors.value}</FieldError>
+                    ) : null}
                   </Field>
                 </div>
 
@@ -1544,7 +1678,7 @@ export function SellerPromotionsClient({
                     />
                   </Field>
 
-                  <Field>
+                  <Field data-invalid={Boolean(vFieldErrors.quota) || undefined}>
                     <FieldLabel htmlFor="v-quota">Tổng lượt phát hành</FieldLabel>
                     <Input
                       id="v-quota"
@@ -1561,9 +1695,17 @@ export function SellerPromotionsClient({
                       }
                       step={1}
                       value={vQuota}
-                      onChange={(e) => setVQuota(e.target.value)}
+                      onChange={(e) => {
+                        setVQuota(e.target.value);
+                        clearVoucherFieldError("quota");
+                      }}
+                      aria-invalid={Boolean(vFieldErrors.quota) || undefined}
+                      aria-describedby={vFieldErrors.quota ? "v-quota-error" : undefined}
                       className="tabular-nums"
                     />
+                    {vFieldErrors.quota ? (
+                      <FieldError id="v-quota-error">{vFieldErrors.quota}</FieldError>
+                    ) : null}
                   </Field>
 
                   <Field>
@@ -1583,7 +1725,7 @@ export function SellerPromotionsClient({
                     />
                   </Field>
 
-                  <Field>
+                  <Field data-invalid={Boolean(vFieldErrors.budget) || undefined}>
                     <FieldLabel htmlFor="v-budget">Ngân sách tối đa (₫)</FieldLabel>
                     <Input
                       id="v-budget"
@@ -1597,14 +1739,22 @@ export function SellerPromotionsClient({
                       }
                       step={1}
                       value={vBudget}
-                      onChange={(e) => setVBudget(e.target.value)}
+                      onChange={(e) => {
+                        setVBudget(e.target.value);
+                        clearVoucherFieldError("budget");
+                      }}
                       disabled={
                         Boolean(editingVoucher) &&
                         editingVoucher!.used_count > 0 &&
                         (editingVoucher!.budget_vnd ?? 0) === 0
                       }
+                      aria-invalid={Boolean(vFieldErrors.budget) || undefined}
+                      aria-describedby={vFieldErrors.budget ? "v-budget-error" : undefined}
                       className="tabular-nums"
                     />
+                    {vFieldErrors.budget ? (
+                      <FieldError id="v-budget-error">{vFieldErrors.budget}</FieldError>
+                    ) : null}
                   </Field>
                 </div>
 
@@ -1615,7 +1765,10 @@ export function SellerPromotionsClient({
                       id="v-start"
                       type="datetime-local"
                       value={vStartsAt}
-                      onChange={(e) => setVStartsAt(e.target.value)}
+                      onChange={(e) => {
+                        setVStartsAt(e.target.value);
+                        clearVoucherFieldError("ends_at");
+                      }}
                       disabled={
                         Boolean(editingVoucher) &&
                         !canEditVoucherField(editingVoucher!, "starts_at")
@@ -1623,14 +1776,22 @@ export function SellerPromotionsClient({
                     />
                   </Field>
 
-                  <Field>
+                  <Field data-invalid={Boolean(vFieldErrors.ends_at) || undefined}>
                     <FieldLabel htmlFor="v-end">Kết thúc áp dụng</FieldLabel>
                     <Input
                       id="v-end"
                       type="datetime-local"
                       value={vEndsAt}
-                      onChange={(e) => setVEndsAt(e.target.value)}
+                      onChange={(e) => {
+                        setVEndsAt(e.target.value);
+                        clearVoucherFieldError("ends_at");
+                      }}
+                      aria-invalid={Boolean(vFieldErrors.ends_at) || undefined}
+                      aria-describedby={vFieldErrors.ends_at ? "v-end-error" : undefined}
                     />
+                    {vFieldErrors.ends_at ? (
+                      <FieldError id="v-end-error">{vFieldErrors.ends_at}</FieldError>
+                    ) : null}
                   </Field>
                 </div>
 
@@ -1668,10 +1829,7 @@ export function SellerPromotionsClient({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  resetVoucherForm();
-                  setShowVoucherForm(false);
-                }}
+                onClick={handleRequestCloseVoucherForm}
               >
                 Hủy
               </Button>
@@ -1937,6 +2095,31 @@ export function SellerPromotionsClient({
           ) : null}
         </SheetContent>
       </Sheet>
+
+      {/* Discard Voucher Form Changes Confirmation */}
+      <AlertDialog open={confirmDiscardVoucher} onOpenChange={setConfirmDiscardVoucher}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Bỏ thay đổi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Các thay đổi chưa được lưu trong biểu mẫu mã giảm giá sẽ bị mất.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Tiếp tục chỉnh sửa</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmDiscardVoucher(false);
+                resetVoucherForm();
+                setShowVoucherForm(false);
+              }}
+            >
+              Bỏ thay đổi
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Voucher Confirmation */}
       <AlertDialog

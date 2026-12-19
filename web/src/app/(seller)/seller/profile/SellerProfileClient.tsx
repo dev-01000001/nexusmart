@@ -84,6 +84,7 @@ import { CARRIER_OPTIONS, parseSellerFreeshipSettings } from "@/features/seller/
 import {
   datetimeLocalVnToIso,
   isoToDatetimeLocalVn,
+  MAX_VACATION_DURATION_MS,
   MAX_VACATION_MESSAGE_RUNES,
   normalizeShippingSettingsUpdateResponse,
   validateShopVacationInput,
@@ -241,6 +242,7 @@ function SellerProfileContent({
   );
   const [vacationSaving, setVacationSaving] = useState(false);
   const [vacationError, setVacationError] = useState("");
+  const [vacationBounds, setVacationBounds] = useState<{ min: string; max: string } | null>(null);
   const [addressList, setAddressList] = useState<SellerAddress[]>(initialAddresses);
   const [addressLoadError, setAddressLoadError] = useState<string | null>(initialAddressesError);
   const [addressesLoading, setAddressesLoading] = useState(false);
@@ -263,6 +265,15 @@ function SellerProfileContent({
     setAddressLoadError(initialAddressesError);
   }, [initialAddressesError]);
 
+  useEffect(() => {
+    if (!vacationEnabled) return;
+    const now = Date.now();
+    setVacationBounds({
+      min: isoToDatetimeLocalVn(new Date(now + 60_000).toISOString()),
+      max: isoToDatetimeLocalVn(new Date(now + MAX_VACATION_DURATION_MS).toISOString()),
+    });
+  }, [vacationEnabled]);
+
   // Owner contact state
   const [owner, setOwner] = useState<SessionUser>(initialUser);
   const [fullName, setFullName] = useState(initialUser.fullName);
@@ -279,6 +290,7 @@ function SellerProfileContent({
   const [shipSettingsLoading, setShipSettingsLoading] = useState(false);
   const [shipSettingsSaving, setShipSettingsSaving] = useState(false);
   const [shipSettingsError, setShipSettingsError] = useState<string | null>(shippingSettingsError);
+  const [shipCarrierError, setShipCarrierError] = useState<string | null>(null);
   const [shipSaveWarnings, setShipSaveWarnings] = useState<string[]>([]);
   const [shipDisabledCarriers, setShipDisabledCarriers] = useState<string[]>([]);
   const [shipSettingsUpdatedAt, setShipSettingsUpdatedAt] = useState<string | undefined>(
@@ -337,6 +349,7 @@ function SellerProfileContent({
   const loadShippingSettings = useCallback(async () => {
     setShipSettingsLoading(true);
     setShipSettingsError(null);
+    setShipCarrierError(null);
     setShipSaveWarnings([]);
     setShipDisabledCarriers([]);
     try {
@@ -407,6 +420,9 @@ function SellerProfileContent({
   }, [enabledCarriers]);
 
   const toggleCarrierCode = (code: string, checked: boolean) => {
+    if (checked && shipCarrierError) {
+      setShipCarrierError(null);
+    }
     setEnabledCarriers((prev) => {
       if (checked) return prev.includes(code) ? prev : [...prev, code];
       return prev.filter((c) => c !== code);
@@ -416,9 +432,16 @@ function SellerProfileContent({
   const submitShippingSettings = async () => {
     if (shipSettingsSaving) return;
     if (enabledCarriers.length === 0) {
-      setShipSettingsError("Cửa hàng cần bật ít nhất một đơn vị vận chuyển.");
+      setShipCarrierError("Cửa hàng cần bật ít nhất một đơn vị vận chuyển.");
+      setShipSettingsError(null);
+      requestAnimationFrame(() => {
+        document
+          .getElementById("ship-carriers-error")
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
       return;
     }
+    setShipCarrierError(null);
     const weight = Math.trunc(Number(defaultWeightStr) || 0);
     const length = Math.trunc(Number(defaultLengthStr) || 0);
     const width = Math.trunc(Number(defaultWidthStr) || 0);
@@ -724,6 +747,7 @@ function SellerProfileContent({
       setFreeShipMinOrderStr(savedShipping.freeShipMinOrderStr);
       setFreeShipMaxStr(savedShipping.freeShipMaxStr);
       setShipSettingsError(null);
+      setShipCarrierError(null);
     } else if (tab === "autoreply") {
       setAutoReplyEnabled(savedAutoReply.enabled);
       setAutoReplyMessage(savedAutoReply.message);
@@ -1071,7 +1095,7 @@ function SellerProfileContent({
                               />
                             </Field>
 
-                            <Field>
+                            <Field data-invalid={Boolean(vacationError) || undefined}>
                               <FieldLabel htmlFor="shop-vacation-until">
                                 Thời điểm dự kiến quay lại (tùy chọn)
                               </FieldLabel>
@@ -1079,12 +1103,19 @@ function SellerProfileContent({
                                 id="shop-vacation-until"
                                 type="datetime-local"
                                 value={vacationUntilLocal}
-                                onChange={(e) => setVacationUntilLocal(e.target.value)}
+                                min={vacationBounds?.min}
+                                max={vacationBounds?.max}
+                                onChange={(e) => {
+                                  setVacationUntilLocal(e.target.value);
+                                  if (vacationError) setVacationError("");
+                                }}
                                 disabled={vacationSaving}
+                                aria-invalid={Boolean(vacationError) || undefined}
                                 className="max-w-xs tabular-nums"
                               />
                               <FieldDescription className="text-xs">
-                                Theo giờ Việt Nam (UTC+7). Để trống nếu muốn tự tắt thủ công.
+                                Theo giờ Việt Nam (UTC+7), tối đa 90 ngày. Để trống nếu muốn tự tắt
+                                thủ công.
                               </FieldDescription>
                             </Field>
                           </div>
@@ -1238,69 +1269,83 @@ function SellerProfileContent({
 
                     <Card>
                       <CardHeader>
-                        <CardTitle>Đơn vị vận chuyển cho phép (bật ít nhất 1 đơn vị)</CardTitle>
+                        <CardTitle id="shipping-carriers-card-title">
+                          Đơn vị vận chuyển cho phép (bật ít nhất 1 đơn vị)
+                        </CardTitle>
                       </CardHeader>
-                      <CardContent className="divide-y divide-border pt-0">
+                      <CardContent className="space-y-3 pt-0">
                         {(shipSaveWarnings.length > 0 || shipDisabledCarriers.length > 0) && (
-                          <div className="pb-3">
-                            <Alert>
-                              <AlertTriangle
-                                className="size-4 text-badge-warning-ink"
-                                aria-hidden="true"
-                              />
-                              <AlertTitle>Một số đơn vị vận chuyển đã bị tự động tắt</AlertTitle>
-                              <AlertDescription className="space-y-2 text-xs">
-                                {shipDisabledCarriers.length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-muted-foreground">Đơn vị bị tắt:</span>
-                                    {shipDisabledCarriers.map((code) => {
-                                      const opt = CARRIER_OPTIONS.find(
-                                        (c) => c.carrierCode.toUpperCase() === code
-                                      );
-                                      return (
-                                        <Badge key={code} variant="warning">
-                                          {opt ? `${opt.carrierLabel} (${code})` : code}
-                                        </Badge>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                                {shipSaveWarnings.length > 0 && (
-                                  <ul className="list-disc space-y-0.5 pl-4">
-                                    {shipSaveWarnings.map((w, idx) => (
-                                      <li key={`${idx}-${w.slice(0, 20)}`}>{w}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </AlertDescription>
-                            </Alert>
-                          </div>
+                          <Alert>
+                            <AlertTriangle
+                              className="size-4 text-badge-warning-ink"
+                              aria-hidden="true"
+                            />
+                            <AlertTitle>Một số đơn vị vận chuyển đã bị tự động tắt</AlertTitle>
+                            <AlertDescription className="space-y-2 text-xs">
+                              {shipDisabledCarriers.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-muted-foreground">Đơn vị bị tắt:</span>
+                                  {shipDisabledCarriers.map((code) => {
+                                    const opt = CARRIER_OPTIONS.find(
+                                      (c) => c.carrierCode.toUpperCase() === code
+                                    );
+                                    return (
+                                      <Badge key={code} variant="warning">
+                                        {opt ? `${opt.carrierLabel} (${code})` : code}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {shipSaveWarnings.length > 0 && (
+                                <ul className="list-disc space-y-0.5 pl-4">
+                                  {shipSaveWarnings.map((w, idx) => (
+                                    <li key={`${idx}-${w.slice(0, 20)}`}>{w}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </AlertDescription>
+                          </Alert>
                         )}
-                        {carrierChoices.map((car) => {
-                          const checked = enabledCarriers.includes(car.code);
-                          return (
-                            <div
-                              key={car.code}
-                              className="flex min-h-12 items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-sm font-medium text-foreground">
-                                  {car.label}
+                        <div
+                          role="group"
+                          aria-labelledby="shipping-carriers-card-title"
+                          aria-invalid={Boolean(shipCarrierError) || undefined}
+                          aria-describedby={shipCarrierError ? "ship-carriers-error" : undefined}
+                          className="divide-y divide-border"
+                        >
+                          {carrierChoices.map((car) => {
+                            const checked = enabledCarriers.includes(car.code);
+                            return (
+                              <div
+                                key={car.code}
+                                className="flex min-h-12 items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium text-foreground">
+                                    {car.label}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    Tính phí vận chuyển khi cả nền tảng và cửa hàng đều bật
+                                  </div>
                                 </div>
-                                <div className="text-xs text-muted-foreground">
-                                  Mã đơn vị: {car.code} · Tính phí vận chuyển khi cả nền tảng và cửa
-                                  hàng đều bật
-                                </div>
+                                <Switch
+                                  checked={checked}
+                                  onCheckedChange={(val) => toggleCarrierCode(car.code, val)}
+                                  aria-label={`Bật hoặc tắt đơn vị vận chuyển ${car.label}`}
+                                  aria-invalid={Boolean(shipCarrierError) || undefined}
+                                  aria-describedby={
+                                    shipCarrierError ? "ship-carriers-error" : undefined
+                                  }
+                                  disabled={shipSettingsSaving}
+                                />
                               </div>
-                              <Switch
-                                checked={checked}
-                                onCheckedChange={(val) => toggleCarrierCode(car.code, val)}
-                                aria-label={`Bật hoặc tắt đơn vị vận chuyển ${car.label}`}
-                                disabled={shipSettingsSaving}
-                              />
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
+                        {shipCarrierError ? (
+                          <FieldError id="ship-carriers-error">{shipCarrierError}</FieldError>
+                        ) : null}
                       </CardContent>
                     </Card>
                   </section>

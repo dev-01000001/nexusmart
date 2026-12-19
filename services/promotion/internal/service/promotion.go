@@ -882,8 +882,8 @@ func (s *PromotionService) CreateFlashSale(ctx context.Context, req *promotionv1
 	if !endsAt.After(startsAt) {
 		return nil, status.Error(codes.InvalidArgument, "ends_at must be after starts_at")
 	}
-	if req.GetMinDiscountPercent() < 0 || req.GetMinDiscountPercent() > 99 {
-		return nil, status.Error(codes.InvalidArgument, "min_discount_percent must be between 0 and 99")
+	if req.GetMinDiscountPercent() < 0 || req.GetMinDiscountPercent() > 90 {
+		return nil, status.Error(codes.InvalidArgument, "min_discount_percent must be between 0 and 90")
 	}
 
 	fs, err := s.store.CreateFlashSale(ctx, domain.FlashSale{

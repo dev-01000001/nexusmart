@@ -303,7 +303,7 @@ export const VOUCHER_FILTER_TAB_OPTIONS: ReadonlyArray<{
   { key: "active", label: "Đang chạy" },
   { key: "scheduled", label: "Sắp chạy" },
   { key: "expired", label: "Đã hết hạn" },
-  { key: "disabled", label: "Đã tắt" },
+  { key: "disabled", label: "Tạm dừng" },
 ];
 
 const VALID_VOUCHER_FILTER_STATUSES = new Set<VoucherFilterStatus>([
@@ -449,4 +449,310 @@ export function countSellerVouchersByStatus(
     counts[resolveVoucherLifecycleStatus(voucher, nowMs)] += 1;
   }
   return counts;
+}
+
+// ---------------------------------------------------------------------------
+// U13: Per-field validation and dirty-state guards for promotions drawers
+// ---------------------------------------------------------------------------
+
+export type VoucherFormField = "code" | "value" | "quota" | "budget" | "starts_at" | "ends_at";
+export type VoucherFieldErrors = Partial<Record<VoucherFormField, string>>;
+
+export function hasVoucherFieldErrors(errors: VoucherFieldErrors): boolean {
+  return Object.values(errors).some((msg) => Boolean(msg));
+}
+
+export function validateSellerVoucherCreateFields(input: {
+  code: string;
+  discountType: "FIXED" | "PERCENT";
+  value: number;
+  quota: number;
+  startIso: string;
+  endIso: string;
+}): VoucherFieldErrors {
+  const errors: VoucherFieldErrors = {};
+  const code = input.code.trim().toUpperCase().replace(/\s+/g, "");
+  const val = Math.trunc(Number(input.value) || 0);
+  const quota = Math.trunc(Number(input.quota) || 0);
+
+  if (code.length < 3) {
+    errors.code = "Mã giảm giá cần tối thiểu 3 ký tự liền nhau.";
+  }
+  if (input.discountType === "FIXED" && val < 1000) {
+    errors.value = "Mức giảm cố định tối thiểu 1.000₫.";
+  } else if (input.discountType === "PERCENT" && (val < 1 || val > 90)) {
+    errors.value = "Mức giảm phần trăm hợp lệ từ 1% đến 90%.";
+  }
+  if (quota < 1) {
+    errors.quota = "Tổng lượt phát hành tối thiểu 1 suất.";
+  }
+  const startMs = input.startIso ? Date.parse(input.startIso) : Number.NaN;
+  const endMs = input.endIso ? Date.parse(input.endIso) : Number.NaN;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+  }
+  return errors;
+}
+
+export function validateSellerVoucherEditFields(
+  input: {
+    discountType: "FIXED" | "PERCENT";
+    value: number;
+    quota: number;
+    budgetVnd: number;
+    startsIso: string | undefined;
+    endsIso: string | undefined;
+  },
+  editingVoucher: {
+    used_count: number;
+    quota: number;
+    budget_vnd?: number;
+    starts_at?: string | null;
+    ends_at?: string | null;
+  }
+): VoucherFieldErrors {
+  const errors: VoucherFieldErrors = {};
+  const isUsed = editingVoucher.used_count > 0;
+  const val = Math.trunc(Number(input.value) || 0);
+  const quota = Math.trunc(Number(input.quota) || 0);
+  const currentBudget = Math.max(0, Math.trunc(Number(editingVoucher.budget_vnd ?? 0) || 0));
+  const rawBudget = Math.max(0, Math.trunc(Number(input.budgetVnd) || 0));
+  const budgetVnd = isUsed && currentBudget === 0 ? 0 : rawBudget;
+
+  if (!isUsed && input.discountType === "FIXED" && val < 1000) {
+    errors.value = "Mức giảm cố định tối thiểu 1.000₫.";
+  } else if (!isUsed && input.discountType === "PERCENT" && (val < 1 || val > 90)) {
+    errors.value = "Mức giảm phần trăm hợp lệ từ 1% đến 90%.";
+  }
+
+  if (quota < 1) {
+    errors.quota = "Tổng lượt phát hành tối thiểu 1 suất.";
+  } else if (quota < editingVoucher.used_count) {
+    errors.quota = `Tổng lượt mới không được nhỏ hơn số lượt đã dùng (${formatViInt(editingVoucher.used_count)}).`;
+  } else if (isUsed && quota < editingVoucher.quota) {
+    errors.quota = `Mã đã có lượt sử dụng không thể giảm tổng lượt phát hành dưới mức hiện tại (${formatViInt(editingVoucher.quota)}).`;
+  }
+
+  if (isUsed && currentBudget > 0 && budgetVnd < currentBudget) {
+    errors.budget = `Mã đã có lượt sử dụng không thể giảm ngân sách tối đa dưới mức hiện tại (${formatViInt(currentBudget)}₫).`;
+  }
+
+  const origStartMs = editingVoucher.starts_at ? Date.parse(editingVoucher.starts_at) : Number.NaN;
+  const origEndMs = editingVoucher.ends_at ? Date.parse(editingVoucher.ends_at) : Number.NaN;
+
+  if (input.endsIso === "") {
+    errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+  } else if (isUsed) {
+    if (input.endsIso !== undefined) {
+      const nextEndMs = Date.parse(input.endsIso);
+      if (Number.isFinite(origEndMs) && nextEndMs < origEndMs) {
+        errors.ends_at = "Mã giảm giá đã có lượt sử dụng không thể rút ngắn thời điểm kết thúc.";
+      } else if (Number.isFinite(origStartMs) && nextEndMs <= origStartMs) {
+        errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+      }
+    }
+  } else if (input.startsIso === "") {
+    errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+  } else {
+    const effectiveStartMs = input.startsIso !== undefined ? Date.parse(input.startsIso) : origStartMs;
+    const effectiveEndMs = input.endsIso !== undefined ? Date.parse(input.endsIso) : origEndMs;
+    if (
+      !Number.isFinite(effectiveStartMs) ||
+      !Number.isFinite(effectiveEndMs) ||
+      effectiveEndMs <= effectiveStartMs
+    ) {
+      errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+    }
+  }
+
+  return errors;
+}
+
+export interface DiscountProgramFieldRowErrors {
+  sku_id?: string;
+  discounted_price_vnd?: string;
+}
+
+export interface DiscountProgramFieldErrors {
+  name?: string;
+  starts_at?: string;
+  ends_at?: string;
+  items?: string;
+  itemRows: Record<number, DiscountProgramFieldRowErrors>;
+}
+
+export function hasDiscountProgramFieldErrors(errors: DiscountProgramFieldErrors): boolean {
+  return Boolean(
+    errors.name ||
+      errors.starts_at ||
+      errors.ends_at ||
+      errors.items ||
+      Object.values(errors.itemRows).some((row) => Boolean(row.sku_id || row.discounted_price_vnd))
+  );
+}
+
+export interface DiscountProgramValidationRow {
+  sku_id: string;
+  discounted_price_vnd: string | number;
+  original_price_vnd?: number;
+  sku_code?: string;
+}
+
+export function validateDiscountProgramFields(input: {
+  name: string;
+  items: readonly DiscountProgramValidationRow[];
+  startsIso: string | undefined;
+  endsIso: string | undefined;
+  editingProgram?: {
+    status?: string | null;
+    starts_at?: string | null;
+    ends_at?: string | null;
+  } | null;
+}): DiscountProgramFieldErrors {
+  const errors: DiscountProgramFieldErrors = { itemRows: {} };
+  const cleanName = input.name.trim();
+  if (cleanName.length < 3) {
+    errors.name = "Tên chương trình giảm giá cần tối thiểu 3 ký tự.";
+  }
+
+  if (input.items.length === 0) {
+    errors.items = "Vui lòng chọn ít nhất 1 biến thể SKU tham gia chương trình.";
+  } else {
+    const seenSkus = new Set<string>();
+    input.items.forEach((row, idx) => {
+      const rowErrors: DiscountProgramFieldRowErrors = {};
+      if (!row.sku_id) {
+        rowErrors.sku_id = "Có dòng chưa chọn biến thể SKU.";
+      } else if (seenSkus.has(row.sku_id)) {
+        rowErrors.sku_id = "Mỗi biến thể SKU chỉ được thêm một lần trong cùng chương trình.";
+      } else {
+        seenSkus.add(row.sku_id);
+      }
+
+      const discounted = Math.trunc(Number(row.discounted_price_vnd) || 0);
+      const origPrice = Number(row.original_price_vnd ?? 0);
+      if (discounted <= 0) {
+        rowErrors.discounted_price_vnd = "Giá sau giảm phải là số nguyên lớn hơn 0₫.";
+      } else if (origPrice > 0 && discounted >= origPrice) {
+        const skuLabel = row.sku_code?.trim() || "SKU";
+        rowErrors.discounted_price_vnd = `Giá giảm của ${skuLabel} phải thấp hơn giá gốc (${formatViInt(origPrice)}₫).`;
+      }
+
+      if (rowErrors.sku_id || rowErrors.discounted_price_vnd) {
+        errors.itemRows[idx] = rowErrors;
+      }
+    });
+  }
+
+  if (input.editingProgram) {
+    const isActive = (input.editingProgram.status ?? "").trim().toUpperCase() === "ACTIVE";
+    if (isActive && input.startsIso !== undefined) {
+      errors.starts_at =
+        "Không thể thay đổi thời gian bắt đầu của chương trình giảm giá đang diễn ra.";
+    }
+    if (input.startsIso === "" || input.endsIso === "") {
+      errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+    } else {
+      const origStartMs = input.editingProgram.starts_at
+        ? Date.parse(input.editingProgram.starts_at)
+        : Number.NaN;
+      const origEndMs = input.editingProgram.ends_at
+        ? Date.parse(input.editingProgram.ends_at)
+        : Number.NaN;
+      const effectiveStartMs =
+        input.startsIso !== undefined ? Date.parse(input.startsIso) : origStartMs;
+      const effectiveEndMs = input.endsIso !== undefined ? Date.parse(input.endsIso) : origEndMs;
+      if (
+        !Number.isFinite(effectiveStartMs) ||
+        !Number.isFinite(effectiveEndMs) ||
+        effectiveEndMs <= effectiveStartMs
+      ) {
+        errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+      }
+    }
+  } else {
+    const startMs = input.startsIso ? Date.parse(input.startsIso) : Number.NaN;
+    const endMs = input.endsIso ? Date.parse(input.endsIso) : Number.NaN;
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+      errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
+    }
+  }
+
+  return errors;
+}
+
+export interface VoucherFormSnapshot {
+  code: string;
+  name: string;
+  type: "FIXED" | "PERCENT";
+  value: string;
+  maxDiscount: string;
+  minOrder: string;
+  quota: string;
+  perUser: string;
+  budget: string;
+  startsAt: string;
+  endsAt: string;
+  newUserOnly: boolean;
+}
+
+export function isVoucherFormDirty(
+  current: VoucherFormSnapshot,
+  baseline: VoucherFormSnapshot
+): boolean {
+  return (
+    current.code !== baseline.code ||
+    current.name !== baseline.name ||
+    current.type !== baseline.type ||
+    current.value !== baseline.value ||
+    current.maxDiscount !== baseline.maxDiscount ||
+    current.minOrder !== baseline.minOrder ||
+    current.quota !== baseline.quota ||
+    current.perUser !== baseline.perUser ||
+    current.budget !== baseline.budget ||
+    current.startsAt !== baseline.startsAt ||
+    current.endsAt !== baseline.endsAt ||
+    current.newUserOnly !== baseline.newUserOnly
+  );
+}
+
+export interface DiscountProgramFormSnapshot {
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  items: ReadonlyArray<{
+    sku_id: string;
+    discounted_price_vnd: string;
+    per_user_limit: string;
+  }>;
+}
+
+export function isDiscountProgramFormDirty(
+  current: DiscountProgramFormSnapshot,
+  baseline: DiscountProgramFormSnapshot
+): boolean {
+  if (
+    current.name !== baseline.name ||
+    current.startsAt !== baseline.startsAt ||
+    current.endsAt !== baseline.endsAt ||
+    current.items.length !== baseline.items.length
+  ) {
+    return true;
+  }
+  for (let i = 0; i < current.items.length; i += 1) {
+    const a = current.items[i];
+    const b = baseline.items[i];
+    if (
+      a.sku_id !== b.sku_id ||
+      a.discounted_price_vnd !== b.discounted_price_vnd ||
+      a.per_user_limit !== b.per_user_limit
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function shouldConfirmDiscard(isDirty: boolean): boolean {
+  return isDirty;
 }

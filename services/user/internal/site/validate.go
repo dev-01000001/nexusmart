@@ -274,8 +274,8 @@ func NormalizeHost(raw string) (string, error) {
 // It trims outer whitespace, rejects forbidden characters/wildcards/ports/IPs,
 // converts IDN labels to lowercase ASCII punycode via UTS #46 lookup, enforces
 // DNS length/label constraints, rejects the platform root domain (and its
-// subdomains), and rejects reserved local/internal hostnames (.test is allowed
-// only when allowMockTest is true).
+// subdomains), and rejects reserved local/internal hostnames (.test and
+// .invalid are allowed only when allowMockTest is true).
 func ValidateCustomHostname(raw, rootDomain string, allowMockTest bool) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -363,8 +363,8 @@ func ValidateCustomHostname(raw, rootDomain string, allowMockTest bool) (string,
 		strings.HasSuffix(host, ".internal") {
 		return "", errors.New("invalid_hostname: local and internal hostnames are not allowed")
 	}
-	if !allowMockTest && strings.HasSuffix(host, ".test") {
-		return "", errors.New("invalid_hostname: .test hostnames are not allowed")
+	if !allowMockTest && (strings.HasSuffix(host, ".test") || strings.HasSuffix(host, ".invalid")) {
+		return "", errors.New("invalid_hostname: .test and .invalid hostnames are not allowed")
 	}
 
 	return host, nil

@@ -1,3 +1,5 @@
+import { normalizeLegacyHash } from "../../lib/legacyPaths.ts";
+
 export type HelpTopic =
   "all" | "mo-gian-hang" | "giao-dien" | "thanh-toan" | "mua-hang" | "bao-mat";
 
@@ -7,6 +9,42 @@ export interface HelpFaqItem {
   topic: Exclude<HelpTopic, "all">;
   question: string;
   answer: string;
+}
+
+export type HelpHashTarget =
+  | { tab: Exclude<HelpTopic, "all">; faqId: string; elementId: string }
+  | { tab: Exclude<HelpTopic, "all">; faqId: null; elementId: "help-faq-panel" };
+
+/**
+ * Resolve a `/help#...` fragment to either its topic tab or a specific FAQ item.
+ * Topic tab IDs match the raw fragment FIRST so `#bao-mat` selects the "Bảo mật"
+ * tab instead of being rewritten by legacy anchor mapping to a single FAQ.
+ * FAQ matches always select the FAQ's own topic tab instead of forcing "all".
+ */
+export function resolveHelpHashTarget(
+  rawHash: string,
+  faqs: readonly HelpFaqItem[],
+  topics: readonly { id: HelpTopic }[]
+): HelpHashTarget | null {
+  const cleanRaw = rawHash.replace(/^#/, "");
+  if (!cleanRaw) return null;
+
+  const matchedTopic = topics.find((tab) => tab.id !== "all" && tab.id === cleanRaw);
+  if (matchedTopic && matchedTopic.id !== "all") {
+    return { tab: matchedTopic.id, faqId: null, elementId: "help-faq-panel" };
+  }
+
+  const normalized = normalizeLegacyHash(cleanRaw);
+  const matchedFaq = faqs.find((item) => item.anchor === normalized || item.id === normalized);
+  if (matchedFaq) {
+    return {
+      tab: matchedFaq.topic,
+      faqId: matchedFaq.id,
+      elementId: matchedFaq.anchor || matchedFaq.id,
+    };
+  }
+
+  return null;
 }
 
 /**

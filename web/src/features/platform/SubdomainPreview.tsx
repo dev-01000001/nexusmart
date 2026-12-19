@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { HOME_PILL_PRIMARY_DARK } from "./platformStyles";
-import { checkSubdomain, suggestSubdomain } from "./subdomain";
+import { checkSubdomain, checkSubdomainInput } from "./subdomain";
 
 export interface SubdomainPreviewProps {
   rootDomain: string;
@@ -23,8 +23,7 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
   const shopName = value !== undefined ? value : internalValue;
   const setShopName = onValueChange ?? setInternalValue;
 
-  const suggested = useMemo(() => suggestSubdomain(shopName), [shopName]);
-  const status = useMemo(() => checkSubdomain(suggested), [suggested]);
+  const { suggested, status } = useMemo(() => checkSubdomainInput(shopName), [shopName]);
 
   const ctaHref =
     status === "ok" && shopName.trim()

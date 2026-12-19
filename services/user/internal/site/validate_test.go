@@ -309,6 +309,13 @@ func TestValidateCustomHostname(t *testing.T) {
 			want:          "shop.fail.test",
 		},
 		{
+			name:          "mock invalid domain allowed in mock mode",
+			raw:           "shop.invalid",
+			rootDomain:    "nexusmart.localhost",
+			allowMockTest: true,
+			want:          "shop.invalid",
+		},
+		{
 			name:       "exact 253 chars and 63 char labels",
 			raw:        maxHost253,
 			rootDomain: "nexusmart.vn",
@@ -394,6 +401,7 @@ func TestValidateCustomHostname(t *testing.T) {
 		{name: "dot internal even in mock mode", raw: "a.internal", rootDomain: "nexusmart.vn", allowMockTest: true},
 		{name: "dot test disallowed in live mode", raw: "a.test", rootDomain: "nexusmart.vn", allowMockTest: false},
 		{name: "verified test disallowed in live mode", raw: "hanoi-knit.verified.test", rootDomain: "nexusmart.vn", allowMockTest: false},
+		{name: "dot invalid disallowed in live mode", raw: "shop.invalid", rootDomain: "nexusmart.vn", allowMockTest: false},
 	}
 
 	for _, tc := range invalidCases {

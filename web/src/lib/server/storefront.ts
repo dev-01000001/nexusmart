@@ -11,6 +11,7 @@ import type {
   GwPayment,
   GwVoucher,
 } from "../../features/commerce/types";
+import { isValidVietnamesePhone, VN_PHONE_ERROR_MESSAGE } from "../phone.ts";
 import { GatewayError } from "./errors.ts";
 
 export const STOREFRONT_CHANNEL = "STOREFRONT";
@@ -394,8 +395,14 @@ export function buildOrderLookupGatewayBody(input: {
   if (!storefrontShopId) {
     throw new GatewayError("not_found");
   }
-  if (orderCode.length < 3 || phone.replace(/\D/g, "").length < 8) {
+  if (orderCode.length < 3) {
     throw new GatewayError("invalid", "INVALID_ARGUMENT");
+  }
+  if (!isValidVietnamesePhone(phone)) {
+    throw new GatewayError("invalid", "INVALID_ARGUMENT", "", "", {
+      safeMessage: VN_PHONE_ERROR_MESSAGE,
+      safeMessageSpecific: true,
+    });
   }
   return {
     order_code: orderCode,
