@@ -39,6 +39,7 @@ export function HomeFaq() {
   return (
     <section
       id="cau-hoi"
+      data-home-cta-guard=""
       className="scroll-mt-16 bg-background py-20 md:py-28"
       aria-labelledby="platform-faq-heading"
     >

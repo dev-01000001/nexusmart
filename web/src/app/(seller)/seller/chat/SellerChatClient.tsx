@@ -23,10 +23,21 @@ import {
   User,
 } from "lucide-react";
 import { EmptyState, ErrorState, PageHeader, StatusBadge, type StatusTone } from "@/components/app";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -78,6 +89,7 @@ import {
   filterActiveShopVouchers,
   formatAvgResponseTimeVi,
   formatVoucherDiscountLabel,
+  hasQuickReplyDraftFieldErrors,
   isBuyerBlocked,
   MAX_BLOCK_REASON_RUNES,
   MAX_QUICK_REPLIES,
@@ -90,7 +102,9 @@ import {
   resolveSellerUnreadConversationLabelCount,
   validateBlockBuyerInput,
   validateQuickReplies,
+  validateQuickReplyDraftFields,
   validateSellerOutgoingMessage,
+  type QuickReplyDraftFieldErrors,
   type SellerBlockedBuyer,
   type SellerQuickReply,
   type ShopResponseStats,
@@ -221,6 +235,8 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const [qrTextDraft, setQrTextDraft] = useState("");
   const [qrSaving, setQrSaving] = useState(false);
   const [qrError, setQrError] = useState<string | null>(null);
+  const [qrFieldErrors, setQrFieldErrors] = useState<QuickReplyDraftFieldErrors>({});
+  const [confirmDeleteQr, setConfirmDeleteQr] = useState<SellerQuickReply | null>(null);
 
   const [activeVouchers, setActiveVouchers] = useState<GwSellerVoucher[]>([]);
   const [vouchersLoading, setVouchersLoading] = useState(false);
@@ -1064,12 +1080,18 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
   const handleSaveQuickReplyDraft = async (e: React.FormEvent) => {
     e.preventDefault();
-    const title = qrTitleDraft.trim();
-    const text = qrTextDraft.trim();
-    if (!title || !text) {
-      setQrError("Vui lòng nhập đầy đủ tiêu đề và nội dung câu trả lời nhanh.");
+    const fieldErrs = validateQuickReplyDraftFields({
+      title: qrTitleDraft,
+      text: qrTextDraft,
+    });
+    if (hasQuickReplyDraftFieldErrors(fieldErrs)) {
+      setQrFieldErrors(fieldErrs);
+      setQrError(null);
       return;
     }
+    setQrFieldErrors({});
+    const title = qrTitleDraft.trim();
+    const text = qrTextDraft.trim();
     const nextList = qrEditingId
       ? quickReplies.map((item) => (item.id === qrEditingId ? { ...item, title, text } : item))
       : [...quickReplies, { id: `qr-${Date.now().toString(36)}`, title, text }];
@@ -1081,16 +1103,19 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       setQrEditingId(null);
       setQrTitleDraft("");
       setQrTextDraft("");
+      setQrFieldErrors({});
     }
   };
 
-  const handleDeleteQuickReply = async (id: string) => {
+  const handleConfirmDeleteQuickReply = async (id: string) => {
     const nextList = quickReplies.filter((item) => item.id !== id);
     await persistQuickReplies(nextList, "Đã xóa câu trả lời nhanh.");
+    setConfirmDeleteQr(null);
     if (qrEditingId === id) {
       setQrEditingId(null);
       setQrTitleDraft("");
       setQrTextDraft("");
+      setQrFieldErrors({});
     }
   };
 
@@ -2287,12 +2312,13 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           <div className="mt-5 space-y-5">
             <form
               onSubmit={(e) => void handleSaveQuickReplyDraft(e)}
+              noValidate
               className="space-y-3 rounded-lg border border-border bg-muted/35 p-3.5"
             >
               <div className="text-xs font-semibold text-foreground">
                 {qrEditingId ? "Chỉnh sửa mẫu câu trả lời" : "Thêm câu trả lời nhanh mới"}
               </div>
-              <div className="space-y-1">
+              <Field className="gap-1" data-invalid={Boolean(qrFieldErrors.title) || undefined}>
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="qr-title" className="text-xs">
                     Tiêu đề ngắn
@@ -2304,13 +2330,25 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                 <Input
                   id="qr-title"
                   value={qrTitleDraft}
-                  onChange={(e) => setQrTitleDraft(e.target.value)}
+                  onChange={(e) => {
+                    setQrTitleDraft(e.target.value);
+                    if (qrFieldErrors.title) {
+                      setQrFieldErrors((prev) => ({ ...prev, title: undefined }));
+                    }
+                  }}
                   placeholder="Ví dụ: Tư vấn chọn kích cỡ"
                   maxLength={MAX_QUICK_REPLY_TITLE_RUNES}
                   disabled={qrSaving}
+                  aria-invalid={Boolean(qrFieldErrors.title) || undefined}
+                  aria-describedby={qrFieldErrors.title ? "qr-title-error" : undefined}
                 />
-              </div>
-              <div className="space-y-1">
+                {qrFieldErrors.title ? (
+                  <FieldError id="qr-title-error" className="text-xs">
+                    {qrFieldErrors.title}
+                  </FieldError>
+                ) : null}
+              </Field>
+              <Field className="gap-1" data-invalid={Boolean(qrFieldErrors.text) || undefined}>
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="qr-text" className="text-xs">
                     Nội dung tin nhắn
@@ -2322,13 +2360,25 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                 <Textarea
                   id="qr-text"
                   value={qrTextDraft}
-                  onChange={(e) => setQrTextDraft(e.target.value)}
+                  onChange={(e) => {
+                    setQrTextDraft(e.target.value);
+                    if (qrFieldErrors.text) {
+                      setQrFieldErrors((prev) => ({ ...prev, text: undefined }));
+                    }
+                  }}
                   placeholder="Nhập nội dung phản hồi mẫu..."
                   rows={3}
                   maxLength={MAX_QUICK_REPLY_TEXT_RUNES}
                   disabled={qrSaving}
+                  aria-invalid={Boolean(qrFieldErrors.text) || undefined}
+                  aria-describedby={qrFieldErrors.text ? "qr-text-error" : undefined}
                 />
-              </div>
+                {qrFieldErrors.text ? (
+                  <FieldError id="qr-text-error" className="text-xs">
+                    {qrFieldErrors.text}
+                  </FieldError>
+                ) : null}
+              </Field>
               {qrError ? (
                 <p className="text-xs text-destructive" role="alert">
                   {qrError}
@@ -2345,6 +2395,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       setQrEditingId(null);
                       setQrTitleDraft("");
                       setQrTextDraft("");
+                      setQrFieldErrors({});
                       setQrError(null);
                     }}
                   >
@@ -2393,6 +2444,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             setQrEditingId(item.id);
                             setQrTitleDraft(item.title);
                             setQrTextDraft(item.text);
+                            setQrFieldErrors({});
                             setQrError(null);
                           }}
                         >
@@ -2404,7 +2456,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           size="icon-sm"
                           aria-label={`Xóa mẫu ${item.title}`}
                           disabled={qrSaving}
-                          onClick={() => void handleDeleteQuickReply(item.id)}
+                          onClick={() => setConfirmDeleteQr(item)}
                         >
                           <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                         </Button>
@@ -2417,6 +2469,43 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* UC-S09: Confirm Quick Reply Deletion */}
+      <AlertDialog
+        open={Boolean(confirmDeleteQr)}
+        onOpenChange={(open) => {
+          if (!open && !qrSaving) {
+            setConfirmDeleteQr(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Xóa mẫu trả lời nhanh &ldquo;{confirmDeleteQr?.title}&rdquo;?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Mẫu này sẽ bị xóa khỏi danh sách câu trả lời nhanh của cửa hàng và không thể khôi
+              phục.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={qrSaving}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={!confirmDeleteQr || qrSaving}
+              onClick={(e) => {
+                e.preventDefault();
+                if (confirmDeleteQr) {
+                  void handleConfirmDeleteQuickReply(confirmDeleteQr.id);
+                }
+              }}
+            >
+              {qrSaving ? "Đang xóa..." : "Xóa"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* UC-S09: Blocked Buyers List Sheet */}
       <Sheet open={blockedSheetOpen} onOpenChange={setBlockedSheetOpen}>

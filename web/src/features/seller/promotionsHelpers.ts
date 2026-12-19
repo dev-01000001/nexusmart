@@ -554,7 +554,8 @@ export function validateSellerVoucherEditFields(
   } else if (input.startsIso === "") {
     errors.ends_at = "Thời điểm kết thúc phải sau thời điểm bắt đầu.";
   } else {
-    const effectiveStartMs = input.startsIso !== undefined ? Date.parse(input.startsIso) : origStartMs;
+    const effectiveStartMs =
+      input.startsIso !== undefined ? Date.parse(input.startsIso) : origStartMs;
     const effectiveEndMs = input.endsIso !== undefined ? Date.parse(input.endsIso) : origEndMs;
     if (
       !Number.isFinite(effectiveStartMs) ||
@@ -584,10 +585,10 @@ export interface DiscountProgramFieldErrors {
 export function hasDiscountProgramFieldErrors(errors: DiscountProgramFieldErrors): boolean {
   return Boolean(
     errors.name ||
-      errors.starts_at ||
-      errors.ends_at ||
-      errors.items ||
-      Object.values(errors.itemRows).some((row) => Boolean(row.sku_id || row.discounted_price_vnd))
+    errors.starts_at ||
+    errors.ends_at ||
+    errors.items ||
+    Object.values(errors.itemRows).some((row) => Boolean(row.sku_id || row.discounted_price_vnd))
   );
 }
 

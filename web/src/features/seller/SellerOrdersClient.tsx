@@ -1372,7 +1372,7 @@ export function SellerOrdersClient({
                       type="search"
                       value={queryInput}
                       onChange={(e) => setQueryInput(e.target.value)}
-                      placeholder="Tìm mã đơn, tên khách hàng, mã vận đơn..."
+                      placeholder="Mã đơn, mã vận đơn"
                       aria-label="Tìm kiếm đơn hàng"
                       className="h-8 bg-card pl-8 text-sm"
                     />

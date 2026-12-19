@@ -65,7 +65,7 @@ function getStorefrontSortChoices(collectionType: string): SortChoice[] {
     { value: "newest", label: "Mới nhất" },
     { value: "price_asc", label: "Giá tăng dần" },
     { value: "price_desc", label: "Giá giảm dần" },
-    { value: "rating_desc", label: "Đánh giá cao nhất" }
+    { value: "rating_desc", label: "Đánh giá cao" }
   );
   return choices;
 }

@@ -214,6 +214,31 @@ test("B21: shop vacation mode validation and VN datetime conversion", () => {
   assert.equal(pastUntil.ok, false);
   if (!pastUntil.ok) assert.equal(pastUntil.code, "INVALID_VACATION_UNTIL");
 
+  const dayMs = 24 * 60 * 60 * 1000;
+  const plus89Days = validateShopVacationInput(
+    {
+      vacation_mode: true,
+      vacation_message: "Nghỉ dài ngày",
+      vacation_until: new Date(nowMs + 89 * dayMs).toISOString(),
+    },
+    nowMs
+  );
+  assert.equal(plus89Days.ok, true);
+
+  const plus91Days = validateShopVacationInput(
+    {
+      vacation_mode: true,
+      vacation_message: "Nghỉ quá hạn",
+      vacation_until: new Date(nowMs + 91 * dayMs).toISOString(),
+    },
+    nowMs
+  );
+  assert.equal(plus91Days.ok, false);
+  if (!plus91Days.ok) {
+    assert.equal(plus91Days.code, "VACATION_UNTIL_TOO_FAR");
+    assert.match(plus91Days.error, /90 ngày/);
+  }
+
   const tooLongMsg = validateShopVacationInput(
     { vacation_mode: true, vacation_message: "ă".repeat(201), vacation_until: "" },
     nowMs

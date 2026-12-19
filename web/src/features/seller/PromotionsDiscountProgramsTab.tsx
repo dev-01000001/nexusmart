@@ -142,7 +142,8 @@ export function PromotionsDiscountProgramsTab({
   const [submitting, setSubmitting] = useState(false);
 
   const isProgramDirty = useMemo(
-    () => isDiscountProgramFormDirty({ name, startsAt, endsAt, items: draftItems }, programBaseline),
+    () =>
+      isDiscountProgramFormDirty({ name, startsAt, endsAt, items: draftItems }, programBaseline),
     [name, startsAt, endsAt, draftItems, programBaseline]
   );
 
@@ -250,7 +251,12 @@ export function PromotionsDiscountProgramsTab({
     setStartsAt(nextStarts);
     setEndsAt(nextEnds);
     setDraftItems(nextItems);
-    setProgramBaseline({ name: program.name, startsAt: nextStarts, endsAt: nextEnds, items: nextItems });
+    setProgramBaseline({
+      name: program.name,
+      startsAt: nextStarts,
+      endsAt: nextEnds,
+      items: nextItems,
+    });
     setFieldErrors({ itemRows: {} });
     setFormError(null);
     onOpenForm();

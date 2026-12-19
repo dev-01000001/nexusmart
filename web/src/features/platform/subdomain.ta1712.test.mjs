@@ -18,6 +18,10 @@ test("M4: checkSubdomainInput reports error for punctuation-only input like ---"
     suggested: "vietcombank-uu-dai",
     status: "reserved",
   });
+  assert.deepEqual(checkSubdomainInput("xn--abc"), {
+    suggested: "xn-abc",
+    status: "reserved",
+  });
   assert.deepEqual(checkSubdomainInput("Thời trang An"), {
     suggested: "thoi-trang-an",
     status: "ok",

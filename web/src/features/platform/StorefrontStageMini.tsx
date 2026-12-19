@@ -38,7 +38,7 @@ const SIZE_CHIP_BASE =
   "inline-flex size-6 flex-none items-center justify-center rounded-md text-xs text-foreground";
 
 const STRIP_TILE_CLS =
-  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-muted px-2.5 py-1 text-xs text-foreground";
+  "inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-border bg-muted px-2 py-0.5 text-xs text-foreground";
 
 export function StorefrontStageMini({
   template = SHOWCASE_TEMPLATES[0],
@@ -90,9 +90,7 @@ export function StorefrontStageMini({
           aria-hidden="true"
         >
           <div className="flex flex-col gap-0.5">
-            <span className="truncate text-xs font-medium text-foreground">
-              {template.sampleProduct}
-            </span>
+            <span className="text-xs font-medium text-foreground">{template.sampleProduct}</span>
             <span className="text-xs font-semibold text-brand tabular-nums" data-demo-price="">
               {formatVnd(template.samplePriceVnd)}
             </span>
@@ -190,17 +188,17 @@ export function StorefrontStageMini({
       </div>
 
       <div
-        className="flex flex-none items-center gap-2 overflow-hidden border-t border-border bg-card px-3 py-2.5"
+        className="flex flex-none flex-wrap items-center gap-1.5 border-t border-border bg-card px-3 py-2"
         aria-hidden="true"
       >
         {template.chips.map((chip) => (
           <span key={chip} className={STRIP_TILE_CLS}>
             <span className="size-1.5 flex-none rounded-full bg-brand" />
-            <span className="truncate">{chip}</span>
+            <span>{chip}</span>
           </span>
         ))}
         <span className={STRIP_TILE_CLS}>
-          <span className="truncate">{template.sampleProduct}</span>
+          <span>{template.sampleProduct}</span>
           <span className="font-semibold text-brand tabular-nums" data-demo-price="">
             {formatVnd(template.samplePriceVnd)}
           </span>

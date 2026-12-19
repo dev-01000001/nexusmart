@@ -432,7 +432,7 @@ export function SellerCustomersClient({
                       handleCommitInputsImmediately();
                     }
                   }}
-                  placeholder="Tìm theo tên hoặc 4 số cuối số điện thoại..."
+                  placeholder="Tên, 4 số cuối số điện thoại"
                   aria-label="Tìm theo tên hoặc 4 số cuối số điện thoại"
                   aria-invalid={!keywordValidation.ok}
                   className="h-8 bg-card pl-8 text-sm"

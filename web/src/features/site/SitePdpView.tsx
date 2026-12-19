@@ -1344,7 +1344,7 @@ export function SitePdpView({
                               void fetchReviewsPage(1, star);
                             }}
                           >
-                            {star === 0 ? "Tất cả" : `${star} ★`}
+                            {star === 0 ? "Tất cả" : `${star}★`}
                           </Button>
                         );
                       })}
@@ -1861,7 +1861,7 @@ export function SitePdpView({
                       ) : btnState === "exhausted" ? (
                         "Hết lượt"
                       ) : (
-                        "Lưu"
+                        "Lưu mã"
                       )}
                     </Button>
                   )}

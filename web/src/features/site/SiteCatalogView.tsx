@@ -1279,7 +1279,7 @@ export function SiteCatalogView({
           {useSidebar ? (
             <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
               <aside
-                className="sticky top-20 hidden rounded-xl border border-border bg-card p-5 shadow-card lg:block"
+                className="sticky top-20 hidden max-h-[calc(100svh-6rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-5 shadow-card lg:block"
                 aria-label="Bộ lọc danh mục"
               >
                 <CatalogFilterControls idPrefix="catalog-sidebar" {...sharedFilterProps} />

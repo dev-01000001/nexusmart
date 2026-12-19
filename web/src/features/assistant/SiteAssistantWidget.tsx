@@ -1102,7 +1102,9 @@ export function SiteAssistantWidget({
                     </Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">{brandName}</p>
+                <p className="line-clamp-2 text-xs text-muted-foreground" title={brandName}>
+                  {brandName}
+                </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -1294,7 +1296,13 @@ export function SiteAssistantWidget({
                             {msg.errorCode === "CONVERSATION_LIMIT" && (
                               <>
                                 {!isAuthenticated && !isPreview && (
-                                  <Button type="button" variant="outline" size="sm" asChild>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-10 sm:min-h-8"
+                                    asChild
+                                  >
                                     <Link href={loginHref}>Đăng nhập</Link>
                                   </Button>
                                 )}
@@ -1333,7 +1341,7 @@ export function SiteAssistantWidget({
                           </span>
                           <Link
                             href={loginHref}
-                            className="font-semibold text-brand hover:underline"
+                            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md px-2 font-semibold text-brand hover:underline sm:min-h-7 sm:min-w-7"
                           >
                             Đăng nhập
                           </Link>
@@ -1480,7 +1488,7 @@ export function SiteAssistantWidget({
                                       <p className="m-0">
                                         <Link
                                           href={loginHref}
-                                          className="font-semibold text-brand hover:underline"
+                                          className="inline-flex min-h-10 min-w-10 items-center rounded-md px-1 font-semibold text-brand hover:underline sm:min-h-7 sm:min-w-7"
                                         >
                                           Đăng nhập để áp dụng mã
                                         </Link>
@@ -1601,7 +1609,7 @@ export function SiteAssistantWidget({
                                   {action.requiresAuth && (
                                     <Link
                                       href={loginHref}
-                                      className="font-semibold text-brand hover:underline"
+                                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md px-2 font-semibold text-brand hover:underline sm:min-h-7 sm:min-w-7"
                                     >
                                       Đăng nhập
                                     </Link>
@@ -1622,7 +1630,7 @@ export function SiteAssistantWidget({
                                       {action.requiresAuth && (
                                         <Link
                                           href={loginHref}
-                                          className="font-semibold text-brand underline"
+                                          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md px-1 font-semibold text-brand underline sm:min-h-7 sm:min-w-7"
                                         >
                                           Đăng nhập
                                         </Link>
@@ -1774,7 +1782,10 @@ export function SiteAssistantWidget({
                 role="status"
               >
                 <span>Đăng nhập để nhắn trực tiếp với {brandName}.</span>
-                <Link href={loginHref} className="font-semibold text-brand hover:underline">
+                <Link
+                  href={loginHref}
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md px-2 font-semibold text-brand hover:underline sm:min-h-7 sm:min-w-7"
+                >
                   Đăng nhập
                 </Link>
               </div>

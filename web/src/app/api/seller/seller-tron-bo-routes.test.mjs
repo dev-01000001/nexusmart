@@ -294,19 +294,64 @@ test("B21: PUT /api/seller/shop/vacation validates future date and proxies to ga
     const badPastBody = await badPast.json();
     assert.equal(badPastBody.error?.code, "INVALID_VACATION_UNTIL");
 
+    const dayMs = 24 * 60 * 60 * 1000;
+    const plus89Iso = new Date(Date.now() + 89 * dayMs).toISOString();
+    const plus91Iso = new Date(Date.now() + 91 * dayMs).toISOString();
+
+    const tooFarRes = await shopVacationRoute.PUT(
+      makeReq("/api/seller/shop/vacation", {
+        method: "PUT",
+        body: {
+          vacation_mode: true,
+          vacation_message: "Nghỉ dài",
+          vacation_until: plus91Iso,
+        },
+      })
+    );
+    assert.equal(tooFarRes.status, 400);
+    const tooFarBody = await tooFarRes.json();
+    assert.equal(tooFarBody.error?.code, "VACATION_UNTIL_TOO_FAR");
+    assert.match(tooFarBody.error?.message ?? "", /90 ngày/);
+
     const okRes = await shopVacationRoute.PUT(
       makeReq("/api/seller/shop/vacation", {
         method: "PUT",
         body: {
           vacation_mode: true,
           vacation_message: "Nghỉ lễ cuối năm",
-          vacation_until: "2027-01-05T00:00:00Z",
+          vacation_until: plus89Iso,
         },
       })
     );
     assert.equal(okRes.status, 200);
     assert.equal(sentBody.vacation_mode, true);
     assert.equal(sentBody.vacation_message, "Nghỉ lễ cuối năm");
+
+    globalThis.fetch = mockSellerFetch(() =>
+      jsonRes(
+        {
+          error: {
+            code: "INVALID_ARGUMENT",
+            message: "INVALID_VACATION_UNTIL: boundary mismatch",
+          },
+        },
+        400
+      )
+    );
+    const fallbackRes = await shopVacationRoute.PUT(
+      makeReq("/api/seller/shop/vacation", {
+        method: "PUT",
+        body: {
+          vacation_mode: true,
+          vacation_message: "Nghỉ sát biên",
+          vacation_until: plus89Iso,
+        },
+      })
+    );
+    assert.equal(fallbackRes.status, 400);
+    const fallbackBody = await fallbackRes.json();
+    assert.equal(fallbackBody.error?.code, "INVALID_VACATION_UNTIL");
+    assert.match(fallbackBody.error?.message ?? "", /tương lai và không quá 90 ngày/);
   } finally {
     globalThis.fetch = origFetch;
   }

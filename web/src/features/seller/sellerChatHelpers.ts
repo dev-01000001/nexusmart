@@ -337,6 +337,35 @@ export function validateQuickReplies(input: unknown): ValidationResult<SellerQui
   return { ok: true, value: out };
 }
 
+export interface QuickReplyDraftFieldErrors {
+  title?: string;
+  text?: string;
+}
+
+export function hasQuickReplyDraftFieldErrors(errors: QuickReplyDraftFieldErrors): boolean {
+  return Boolean(errors.title || errors.text);
+}
+
+export function validateQuickReplyDraftFields(input: {
+  title: string;
+  text: string;
+}): QuickReplyDraftFieldErrors {
+  const errors: QuickReplyDraftFieldErrors = {};
+  const title = input.title.trim();
+  const text = input.text.trim();
+  if (!title) {
+    errors.title = "Vui lòng nhập tiêu đề ngắn cho câu trả lời nhanh.";
+  } else if (countRunes(title) > MAX_QUICK_REPLY_TITLE_RUNES) {
+    errors.title = `Tiêu đề câu trả lời nhanh tối đa ${MAX_QUICK_REPLY_TITLE_RUNES} ký tự.`;
+  }
+  if (!text) {
+    errors.text = "Vui lòng nhập nội dung câu trả lời nhanh.";
+  } else if (countRunes(text) > MAX_QUICK_REPLY_TEXT_RUNES) {
+    errors.text = `Nội dung câu trả lời nhanh tối đa ${MAX_QUICK_REPLY_TEXT_RUNES.toLocaleString("vi-VN")} ký tự.`;
+  }
+  return errors;
+}
+
 export function extractRawAutoReplyConfig(raw: unknown): Record<string, unknown> {
   if (isRecord(raw) && isRecord(raw.config)) {
     return { ...raw.config };

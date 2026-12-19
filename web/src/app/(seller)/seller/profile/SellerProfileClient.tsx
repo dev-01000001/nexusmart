@@ -1048,7 +1048,7 @@ function SellerProfileContent({
                   </div>
 
                   <Card>
-                    <form onSubmit={(e) => void handleSaveVacationMode(e)}>
+                    <form onSubmit={(e) => void handleSaveVacationMode(e)} noValidate>
                       <CardContent className="space-y-4 pt-4">
                         <div className="flex min-h-11 items-center justify-between gap-4">
                           <div className="min-w-0">
@@ -1310,7 +1310,6 @@ function SellerProfileContent({
                         <div
                           role="group"
                           aria-labelledby="shipping-carriers-card-title"
-                          aria-invalid={Boolean(shipCarrierError) || undefined}
                           aria-describedby={shipCarrierError ? "ship-carriers-error" : undefined}
                           className="divide-y divide-border"
                         >

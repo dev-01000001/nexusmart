@@ -45,7 +45,10 @@ export function HomePinnedShop({ directory }: HomePinnedShopProps) {
             </div>
           </div>
 
-          <div className="relative z-10 mx-4 -mt-12 flex flex-col gap-4 rounded-xl bg-card p-5 text-foreground shadow-overlay md:absolute md:bottom-6 md:left-6 md:mx-0 md:mt-0 md:w-full md:max-w-md md:p-6 lg:bottom-8 lg:left-8">
+          <div
+            data-home-cta-guard=""
+            className="relative z-10 mx-4 -mt-12 flex flex-col gap-4 rounded-xl bg-card p-5 text-foreground shadow-overlay md:absolute md:bottom-6 md:left-6 md:mx-0 md:mt-0 md:w-full md:max-w-md md:p-6 lg:bottom-8 lg:left-8"
+          >
             {pinnedSite ? (
               <>
                 <div className="flex min-w-0 items-center gap-3">

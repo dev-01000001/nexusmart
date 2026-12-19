@@ -31,9 +31,13 @@ export function checkSubdomainInput(rawName: string): {
   suggested: string;
   status: SubdomainCheck;
 } {
+  const trimmed = rawName.trim();
   const suggested = suggestSubdomain(rawName);
   if (!suggested) {
-    return { suggested, status: rawName.trim() ? "short" : "empty" };
+    return { suggested, status: trimmed ? "short" : "empty" };
+  }
+  if (trimmed.toLowerCase().startsWith("xn--")) {
+    return { suggested, status: "reserved" };
   }
   return { suggested, status: checkSubdomain(suggested) };
 }

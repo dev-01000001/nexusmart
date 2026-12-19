@@ -278,7 +278,7 @@ export function AssistantSettingsTab({
     const escaped = path.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     const target = root.querySelector<HTMLElement>(`[data-field-path="${escaped}"]`);
     if (!target) return;
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
     const focusable = target.matches("input, textarea, select, button")
       ? target
       : target.querySelector<HTMLElement>("input, textarea, select, button");
@@ -1479,7 +1479,7 @@ export function AssistantSettingsTab({
         </div>
 
         {/* Right column at 1440px, bottom section at 390px: 6. Hỏi thử */}
-        <aside aria-labelledby="assistant-preview-heading" className="min-w-0 xl:sticky xl:top-4">
+        <aside aria-labelledby="assistant-preview-heading" className="min-w-0 xl:sticky xl:top-20">
           <Card>
             <CardHeader>
               <CardTitle id="assistant-preview-heading">Hỏi thử</CardTitle>

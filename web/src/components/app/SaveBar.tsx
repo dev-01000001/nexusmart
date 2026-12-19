@@ -29,7 +29,7 @@ export function SaveBar({
       role="region"
       aria-label="Thanh lưu thay đổi"
       className={cn(
-        "sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-topbar px-4 py-2.5 text-sm text-white shadow-overlay",
+        "sticky top-16 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-topbar px-4 py-2.5 text-sm text-white shadow-overlay",
         className
       )}
     >

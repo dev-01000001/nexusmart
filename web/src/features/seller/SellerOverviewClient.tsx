@@ -333,8 +333,11 @@ export function SellerOverviewClient({
     [dailyPoints]
   );
 
+  const appliedFromDate = report?.from_date || fromDate;
+  const appliedToDate = report?.to_date || toDate;
+
   const chartConfig = useMemo(() => {
-    const rangeLabel = `${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`;
+    const rangeLabel = `${formatDateVi(appliedFromDate)} → ${formatDateVi(appliedToDate)}`;
     if (activeTab === "orders") {
       return {
         points: dailyPoints.map((d) => ({
@@ -366,7 +369,7 @@ export function SellerOverviewClient({
       metricName: `Doanh thu thuần (${rangeLabel})`,
       currentLegend: "Doanh thu thuần",
     };
-  }, [dailyPoints, activeTab, fromDate, toDate]);
+  }, [dailyPoints, activeTab, appliedFromDate, appliedToDate]);
 
   const recentOrders = useMemo(() => {
     return [...orders]
@@ -841,7 +844,7 @@ export function SellerOverviewClient({
                         showArea
                         formatValue={formatVnd}
                         formatTick={formatCompactVnd}
-                        ariaLabel={`Biểu đồ doanh thu thuần từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
+                        ariaLabel={`Biểu đồ doanh thu thuần từ ${formatDateVi(report.from_date)} đến ${formatDateVi(report.to_date)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">
@@ -849,7 +852,7 @@ export function SellerOverviewClient({
                       </p>
                     )
                   }
-                  footer={`${formatInt(report.completed_orders)} đơn hoàn tất · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
+                  footer={`${formatInt(report.completed_orders)} đơn hoàn tất · ${formatDateVi(report.from_date)} → ${formatDateVi(report.to_date)}`}
                 />
 
                 <KpiChartCard
@@ -870,7 +873,7 @@ export function SellerOverviewClient({
                         showArea
                         formatValue={formatVnd}
                         formatTick={formatCompactVnd}
-                        ariaLabel={`Biểu đồ tổng giá trị đơn hàng từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
+                        ariaLabel={`Biểu đồ tổng giá trị đơn hàng từ ${formatDateVi(report.from_date)} đến ${formatDateVi(report.to_date)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">
@@ -878,7 +881,7 @@ export function SellerOverviewClient({
                       </p>
                     )
                   }
-                  footer={`${formatInt(countSellerGmvOrders(report))} đơn hợp lệ · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
+                  footer={`${formatInt(countSellerGmvOrders(report))} đơn hợp lệ · ${formatDateVi(report.from_date)} → ${formatDateVi(report.to_date)}`}
                 />
 
                 <KpiChartCard
@@ -897,7 +900,7 @@ export function SellerOverviewClient({
                         ]}
                         height={156}
                         formatValue={formatInt}
-                        ariaLabel={`Biểu đồ số đơn hàng từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
+                        ariaLabel={`Biểu đồ số đơn hàng từ ${formatDateVi(report.from_date)} đến ${formatDateVi(report.to_date)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">

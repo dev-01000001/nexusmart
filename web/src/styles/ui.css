@@ -154,6 +154,7 @@
   html {
     text-size-adjust: 100%;
     scrollbar-gutter: stable;
+    scroll-padding-top: 5rem;
     background: #f7f9fa;
     color: var(--ui-foreground);
   }
