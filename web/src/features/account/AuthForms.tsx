@@ -65,33 +65,71 @@ function withNext(href: string, nextParam: string | null): string {
   return `${href}${sep}next=${encodeURIComponent(nextParam)}`;
 }
 
-function GoogleSignInSection({
+const GOOGLE_ICON = (
+  <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+    />
+    <path
+      fill="currentColor"
+      d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.09A12 12 0 0 0 12 24Z"
+    />
+    <path
+      fill="currentColor"
+      d="M5.31 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.3a12 12 0 0 0 0 10.82l4.01-3.09Z"
+    />
+    <path
+      fill="currentColor"
+      d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09C6.25 6.85 8.89 4.75 12 4.75Z"
+    />
+  </svg>
+);
+
+const FACEBOOK_ICON = (
+  <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M9.1 23.69v-7.98H6.63v-3.67H9.1v-1.58c0-4.09 1.85-5.98 5.86-5.98.4 0 .96.04 1.47.1.39.04.77.1 1.14.2v3.32a8.6 8.6 0 0 0-1.39-.04c-.7 0-1.26.1-1.67.3a1.69 1.69 0 0 0-.68.63c-.26.42-.38 1-.38 1.75v1.3h3.92l-.39 2.1-.28 1.57h-3.25v8.24C19.4 23.24 24 18.18 24 12.04c0-6.62-5.37-12-12-12S0 5.42 0 12.04c0 5.63 3.87 10.35 9.1 11.65Z"
+    />
+  </svg>
+);
+
+const OAUTH_PROVIDERS = [
+  { id: "google", label: "Đăng nhập bằng Google", icon: GOOGLE_ICON },
+  { id: "facebook", label: "Đăng nhập bằng Facebook", icon: FACEBOOK_ICON },
+] as const;
+
+type OAuthProviderId = (typeof OAUTH_PROVIDERS)[number]["id"];
+
+function OAuthSignInSection({
   nextParam,
   disabled,
 }: {
   nextParam: string | null;
   disabled?: boolean;
 }) {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState<ReadonlySet<OAuthProviderId>>(() => new Set());
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/google/config", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ enabled?: boolean }>) : null))
-      .then((data) => {
-        if (active && data?.enabled === true) {
-          setEnabled(true);
-        }
-      })
-      .catch(() => {});
+    for (const { id } of OAUTH_PROVIDERS) {
+      fetch(`/api/auth/${id}/config`, { cache: "no-store" })
+        .then((res) => (res.ok ? (res.json() as Promise<{ enabled?: boolean }>) : null))
+        .then((data) => {
+          if (active && data?.enabled === true) {
+            setEnabled((prev) => new Set(prev).add(id));
+          }
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
   }, []);
 
-  if (!enabled) return null;
-
-  const startHref = withNext("/api/auth/google/start", nextParam);
+  const providers = OAUTH_PROVIDERS.filter((p) => enabled.has(p.id));
+  if (providers.length === 0) return null;
 
   return (
     <div className="space-y-3">
@@ -100,39 +138,25 @@ function GoogleSignInSection({
         <span className="px-3 text-xs font-medium text-muted-foreground">hoặc</span>
         <div className="flex-1 border-t border-border" />
       </div>
-      <Button
-        variant="outline"
-        size="lg"
-        className="w-full gap-2.5 bg-card"
-        asChild={!disabled}
-        disabled={disabled}
-      >
-        {disabled ? (
-          <span>Đăng nhập bằng Google</span>
-        ) : (
-          <a href={startHref} data-google-oauth-button="true">
-            <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
-              />
-              <path
-                fill="currentColor"
-                d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.09A12 12 0 0 0 12 24Z"
-              />
-              <path
-                fill="currentColor"
-                d="M5.31 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.3a12 12 0 0 0 0 10.82l4.01-3.09Z"
-              />
-              <path
-                fill="currentColor"
-                d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09C6.25 6.85 8.89 4.75 12 4.75Z"
-              />
-            </svg>
-            <span>Đăng nhập bằng Google</span>
-          </a>
-        )}
-      </Button>
+      {providers.map((p) => (
+        <Button
+          key={p.id}
+          variant="outline"
+          size="lg"
+          className="w-full gap-2.5 bg-card"
+          asChild={!disabled}
+          disabled={disabled}
+        >
+          {disabled ? (
+            <span>{p.label}</span>
+          ) : (
+            <a href={withNext(`/api/auth/${p.id}/start`, nextParam)} data-oauth-provider={p.id}>
+              {p.icon}
+              <span>{p.label}</span>
+            </a>
+          )}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -436,7 +460,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         )}
       </Button>
 
-      <GoogleSignInSection nextParam={nextParam} disabled={submitting} />
+      <OAuthSignInSection nextParam={nextParam} disabled={submitting} />
 
       {variant === "site" ? (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-muted-foreground">
@@ -1083,7 +1107,7 @@ function RegisterFormInner({
         )}
       </Button>
 
-      <GoogleSignInSection
+      <OAuthSignInSection
         nextParam={nextParam ?? afterRegisterHref ?? null}
         disabled={submitting}
       />

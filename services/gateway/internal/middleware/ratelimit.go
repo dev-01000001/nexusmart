@@ -252,6 +252,7 @@ func isAuthLoginPath(r *http.Request) bool {
 		"/api/v1/auth/login",
 		"/api/v1/auth/refresh",
 		"/api/v1/auth/google",
+		"/api/v1/auth/facebook",
 		"/api/v1/auth/handoff/redeem":
 		return true
 	default:

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     "NexusMart thu thập dữ liệu nào, dùng vào việc gì, chia sẻ với ai và bạn có những quyền gì đối với dữ liệu của mình.",
 };
 
-const LAST_UPDATED = "21/12/2026";
+const LAST_UPDATED = "22/12/2026";
 
 const H2 = "scroll-mt-24 text-xl font-semibold tracking-tight text-foreground";
 const BODY = "text-sm leading-relaxed text-muted-foreground md:text-base";
@@ -85,8 +85,9 @@ export default function PrivacyPolicyPage() {
                 hóa một chiều, không ai đọc lại được.
               </li>
               <li>
-                <strong className="text-foreground">Đăng nhập bằng Google:</strong> mã định danh tài
-                khoản Google, email, trạng thái xác minh email và họ tên (xem mục 4).
+                <strong className="text-foreground">Đăng nhập bằng Google hoặc Facebook:</strong> mã
+                định danh tài khoản, email và họ tên; với Google có thêm trạng thái xác minh email
+                (xem mục 4).
               </li>
               <li>
                 <strong className="text-foreground">Mua hàng:</strong> địa chỉ, người nhận và số
@@ -129,7 +130,7 @@ export default function PrivacyPolicyPage() {
             </p>
           </Section>
 
-          <Section id="dang-nhap-google" title="4. Đăng nhập bằng Google">
+          <Section id="dang-nhap-google" title="4. Đăng nhập bằng Google hoặc Facebook">
             <p className={BODY}>
               Khi bạn chọn Đăng nhập bằng Google, NexusMart chỉ xin quyền cơ bản: nhận diện tài
               khoản, địa chỉ email và hồ sơ công khai. Chúng tôi nhận mã định danh tài khoản Google,
@@ -156,6 +157,26 @@ export default function PrivacyPolicyPage() {
               </a>
               .
             </p>
+            <p className={BODY} id="dang-nhap-facebook">
+              Khi bạn chọn Đăng nhập bằng Facebook, NexusMart chỉ xin quyền email và hồ sơ công
+              khai. Chúng tôi nhận mã định danh mà Facebook cấp riêng cho NexusMart, họ tên và
+              email. Ảnh đại diện Facebook không được lưu. Chúng tôi không đọc bài viết, bạn bè, tin
+              nhắn hay dữ liệu Facebook nào khác, và không bao giờ nhận mật khẩu Facebook của bạn.
+            </p>
+            <p className={BODY}>
+              Dữ liệu này chỉ dùng để tạo tài khoản NexusMart và đăng nhập cho bạn. NexusMart không
+              tự gộp tài khoản Facebook với tài khoản đã có cùng email: nếu email đã được dùng, hãy
+              đăng nhập bằng email hoặc Google. Bạn có thể gỡ NexusMart tại{" "}
+              <a
+                href="https://www.facebook.com/settings?tab=applications"
+                className={LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                mục Ứng dụng và trang web trong cài đặt Facebook
+              </a>
+              , rồi yêu cầu xóa dữ liệu như hướng dẫn ở mục 8.
+            </p>
           </Section>
 
           <Section id="chia-se" title="5. Chúng tôi chia sẻ dữ liệu với ai">
@@ -177,8 +198,9 @@ export default function PrivacyPolicyPage() {
                 <strong className="text-foreground">Nhà cung cấp dịch vụ vận hành:</strong> Resend
                 (gửi email), Cloudflare (truyền tải và bảo vệ kết nối), Anthropic (mô hình AI tạo
                 câu trả lời cho Trợ lý AI, nhận nội dung bạn hỏi và dữ liệu cần để trả lời, ví dụ
-                thông tin sản phẩm hoặc đơn hàng bạn hỏi tới), Google (khi bạn đăng nhập bằng
-                Google) và dịch vụ thông báo đẩy của trình duyệt nếu bạn bật thông báo đẩy.
+                thông tin sản phẩm hoặc đơn hàng bạn hỏi tới), Google hoặc Meta (khi bạn đăng nhập
+                bằng Google hoặc Facebook) và dịch vụ thông báo đẩy của trình duyệt nếu bạn bật
+                thông báo đẩy.
               </li>
               <li>Cơ quan nhà nước có thẩm quyền khi có yêu cầu hợp pháp.</li>
             </ul>

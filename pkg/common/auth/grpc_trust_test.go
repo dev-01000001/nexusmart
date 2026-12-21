@@ -469,6 +469,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/ResetPassword",
 		"/nexusmart.user.v1.UserService/Login",
 		"/nexusmart.user.v1.UserService/LoginWithGoogle",
+		"/nexusmart.user.v1.UserService/LoginWithFacebook",
 		"/nexusmart.user.v1.UserService/RedeemLoginHandoff",
 		"/nexusmart.user.v1.UserService/RefreshToken",
 		"/nexusmart.user.v1.UserService/GetShop",

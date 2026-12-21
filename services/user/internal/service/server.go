@@ -67,6 +67,7 @@ type Options struct {
 	CFMode                  string
 	CFPollInterval          time.Duration
 	GoogleOAuth             *GoogleOAuthClient
+	FacebookOAuth           *FacebookOAuthClient
 	Now                     func() time.Time
 }
 
@@ -159,6 +160,7 @@ type Server struct {
 	outboxTrigger chan<- struct{}
 	cf            cloudflare.Client
 	googleOAuth   *GoogleOAuthClient
+	facebookOAuth *FacebookOAuthClient
 	log           *slog.Logger
 	opts          Options
 }
@@ -185,6 +187,7 @@ func NewServer(
 		outboxTrigger: resolved.OutboxTrigger,
 		cf:            resolved.Cloudflare,
 		googleOAuth:   resolved.GoogleOAuth,
+		facebookOAuth: resolved.FacebookOAuth,
 		log:           log,
 		opts:          resolved,
 	}

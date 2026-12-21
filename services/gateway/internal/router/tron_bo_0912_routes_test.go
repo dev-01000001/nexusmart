@@ -46,6 +46,7 @@ type tbUserClient struct {
 	lastUpdateProfile  *userv1.UpdateProfileRequest
 	lastChangePassword *userv1.ChangePasswordRequest
 	lastGoogleLogin    *userv1.LoginWithGoogleRequest
+	lastFacebookLogin  *userv1.LoginWithFacebookRequest
 	lastCreateHandoff  *userv1.CreateLoginHandoffRequest
 	lastRedeemHandoff  *userv1.RedeemLoginHandoffRequest
 	lastUpdateAddress  *userv1.UpdateAddressRequest
@@ -104,6 +105,19 @@ func (u *tbUserClient) LoginWithGoogle(_ context.Context, in *userv1.LoginWithGo
 		RefreshToken:     "google-rt",
 		ExpiresInSeconds: 900,
 		User:             &userv1.User{Id: "u-google", Email: "g@example.com"},
+		IsNewUser:        true,
+	}, nil
+}
+
+func (u *tbUserClient) LoginWithFacebook(_ context.Context, in *userv1.LoginWithFacebookRequest, _ ...grpc.CallOption) (*userv1.LoginWithFacebookResponse, error) {
+	u.mu.Lock()
+	u.lastFacebookLogin = in
+	u.mu.Unlock()
+	return &userv1.LoginWithFacebookResponse{
+		AccessToken:      "fb-at",
+		RefreshToken:     "fb-rt",
+		ExpiresInSeconds: 900,
+		User:             &userv1.User{Id: "u-fb", Email: "f@example.com"},
 		IsNewUser:        true,
 	}, nil
 }
@@ -1053,6 +1067,11 @@ func TestTronBo0912_AllDomainRoutesAndContracts(t *testing.T) {
 			`{"code":"g-code","code_verifier":"g-ver","redirect_uri":"https://app.test/cb","nonce":"n1"}`)
 		if recG.Code != http.StatusOK || uc.lastGoogleLogin.GetNonce() != "n1" || !strings.Contains(recG.Body.String(), `"is_new_user":true`) {
 			t.Fatalf("POST /auth/google: code=%d body=%s", recG.Code, recG.Body.String())
+		}
+		recF := do(http.MethodPost, "/api/v1/auth/facebook", "",
+			`{"code":"f-code","redirect_uri":"https://app.test/fb"}`)
+		if recF.Code != http.StatusOK || uc.lastFacebookLogin.GetCode() != "f-code" || !strings.Contains(recF.Body.String(), `"access_token":"fb-at"`) {
+			t.Fatalf("POST /auth/facebook: code=%d body=%s", recF.Code, recF.Body.String())
 		}
 		recHCreate := do(http.MethodPost, "/api/v1/auth/handoff", buyerTok, `{"target_host":"shop1.nexusmart.localhost"}`)
 		if recHCreate.Code != http.StatusCreated || !strings.Contains(recHCreate.Body.String(), `"code":"handoff-xyz"`) {

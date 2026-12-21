@@ -33,6 +33,8 @@ func TestMapGRPCError_TronBo0912CanonicalCodes(t *testing.T) {
 		{codes.PermissionDenied, "VOUCHER_MESSAGE_SELLER_ONLY", http.StatusForbidden},
 		{codes.PermissionDenied, "SUPPORT_TICKET_NOT_ASSIGNED", http.StatusForbidden},
 		{codes.PermissionDenied, "OAUTH_EMAIL_UNVERIFIED", http.StatusForbidden},
+		{codes.PermissionDenied, "OAUTH_EMAIL_REQUIRED", http.StatusForbidden},
+		{codes.AlreadyExists, "OAUTH_EMAIL_TAKEN", http.StatusConflict},
 		{codes.PermissionDenied, "ACCOUNT_LOCKED", http.StatusForbidden},
 
 		// NotFound -> 404

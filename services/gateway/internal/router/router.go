@@ -219,6 +219,7 @@ func New(deps Dependencies) http.Handler {
 				authPublic.Post("/auth/login", h.handleLogin)
 				authPublic.Post("/auth/refresh", h.handleRefreshToken)
 				authPublic.Post("/auth/google", h.handleLoginWithGoogle)
+				authPublic.Post("/auth/facebook", h.handleLoginWithFacebook)
 				authPublic.Post("/auth/handoff/redeem", h.handleRedeemLoginHandoff)
 			})
 

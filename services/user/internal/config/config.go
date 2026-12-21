@@ -54,6 +54,9 @@ type Config struct {
 	GoogleOAuthTokenURL     string
 	GoogleOAuthJWKSURL      string
 	GoogleOAuthIssuer       string
+	FacebookAppID           string
+	FacebookAppSecret       string
+	FacebookGraphURL        string
 	OTLPEndpoint            string
 	OTLPInsecure            bool
 	LogLevel                string
@@ -125,6 +128,9 @@ func Load() Config {
 		GoogleOAuthTokenURL:     strings.TrimSpace(env.EnvString("GOOGLE_OAUTH_TOKEN_URL", "https://oauth2.googleapis.com/token")),
 		GoogleOAuthJWKSURL:      strings.TrimSpace(env.EnvString("GOOGLE_OAUTH_JWKS_URL", "https://www.googleapis.com/oauth2/v3/certs")),
 		GoogleOAuthIssuer:       strings.TrimSpace(env.EnvString("GOOGLE_OAUTH_ISSUER", "https://accounts.google.com")),
+		FacebookAppID:           strings.TrimSpace(env.EnvString("FACEBOOK_APP_ID", "")),
+		FacebookAppSecret:       strings.TrimSpace(env.EnvString("FACEBOOK_APP_SECRET", "")),
+		FacebookGraphURL:        strings.TrimSpace(env.EnvString("FACEBOOK_GRAPH_URL", "")),
 		OTLPEndpoint:            env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure:            env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:                env.EnvString("LOG_LEVEL", "info"),

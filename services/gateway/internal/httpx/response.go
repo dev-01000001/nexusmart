@@ -142,6 +142,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"VOUCHER_MESSAGE_SELLER_ONLY",
 			"SUPPORT_TICKET_NOT_ASSIGNED",
 			"OAUTH_EMAIL_UNVERIFIED",
+			"OAUTH_EMAIL_REQUIRED",
 			"ACCOUNT_LOCKED",
 		); code != "" {
 			return http.StatusForbidden, code, msg
@@ -161,6 +162,7 @@ func MapGRPCError(err error) (int, string, string) {
 		if code := extractDomainCode(msg,
 			"COLLECTION_SLUG_TAKEN",
 			"SITE_PAGE_SLUG_TAKEN",
+			"OAUTH_EMAIL_TAKEN",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}
