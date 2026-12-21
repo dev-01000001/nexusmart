@@ -137,6 +137,9 @@ export function PlatformFooter() {
               <Link href="/help#security" className={BOTTOM_LINK_CLASS}>
                 Bảo mật
               </Link>
+              <Link href="/privacy" className={BOTTOM_LINK_CLASS}>
+                Chính sách quyền riêng tư
+              </Link>
             </div>
           </div>
         </div>

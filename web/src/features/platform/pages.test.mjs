@@ -66,6 +66,7 @@ const STREAM_C_SOURCE_FILES = [
   "app/(shop)/(public)/shops/page.tsx",
   "app/(shop)/(public)/help/page.tsx",
   "app/(shop)/(public)/help/layout.tsx",
+  "app/(shop)/(public)/privacy/page.tsx",
   "app/(shop)/login/page.tsx",
   "app/(shop)/register/page.tsx",
   "app/(shop)/forgot-password/page.tsx",
