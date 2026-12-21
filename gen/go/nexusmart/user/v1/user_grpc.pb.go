@@ -100,6 +100,7 @@ const (
 	UserService_GetShopFollowState_FullMethodName          = "/nexusmart.user.v1.UserService/GetShopFollowState"
 	UserService_UpdateShopVacation_FullMethodName          = "/nexusmart.user.v1.UserService/UpdateShopVacation"
 	UserService_LoginWithGoogle_FullMethodName             = "/nexusmart.user.v1.UserService/LoginWithGoogle"
+	UserService_LoginWithFacebook_FullMethodName           = "/nexusmart.user.v1.UserService/LoginWithFacebook"
 	UserService_CreateLoginHandoff_FullMethodName          = "/nexusmart.user.v1.UserService/CreateLoginHandoff"
 	UserService_RedeemLoginHandoff_FullMethodName          = "/nexusmart.user.v1.UserService/RedeemLoginHandoff"
 	UserService_ListStaffByCapability_FullMethodName       = "/nexusmart.user.v1.UserService/ListStaffByCapability"
@@ -190,6 +191,7 @@ type UserServiceClient interface {
 	GetShopFollowState(ctx context.Context, in *GetShopFollowStateRequest, opts ...grpc.CallOption) (*GetShopFollowStateResponse, error)
 	UpdateShopVacation(ctx context.Context, in *UpdateShopVacationRequest, opts ...grpc.CallOption) (*UpdateShopVacationResponse, error)
 	LoginWithGoogle(ctx context.Context, in *LoginWithGoogleRequest, opts ...grpc.CallOption) (*LoginWithGoogleResponse, error)
+	LoginWithFacebook(ctx context.Context, in *LoginWithFacebookRequest, opts ...grpc.CallOption) (*LoginWithFacebookResponse, error)
 	CreateLoginHandoff(ctx context.Context, in *CreateLoginHandoffRequest, opts ...grpc.CallOption) (*CreateLoginHandoffResponse, error)
 	RedeemLoginHandoff(ctx context.Context, in *RedeemLoginHandoffRequest, opts ...grpc.CallOption) (*RedeemLoginHandoffResponse, error)
 	ListStaffByCapability(ctx context.Context, in *ListStaffByCapabilityRequest, opts ...grpc.CallOption) (*ListStaffByCapabilityResponse, error)
@@ -1013,6 +1015,16 @@ func (c *userServiceClient) LoginWithGoogle(ctx context.Context, in *LoginWithGo
 	return out, nil
 }
 
+func (c *userServiceClient) LoginWithFacebook(ctx context.Context, in *LoginWithFacebookRequest, opts ...grpc.CallOption) (*LoginWithFacebookResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LoginWithFacebookResponse)
+	err := c.cc.Invoke(ctx, UserService_LoginWithFacebook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *userServiceClient) CreateLoginHandoff(ctx context.Context, in *CreateLoginHandoffRequest, opts ...grpc.CallOption) (*CreateLoginHandoffResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateLoginHandoffResponse)
@@ -1128,6 +1140,7 @@ type UserServiceServer interface {
 	GetShopFollowState(context.Context, *GetShopFollowStateRequest) (*GetShopFollowStateResponse, error)
 	UpdateShopVacation(context.Context, *UpdateShopVacationRequest) (*UpdateShopVacationResponse, error)
 	LoginWithGoogle(context.Context, *LoginWithGoogleRequest) (*LoginWithGoogleResponse, error)
+	LoginWithFacebook(context.Context, *LoginWithFacebookRequest) (*LoginWithFacebookResponse, error)
 	CreateLoginHandoff(context.Context, *CreateLoginHandoffRequest) (*CreateLoginHandoffResponse, error)
 	RedeemLoginHandoff(context.Context, *RedeemLoginHandoffRequest) (*RedeemLoginHandoffResponse, error)
 	ListStaffByCapability(context.Context, *ListStaffByCapabilityRequest) (*ListStaffByCapabilityResponse, error)
@@ -1383,6 +1396,9 @@ func (UnimplementedUserServiceServer) UpdateShopVacation(context.Context, *Updat
 }
 func (UnimplementedUserServiceServer) LoginWithGoogle(context.Context, *LoginWithGoogleRequest) (*LoginWithGoogleResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method LoginWithGoogle not implemented")
+}
+func (UnimplementedUserServiceServer) LoginWithFacebook(context.Context, *LoginWithFacebookRequest) (*LoginWithFacebookResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LoginWithFacebook not implemented")
 }
 func (UnimplementedUserServiceServer) CreateLoginHandoff(context.Context, *CreateLoginHandoffRequest) (*CreateLoginHandoffResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateLoginHandoff not implemented")
@@ -2872,6 +2888,24 @@ func _UserService_LoginWithGoogle_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_LoginWithFacebook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LoginWithFacebookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).LoginWithFacebook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_LoginWithFacebook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).LoginWithFacebook(ctx, req.(*LoginWithFacebookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _UserService_CreateLoginHandoff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateLoginHandoffRequest)
 	if err := dec(in); err != nil {
@@ -3256,6 +3290,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LoginWithGoogle",
 			Handler:    _UserService_LoginWithGoogle_Handler,
+		},
+		{
+			MethodName: "LoginWithFacebook",
+			Handler:    _UserService_LoginWithFacebook_Handler,
 		},
 		{
 			MethodName: "CreateLoginHandoff",

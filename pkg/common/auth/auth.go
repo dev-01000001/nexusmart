@@ -41,7 +41,7 @@ const (
 //
 // Every other RPC (publicRPCs or unlisted) rejects all service tokens with PermissionDenied.
 var internalRPCs = map[string][]string{
-	// UserService (public: Register, VerifyOTP, ResendOTP, ForgotPassword, ResetPassword, Login, LoginWithGoogle, RedeemLoginHandoff, RefreshToken, GetShop, GetShopFollowState, ListPublicShops, GetSiteByHost, GetSiteByShop, ListPublishedSites, ListSiteTemplates, GetSiteTemplate, GetPublicSitePageByHost, ListPublicSitePagesByHost)
+	// UserService (public: Register, VerifyOTP, ResendOTP, ForgotPassword, ResetPassword, Login, LoginWithGoogle, LoginWithFacebook, RedeemLoginHandoff, RefreshToken, GetShop, GetShopFollowState, ListPublicShops, GetSiteByHost, GetSiteByShop, ListPublishedSites, ListSiteTemplates, GetSiteTemplate, GetPublicSitePageByHost, ListPublicSitePagesByHost)
 	"/nexusmart.user.v1.UserService/GetAddress":                  {"order-service", "shipping-service"},
 	"/nexusmart.user.v1.UserService/GetProfile":                  {"notification-service"},
 	"/nexusmart.user.v1.UserService/RecordCODRejection":          {"order-service"},
@@ -288,6 +288,7 @@ var publicRPCs = map[string]bool{
 	"/nexusmart.user.v1.UserService/ResetPassword":                       true,
 	"/nexusmart.user.v1.UserService/Login":                               true,
 	"/nexusmart.user.v1.UserService/LoginWithGoogle":                     true,
+	"/nexusmart.user.v1.UserService/LoginWithFacebook":                   true,
 	"/nexusmart.user.v1.UserService/RedeemLoginHandoff":                  true,
 	"/nexusmart.user.v1.UserService/RefreshToken":                        true,
 	"/nexusmart.user.v1.UserService/GetShop":                             true,

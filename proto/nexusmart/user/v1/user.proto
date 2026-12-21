@@ -1249,6 +1249,22 @@ message LoginWithGoogleResponse {
   bool is_new_user = 5;
 }
 
+// Facebook Login (manual web flow): the server exchanges `code` with the app secret,
+// then reads the app-scoped id, name and email from the Graph API (UC-B11 extension).
+message LoginWithFacebookRequest {
+  string code = 1;
+  string redirect_uri = 2;
+  string user_agent = 3;
+}
+
+message LoginWithFacebookResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_in_seconds = 3;
+  User user = 4;
+  bool is_new_user = 5;
+}
+
 message CreateLoginHandoffRequest {
   // Verified published storefront host or platform root host receiving the one-time handoff code (60s TTL).
   string target_host = 1;
@@ -1364,6 +1380,7 @@ service UserService {
   rpc GetShopFollowState(GetShopFollowStateRequest) returns (GetShopFollowStateResponse);
   rpc UpdateShopVacation(UpdateShopVacationRequest) returns (UpdateShopVacationResponse);
   rpc LoginWithGoogle(LoginWithGoogleRequest) returns (LoginWithGoogleResponse);
+  rpc LoginWithFacebook(LoginWithFacebookRequest) returns (LoginWithFacebookResponse);
   rpc CreateLoginHandoff(CreateLoginHandoffRequest) returns (CreateLoginHandoffResponse);
   rpc RedeemLoginHandoff(RedeemLoginHandoffRequest) returns (RedeemLoginHandoffResponse);
   rpc ListStaffByCapability(ListStaffByCapabilityRequest) returns (ListStaffByCapabilityResponse);
