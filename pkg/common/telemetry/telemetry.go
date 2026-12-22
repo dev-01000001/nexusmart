@@ -18,8 +18,34 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/resolver"
+	"google.golang.org/grpc/resolver/dns"
 	grpcstatus "google.golang.org/grpc/status"
 )
+
+// A replaced container can come back with another address. By default gRPC looks a service name up again at
+// most every 30 seconds, and a connection that was idle waits for the next request to notice, so after a
+// deploy callers kept dialling the old address and returned 503.
+func init() {
+	dns.SetMinResolutionInterval(time.Second)
+	resolver.Register(redialingDNS{resolver.Get("dns")})
+}
+
+// redialingDNS is gRPC's DNS resolver with round_robin as balancing policy, which reconnects by itself.
+// Its service config wins over a client's own WithDefaultServiceConfig. gRPC spaces its retries up to two
+// minutes apart, so after a long outage callers can come back that much later.
+type redialingDNS struct{ resolver.Builder }
+
+func (b redialingDNS) Build(target resolver.Target, cc resolver.ClientConn, opts resolver.BuildOptions) (resolver.Resolver, error) {
+	return b.Builder.Build(target, roundRobinConn{cc}, opts)
+}
+
+type roundRobinConn struct{ resolver.ClientConn }
+
+func (cc roundRobinConn) UpdateState(state resolver.State) error {
+	state.ServiceConfig = cc.ParseServiceConfig(`{"loadBalancingConfig":[{"round_robin":{}}]}`)
+	return cc.ClientConn.UpdateState(state)
+}
 
 // Config configures the OpenTelemetry TracerProvider.
 type Config struct {
