@@ -545,6 +545,10 @@ func convertToAnthropicMessages(messages []Message) []anthropicMessage {
 				Content: m.Content,
 			})
 		case RoleAssistant:
+			if len(m.Raw) > 0 {
+				out = append(out, anthropicMessage{Role: RoleAssistant, Content: m.Raw})
+				continue
+			}
 			if len(m.ThinkingBlocks) == 0 && len(m.ToolCalls) == 0 {
 				out = append(out, anthropicMessage{
 					Role:    RoleAssistant,
@@ -671,6 +675,8 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 		dataLines                []string
 		toolBlocks               = make(map[int]*sseToolBlock)
 		thinkingBlocks           = make(map[int]*sseThinkingBlock)
+		text                     strings.Builder
+		turn                     []any // the content blocks in the order they arrived
 		stopped                  bool
 	)
 
@@ -741,6 +747,7 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 						initialArg: env.ContentBlock.Input,
 					}
 				case "text":
+					text.WriteString(env.ContentBlock.Text)
 					if env.ContentBlock.Text != "" && onEvent != nil {
 						if err := onEvent(StreamEvent{Type: EventToken, Text: env.ContentBlock.Text}); err != nil {
 							return err
@@ -752,6 +759,7 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 			if env.Delta != nil {
 				switch env.Delta.Type {
 				case "text_delta":
+					text.WriteString(env.Delta.Text)
 					if env.Delta.Text != "" && onEvent != nil {
 						if err := onEvent(StreamEvent{Type: EventToken, Text: env.Delta.Text}); err != nil {
 							return err
@@ -772,8 +780,17 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 				}
 			}
 		case "content_block_stop":
+			if strings.TrimSpace(text.String()) != "" { // the API refuses a blank text block
+				turn = append(turn, anthropicTextBlock{Type: "text", Text: text.String()})
+			}
+			text.Reset()
 			if tb, ok := thinkingBlocks[env.Index]; ok {
 				delete(thinkingBlocks, env.Index)
+				if tb.blockType == "redacted_thinking" {
+					turn = append(turn, anthropicRedactedThinkingBlock{Type: tb.blockType, Data: tb.data})
+				} else {
+					turn = append(turn, anthropicThinkingBlock{Type: tb.blockType, Thinking: tb.thinking.String(), Signature: tb.signature.String()})
+				}
 				if onEvent != nil {
 					if err := onEvent(StreamEvent{
 						Type: EventThinkingBlock,
@@ -803,6 +820,7 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 						args = parsed
 					}
 				}
+				turn = append(turn, newAnthropicToolUseBlock(blk.id, blk.name, args))
 				if onEvent != nil {
 					if err := onEvent(StreamEvent{
 						Type: EventToolCall,
@@ -875,6 +893,15 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body i
 	}
 	if stopReason == "max_tokens" && (len(toolBlocks) > 0 || sawToolUseBlock) {
 		return currentUsage(), ErrMaxTokensToolUse
+	}
+	if sawToolUseBlock && onEvent != nil {
+		raw, err := json.Marshal(turn)
+		if err != nil {
+			return currentUsage(), fmt.Errorf("marshal assistant turn: %w", err)
+		}
+		if err := onEvent(StreamEvent{Type: EventToolTurn, Raw: raw}); err != nil {
+			return currentUsage(), err
+		}
 	}
 
 	return currentUsage(), nil

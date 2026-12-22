@@ -512,6 +512,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	for round := 0; round < maxToolRounds; round++ {
 		var pendingCalls []llm.ToolCall
 		var roundThinkingBlocks []llm.ThinkingBlock
+		var roundRaw json.RawMessage
 		var roundStopReason string
 		var roundEmittedToken bool
 		var rawRoundText strings.Builder
@@ -603,6 +604,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 			case llm.EventStopReason:
 				roundStopReason = ev.StopReason
+			case llm.EventToolTurn:
+				roundRaw = ev.Raw
 			}
 			return nil
 		}
@@ -622,6 +625,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			chatReq.Model = modelName
 			pendingCalls = nil
 			roundThinkingBlocks = nil
+			roundRaw = nil
 			roundStopReason = ""
 			roundEmittedToken = false
 			rawRoundText.Reset()
@@ -696,6 +700,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			Content:        rawRoundText.String(),
 			ThinkingBlocks: roundThinkingBlocks,
 			ToolCalls:      pendingCalls,
+			Raw:            roundRaw,
 		})
 
 		for _, tc := range pendingCalls {

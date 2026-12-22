@@ -1,6 +1,9 @@
 package llm
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 // Role constants for LLM conversation messages.
 const (
@@ -27,6 +30,9 @@ type Message struct {
 	ToolCallID     string          `json:"tool_call_id,omitempty"`
 	ToolName       string          `json:"tool_name,omitempty"`
 	IsError        bool            `json:"is_error,omitempty"`
+	// Raw is an assistant turn exactly as the provider sent it. It is replayed in place of
+	// Content, ThinkingBlocks and ToolCalls: Claude rejects a turn whose blocks moved.
+	Raw json.RawMessage `json:"-"`
 }
 
 // ToolDefinition describes a callable function exposed to the LLM.
@@ -64,6 +70,8 @@ const (
 	EventToolCall      EventType = "tool_call"
 	EventThinkingBlock EventType = "thinking_block"
 	EventStopReason    EventType = "stop_reason"
+	// EventToolTurn comes last on a turn that calls tools and carries the turn for Message.Raw.
+	EventToolTurn EventType = "tool_turn"
 )
 
 // StreamEvent is emitted incrementally while streaming a model turn.
@@ -73,6 +81,7 @@ type StreamEvent struct {
 	ToolCall      *ToolCall
 	ThinkingBlock *ThinkingBlock
 	StopReason    string
+	Raw           json.RawMessage
 }
 
 // Usage tracks token consumption and integer VND cost for an LLM call.
