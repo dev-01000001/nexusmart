@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
+	"github.com/nexusmart/core/services/shipping/internal/carrier/ghntest"
 	"github.com/nexusmart/core/services/shipping/internal/store"
 )
 
@@ -32,7 +33,7 @@ func TestUCB26_UpdateShipment_GHNHTTP_Idempotent_GHTKUnsupported_PickedUp(t *tes
 	var ghnUpdateCalls atomic.Int32
 	var ghnFeeCalls atomic.Int32
 
-	ghnSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	ghnSrv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/v2/shipping-order/create":
@@ -46,6 +47,8 @@ func TestUCB26_UpdateShipment_GHNHTTP_Idempotent_GHTKUnsupported_PickedUp(t *tes
 			if body["order_code"] != "GHN-LIVE-01" {
 				t.Errorf("unexpected order_code: %v", body["order_code"])
 			}
+			_, _ = w.Write([]byte(`{"code":200,"message":"OK"}`))
+		case "/v2/shipping-order/updateCOD":
 			_, _ = w.Write([]byte(`{"code":200,"message":"OK"}`))
 		case "/v2/shipping-order/fee":
 			ghnFeeCalls.Add(1)

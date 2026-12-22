@@ -15,6 +15,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
+	"github.com/nexusmart/core/services/shipping/internal/carrier/ghntest"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
 	"google.golang.org/grpc"
@@ -262,8 +263,9 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 	})
 
 	t.Run("GHNSandbox_MissingWardMapping_FailsPreconditionWithZeroJobsAndZeroHTTP", func(t *testing.T) {
+		// Counts order calls only: enqueueing may read GHN's address catalogue.
 		var httpHits atomic.Int32
-		ghnSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		ghnSrv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 			httpHits.Add(1)
 			w.WriteHeader(http.StatusInternalServerError)
 		}))

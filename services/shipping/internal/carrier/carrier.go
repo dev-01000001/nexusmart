@@ -101,7 +101,7 @@ func SanitizeErrorText(s string, maxBytes int) string {
 // ErrInvalidCarrierToken indicates a carrier rejected or could not accept the provided API token.
 var ErrInvalidCarrierToken = errors.New("invalid carrier API token")
 
-// ErrMissingGHNMapping indicates a ward lacks a GHN district/ward code mapping in sandbox mode.
+// ErrMissingGHNMapping indicates a ward has no match in GHN's address catalogue.
 // Aggregator treats it as fallback-eligible in CalculateFee (not out-of-service-area),
 // while CreateShipment rejects it immediately as non-retryable without calling GHN.
 var ErrMissingGHNMapping = errors.New("Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.")
@@ -147,8 +147,6 @@ type FeeRequest struct {
 	FromLegacyProvince    string
 	FromLegacyDistrict    string
 	FromLegacyWard        string
-	FromDistrictID        int
-	FromGHNWardCode       string
 	ToProvinceCode        string
 	ToProvinceName        string
 	ToWardCode            string
@@ -156,8 +154,6 @@ type FeeRequest struct {
 	ToLegacyProvince      string
 	ToLegacyDistrict      string
 	ToLegacyWard          string
-	ToDistrictID          int
-	ToGHNWardCode         string
 	WeightGrams           int32
 	CODAmountVND          int64
 	FallbackWeightItemQty int32
@@ -188,8 +184,6 @@ type Address struct {
 	LegacyDistrict string
 	LegacyWard     string
 	StreetAddress  string
-	GHNDistrictID  int
-	GHNWardCode    string
 	CODUnsupported bool
 }
 
@@ -276,9 +270,9 @@ func MapCarrierStatus(raw string) (string, bool) {
 		return StatusDelivered, true
 	case "delivery_fail", "failed", "delivery_failed", "exception", "damage", "lost", "9", "10", "49", "khong_giao_duoc_hang", "delay_giao_hang":
 		return StatusFailed, true
-	case "waiting_to_return", "return", "return_transporting", "return_sorting", "returning", "13", "20", "dang_tra_hang":
+	case "waiting_to_return", "return", "return_transporting", "return_sorting", "returning", "return_fail", "13", "20", "dang_tra_hang":
 		return StatusReturning, true
-	case "returned", "return_fail", "11", "21", "da_tra_hang":
+	case "returned", "11", "21", "da_tra_hang":
 		return StatusReturned, true
 	case "cancel", "cancelled", "canceled", "-1", "huy", "hủy":
 		return StatusCancelled, true

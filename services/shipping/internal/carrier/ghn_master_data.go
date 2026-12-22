@@ -7,193 +7,87 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/nexusmart/core/services/shipping/internal/address"
 	"github.com/sony/gobreaker/v2"
+	"golang.org/x/text/unicode/norm"
 )
 
 const defaultGHNMasterDataTTL = 6 * time.Hour
 
-type ghnProvinceItem struct {
-	ProvinceID    int      `json:"ProvinceID"`
-	ProvinceName  string   `json:"ProvinceName"`
-	NameExtension []string `json:"NameExtension"`
+// ghnUnit is a province or ward of GHN's 2-level address catalogue (after 01/07/2025).
+type ghnUnit struct {
+	ID   int    `json:"_id"`
+	Name string `json:"name"`
 }
 
-type ghnProvinceListResponse struct {
-	Code    int               `json:"code"`
-	Message string            `json:"message"`
-	Data    []ghnProvinceItem `json:"data"`
+type ghnUnitListResponse struct {
+	Code    int       `json:"code"`
+	Message string    `json:"message"`
+	Data    []ghnUnit `json:"data"`
 }
 
-type ghnDistrictItem struct {
-	DistrictID    int      `json:"DistrictID"`
-	ProvinceID    int      `json:"ProvinceID"`
-	DistrictName  string   `json:"DistrictName"`
-	NameExtension []string `json:"NameExtension"`
+// ghnWard identifies a ward the way GHN expects it: fee requests take the ID, orders take GHN's own names.
+type ghnWard struct {
+	ID           int
+	Name         string
+	ProvinceName string
 }
 
-type ghnDistrictListResponse struct {
-	Code    int               `json:"code"`
-	Message string            `json:"message"`
-	Data    []ghnDistrictItem `json:"data"`
+// fullAddress is "street, ward, province".
+func (w ghnWard) fullAddress(street string) string {
+	full := w.Name + ", " + w.ProvinceName
+	if street = strings.TrimSpace(street); street != "" {
+		full = street + ", " + full
+	}
+	return full
 }
 
-type ghnWardItem struct {
-	WardCode      string   `json:"WardCode"`
-	DistrictID    int      `json:"DistrictID"`
-	WardName      string   `json:"WardName"`
-	NameExtension []string `json:"NameExtension"`
-}
-
-type ghnWardListResponse struct {
-	Code    int           `json:"code"`
-	Message string        `json:"message"`
-	Data    []ghnWardItem `json:"data"`
-}
-
-type ghnCachedDistricts struct {
-	items     []ghnDistrictItem
+type ghnCachedUnits struct {
+	items     []ghnUnit
 	expiresAt time.Time
 }
 
-type ghnCachedWards struct {
-	items     []ghnWardItem
-	expiresAt time.Time
-}
-
-type ghnCachedMapping struct {
-	districtID int
-	wardCode   string
-	expiresAt  time.Time
-}
-
+// ghnMasterDataCache holds the unit lists by request path.
 type ghnMasterDataCache struct {
-	mu                 sync.RWMutex
-	ttl                time.Duration
-	nowFn              func() time.Time
-	provinces          []ghnProvinceItem
-	provincesExpiresAt time.Time
-	districts          map[int]ghnCachedDistricts
-	wards              map[int]ghnCachedWards
-	resolved           map[string]ghnCachedMapping
+	mu    sync.RWMutex
+	ttl   time.Duration
+	nowFn func() time.Time
+	units map[string]ghnCachedUnits
 }
 
 func newGHNMasterDataCache(ttl time.Duration) *ghnMasterDataCache {
 	if ttl <= 0 {
 		ttl = defaultGHNMasterDataTTL
 	}
-	return &ghnMasterDataCache{
-		ttl:       ttl,
-		nowFn:     time.Now,
-		districts: make(map[int]ghnCachedDistricts),
-		wards:     make(map[int]ghnCachedWards),
-		resolved:  make(map[string]ghnCachedMapping),
-	}
+	return &ghnMasterDataCache{ttl: ttl, nowFn: time.Now, units: make(map[string]ghnCachedUnits)}
 }
 
 func (c *ghnMasterDataCache) clear() {
 	c.mu.Lock()
-	c.provinces = nil
-	c.provincesExpiresAt = time.Time{}
-	c.districts = make(map[int]ghnCachedDistricts)
-	c.wards = make(map[int]ghnCachedWards)
-	c.resolved = make(map[string]ghnCachedMapping)
+	c.units = make(map[string]ghnCachedUnits)
 	c.mu.Unlock()
 }
 
-func (c *ghnMasterDataCache) getProvinces() ([]ghnProvinceItem, bool) {
+func (c *ghnMasterDataCache) get(path string) ([]ghnUnit, bool) {
 	now := c.nowFn()
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	if len(c.provinces) == 0 || !now.Before(c.provincesExpiresAt) {
-		return nil, false
-	}
-	return c.provinces, true
-}
-
-func (c *ghnMasterDataCache) setProvinces(items []ghnProvinceItem) {
-	exp := c.nowFn().Add(c.ttl)
-	cp := append([]ghnProvinceItem(nil), items...)
-	c.mu.Lock()
-	c.provinces = cp
-	c.provincesExpiresAt = exp
-	c.mu.Unlock()
-}
-
-func (c *ghnMasterDataCache) getDistricts(provinceID int) ([]ghnDistrictItem, bool) {
-	now := c.nowFn()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	entry, ok := c.districts[provinceID]
+	entry, ok := c.units[path]
 	if !ok || !now.Before(entry.expiresAt) {
 		return nil, false
 	}
 	return entry.items, true
 }
 
-func (c *ghnMasterDataCache) setDistricts(provinceID int, items []ghnDistrictItem) {
-	exp := c.nowFn().Add(c.ttl)
-	cp := append([]ghnDistrictItem(nil), items...)
-	c.mu.Lock()
-	c.districts[provinceID] = ghnCachedDistricts{items: cp, expiresAt: exp}
-	c.mu.Unlock()
-}
-
-func (c *ghnMasterDataCache) getWards(districtID int) ([]ghnWardItem, bool) {
-	now := c.nowFn()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	entry, ok := c.wards[districtID]
-	if !ok || !now.Before(entry.expiresAt) {
-		return nil, false
-	}
-	return entry.items, true
-}
-
-func (c *ghnMasterDataCache) setWards(districtID int, items []ghnWardItem) {
-	exp := c.nowFn().Add(c.ttl)
-	cp := append([]ghnWardItem(nil), items...)
-	c.mu.Lock()
-	c.wards[districtID] = ghnCachedWards{items: cp, expiresAt: exp}
-	c.mu.Unlock()
-}
-
-func (c *ghnMasterDataCache) getResolved(key string) (int, string, bool) {
-	now := c.nowFn()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	entry, ok := c.resolved[key]
-	if !ok || !now.Before(entry.expiresAt) {
-		return 0, "", false
-	}
-	return entry.districtID, entry.wardCode, true
-}
-
-func (c *ghnMasterDataCache) setResolved(key string, districtID int, wardCode string) {
+func (c *ghnMasterDataCache) set(path string, items []ghnUnit) {
 	exp := c.nowFn().Add(c.ttl)
 	c.mu.Lock()
-	c.resolved[key] = ghnCachedMapping{
-		districtID: districtID,
-		wardCode:   wardCode,
-		expiresAt:  exp,
-	}
+	c.units[path] = ghnCachedUnits{items: items, expiresAt: exp}
 	c.mu.Unlock()
-}
-
-type ghnLocationQuery struct {
-	ProvinceCode   string
-	ProvinceName   string
-	WardCode       string
-	WardName       string
-	LegacyProvince string
-	LegacyDistrict string
-	LegacyWard     string
 }
 
 func normalizeMasterDataResilience(cfg *ResilienceConfig) ResilienceConfig {
@@ -254,183 +148,102 @@ func newGHNMasterDataBreaker(cfg ResilienceConfig) *gobreaker.CircuitBreaker[any
 	})
 }
 
-// ResolveGHNMapping returns the GHN (districtID, wardCode) for addr, checking explicit fields,
-// embedded overrides, and (in sandbox mode with token and legacy address fields) GHN Master Data (UC-SHIP01).
-func (g *GHNAdapter) ResolveGHNMapping(ctx context.Context, addr Address) (int, string, error) {
-	distID := addr.GHNDistrictID
-	wardCode := strings.TrimSpace(addr.GHNWardCode)
-	if (distID <= 0 || wardCode == "") && strings.TrimSpace(addr.WardCode) != "" {
-		if w, ok := address.WardByCode(addr.WardCode); ok {
-			if distID <= 0 {
-				distID = w.GHNDistrictID
-			}
-			if wardCode == "" {
-				wardCode = strings.TrimSpace(w.GHNWardCode)
-			}
-		}
-	}
-	if distID > 0 && wardCode != "" {
-		return distID, wardCode, nil
-	}
-	return g.resolveMasterDataLocation(ctx, ghnLocationQuery{
-		ProvinceCode:   addr.ProvinceCode,
-		ProvinceName:   addr.ProvinceName,
-		WardCode:       addr.WardCode,
-		WardName:       addr.WardName,
-		LegacyProvince: addr.LegacyProvince,
-		LegacyDistrict: addr.LegacyDistrict,
-		LegacyWard:     addr.LegacyWard,
-	}, true)
+// GHNWardChecker reports whether GHN serves a ward. Callers must assert to this named type.
+type GHNWardChecker interface {
+	CheckGHNWard(ctx context.Context, wardCode string) error
 }
 
-func (g *GHNAdapter) resolveMasterDataLocation(ctx context.Context, loc ghnLocationQuery, requireWard bool) (int, string, error) {
-	wardCodeKey := strings.TrimSpace(loc.WardCode)
-	missingErr := func() error {
-		return &NonRetryableError{Err: fmt.Errorf("%w (ward_code=%s)", ErrMissingGHNMapping, wardCodeKey)}
-	}
+var (
+	_ GHNWardChecker = (*GHNAdapter)(nil)
+	_ GHNWardChecker = (*ResilientCarrier)(nil)
+)
 
-	if g.mode != ModeSandbox || strings.TrimSpace(g.baseURL) == "" || strings.TrimSpace(g.getToken()) == "" {
-		return 0, "", missingErr()
-	}
-	if isGHNUnsupportedOffshoreWard(wardCodeKey) || extremeOffshoreWardCodes[wardCodeKey] {
-		return 0, "", missingErr()
-	}
-
-	legacyProv := strings.TrimSpace(loc.LegacyProvince)
-	legacyDist := strings.TrimSpace(loc.LegacyDistrict)
-	if legacyProv == "" && legacyDist == "" {
-		return 0, "", missingErr()
-	}
-
-	fb := address.LookupLegacyFallback(wardCodeKey)
-	if legacyProv == "" && fb.Found {
-		legacyProv = strings.TrimSpace(fb.LegacyProvince)
-	}
-	if legacyDist == "" && fb.Found {
-		legacyDist = strings.TrimSpace(fb.LegacyDistrict)
-	}
-	provName := strings.TrimSpace(loc.ProvinceName)
-	if provName == "" && fb.Found {
-		provName = strings.TrimSpace(fb.ProvinceName)
-	}
-	if provName == "" && strings.TrimSpace(loc.ProvinceCode) != "" {
-		provName = address.ProvinceName(loc.ProvinceCode)
-	}
-
-	wardCandidates := collectWardCandidates(loc.LegacyWard, fb.LegacyWard, loc.WardName, fb.WardName)
-	cacheKey := strings.Join([]string{
-		wardCodeKey,
-		address.NormalizeProvinceName(legacyProv),
-		address.NormalizeDistrictName(legacyDist),
-		strings.Join(wardCandidates, ","),
-	}, "|")
-
-	if cachedDist, cachedWard, ok := g.mdCache.getResolved(cacheKey); ok {
-		if cachedDist > 0 && (!requireWard || cachedWard != "") {
-			return cachedDist, cachedWard, nil
-		}
-	}
-
-	ghnProvID, err := g.resolveGHNProvinceID(ctx, loc.ProvinceCode, legacyProv, provName)
-	if err != nil {
-		return 0, "", err
-	}
-	if ghnProvID <= 0 {
-		return 0, "", missingErr()
-	}
-
-	districts, err := g.fetchGHNDistricts(ctx, ghnProvID)
-	if err != nil {
-		return 0, "", err
-	}
-	districtID := matchGHNDistrict(districts, legacyDist)
-	if districtID <= 0 {
-		return 0, "", missingErr()
-	}
-
-	if !requireWard && len(wardCandidates) == 0 {
-		g.mdCache.setResolved(cacheKey, districtID, "")
-		return districtID, "", nil
-	}
-
-	wards, err := g.fetchGHNWards(ctx, districtID)
-	if err != nil {
-		return 0, "", err
-	}
-	ghnWardCode := matchGHNWard(wards, wardCandidates)
-	if ghnWardCode == "" {
-		if !requireWard {
-			g.mdCache.setResolved(cacheKey, districtID, "")
-			return districtID, "", nil
-		}
-		return 0, "", missingErr()
-	}
-
-	g.mdCache.setResolved(cacheKey, districtID, ghnWardCode)
-	return districtID, ghnWardCode, nil
+// CheckGHNWard returns ErrMissingGHNMapping when GHN has no such ward, or a retryable error when GHN is down.
+func (g *GHNAdapter) CheckGHNWard(ctx context.Context, wardCode string) error {
+	_, err := g.resolveWard(ctx, wardCode)
+	return err
 }
 
-func (g *GHNAdapter) resolveGHNProvinceID(ctx context.Context, provinceCode, legacyProv, provName string) (int, error) {
-	provinces, err := g.fetchGHNProvinces(ctx)
+// resolveWard finds the GHN ward for a national ward code by name inside its province (UC-SHIP01).
+// IDs are read at runtime because GHN calls them internal and staging and production are separate.
+func (g *GHNAdapter) resolveWard(ctx context.Context, wardCode string) (ghnWard, error) {
+	wardCode = strings.TrimSpace(wardCode)
+	missing := &NonRetryableError{Err: fmt.Errorf("%w (ward_code=%s)", ErrMissingGHNMapping, wardCode)}
+
+	ward, ok := address.WardByCode(wardCode)
+	if !ok || g.mode != ModeSandbox || g.baseURL == "" || g.getToken() == "" ||
+		isGHNUnsupportedOffshoreWard(wardCode) || extremeOffshoreWardCodes[wardCode] {
+		return ghnWard{}, missing
+	}
+
+	provinces, err := g.fetchGHNUnits(ctx, "/v3/master-data/province/all?offset=0&limit=200")
 	if err != nil {
-		return 0, err
+		return ghnWard{}, err
 	}
-	if id := matchGHNProvince(provinces, legacyProv); id > 0 {
-		return id, nil
+	province, ok := matchGHNUnit(provinces, address.ProvinceName(ward.ProvinceCode), address.NormalizeProvinceName)
+	if !ok {
+		return ghnWard{}, missing
 	}
-	if id := matchGHNProvince(provinces, provName); id > 0 {
-		return id, nil
+	wards, err := g.fetchGHNUnits(ctx, fmt.Sprintf("/v3/master-data/ward/all-by-province-id?province_id=%d&offset=0&limit=200", province.ID))
+	if err != nil {
+		return ghnWard{}, err
 	}
-	if p, ok := address.ProvinceByCode(provinceCode); ok && p.GHNProvinceID > 0 {
-		if legacyProv == "" || address.NormalizeProvinceName(legacyProv) == address.NormalizeProvinceName(p.Name) {
-			return p.GHNProvinceID, nil
-		}
+	name := ward.Name
+	if spelling, ok := ghnWardSpellings[wardCode]; ok {
+		name = spelling
 	}
-	return 0, nil
+	unit, ok := matchGHNUnit(wards, name, address.StripDiacritics, address.NormalizeWardName)
+	if !ok {
+		return ghnWard{}, missing
+	}
+	return ghnWard{ID: unit.ID, Name: unit.Name, ProvinceName: province.Name}, nil
 }
 
-func (g *GHNAdapter) fetchGHNProvinces(ctx context.Context) ([]ghnProvinceItem, error) {
-	if items, ok := g.mdCache.getProvinces(); ok {
+// ghnWardSpellings lists wards GHN spells differently from the national catalogue.
+var ghnWardSpellings = map[string]string{
+	"04603": "Xã Tà Si Láng",
+	"24100": "Xã Ia HDreh",
+	"29857": "Xã Lục Sỹ Thành",
+}
+
+func (g *GHNAdapter) fetchGHNUnits(ctx context.Context, path string) ([]ghnUnit, error) {
+	if items, ok := g.mdCache.get(path); ok {
 		return items, nil
 	}
-	var resp ghnProvinceListResponse
-	if err := g.doMasterDataJSON(ctx, "/master-data/province", &resp, func() (int, string) {
-		return resp.Code, resp.Message
-	}); err != nil {
-		return nil, err
-	}
-	g.mdCache.setProvinces(resp.Data)
-	return resp.Data, nil
-}
-
-func (g *GHNAdapter) fetchGHNDistricts(ctx context.Context, provinceID int) ([]ghnDistrictItem, error) {
-	if items, ok := g.mdCache.getDistricts(provinceID); ok {
-		return items, nil
-	}
-	path := "/master-data/district?province_id=" + url.QueryEscape(strconv.Itoa(provinceID))
-	var resp ghnDistrictListResponse
+	var resp ghnUnitListResponse
 	if err := g.doMasterDataJSON(ctx, path, &resp, func() (int, string) {
 		return resp.Code, resp.Message
 	}); err != nil {
 		return nil, err
 	}
-	g.mdCache.setDistricts(provinceID, resp.Data)
+	// GHN answers 200 with null data for an unknown province.
+	if len(resp.Data) == 0 {
+		return nil, fmt.Errorf("ghn master-data %s returned no data", path)
+	}
+	g.mdCache.set(path, resp.Data)
 	return resp.Data, nil
 }
 
-func (g *GHNAdapter) fetchGHNWards(ctx context.Context, districtID int) ([]ghnWardItem, error) {
-	if items, ok := g.mdCache.getWards(districtID); ok {
-		return items, nil
+// matchGHNUnit compares names exactly, then with each looser normalization, and accepts only a single hit.
+func matchGHNUnit(items []ghnUnit, name string, looser ...func(string) string) (ghnUnit, bool) {
+	// The national catalogue writes H’Leo, GHN writes H'Leo.
+	plain := func(s string) string { return strings.ReplaceAll(strings.TrimSpace(s), "’", "'") }
+	exact := func(s string) string { return strings.ToLower(norm.NFC.String(s)) }
+	for _, normalize := range append([]func(string) string{exact}, looser...) {
+		want := normalize(plain(name))
+		var hit ghnUnit
+		hits := 0
+		for _, it := range items {
+			if normalize(plain(it.Name)) == want {
+				hit = it
+				hits++
+			}
+		}
+		if hits > 0 {
+			return hit, hits == 1 && want != ""
+		}
 	}
-	path := "/master-data/ward?district_id=" + url.QueryEscape(strconv.Itoa(districtID))
-	var resp ghnWardListResponse
-	if err := g.doMasterDataJSON(ctx, path, &resp, func() (int, string) {
-		return resp.Code, resp.Message
-	}); err != nil {
-		return nil, err
-	}
-	g.mdCache.setWards(districtID, resp.Data)
-	return resp.Data, nil
+	return ghnUnit{}, false
 }
 
 func (g *GHNAdapter) doMasterDataJSON(ctx context.Context, path string, dst any, checkCode func() (int, string)) error {
@@ -505,113 +318,4 @@ func (g *GHNAdapter) masterDataBackoff(attempt int) time.Duration {
 		return delay
 	}
 	return half + time.Duration(rand.Int64N(int64(half)+1))
-}
-
-func collectWardCandidates(raws ...string) []string {
-	out := make([]string, 0, len(raws))
-	seen := make(map[string]struct{}, len(raws))
-	for _, r := range raws {
-		trimmed := strings.TrimSpace(r)
-		if trimmed == "" {
-			continue
-		}
-		key := strings.ToLower(trimmed)
-		if _, dup := seen[key]; dup {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, trimmed)
-	}
-	return out
-}
-
-func matchGHNProvince(items []ghnProvinceItem, rawName string) int {
-	want := address.NormalizeProvinceName(rawName)
-	if want == "" {
-		return 0
-	}
-	for _, p := range items {
-		if address.NormalizeProvinceName(p.ProvinceName) == want {
-			return p.ProvinceID
-		}
-		for _, ext := range p.NameExtension {
-			if address.NormalizeProvinceName(ext) == want {
-				return p.ProvinceID
-			}
-		}
-	}
-	return 0
-}
-
-func matchGHNDistrict(items []ghnDistrictItem, rawName string) int {
-	wantNorm := address.NormalizeDistrictName(rawName)
-	if wantNorm == "" {
-		return 0
-	}
-	wantFull := address.StripDiacritics(rawName)
-	var fallbackID int
-	for _, d := range items {
-		if address.StripDiacritics(d.DistrictName) == wantFull {
-			return d.DistrictID
-		}
-		for _, ext := range d.NameExtension {
-			if address.StripDiacritics(ext) == wantFull {
-				return d.DistrictID
-			}
-		}
-		if fallbackID == 0 {
-			if address.NormalizeDistrictName(d.DistrictName) == wantNorm {
-				fallbackID = d.DistrictID
-				continue
-			}
-			for _, ext := range d.NameExtension {
-				if address.NormalizeDistrictName(ext) == wantNorm {
-					fallbackID = d.DistrictID
-					break
-				}
-			}
-		}
-	}
-	return fallbackID
-}
-
-func matchGHNWard(items []ghnWardItem, candidates []string) string {
-	for _, cand := range candidates {
-		wantNorm := address.NormalizeWardName(cand)
-		if wantNorm == "" {
-			continue
-		}
-		wantFull := address.StripDiacritics(cand)
-		var fallbackCode string
-		for _, w := range items {
-			code := strings.TrimSpace(w.WardCode)
-			if code == "" {
-				continue
-			}
-			if address.StripDiacritics(w.WardName) == wantFull {
-				return code
-			}
-			for _, ext := range w.NameExtension {
-				if address.StripDiacritics(ext) == wantFull {
-					return code
-				}
-			}
-			if fallbackCode == "" {
-				if address.NormalizeWardName(w.WardName) == wantNorm {
-					fallbackCode = code
-					continue
-				}
-				for _, ext := range w.NameExtension {
-					if address.NormalizeWardName(ext) == wantNorm {
-						fallbackCode = code
-						break
-					}
-				}
-			}
-		}
-		if fallbackCode != "" {
-			return fallbackCode
-		}
-	}
-	return ""
 }

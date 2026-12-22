@@ -542,9 +542,9 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 		}
 	}
 
-	// Validate origin province & ward against 34-province catalog and enrich GHN codes (SHP-B7).
+	// Validate origin province & ward against 34-province catalog (SHP-B7).
 	// Never echo shop pickup province/ward codes back to callers when origin came from shop settings (E17).
-	fromDistrictID, fromGHNWard, _, err := s.validateAndEnrichAddress(ctx, "origin", req.FromProvinceCode, req.FromWardCode)
+	_, err := s.validateAddress(ctx, "origin", req.FromProvinceCode, req.FromWardCode)
 	if err != nil {
 		if originFromShop {
 			if errors.Is(err, ErrOutOfServiceArea) {
@@ -556,8 +556,6 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 		}
 		return nil, false, err
 	}
-	req.FromDistrictID = fromDistrictID
-	req.FromGHNWardCode = fromGHNWard
 
 	// Resolve destination province from ward when omitted, then validate against 34-province catalog.
 	if req.ToProvinceCode == "" && req.ToWardCode != "" {
@@ -579,7 +577,7 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	if req.ToWardCode == "" {
 		// E17: Public province-only estimate picks a deterministic active representative ward
 		// (preferring COD-supported mainland wards) and flags is_estimated=true.
-		if _, _, _, err := s.validateAndEnrichAddress(ctx, "destination", req.ToProvinceCode, ""); err != nil {
+		if _, err := s.validateAddress(ctx, "destination", req.ToProvinceCode, ""); err != nil {
 			return nil, false, err
 		}
 		repWard, repErr := s.repo.GetRepresentativeWard(ctx, req.ToProvinceCode)
@@ -590,17 +588,13 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 			return nil, false, repErr
 		}
 		req.ToWardCode = repWard.Code
-		req.ToDistrictID = repWard.GHNDistrictID
-		req.ToGHNWardCode = repWard.GHNWardCode
 		toCODSupported = repWard.CODSupported
 		isEstimated = true
 	} else {
-		toDistrictID, toGHNWard, codSupported, err := s.validateAndEnrichAddress(ctx, "destination", req.ToProvinceCode, req.ToWardCode)
+		codSupported, err := s.validateAddress(ctx, "destination", req.ToProvinceCode, req.ToWardCode)
 		if err != nil {
 			return nil, false, err
 		}
-		req.ToDistrictID = toDistrictID
-		req.ToGHNWardCode = toGHNWard
 		toCODSupported = codSupported
 	}
 
@@ -641,10 +635,8 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 
 	// Enrich Vietnamese display names and legacy 3-level fallback fields for carriers like GHTK.
 	fromEnriched := s.enrichAddress(ctx, carrier.Address{
-		ProvinceCode:  req.FromProvinceCode,
-		WardCode:      req.FromWardCode,
-		GHNDistrictID: req.FromDistrictID,
-		GHNWardCode:   req.FromGHNWardCode,
+		ProvinceCode: req.FromProvinceCode,
+		WardCode:     req.FromWardCode,
 	})
 	req.FromProvinceName = fromEnriched.ProvinceName
 	req.FromWardName = fromEnriched.WardName
@@ -653,10 +645,8 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	req.FromLegacyWard = fromEnriched.LegacyWard
 
 	toEnriched := s.enrichAddress(ctx, carrier.Address{
-		ProvinceCode:  req.ToProvinceCode,
-		WardCode:      req.ToWardCode,
-		GHNDistrictID: req.ToDistrictID,
-		GHNWardCode:   req.ToGHNWardCode,
+		ProvinceCode: req.ToProvinceCode,
+		WardCode:     req.ToWardCode,
 	})
 	req.ToProvinceName = toEnriched.ProvinceName
 	req.ToWardName = toEnriched.WardName
@@ -684,31 +674,32 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	return quotes, isEstimated, nil
 }
 
-func (s *ShippingService) validateAndEnrichAddress(ctx context.Context, role, provinceCode, wardCode string) (int, string, bool, error) {
+// validateAddress checks the province and ward against the catalogue and tells whether COD is supported there.
+func (s *ShippingService) validateAddress(ctx context.Context, role, provinceCode, wardCode string) (bool, error) {
 	prov, err := s.repo.GetProvince(ctx, provinceCode)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return 0, "", false, fmt.Errorf("%w: unsupported %s province_code %q", ErrOutOfServiceArea, role, provinceCode)
+			return false, fmt.Errorf("%w: unsupported %s province_code %q", ErrOutOfServiceArea, role, provinceCode)
 		}
-		return 0, "", false, err
+		return false, err
 	}
 	if !isSupportedRegion(prov.Region) {
-		return 0, "", false, fmt.Errorf("%w: %s province %q is outside service area", ErrOutOfServiceArea, role, provinceCode)
+		return false, fmt.Errorf("%w: %s province %q is outside service area", ErrOutOfServiceArea, role, provinceCode)
 	}
 	if wardCode == "" {
-		return 0, "", true, nil
+		return true, nil
 	}
 	w, err := s.repo.GetWard(ctx, wardCode)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return 0, "", false, fmt.Errorf("%w: unsupported %s ward_code %q", ErrOutOfServiceArea, role, wardCode)
+			return false, fmt.Errorf("%w: unsupported %s ward_code %q", ErrOutOfServiceArea, role, wardCode)
 		}
-		return 0, "", false, err
+		return false, err
 	}
 	if w.ProvinceCode != provinceCode {
-		return 0, "", false, fmt.Errorf("%w: %s ward_code %q does not belong to province_code %q", ErrInvalidArgument, role, wardCode, provinceCode)
+		return false, fmt.Errorf("%w: %s ward_code %q does not belong to province_code %q", ErrInvalidArgument, role, wardCode, provinceCode)
 	}
-	return w.GHNDistrictID, w.GHNWardCode, w.CODSupported, nil
+	return w.CODSupported, nil
 }
 
 func isSupportedRegion(region string) bool {
@@ -849,8 +840,6 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		FromLegacyProvince: in.FromAddress.LegacyProvince,
 		FromLegacyDistrict: in.FromAddress.LegacyDistrict,
 		FromLegacyWard:     in.FromAddress.LegacyWard,
-		FromDistrictID:     in.FromAddress.GHNDistrictID,
-		FromGHNWardCode:    in.FromAddress.GHNWardCode,
 		ToProvinceCode:     in.ToAddress.ProvinceCode,
 		ToProvinceName:     in.ToAddress.ProvinceName,
 		ToWardCode:         in.ToAddress.WardCode,
@@ -858,8 +847,6 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		ToLegacyProvince:   in.ToAddress.LegacyProvince,
 		ToLegacyDistrict:   in.ToAddress.LegacyDistrict,
 		ToLegacyWard:       in.ToAddress.LegacyWard,
-		ToDistrictID:       in.ToAddress.GHNDistrictID,
-		ToGHNWardCode:      in.ToAddress.GHNWardCode,
 		WeightGrams:        in.WeightGrams,
 		CODAmountVND:       0,
 		AllowedCarriers:    quoteCarriers,
@@ -1075,7 +1062,7 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 		return nil, false, fmt.Errorf("%w: cod_amount_vnd must be >= 0", ErrInvalidArgument)
 	}
 
-	toDistrictID, toGHNWard, codSupported, err := s.validateAndEnrichAddress(ctx, "destination", in.NewAddress.ProvinceCode, in.NewAddress.WardCode)
+	codSupported, err := s.validateAddress(ctx, "destination", in.NewAddress.ProvinceCode, in.NewAddress.WardCode)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1157,8 +1144,6 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 		StreetAddress: in.NewAddress.StreetAddress,
 		ProvinceCode:  in.NewAddress.ProvinceCode,
 		WardCode:      in.NewAddress.WardCode,
-		GHNDistrictID: toDistrictID,
-		GHNWardCode:   toGHNWard,
 	})
 	weightGrams := sh.WeightGrams
 	if weightGrams <= 0 {
@@ -1203,8 +1188,6 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 			FromLegacyProvince: fromAddr.LegacyProvince,
 			FromLegacyDistrict: fromAddr.LegacyDistrict,
 			FromLegacyWard:     fromAddr.LegacyWard,
-			FromDistrictID:     fromAddr.GHNDistrictID,
-			FromGHNWardCode:    fromAddr.GHNWardCode,
 			ToProvinceCode:     toAddr.ProvinceCode,
 			ToProvinceName:     toAddr.ProvinceName,
 			ToWardCode:         toAddr.WardCode,
@@ -1212,8 +1195,6 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 			ToLegacyProvince:   toAddr.LegacyProvince,
 			ToLegacyDistrict:   toAddr.LegacyDistrict,
 			ToLegacyWard:       toAddr.LegacyWard,
-			ToDistrictID:       toAddr.GHNDistrictID,
-			ToGHNWardCode:      toAddr.GHNWardCode,
 			WeightGrams:        weightGrams,
 			CODAmountVND:       effectiveCOD,
 		}
@@ -2314,12 +2295,6 @@ func (s *ShippingService) enrichGHNAddress(ctx context.Context, addr *carrier.Ad
 func (s *ShippingService) enrichAddress(ctx context.Context, addr carrier.Address) carrier.Address {
 	if strings.TrimSpace(addr.WardCode) != "" {
 		if w, err := s.repo.GetWard(ctx, addr.WardCode); err == nil && w != nil {
-			if addr.GHNDistrictID == 0 {
-				addr.GHNDistrictID = w.GHNDistrictID
-			}
-			if addr.GHNWardCode == "" {
-				addr.GHNWardCode = w.GHNWardCode
-			}
 			if addr.WardName == "" {
 				addr.WardName = w.Name
 			}

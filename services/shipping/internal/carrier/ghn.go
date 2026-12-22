@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nexusmart/core/services/shipping/internal/address"
 	"github.com/sony/gobreaker/v2"
 )
 
@@ -209,8 +208,7 @@ func (g *GHNAdapter) SupportsPickup(ctx context.Context, addr Address) (bool, st
 		return false, "khu vực hải đảo xa chưa nằm trong vùng lấy hàng của GHN"
 	}
 	if g.mode == "sandbox" {
-		distID, wardCode, err := g.ResolveGHNMapping(ctx, addr)
-		if err != nil || distID <= 0 || wardCode == "" {
+		if err := g.CheckGHNWard(ctx, addr.WardCode); err != nil {
 			return false, "phường/xã lấy hàng chưa có mã kết nối GHN"
 		}
 	}
@@ -316,95 +314,85 @@ func (g *GHNAdapter) mockUpdateShipment(req UpdateShipmentRequest) *UpdateShipme
 }
 
 type ghnUpdatePayload struct {
-	OrderCode    string `json:"order_code"`
-	ToName       string `json:"to_name,omitempty"`
-	ToPhone      string `json:"to_phone,omitempty"`
-	ToAddress    string `json:"to_address,omitempty"`
-	ToWardCode   string `json:"to_ward_code,omitempty"`
-	ToDistrictID int    `json:"to_district_id,omitempty"`
-	CODAmount    *int64 `json:"cod_amount,omitempty"`
+	OrderCode      string `json:"order_code"`
+	ToName         string `json:"to_name,omitempty"`
+	ToPhone        string `json:"to_phone,omitempty"`
+	ToAddress      string `json:"to_address"`
+	ToWardName     string `json:"to_ward_name"`
+	ToProvinceName string `json:"to_province_name"`
+	IsNewToAddress bool   `json:"is_new_to_address"`
+	Note           string `json:"note"`
+}
+
+type ghnUpdateCODPayload struct {
+	OrderCode string `json:"order_code"`
+	CODAmount int64  `json:"cod_amount"`
 }
 
 func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
-	toDistrictID := req.ToAddress.GHNDistrictID
-	toWardCode := strings.TrimSpace(req.ToAddress.GHNWardCode)
-	if toDistrictID <= 0 || toWardCode == "" {
-		resolvedDist, resolvedWard, err := g.ResolveGHNMapping(ctx, req.ToAddress)
-		if err != nil {
-			if errors.Is(err, ErrMissingGHNMapping) {
-				return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
-			}
-			return nil, err
-		}
-		toDistrictID = resolvedDist
-		toWardCode = resolvedWard
-	}
-	payload := ghnUpdatePayload{
-		OrderCode:    strings.TrimSpace(req.TrackingCode),
-		ToName:       strings.TrimSpace(req.ToAddress.Name),
-		ToPhone:      strings.TrimSpace(req.ToAddress.Phone),
-		ToAddress:    strings.TrimSpace(req.ToAddress.StreetAddress),
-		ToWardCode:   toWardCode,
-		ToDistrictID: toDistrictID,
-	}
-	if req.HasCODAmountVND {
-		cod := req.CODAmountVND
-		payload.CODAmount = &cod
-	}
-
-	var resp ghnBasicResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/update", payload, &resp); err != nil {
+	to, err := g.resolveWard(ctx, req.ToAddress.WardCode)
+	if err != nil {
 		return nil, err
 	}
-	if resp.Code != 200 {
-		return nil, classifyGHNAPIError("update", resp.Code, resp.Message)
+	from, err := g.resolveWard(ctx, req.FromAddress.WardCode)
+	if err != nil {
+		return nil, err
+	}
+	orderCode := strings.TrimSpace(req.TrackingCode)
+	if err := g.postUpdate(ctx, "/v2/shipping-order/update", ghnUpdatePayload{
+		OrderCode:      orderCode,
+		ToName:         strings.TrimSpace(req.ToAddress.Name),
+		ToPhone:        strings.TrimSpace(req.ToAddress.Phone),
+		ToAddress:      to.fullAddress(req.ToAddress.StreetAddress),
+		ToWardName:     to.Name,
+		ToProvinceName: to.ProvinceName,
+		IsNewToAddress: true,
+		Note:           ghnNote(from.fullAddress(req.FromAddress.StreetAddress), to.fullAddress(req.ToAddress.StreetAddress)),
+	}); err != nil {
+		return nil, err
+	}
+	// COD has its own endpoint: changing it through /update needs an OTP sent to the account owner.
+	// If this call fails, the caller retries both; GHN accepts unchanged values.
+	if req.HasCODAmountVND {
+		if err := g.postUpdate(ctx, "/v2/shipping-order/updateCOD", ghnUpdateCODPayload{
+			OrderCode: orderCode,
+			CODAmount: req.CODAmountVND,
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	// Best-effort fee recalculation after the carrier accepted the in-place update.
 	// If fee lookup fails, FeeVND stays 0 and the service layer falls back cleanly without losing the committed update.
 	var feeVND int64
-	if req.FromAddress.GHNDistrictID > 0 {
-		if quotes, err := g.sandboxCalculateFee(ctx, FeeRequest{
-			FromProvinceCode:   req.FromAddress.ProvinceCode,
-			FromProvinceName:   req.FromAddress.ProvinceName,
-			FromWardCode:       req.FromAddress.WardCode,
-			FromWardName:       req.FromAddress.WardName,
-			FromLegacyProvince: req.FromAddress.LegacyProvince,
-			FromLegacyDistrict: req.FromAddress.LegacyDistrict,
-			FromLegacyWard:     req.FromAddress.LegacyWard,
-			FromDistrictID:     req.FromAddress.GHNDistrictID,
-			FromGHNWardCode:    req.FromAddress.GHNWardCode,
-			ToProvinceCode:     req.ToAddress.ProvinceCode,
-			ToProvinceName:     req.ToAddress.ProvinceName,
-			ToWardCode:         req.ToAddress.WardCode,
-			ToWardName:         req.ToAddress.WardName,
-			ToLegacyProvince:   req.ToAddress.LegacyProvince,
-			ToLegacyDistrict:   req.ToAddress.LegacyDistrict,
-			ToLegacyWard:       req.ToAddress.LegacyWard,
-			ToDistrictID:       toDistrictID,
-			ToGHNWardCode:      toWardCode,
-			WeightGrams:        req.WeightGrams,
-			CODAmountVND:       req.CODAmountVND,
-		}); err == nil && len(quotes) > 0 {
-			feeVND = quotes[0].FeeVND
-			for _, q := range quotes {
-				if strings.EqualFold(q.ServiceCode, req.ServiceCode) {
-					feeVND = q.FeeVND
-					break
-				}
-			}
-		}
+	if fee, err := g.sandboxFee(ctx, from, to, req.WeightGrams, req.CODAmountVND); err == nil {
+		feeVND = fee
 	}
 	return &UpdateShipmentResult{FeeVND: feeVND}, nil
 }
 
+func (g *GHNAdapter) postUpdate(ctx context.Context, path string, payload any) error {
+	var resp ghnBasicResponse
+	if err := g.doJSON(ctx, http.MethodPost, path, payload, &resp); err != nil {
+		return err
+	}
+	if resp.Code != 200 {
+		return classifyGHNAPIError("update", resp.Code, resp.Message)
+	}
+	return nil
+}
+
 type ghnFeePayload struct {
-	ServiceTypeID  int    `json:"service_type_id"`
-	FromDistrictID int    `json:"from_district_id"`
-	ToDistrictID   int    `json:"to_district_id"`
-	ToWardCode     string `json:"to_ward_code"`
-	Weight         int32  `json:"weight"`
-	InsuranceValue int64  `json:"insurance_value"`
+	ServiceTypeID    int    `json:"service_type_id"`
+	FromWardID       int    `json:"from_ward_id_v2"`
+	FromAddress      string `json:"from_address_v2"`
+	IsNewFromAddress bool   `json:"is_new_from_address"`
+	ToWardID         int    `json:"to_ward_id_v2"`
+	ToAddress        string `json:"to_address_v2"`
+	IsNewToAddress   bool   `json:"is_new_to_address"`
+	Weight           int32  `json:"weight"`
+	InsuranceValue   int64  `json:"insurance_value"`
+	CODValue         int64  `json:"cod_value"`
 }
 
 type ghnFeeResponse struct {
@@ -415,151 +403,120 @@ type ghnFeeResponse struct {
 	} `json:"data"`
 }
 
+// ghnInsuranceValue insures the COD amount, up to GHN's limit, so the quoted fee matches the created order.
+func ghnInsuranceValue(codAmountVND int64) int64 {
+	return min(codAmountVND, 5_000_000)
+}
+
+func ghnWeight(weightGrams int32) int32 {
+	if weightGrams <= 0 {
+		return 500
+	}
+	return weightGrams
+}
+
 func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([]Quote, error) {
-	fromDistrictID := req.FromDistrictID
-	if fromDistrictID <= 0 {
-		resolvedDist, _, err := g.resolveMasterDataLocation(ctx, ghnLocationQuery{
-			ProvinceCode:   req.FromProvinceCode,
-			ProvinceName:   req.FromProvinceName,
-			WardCode:       req.FromWardCode,
-			WardName:       req.FromWardName,
-			LegacyProvince: req.FromLegacyProvince,
-			LegacyDistrict: req.FromLegacyDistrict,
-			LegacyWard:     req.FromLegacyWard,
-		}, false)
-		if err != nil {
-			if errors.Is(err, ErrMissingGHNMapping) {
-				return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
-					ErrMissingGHNMapping, fromDistrictID, req.ToDistrictID, req.ToGHNWardCode)}
-			}
-			return nil, err
-		}
-		fromDistrictID = resolvedDist
-	}
-
-	toDistrictID := req.ToDistrictID
-	toWardCode := strings.TrimSpace(req.ToGHNWardCode)
-	if toDistrictID <= 0 || toWardCode == "" {
-		resolvedDist, resolvedWard, err := g.resolveMasterDataLocation(ctx, ghnLocationQuery{
-			ProvinceCode:   req.ToProvinceCode,
-			ProvinceName:   req.ToProvinceName,
-			WardCode:       req.ToWardCode,
-			WardName:       req.ToWardName,
-			LegacyProvince: req.ToLegacyProvince,
-			LegacyDistrict: req.ToLegacyDistrict,
-			LegacyWard:     req.ToLegacyWard,
-		}, true)
-		if err != nil {
-			if errors.Is(err, ErrMissingGHNMapping) {
-				return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
-					ErrMissingGHNMapping, fromDistrictID, toDistrictID, toWardCode)}
-			}
-			return nil, err
-		}
-		toDistrictID = resolvedDist
-		toWardCode = resolvedWard
-	}
-
-	if fromDistrictID <= 0 || toDistrictID <= 0 || toWardCode == "" {
-		return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
-			ErrMissingGHNMapping, fromDistrictID, toDistrictID, toWardCode)}
-	}
-	weight := req.WeightGrams
-	if weight <= 0 {
-		weight = 500
-	}
-	payload := ghnFeePayload{
-		ServiceTypeID:  2, // Standard GHN e-commerce service
-		FromDistrictID: fromDistrictID,
-		ToDistrictID:   toDistrictID,
-		ToWardCode:     toWardCode,
-		Weight:         weight,
-		InsuranceValue: req.CODAmountVND,
-	}
-
-	var resp ghnFeeResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/fee", payload, &resp); err != nil {
+	from, err := g.resolveWard(ctx, req.FromWardCode)
+	if err != nil {
 		return nil, err
 	}
-	if resp.Code != 200 {
-		return nil, classifyGHNAPIError("fee", resp.Code, resp.Message)
+	to, err := g.resolveWard(ctx, req.ToWardCode)
+	if err != nil {
+		return nil, err
 	}
-	if resp.Data.Total <= 0 {
-		return nil, fmt.Errorf("ghn fee api returned non-positive total=%d", resp.Data.Total)
+	fee, err := g.sandboxFee(ctx, from, to, req.WeightGrams, req.CODAmountVND)
+	if err != nil {
+		return nil, err
 	}
-
 	return []Quote{
 		{
 			CarrierCode:   CodeGHN,
 			CarrierName:   NameGHN,
 			ServiceCode:   "STANDARD",
 			ServiceName:   "GHN Chuẩn",
-			FeeVND:        resp.Data.Total,
+			FeeVND:        fee,
 			EstimatedDays: EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}, nil
 }
 
-type ghnCreatePayload struct {
-	ClientOrderCode  string `json:"client_order_code"`
-	FromName         string `json:"from_name,omitempty"`
-	FromPhone        string `json:"from_phone,omitempty"`
-	FromAddress      string `json:"from_address,omitempty"`
-	FromWardName     string `json:"from_ward_name,omitempty"`
-	FromDistrictName string `json:"from_district_name,omitempty"`
-	FromProvinceName string `json:"from_province_name,omitempty"`
-	FromWardCode     string `json:"from_ward_code,omitempty"`
-	ToName           string `json:"to_name"`
-	ToPhone          string `json:"to_phone"`
-	ToAddress        string `json:"to_address"`
-	ToWardCode       string `json:"to_ward_code"`
-	ToDistrictID     int    `json:"to_district_id"`
-	CODAmount        int64  `json:"cod_amount"`
-	Weight           int32  `json:"weight"`
-	ServiceTypeID    int    `json:"service_type_id"`
-	PaymentTypeID    int    `json:"payment_type_id"`
-	RequiredNote     string `json:"required_note"`
-	Content          string `json:"content"`
+func (g *GHNAdapter) sandboxFee(ctx context.Context, from, to ghnWard, weightGrams int32, codAmountVND int64) (int64, error) {
+	var resp ghnFeeResponse
+	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/fee", ghnFeePayload{
+		ServiceTypeID:    2, // Standard GHN e-commerce service
+		FromWardID:       from.ID,
+		FromAddress:      from.fullAddress(""),
+		IsNewFromAddress: true,
+		ToWardID:         to.ID,
+		ToAddress:        to.fullAddress(""),
+		IsNewToAddress:   true,
+		Weight:           ghnWeight(weightGrams),
+		InsuranceValue:   ghnInsuranceValue(codAmountVND),
+		CODValue:         codAmountVND,
+	}, &resp); err != nil {
+		return 0, err
+	}
+	if resp.Code != 200 {
+		return 0, classifyGHNAPIError("fee", resp.Code, resp.Message)
+	}
+	if resp.Data.Total <= 0 {
+		return 0, fmt.Errorf("ghn fee api returned non-positive total=%d", resp.Data.Total)
+	}
+	return resp.Data.Total, nil
 }
 
-func resolveGHNFromLocation(addr Address) (wardName, districtName, provinceName, ghnWardCode string) {
-	fb := address.LookupLegacyFallback(addr.WardCode)
+type ghnCreatePayload struct {
+	ClientOrderCode    string `json:"client_order_code"`
+	FromName           string `json:"from_name,omitempty"`
+	FromPhone          string `json:"from_phone,omitempty"`
+	FromAddress        string `json:"from_address"`
+	FromWardName       string `json:"from_ward_name"`
+	FromProvinceName   string `json:"from_province_name"`
+	IsNewFromAddress   bool   `json:"is_new_from_address"`
+	ReturnName         string `json:"return_name,omitempty"`
+	ReturnPhone        string `json:"return_phone,omitempty"`
+	ReturnAddress      string `json:"return_address"`
+	ReturnWardName     string `json:"return_ward_name"`
+	ReturnProvinceName string `json:"return_province_name"`
+	IsNewReturnAddress bool   `json:"is_new_return_address"`
+	ToName             string `json:"to_name"`
+	ToPhone            string `json:"to_phone"`
+	ToAddress          string `json:"to_address"`
+	ToWardName         string `json:"to_ward_name"`
+	ToProvinceName     string `json:"to_province_name"`
+	IsNewToAddress     bool   `json:"is_new_to_address"`
+	CODAmount          int64  `json:"cod_amount"`
+	InsuranceValue     int64  `json:"insurance_value"`
+	Weight             int32  `json:"weight"`
+	ServiceTypeID      int    `json:"service_type_id"`
+	PaymentTypeID      int    `json:"payment_type_id"`
+	RequiredNote       string `json:"required_note"`
+	Note               string `json:"note"`
+	Content            string `json:"content"`
+}
 
-	provinceName = strings.TrimSpace(addr.LegacyProvince)
-	if provinceName == "" && fb.Found && fb.LegacyProvince != "" {
-		provinceName = fb.LegacyProvince
-	}
-	if provinceName == "" {
-		provinceName = strings.TrimSpace(addr.ProvinceName)
-	}
-	if provinceName == "" && fb.Found {
-		provinceName = fb.ProvinceName
-	}
-	if provinceName == "" {
-		provinceName = address.ProvinceName(addr.ProvinceCode)
-	}
+// ghnNote repeats both addresses for the shipper, because GHN may keep only the ward (see dropRejectedStreet).
+func ghnNote(from, to string) string {
+	return "Lấy hàng: " + from + ". Giao hàng: " + to + "."
+}
 
-	wardName = strings.TrimSpace(addr.WardName)
-	if wardName == "" && fb.Found {
-		wardName = fb.WardName
+// dropRejectedStreet leaves only the ward in the address GHN refused and reports whether to send again.
+// GHN looks the street up to find the ward it had before 07/2025 and rejects real streets that cross
+// several old wards or are missing from its map; it accepts the ward alone.
+func (p *ghnCreatePayload) dropRejectedStreet(err error, from, to ghnWard) bool {
+	msg := err.Error()
+	sender := strings.Contains(msg, "FROM_ADDRESS_CONFLICT") || strings.Contains(msg, "RETURN_ADDRESS_CONFLICT") ||
+		strings.Contains(msg, "SEND_WARD_IS_INVALID")
+	recipient := strings.Contains(msg, "TO_ADDRESS_CONFLICT") || (!sender && strings.Contains(msg, "WARD_IS_INVALID"))
+	before := *p
+	if sender {
+		p.FromAddress, p.ReturnAddress = from.fullAddress(""), from.fullAddress("")
 	}
-	if wardName == "" {
-		wardName = address.WardName(addr.WardCode)
+	if recipient {
+		p.ToAddress = to.fullAddress("")
 	}
-
-	districtName = strings.TrimSpace(addr.LegacyDistrict)
-	if districtName == "" && fb.Found && fb.LegacyDistrict != "" {
-		districtName = fb.LegacyDistrict
-	}
-
-	ghnWardCode = strings.TrimSpace(addr.GHNWardCode)
-	if ghnWardCode == "" && strings.TrimSpace(addr.WardCode) != "" {
-		if w, ok := address.WardByCode(addr.WardCode); ok {
-			ghnWardCode = strings.TrimSpace(w.GHNWardCode)
-		}
-	}
-	return wardName, districtName, provinceName, ghnWardCode
+	return *p != before
 }
 
 type ghnCreateResponse struct {
@@ -573,52 +530,57 @@ type ghnCreateResponse struct {
 }
 
 func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequest) (*ShipmentResult, error) {
-	toDistrictID := req.ToAddress.GHNDistrictID
-	toWardCode := strings.TrimSpace(req.ToAddress.GHNWardCode)
-	if toDistrictID <= 0 || toWardCode == "" {
-		resolvedDist, resolvedWard, err := g.ResolveGHNMapping(ctx, req.ToAddress)
-		if err != nil {
-			if errors.Is(err, ErrMissingGHNMapping) {
-				return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
-			}
-			return nil, err
-		}
-		toDistrictID = resolvedDist
-		toWardCode = resolvedWard
+	from, err := g.resolveWard(ctx, req.FromAddress.WardCode)
+	if err != nil {
+		return nil, err
 	}
-	weight := req.WeightGrams
-	if weight <= 0 {
-		weight = 500
+	to, err := g.resolveWard(ctx, req.ToAddress.WardCode)
+	if err != nil {
+		return nil, err
 	}
 	clientOrderCode := strings.TrimSpace(req.ClientOrderCode)
 	if clientOrderCode == "" {
 		clientOrderCode = req.OrderID
 	}
-	fromWardName, fromDistrictName, fromProvinceName, fromWardCode := resolveGHNFromLocation(req.FromAddress)
+	fromName, fromPhone := strings.TrimSpace(req.FromAddress.Name), strings.TrimSpace(req.FromAddress.Phone)
+	fromAddress, toAddress := from.fullAddress(req.FromAddress.StreetAddress), to.fullAddress(req.ToAddress.StreetAddress)
 	payload := ghnCreatePayload{
 		ClientOrderCode:  clientOrderCode,
-		FromName:         strings.TrimSpace(req.FromAddress.Name),
-		FromPhone:        strings.TrimSpace(req.FromAddress.Phone),
-		FromAddress:      strings.TrimSpace(req.FromAddress.StreetAddress),
-		FromWardName:     fromWardName,
-		FromDistrictName: fromDistrictName,
-		FromProvinceName: fromProvinceName,
-		FromWardCode:     fromWardCode,
-		ToName:           req.ToAddress.Name,
-		ToPhone:          req.ToAddress.Phone,
-		ToAddress:        req.ToAddress.StreetAddress,
-		ToWardCode:       toWardCode,
-		ToDistrictID:     toDistrictID,
-		CODAmount:        req.CODAmountVND,
-		Weight:           weight,
-		ServiceTypeID:    2,
-		PaymentTypeID:    1,
-		RequiredNote:     "CHOXEMHANGKHONGTHU",
-		Content:          req.ItemsSummary,
+		FromName:         fromName,
+		FromPhone:        fromPhone,
+		FromAddress:      fromAddress,
+		FromWardName:     from.Name,
+		FromProvinceName: from.ProvinceName,
+		IsNewFromAddress: true,
+		// All sellers share one GHN shop, so an undelivered parcel must name where to go back to.
+		ReturnName:         fromName,
+		ReturnPhone:        fromPhone,
+		ReturnAddress:      fromAddress,
+		ReturnWardName:     from.Name,
+		ReturnProvinceName: from.ProvinceName,
+		IsNewReturnAddress: true,
+		ToName:             req.ToAddress.Name,
+		ToPhone:            req.ToAddress.Phone,
+		ToAddress:          toAddress,
+		ToWardName:         to.Name,
+		ToProvinceName:     to.ProvinceName,
+		IsNewToAddress:     true,
+		CODAmount:          req.CODAmountVND,
+		InsuranceValue:     ghnInsuranceValue(req.CODAmountVND),
+		Weight:             ghnWeight(req.WeightGrams),
+		ServiceTypeID:      2,
+		PaymentTypeID:      1,
+		RequiredNote:       "CHOXEMHANGKHONGTHU",
+		Note:               ghnNote(fromAddress, toAddress),
+		Content:            req.ItemsSummary,
 	}
 
 	var resp ghnCreateResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/create", payload, &resp); err != nil {
+	err = g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/create", payload, &resp)
+	for err != nil && payload.dropRejectedStreet(err, from, to) {
+		err = g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/create", payload, &resp)
+	}
+	if err != nil {
 		if IsDuplicateClientOrderCodeMessage(err.Error()) {
 			return g.sandboxGetByClientOrderCode(ctx, clientOrderCode, req.ServiceCode)
 		}
@@ -713,6 +675,14 @@ type ghnCancelPayload struct {
 	OrderCodes []string `json:"order_codes"`
 }
 
+type ghnCancelResponse struct {
+	ghnBasicResponse
+	Data []struct {
+		Result  bool   `json:"result"`
+		Message string `json:"message"`
+	} `json:"data"`
+}
+
 type ghnBasicResponse struct {
 	Code        int    `json:"code"`
 	CodeMessage string `json:"code_message"`
@@ -720,7 +690,7 @@ type ghnBasicResponse struct {
 }
 
 func (g *GHNAdapter) sandboxCancelShipment(ctx context.Context, trackingCode string) error {
-	var resp ghnBasicResponse
+	var resp ghnCancelResponse
 	if err := g.doJSON(ctx, http.MethodPost, "/v2/switch-status/cancel", ghnCancelPayload{
 		OrderCodes: []string{trackingCode},
 	}, &resp); err != nil {
@@ -734,6 +704,12 @@ func (g *GHNAdapter) sandboxCancelShipment(ctx context.Context, trackingCode str
 			return nil
 		}
 		return classifyGHNAPIError("cancel", resp.Code, resp.Message)
+	}
+	// GHN answers 200 even when it refuses, e.g. because the parcel was already picked up.
+	for _, d := range resp.Data {
+		if !d.Result && !IsAlreadyCancelledMessage(d.Message) {
+			return &NonRetryableError{Err: fmt.Errorf("ghn refused to cancel: %s", SanitizeErrorText(d.Message, MaxErrorBodyBytes))}
+		}
 	}
 	return nil
 }

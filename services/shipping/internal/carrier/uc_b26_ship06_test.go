@@ -10,16 +10,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexusmart/core/services/shipping/internal/carrier/ghntest"
 	"github.com/sony/gobreaker/v2"
 )
 
 func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 	var updateCalls atomic.Int32
 	var feeCalls atomic.Int32
-	var gotUpdateBody map[string]any
+	var gotUpdateBody, gotCODBody map[string]any
 	var gotToken, gotShopID string
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v2/shipping-order/update":
 			updateCalls.Add(1)
@@ -27,6 +28,12 @@ func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 			gotShopID = r.Header.Get("ShopId")
 			if err := json.NewDecoder(r.Body).Decode(&gotUpdateBody); err != nil {
 				t.Errorf("decode update body: %v", err)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"message":"Success"}`))
+		case "/v2/shipping-order/updateCOD":
+			if err := json.NewDecoder(r.Body).Decode(&gotCODBody); err != nil {
+				t.Errorf("decode updateCOD body: %v", err)
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"code":200,"message":"Success"}`))
@@ -52,10 +59,8 @@ func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 		ServiceCode:  "STANDARD",
 		WeightGrams:  1200,
 		FromAddress: Address{
-			ProvinceCode:  "79",
-			WardCode:      "26740",
-			GHNDistrictID: 1442,
-			GHNWardCode:   "20101",
+			ProvinceCode: "79",
+			WardCode:     "26740",
 		},
 		ToAddress: Address{
 			Name:          "Nguyen Van B",
@@ -63,8 +68,6 @@ func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 			StreetAddress: "99 Hai Ba Trung",
 			ProvinceCode:  "01",
 			WardCode:      "00004",
-			GHNDistrictID: 1482,
-			GHNWardCode:   "1A0101",
 		},
 		CODAmountVND:    250000,
 		HasCODAmountVND: true,
@@ -80,9 +83,14 @@ func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 	}
 	if gotUpdateBody["order_code"] != "GHN-TRK-001" ||
 		gotUpdateBody["to_name"] != "Nguyen Van B" ||
-		gotUpdateBody["to_ward_code"] != "1A0101" ||
-		gotUpdateBody["cod_amount"] != float64(250000) {
+		gotUpdateBody["to_ward_name"] != "Phường Ba Đình" ||
+		gotUpdateBody["to_province_name"] != "Hà Nội" ||
+		gotUpdateBody["is_new_to_address"] != true {
 		t.Fatalf("unexpected GHN update payload: %+v", gotUpdateBody)
+	}
+	// GHN asks for an OTP when /update carries a COD amount.
+	if _, ok := gotUpdateBody["cod_amount"]; ok || gotCODBody["order_code"] != "GHN-TRK-001" || gotCODBody["cod_amount"] != float64(250000) {
+		t.Fatalf("COD must go through updateCOD only: update=%+v updateCOD=%+v", gotUpdateBody, gotCODBody)
 	}
 	if res.FeeVND != 41000 {
 		t.Fatalf("expected recalculated fee 41000, got %d", res.FeeVND)
@@ -91,7 +99,7 @@ func TestUCB26_GHNSandboxUpdateShipmentHTTP(t *testing.T) {
 
 func TestUCB26_GHNSandboxUpdateShipmentMissingMappingAndRetry(t *testing.T) {
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		n := calls.Add(1)
 		if r.URL.Path == "/v2/shipping-order/update" {
 			if n == 1 {
@@ -128,15 +136,15 @@ func TestUCB26_GHNSandboxUpdateShipmentMissingMappingAndRetry(t *testing.T) {
 		Logger:         discardLogger(),
 	})
 
-	// Missing GHN mapping must send 0 HTTP requests and fail with NonRetryable ErrMissingGHNMapping.
+	// Missing GHN mapping must send 0 order requests and fail with NonRetryable ErrMissingGHNMapping.
 	_, err := rc.UpdateShipment(context.Background(), UpdateShipmentRequest{
 		TrackingCode: "GHN-TRK-NO-MAP",
 		ToAddress: Address{
 			Name:          "Buyer",
 			Phone:         "0901112222",
 			StreetAddress: "123 Street",
-			ProvinceCode:  "79",
-			WardCode:      "26732",
+			ProvinceCode:  "20",
+			WardCode:      ghntest.UnknownWard,
 		},
 	})
 	if !errors.Is(err, ErrMissingGHNMapping) || !IsNonRetryable(err) {
@@ -150,9 +158,8 @@ func TestUCB26_GHNSandboxUpdateShipmentMissingMappingAndRetry(t *testing.T) {
 	res, err := rc.UpdateShipment(context.Background(), UpdateShipmentRequest{
 		TrackingCode: "GHN-TRK-RETRY",
 		FromAddress: Address{
-			ProvinceCode:  "79",
-			GHNDistrictID: 1442,
-			GHNWardCode:   "20101",
+			ProvinceCode: "79",
+			WardCode:     "26740",
 		},
 		ToAddress: Address{
 			Name:          "Buyer",
@@ -160,8 +167,6 @@ func TestUCB26_GHNSandboxUpdateShipmentMissingMappingAndRetry(t *testing.T) {
 			StreetAddress: "123 Street",
 			ProvinceCode:  "79",
 			WardCode:      "26740",
-			GHNDistrictID: 1442,
-			GHNWardCode:   "20101",
 		},
 	})
 	if err != nil {
@@ -177,7 +182,7 @@ func TestUCB26_GHNSandboxUpdateShipmentMissingMappingAndRetry(t *testing.T) {
 
 func TestUCB26_GHTKUpdateShipmentUnsupportedAndMockExpressSupported(t *testing.T) {
 	var httpCalls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 		httpCalls.Add(1)
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -241,13 +246,15 @@ func TestUCB26_GHTKUpdateShipmentUnsupportedAndMockExpressSupported(t *testing.T
 
 func TestUCSHIP06_CarrierSupportsPickupCoverage(t *testing.T) {
 	ghnMock := NewGHNAdapter(GHNConfig{Mode: ModeMock})
-	ghnSandbox := NewGHNAdapter(GHNConfig{Mode: ModeSandbox, Token: "tok"})
+	srv := httptest.NewServer(ghntest.WithUnits(http.NotFound))
+	defer srv.Close()
+	ghnSandbox := NewGHNAdapter(GHNConfig{Mode: ModeSandbox, BaseURL: srv.URL, Token: "tok"})
 	ghtk := NewGHTKAdapter(GHTKConfig{Mode: ModeMock})
 	mockExp := NewMockExpressAdapter()
 	ctx := context.Background()
 
 	// 1. Mainland urban ward (HCMC) -> all supported.
-	hcmc := Address{ProvinceCode: "79", WardCode: "26740", GHNDistrictID: 1442, GHNWardCode: "20101"}
+	hcmc := Address{ProvinceCode: "79", WardCode: "26740"}
 	for _, c := range []Carrier{ghnMock, ghnSandbox, ghtk, mockExp} {
 		if ok, reason := c.SupportsPickup(ctx, hcmc); !ok {
 			t.Fatalf("%s should support HCMC mainland pickup, got reason=%q", c.Code(), reason)
@@ -295,7 +302,7 @@ func TestUCSHIP06_CarrierSupportsPickupCoverage(t *testing.T) {
 	}
 
 	// 6. GHN sandbox requires GHN ward mapping even on mainland.
-	mainlandNoGHNMap := Address{ProvinceCode: "79", WardCode: "25750"}
+	mainlandNoGHNMap := Address{ProvinceCode: "20", WardCode: ghntest.UnknownWard}
 	if ok, _ := ghnSandbox.SupportsPickup(ctx, mainlandNoGHNMap); ok {
 		t.Fatalf("GHN sandbox should reject mainland ward without GHN mapping")
 	}

@@ -173,27 +173,13 @@ func (s *ShippingService) isTransientCreateCarrierError(ctx context.Context, err
 
 func (s *ShippingService) validateEnqueuePreconditions(ctx context.Context, provider carrier.Carrier, in *CreateShipmentInput) error {
 	if provider.Code() == carrier.CodeGHN && !provider.IsMock() {
-		if in.ToAddress.GHNDistrictID <= 0 || strings.TrimSpace(in.ToAddress.GHNWardCode) == "" {
-			if resolver, ok := provider.(interface {
-				ResolveGHNMapping(context.Context, carrier.Address) (int, string, error)
-			}); ok {
-				distID, wardCode, err := resolver.ResolveGHNMapping(ctx, in.ToAddress)
-				if err == nil && distID > 0 && strings.TrimSpace(wardCode) != "" {
-					in.ToAddress.GHNDistrictID = distID
-					in.ToAddress.GHNWardCode = strings.TrimSpace(wardCode)
-					return nil
-				}
-				if err != nil && !carrier.IsNonRetryable(err) {
-					// Transient GHN Master Data failure: allow async enqueue so worker retries when GHN recovers.
-					return nil
-				}
-				if err != nil {
-					return s.classifyCarrierCreateError(ctx, provider.Code(), err)
-				}
-			}
-			return s.classifyCarrierCreateError(ctx, provider.Code(), &carrier.NonRetryableError{
-				Err: fmt.Errorf("%w (to_ward_code=%s)", carrier.ErrMissingGHNMapping, in.ToAddress.WardCode),
-			})
+		checker, ok := provider.(carrier.GHNWardChecker)
+		if !ok {
+			return nil
+		}
+		// A transient GHN failure still enqueues: the worker retries when GHN recovers.
+		if err := checker.CheckGHNWard(ctx, in.ToAddress.WardCode); err != nil && carrier.IsNonRetryable(err) {
+			return s.classifyCarrierCreateError(ctx, provider.Code(), err)
 		}
 	}
 	return nil

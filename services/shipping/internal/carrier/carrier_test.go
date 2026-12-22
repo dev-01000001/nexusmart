@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nexusmart/core/services/shipping/internal/carrier/ghntest"
 	"github.com/sony/gobreaker/v2"
 )
 
@@ -340,7 +341,7 @@ func TestAggregatorParallelPartialAndFullFallback(t *testing.T) {
 }
 
 func TestGHNSandboxHTTPAdapter(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Token") != "test-token" || r.Header.Get("ShopId") != "12345" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -383,10 +384,9 @@ func TestGHNSandboxHTTPAdapter(t *testing.T) {
 
 	quotes, err := adapter.CalculateFee(context.Background(), FeeRequest{
 		FromProvinceCode: "79",
+		FromWardCode:     "26740",
 		ToProvinceCode:   "01",
-		FromDistrictID:   1442,
-		ToDistrictID:     1489,
-		ToGHNWardCode:    "1A0606",
+		ToWardCode:       "00070",
 		WeightGrams:      800,
 	})
 	if err != nil || len(quotes) != 1 || quotes[0].FeeVND != 33000 {
@@ -396,7 +396,8 @@ func TestGHNSandboxHTTPAdapter(t *testing.T) {
 	created, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
 		OrderID:     "ord-123",
 		WeightGrams: 800,
-		ToAddress:   Address{Name: "Buyer", Phone: "0901234567", StreetAddress: "123 Le Loi", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+		FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+		ToAddress:   Address{Name: "Buyer", Phone: "0901234567", StreetAddress: "123 Le Loi", WardCode: "00070"},
 	})
 	if err != nil || created.TrackingCode != "GHN-SANDBOX-999" || created.FeeVND != 33000 {
 		t.Fatalf("unexpected sandbox create result: %+v err=%v", created, err)
@@ -535,7 +536,7 @@ func TestFallbackQuotesWithRates_AndCarrierFiltering(t *testing.T) {
 }
 
 func TestGHNSandboxTestConnectionAndRedelivery(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Token") != "valid-sandbox-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"code":401,"message":"Unauthorized"}`))
@@ -580,7 +581,7 @@ func TestReview_GHNSandboxCancelAlreadyCancelledIsIdempotent(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))
@@ -614,7 +615,7 @@ func TestReview_GHNSandboxCancelAlreadyCancelledIsIdempotent(t *testing.T) {
 func TestReview_GHNSandboxCreateClientOrderCodeAndBody400NonRetryable(t *testing.T) {
 	var seenClientCodes []string
 	var rejectNext bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v2/shipping-order/create":
 			var body ghnCreatePayload
@@ -653,11 +654,12 @@ func TestReview_GHNSandboxCreateClientOrderCodeAndBody400NonRetryable(t *testing
 	})
 
 	// Explicit ClientOrderCode must be sent as client_order_code in GHN create JSON.
-	mappedTo := Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"}
+	mappedTo := Address{ProvinceCode: "01", WardCode: "00070"}
 	res, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
 		OrderID:         "ord-100",
 		ClientOrderCode: "ord-100-R1",
 		WeightGrams:     500,
+		FromAddress:     Address{ProvinceCode: "79", WardCode: "26740"},
 		ToAddress:       mappedTo,
 	})
 	if err != nil || res.TrackingCode != "GHN-SB-ord-100-R1" {
@@ -673,13 +675,14 @@ func TestReview_GHNSandboxCreateClientOrderCodeAndBody400NonRetryable(t *testing
 		OrderID:         "ord-100",
 		ClientOrderCode: "RET-rr-1",
 		WeightGrams:     500,
+		FromAddress:     Address{ProvinceCode: "79", WardCode: "26740"},
 		ToAddress:       mappedTo,
 	})
 	if err == nil || !IsNonRetryable(err) {
 		t.Fatalf("expected NonRetryableError for HTTP 200 code=400 create, got %v", err)
 	}
 	if _, err := adapter.CalculateFee(context.Background(), FeeRequest{
-		FromDistrictID: 1442, ToDistrictID: 1489, ToGHNWardCode: "1A0606", WeightGrams: 500,
+		FromWardCode: "26740", ToWardCode: "00070", WeightGrams: 500,
 	}); err == nil || !IsNonRetryable(err) {
 		t.Fatalf("expected NonRetryableError for HTTP 200 code=400 fee, got %v", err)
 	}
@@ -713,7 +716,7 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 	t.Run("HTTP 408 and 429 are transient and retried by ResilientCarrier", func(t *testing.T) {
 		for _, statusCode := range []int{http.StatusRequestTimeout, http.StatusTooManyRequests} {
 			var attempts atomic.Int32
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 				if attempts.Add(1) == 1 {
 					w.WriteHeader(statusCode)
 					_, _ = w.Write([]byte(`{"code":408,"message":"try again"}`))
@@ -737,7 +740,8 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 			})
 			res, err := rc.CreateShipment(context.Background(), ShipmentRequest{
 				OrderID: "ord-retry", WeightGrams: 500,
-				ToAddress: Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+				FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+				ToAddress:   Address{ProvinceCode: "01", WardCode: "00070"},
 			})
 			srv.Close()
 			if err != nil || res.TrackingCode != "GHN-RETRY-OK" || attempts.Load() != 2 {
@@ -748,7 +752,7 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 
 	t.Run("HTTP 200 body code 408 and 429 are transient (not NonRetryable)", func(t *testing.T) {
 		for _, bodyCode := range []int{http.StatusRequestTimeout, http.StatusTooManyRequests} {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 				_ = json.NewEncoder(w).Encode(map[string]any{"code": bodyCode, "message": "transient"})
 			}))
 			adapter := NewGHNAdapter(GHNConfig{
@@ -756,7 +760,8 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 			})
 			_, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
 				OrderID: "ord-body-retry", WeightGrams: 500,
-				ToAddress: Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+				FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+				ToAddress:   Address{ProvinceCode: "01", WardCode: "00070"},
 			})
 			srv.Close()
 			if err == nil || IsNonRetryable(err) {
@@ -767,7 +772,7 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 
 	t.Run("HTTP 401 and 403 return ErrInvalidCarrierToken and Aggregator serves fallback instead of ErrRouteOutOfServiceArea", func(t *testing.T) {
 		for _, statusCode := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(statusCode)
 				_, _ = w.Write([]byte(`{"code":401,"message":"Invalid token"}`))
 			}))
@@ -776,7 +781,8 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 			})
 			_, createErr := adapter.CreateShipment(context.Background(), ShipmentRequest{
 				OrderID: "ord-auth", WeightGrams: 500,
-				ToAddress: Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+				FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+				ToAddress:   Address{ProvinceCode: "01", WardCode: "00070"},
 			})
 			if !errors.Is(createErr, ErrInvalidCarrierToken) {
 				srv.Close()
@@ -785,8 +791,8 @@ func TestReview2_GHNStatusCodeClassification(t *testing.T) {
 
 			agg := NewAggregator(discardLogger(), adapter)
 			quotes, isFallback, feeErr := agg.CalculateFeeForCarriers(context.Background(), FeeRequest{
-				FromProvinceCode: "79", FromDistrictID: 1442,
-				ToProvinceCode: "01", ToDistrictID: 1489, ToGHNWardCode: "1A0606",
+				FromProvinceCode: "79", FromWardCode: "26740",
+				ToProvinceCode: "01", ToWardCode: "00070",
 				WeightGrams: 500,
 			}, []string{CodeGHN}, nil)
 			srv.Close()
@@ -852,7 +858,7 @@ func TestReview4_MockDeterministicTrackingAndGHNDuplicateClientOrderCode(t *test
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				var lookedUpClientCode string
-				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 					switch r.URL.Path {
 					case "/v2/shipping-order/create":
 						w.WriteHeader(tc.httpStatus)
@@ -888,7 +894,8 @@ func TestReview4_MockDeterministicTrackingAndGHNDuplicateClientOrderCode(t *test
 				})
 				res, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
 					OrderID: "ord-dup", ClientOrderCode: "RET-rr-dup", WeightGrams: 500,
-					ToAddress: Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+					FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+					ToAddress:   Address{ProvinceCode: "01", WardCode: "00070"},
 				})
 				if err != nil {
 					t.Fatalf("duplicate client_order_code must recover via detail-by-client-code, got err=%v", err)
@@ -904,7 +911,7 @@ func TestReview4_MockDeterministicTrackingAndGHNDuplicateClientOrderCode(t *test
 	})
 
 	t.Run("GHN duplicate client_order_code lookup failure is retryable (NOT NonRetryable)", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/v2/shipping-order/create":
 				w.WriteHeader(http.StatusBadRequest)
@@ -923,7 +930,8 @@ func TestReview4_MockDeterministicTrackingAndGHNDuplicateClientOrderCode(t *test
 		})
 		_, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
 			OrderID: "ord-dup-fail", ClientOrderCode: "RET-rr-dup-fail", WeightGrams: 500,
-			ToAddress: Address{ProvinceCode: "01", WardCode: "00070", GHNDistrictID: 1489, GHNWardCode: "1A0606"},
+			FromAddress: Address{ProvinceCode: "79", WardCode: "26740"},
+			ToAddress:   Address{ProvinceCode: "01", WardCode: "00070"},
 		})
 		if err == nil {
 			t.Fatalf("expected error when lookup fails")
@@ -980,7 +988,7 @@ func TestMockCarrier_E18_TestEnvGatedFaultInjection(t *testing.T) {
 
 func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 	var httpCalls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 		httpCalls.Add(1)
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -1008,12 +1016,8 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 	quotes, isFallback, err := agg.CalculateFeeForCarriers(context.Background(), FeeRequest{
 		FromProvinceCode: "79",
 		FromWardCode:     "26740",
-		FromDistrictID:   1442,
-		FromGHNWardCode:  "20101",
-		ToProvinceCode:   "96",
-		ToWardCode:       "31825",
-		ToDistrictID:     0,
-		ToGHNWardCode:    "",
+		ToProvinceCode:   "20",
+		ToWardCode:       ghntest.UnknownWard,
 		WeightGrams:      500,
 	}, []string{CodeGHN}, nil)
 	if err != nil {
@@ -1031,14 +1035,10 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 
 	// 2. CalculateFee with missing origin GHN district: 0 HTTP calls, fallback quotes.
 	quotesOrig, isFallbackOrig, err := agg.CalculateFeeForCarriers(context.Background(), FeeRequest{
-		FromProvinceCode: "96",
-		FromWardCode:     "31825",
-		FromDistrictID:   0,
-		FromGHNWardCode:  "",
+		FromProvinceCode: "20",
+		FromWardCode:     ghntest.UnknownWard,
 		ToProvinceCode:   "79",
 		ToWardCode:       "26740",
-		ToDistrictID:     1442,
-		ToGHNWardCode:    "20101",
 		WeightGrams:      500,
 	}, []string{CodeGHN}, nil)
 	if err != nil || !isFallbackOrig || len(quotesOrig) == 0 {
@@ -1053,8 +1053,8 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 		OrderID:         "ord-ghn-unmapped",
 		ClientOrderCode: "ord-ghn-unmapped",
 		WeightGrams:     500,
-		FromAddress:     Address{ProvinceCode: "79", WardCode: "26740", GHNDistrictID: 1442, GHNWardCode: "20101"},
-		ToAddress:       Address{ProvinceCode: "96", WardCode: "31825", GHNDistrictID: 0, GHNWardCode: ""},
+		FromAddress:     Address{ProvinceCode: "79", WardCode: "26740"},
+		ToAddress:       Address{ProvinceCode: "20", WardCode: ghntest.UnknownWard},
 	})
 	if createErr == nil || !IsNonRetryable(createErr) {
 		t.Fatalf("GHN sandbox CreateShipment on unmapped ward must return NonRetryableError, got %v", createErr)
@@ -1066,17 +1066,17 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 		t.Fatalf("GHN sandbox CreateShipment must send 0 HTTP requests for unmapped ward, got %d", httpCalls.Load())
 	}
 
-	// 4. Mock mode remains unaffected even with GHNDistrictID=0.
+	// 4. Mock mode remains unaffected even without ward codes.
 	mockGHN := NewGHNAdapter(GHNConfig{Mode: "mock"})
 	if mq, mErr := mockGHN.CalculateFee(context.Background(), FeeRequest{
 		FromProvinceCode: "79", ToProvinceCode: "96", WeightGrams: 500,
 	}); mErr != nil || len(mq) == 0 {
-		t.Fatalf("GHN mock CalculateFee must still work with GHNDistrictID=0, got mq=%+v err=%v", mq, mErr)
+		t.Fatalf("GHN mock CalculateFee must still work without ward codes, got mq=%+v err=%v", mq, mErr)
 	}
 	if ms, mErr := mockGHN.CreateShipment(context.Background(), ShipmentRequest{
 		OrderID: "ord-ghn-mock-ok", ClientOrderCode: "ord-ghn-mock-ok", WeightGrams: 500,
 	}); mErr != nil || ms == nil {
-		t.Fatalf("GHN mock CreateShipment must still work with GHNDistrictID=0, got ms=%+v err=%v", ms, mErr)
+		t.Fatalf("GHN mock CreateShipment must still work without ward codes, got ms=%+v err=%v", ms, mErr)
 	}
 }
 
@@ -1238,7 +1238,7 @@ func TestGHTKSandboxHTTPAdapter(t *testing.T) {
 	var capturedFeeQuery string
 	var capturedCreateOrder map[string]any
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Token") != "live-ghtk-sandbox-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"success":false,"message":"unauthorized"}`))
@@ -1460,12 +1460,8 @@ func TestAggregatorGHNAndGHTKParallelAndCircuitBreakerFallback(t *testing.T) {
 	req := FeeRequest{
 		FromProvinceCode: "79",
 		FromWardCode:     "26740",
-		FromDistrictID:   1442,
-		FromGHNWardCode:  "20101",
 		ToProvinceCode:   "01",
 		ToWardCode:       "00070",
-		ToDistrictID:     1489,
-		ToGHNWardCode:    "1A0606",
 		WeightGrams:      1500,
 		CODAmountVND:     200000,
 	}
@@ -1503,7 +1499,7 @@ func TestAggregatorGHNAndGHTKParallelAndCircuitBreakerFallback(t *testing.T) {
 	})
 
 	t.Run("GHTK circuit breaker open falls back to healthy GHN; both open falls back to table", func(t *testing.T) {
-		downSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		downSrv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))
 		defer downSrv.Close()
@@ -1619,7 +1615,7 @@ func TestGHTKRequestRedelivery_MockAllowedSandboxUnsupportedNoRetryNoCB(t *testi
 
 	t.Run("sandbox mode returns non-retryable ErrRedeliveryUnsupported with 0 HTTP calls, 0 retries, CB closed", func(t *testing.T) {
 		var httpCalls atomic.Int32
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, _ *http.Request) {
 			httpCalls.Add(1)
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
@@ -1672,7 +1668,7 @@ func TestGHTKAdapter_DynamicSandboxModeViaSetTokenAndRace(t *testing.T) {
 		httpCalls       atomic.Int32
 		sawBadAuthToken atomic.Bool
 	)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		httpCalls.Add(1)
 		tok := r.Header.Get("Token")
 		if tok == "" || tok == placeholderGHTKToken {
@@ -1883,7 +1879,7 @@ func TestGHTKAdapter_DynamicSandboxModeViaSetTokenAndRace(t *testing.T) {
 func TestGHTKAdapter_SandboxTestConnectionRejectsPlaceholderAndEmptyToken(t *testing.T) {
 	const liveToken = "live-ghtk-sandbox-token-real"
 	var httpCalls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		httpCalls.Add(1)
 		if r.Header.Get("Token") != liveToken {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -2006,7 +2002,7 @@ func TestCarrierDisplayNamesAndStatusDescriptions(t *testing.T) {
 
 func TestGHNSandboxCreatePopulatesFromFieldsForwardAndReturn(t *testing.T) {
 	var capturedPayloads []map[string]any
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v2/shipping-order/create" {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -2050,14 +2046,12 @@ func TestGHNSandboxCreatePopulatesFromFieldsForwardAndReturn(t *testing.T) {
 			WardName:       "Phường Bến Thành",
 			LegacyProvince: "Thành phố Hồ Chí Minh",
 			LegacyDistrict: "Quận 1",
-			GHNWardCode:    "20101",
 		},
 		ToAddress: Address{
 			Name:          "Buyer Hanoi",
 			Phone:         "0903334444",
 			StreetAddress: "99 Hang Trong",
-			GHNDistrictID: 1489,
-			GHNWardCode:   "1A0606",
+			WardCode:      "00070",
 		},
 	})
 	if err != nil {
@@ -2082,8 +2076,7 @@ func TestGHNSandboxCreatePopulatesFromFieldsForwardAndReturn(t *testing.T) {
 			Name:          "Shop Warehouse A",
 			Phone:         "0901112222",
 			StreetAddress: "12 Le Loi",
-			GHNDistrictID: 1442,
-			GHNWardCode:   "20101",
+			WardCode:      "26740",
 		},
 	})
 	if err != nil {
@@ -2094,35 +2087,37 @@ func TestGHNSandboxCreatePopulatesFromFieldsForwardAndReturn(t *testing.T) {
 		t.Fatalf("expected 2 captured payloads, got %d", len(capturedPayloads))
 	}
 
-	fwd := capturedPayloads[0]
-	for k, want := range map[string]string{
-		"from_name":          "Shop Warehouse A",
-		"from_phone":         "0901112222",
-		"from_address":       "12 Le Loi",
-		"from_ward_name":     "Phường Bến Thành",
-		"from_district_name": "Quận 1",
-		"from_province_name": "Thành phố Hồ Chí Minh",
-		"from_ward_code":     "20101",
-	} {
-		if got, _ := fwd[k].(string); got != want {
-			t.Fatalf("forward payload[%q] = %q, want %q (full=%+v)", k, got, want, fwd)
+	sender := func(prefix, name, phone, address, ward, province string) map[string]any {
+		return map[string]any{
+			prefix + "_name": name, prefix + "_phone": phone, prefix + "_address": address,
+			prefix + "_ward_name": ward, prefix + "_province_name": province, "is_new_" + prefix + "_address": true,
 		}
 	}
-
-	ret := capturedPayloads[1]
-	for k, want := range map[string]string{
-		"from_name":          "Buyer Return Pickup",
-		"from_phone":         "0988777666",
-		"from_address":       "45 Hang Dao",
-		"from_district_name": "Quận Hoàn Kiếm",
-		"from_province_name": "Thành phố Hà Nội",
+	for i, wants := range [][]map[string]any{
+		{
+			sender("from", "Shop Warehouse A", "0901112222", "12 Le Loi, Phường Bến Thành, Hồ Chí Minh", "Phường Bến Thành", "Hồ Chí Minh"),
+			sender("return", "Shop Warehouse A", "0901112222", "12 Le Loi, Phường Bến Thành, Hồ Chí Minh", "Phường Bến Thành", "Hồ Chí Minh"),
+			sender("to", "Buyer Hanoi", "0903334444", "99 Hang Trong, Phường Hoàn Kiếm, Hà Nội", "Phường Hoàn Kiếm", "Hà Nội"),
+		},
+		{
+			sender("from", "Buyer Return Pickup", "0988777666", "45 Hang Dao, Phường Hoàn Kiếm, Hà Nội", "Phường Hoàn Kiếm", "Hà Nội"),
+			sender("to", "Shop Warehouse A", "0901112222", "12 Le Loi, Phường Sài Gòn, Hồ Chí Minh", "Phường Sài Gòn", "Hồ Chí Minh"),
+		},
 	} {
-		if got, _ := ret[k].(string); got != want {
-			t.Fatalf("return payload[%q] = %q, want %q (full=%+v)", k, got, want, ret)
+		got := capturedPayloads[i]
+		for _, want := range wants {
+			for k, v := range want {
+				if got[k] != v {
+					t.Errorf("payload %d: %s = %v, want %v", i, k, got[k], v)
+				}
+			}
 		}
-	}
-	if gotWard, _ := ret["from_ward_name"].(string); gotWard == "" {
-		t.Fatalf("return payload missing from_ward_name: %+v", ret)
+		// GHN rejects old codes for accounts created after 22/09/2026.
+		for _, k := range []string{"from_ward_code", "to_ward_code", "to_district_id"} {
+			if _, ok := got[k]; ok {
+				t.Errorf("payload %d must not send the old code %s", i, k)
+			}
+		}
 	}
 }
 
@@ -2166,13 +2161,13 @@ func TestWeightFeeVNDNoInt32OrInt64Overflow(t *testing.T) {
 
 func TestCarrierHTTPClientsBlockRedirectsAndProtectTokens(t *testing.T) {
 	var redirectTargetHit atomic.Int32
-	targetSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	targetSrv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		redirectTargetHit.Add(1)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer targetSrv.Close()
 
-	redirectSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	redirectSrv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, targetSrv.URL+"/steal", http.StatusFound)
 	}))
 	defer redirectSrv.Close()
@@ -2216,7 +2211,7 @@ func TestCarrierHTTPClientsBlockRedirectsAndProtectTokens(t *testing.T) {
 func TestCarrierErrorBodySanitizationTruncationAndGHTKAuthBodyOmitted(t *testing.T) {
 	hugeSecretBody := "SENSITIVE_TOKEN_ECHO_12345\r\n" + strings.Repeat("Lỗi-tiếng-Việt-0123456789\n", 100)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/401"):
 			w.WriteHeader(http.StatusUnauthorized)
@@ -2289,7 +2284,7 @@ func TestCarrierErrorBodySanitizationTruncationAndGHTKAuthBodyOmitted(t *testing
 
 func TestGHTKSandboxCreateHTTP200SuccessFalseIsNonRetryableAndDoesNotTripCB(t *testing.T) {
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(ghntest.WithUnits(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]any{
