@@ -412,8 +412,8 @@ def build():
         "2 phút. Đăng nhập sẵn các tab: người bán, người mua; dùng cửa hàng đã duyệt sẵn. "
         "Đăng ký cửa hàng, quản trị duyệt, nhập CSV không demo trực tiếp; nếu Hội đồng muốn xem: video 05 có màn "
         "duyệt cửa hàng, phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
-        "(.runs/walkthrough-2312b/video, 6 luồng, quay ngày 23/12).\n"
-        "Câu hỏi AI đã thử ổn định, gõ ở trang áo thun Xám đá: “Áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size "
+        "(.runs/walkthrough-2312b/video, file 01–06, quay ngày 23/12; video đặt hàng trả bằng COD, chưa có video VietQR).\n"
+        "Câu hỏi AI đã thử, gõ ở trang áo thun Xám đá: “Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size "
         "nào?”, rồi “Đơn hàng gần nhất của mình đang tới đâu rồi?”. Dự phòng: “Áo này có những màu nào, còn size L không?”."))
     demo = [
         "Người bán chỉnh giao diện, xuất bản website; xem tên miền riêng",
@@ -581,12 +581,13 @@ def build():
 
     s = d.slide("Phụ lục – Sơ đồ triển khai", notes=ask + (
         f"{TAN}: từ 22/12 prod chạy k3s (Kubernetes) trên 1 máy chủ, cài bằng Helm, ra Internet qua Cloudflare Tunnel. "
-        "Trước đó prod chạy Docker Compose và Helm chart mới thử trên cụm kind, nên quyển còn ghi như vậy. Diễn tập sao lưu và khôi phục đạt."))
-    b = d.figure(s, "fig_3_7_deployment_k8s.png", 1.0, 4.4)
+        "Trước đó prod chạy Docker Compose và Helm chart mới thử trên cụm kind, nên quyển còn ghi như vậy. Quyển in kèm chú thích cũ dưới hình này. Diễn tập sao lưu và khôi phục đạt."))
+    b = d.figure(s, "trien_khai_k8s.png", 1.0, 4.2, folder=IMG)
     d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
         "Prod: k3s trên 1 máy chủ, sau Cloudflare Tunnel (từ 22/12)",
         "Helm chart đã thử trên kind: rolling update, HPA, rollback không rớt yêu cầu",
         "Khôi phục vào PostgreSQL mới trong 2,45 s, dữ liệu khớp 100%",
+        "Giám sát và AIOps chạy ở máy cục bộ, chưa đưa lên prod",
     ], size=16, spacing=1.0)
 
     s = d.slide("Phụ lục – Kiểm thử tải và độ tin cậy", notes=ask + (

@@ -62,7 +62,7 @@ Mọi request đi theo một đường: trình duyệt chỉ nói chuyện với
 
 Riêng aiops, viết bằng Rust, không nằm trên đường gọi của người dùng: nó đọc số liệu từ Prometheus và Loki để phát hiện bất thường. Vì vậy aiops có gặp sự cố thì người mua vẫn đặt hàng bình thường.
 
-> Nếu bị hỏi: sơ đồ ghi 130 migration là số lúc vẽ, quyển ghi 137, code hiện có 141.
+> Nếu bị hỏi: sơ đồ vẽ từ trước nên có số cũ. 130 migration: quyển ghi 137, code hiện có 141. 263 BFF route: hiện có 278. GHN/GHTK giả lập: GHN nay đã nối môi trường thử.
 
 ### Slide 8 · Phân rã 13 service (1 phút)
 
@@ -174,19 +174,19 @@ Sau đây nhóm em xin demo trực tiếp trên nexusmartai.store.
 
 ### Slide 18 · Demo thực tế (Tiệp thao tác, Tài nói phần AI và chat; 2 phút)
 
-*[Trước buổi: đăng nhập sẵn tab người bán và tab người mua, dùng cửa hàng đã duyệt sẵn. Tập trước đúng câu tìm kiếm và câu hỏi AI sẽ dùng.]*
+*[Trước buổi: đăng nhập sẵn tab người bán và tab người mua, dùng cửa hàng đã duyệt sẵn. Tiệp tập trước một lần việc đổi màu rồi Xuất bản, vì video và lượt chạy thử đêm 23/12 không có bước này. Khi tập phần AI, dùng cửa hàng khác: ngân sách AI hôm nay của Xưởng Dệt Bạch Đằng còn khoảng 35 câu. Tập trước đúng câu tìm kiếm và câu hỏi AI sẽ dùng.]*
 
 **Bước 1 – Tiệp (khoảng 40 giây).** Đây là Kênh Người Bán. Em đổi màu chủ đạo của website và bấm Xuất bản. *[Mở website shop]* Giao diện đã đổi ngay. *[Mở mục Tên miền]* Đây là nơi người bán gắn tên miền riêng và xem trạng thái xác minh.
 
-**Bước 2 – Tiệp (khoảng 40 giây).** Chuyển sang tab người mua. Em gõ tìm kiếm không dấu, kết quả vẫn ra đúng sản phẩm có dấu. Thêm vào giỏ, đặt hàng, chọn VietQR. Mã QR hiện ra; đây là cổng thanh toán giả lập. *[Giả lập trả tiền]* Trang tự cập nhật đơn đã thanh toán, không cần tải lại.
+**Bước 2 – Tiệp (khoảng 40 giây).** Chuyển sang tab người mua. *[Gõ: ao thun den]* Em gõ tìm kiếm không dấu, kết quả vẫn ra đúng sản phẩm có dấu. Thêm vào giỏ, đặt hàng, chọn VietQR. Mã QR hiện ra; đây là cổng thanh toán giả lập. *[Giả lập trả tiền]* Trang tự cập nhật đơn đã thanh toán, không cần tải lại.
 
-**Bước 3 – Tài (khoảng 40 giây).** *[Ở trang áo thun Xám đá, Hỗ trợ → Trợ lý AI, gõ: "Áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trợ lý tư vấn cỡ cho đúng chiếc áo đang xem, kèm giá, tình trạng còn hàng và thẻ sản phẩm bấm vào được. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt của chính em. Giờ em nhắn cho shop. *[Chuyển sang tab người bán]* Bên người bán, tin nhắn hiện ngay, và đơn mới cũng đã có trong danh sách đơn.
+**Bước 3 – Tài (khoảng 40 giây).** *[Ở trang áo thun Xám đá, Hỗ trợ → Trợ lý AI, gõ: "Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trợ lý tư vấn cỡ cho đúng chiếc áo đang xem, kèm giá, tình trạng còn hàng và thẻ sản phẩm bấm vào được. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt của chính em. Giờ em nhắn cho shop. *[Chuyển sang tab người bán]* Bên người bán, tin nhắn hiện ngay, và đơn mới cũng đã có trong danh sách đơn.
 
-> Dùng đúng hai câu trên: đã thử trên prod đêm 23/12, lần nào cũng trả lời đủ. Đừng hỏi "gợi ý quà khoảng 300 nghìn" ở Xưởng Dệt Bạch Đằng: danh sách áo trong câu trả lời bị lớp kiểm căn cứ cắt mất. Câu dự phòng: "Áo này có những màu nào, còn size L không?".
+> Dùng đúng hai câu trên. Đêm 23/12 trên prod, câu chọn cỡ áo thử 3 lần (cách viết hơi khác nhau) và câu tra đơn thử 2 lần, đều trả lời đủ. Đừng hỏi "gợi ý quà khoảng 300 nghìn" ở Xưởng Dệt Bạch Đằng: danh sách áo trong câu trả lời bị lớp kiểm căn cứ cắt mất. Câu dự phòng: "Áo này có những màu nào, còn size L không?".
 >
 > Nếu trợ lý trả lời chậm: "Claude thật mất vài giây mới ra chữ đầu, đây là hạn chế nhóm em nêu ở phần kết quả."
 >
-> Nếu mạng lỗi: "Mạng đang chậm, nhóm em xin chuyển sang video quay sẵn trên prod." Video ở `.runs/walkthrough-2312b/video/` trên máy Mac của Tài (quay đêm 23/12, tên file 01 đến 06); bản cũ hơn ở `.runs/walkthrough-2112/video`.
+> Nếu mạng lỗi: "Mạng đang chậm, nhóm em xin chuyển sang video quay sẵn trên prod." Video ở `.runs/walkthrough-2312b/video/` trên máy Mac của Tài (quay đêm 23/12, tên file 01 đến 06; video đặt hàng trả bằng COD, chưa có video thanh toán VietQR); bản cũ hơn ở `.runs/walkthrough-2112/video`.
 
 ---
 
