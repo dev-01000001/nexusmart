@@ -80,6 +80,9 @@ message Shipment {
   ShipmentDirection direction = 13;
   string return_request_id = 14;
   int32 redelivery_count = 15;
+  // created_at plus the delivery days quoted at checkout for this service and route.
+  // Set only while the first delivery attempt is still ahead (created, picking, delivering).
+  google.protobuf.Timestamp estimated_delivery_at = 16;
 }
 
 message FallbackRate {

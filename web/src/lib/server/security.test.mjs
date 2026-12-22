@@ -1328,6 +1328,7 @@ test("W2: executeSiteOrderLookup always sends storefront_shop_id to gateway and 
           ],
           timeline: [{ to_status: "SHIPPING", created_at: "2026-11-25T10:00:00Z" }],
           created_at: "2026-11-25T09:00:00Z",
+          estimated_delivery_at: "2026-11-29T09:00:00Z",
           // Unexpected sensitive fields must never leak out
           street_address: "123 Secret St",
           label_url: "https://internal/label.html",
@@ -1345,6 +1346,7 @@ test("W2: executeSiteOrderLookup always sends storefront_shop_id to gateway and 
   assert.equal(res.order.order_code, "NM-1001");
   assert.equal("street_address" in res.order, false);
   assert.equal("label_url" in res.order, false);
+  assert.equal(res.order.estimated_delivery_at, "2026-11-29T09:00:00Z");
   assert.deepEqual(
     res.order.items.map((it) => it.is_gift),
     [undefined, true]

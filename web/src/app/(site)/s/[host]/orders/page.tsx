@@ -57,6 +57,7 @@ export default async function SiteOrdersPage({ params }: PageProps) {
       <OrdersClientView
         brandName={brandName}
         initialOrders={res.items}
+        totalOrders={res.total}
         suggestedProducts={res.suggestedProducts}
       />
     );

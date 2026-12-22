@@ -24,6 +24,7 @@ import {
   getPaymentStatusInfo,
   shouldShowSeparatePaymentBadge,
 } from "@/features/account/orderMeta";
+import { describeDeliveryEstimate } from "@/features/account/deliveryEstimate";
 import type { OrderView } from "@/features/account/orderView";
 import {
   SITE_PAGE_CONTAINER,
@@ -264,6 +265,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
       title: evMeta.label,
     };
   });
+  const estimate = describeDeliveryEstimate(foundOrder?.estimated_delivery_at);
   const isSubmitting = lookupState.kind === "loading";
   const createdDt = foundOrder?.created_at ? splitDateTimeVi(foundOrder.created_at) : null;
 
@@ -476,6 +478,29 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
             <CardContent className="space-y-6">
               <div className="space-y-3">
+                {estimate && (
+                  <p
+                    className={cn(
+                      "text-lg font-semibold",
+                      estimate.late ? "text-badge-warning-ink" : "text-foreground"
+                    )}
+                  >
+                    {estimate.text}
+                  </p>
+                )}
+                <h3 className="text-sm font-semibold text-foreground">Hành trình đơn hàng</h3>
+                {timelineItems.length > 0 ? (
+                  <Timeline items={timelineItems} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Chưa có mốc cập nhật hành trình cho đơn hàng này.
+                  </p>
+                )}
+              </div>
+
+              <Separator />
+
+              <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-foreground">Thông tin giao nhận</h3>
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-xl border border-border bg-background p-3.5">
@@ -581,19 +606,6 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                   </div>
                 </>
               )}
-
-              <Separator />
-
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Hành trình đơn hàng</h3>
-                {timelineItems.length > 0 ? (
-                  <Timeline items={timelineItems} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Chưa có mốc cập nhật hành trình cho đơn hàng này.
-                  </p>
-                )}
-              </div>
 
               <Separator />
 

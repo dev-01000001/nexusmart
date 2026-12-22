@@ -25,13 +25,7 @@ import type {
   GatewayShipment,
 } from "@/lib/gateway-types";
 import { ApiError, api } from "@/lib/api";
-import {
-  GATEWAY_ORDER_STATUS_LABELS,
-  formatCarrierLabel,
-  formatDateTimeVi,
-  formatSignedVnd,
-  formatVnd,
-} from "@/lib/format";
+import { formatDateTimeVi, formatSignedVnd, formatVnd } from "@/lib/format";
 import {
   isAddressPreviewStale,
   isAddressUpdateInProgressError,
@@ -57,7 +51,6 @@ import { MediaUploader } from "@/components/app/MediaUploader";
 import { USER_MEDIA_UPLOAD_ENDPOINT } from "@/components/app/mediaUploadUtils";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { Timeline, type TimelineItem } from "@/components/app/Timeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -148,6 +141,7 @@ import {
 } from "./orderConfirmReceived";
 import type { OrderView } from "./orderView";
 import { EvidenceImageUploader } from "./EvidenceImageUploader";
+import { OrderTrackingCard } from "./OrderTrackingCard";
 import {
   EVIDENCE_MAX_COUNT,
   INITIAL_BUYER_RETURN_REASON,
@@ -190,7 +184,6 @@ import {
   getRefundStatusInfo,
   getReturnFeeBearerLabel,
   getReturnStatusInfo,
-  getShipmentStatusInfo,
   hasOrderInvoice,
   hasPendingBankTransferRefund,
   isRefundOnlyReturn,
@@ -200,7 +193,6 @@ import {
   normalizeEnumSuffix,
   parseSafeEvidenceUrl,
   resolveBuyerReturnRefundSummary,
-  resolveShippingInTransitGuidance,
   shouldShowSeparatePaymentBadge,
   validateBankAccountNumber,
 } from "./orderMeta";
@@ -212,7 +204,6 @@ import {
   paymentStatusTone,
   refundStatusTone,
   returnStatusTone,
-  shipmentStatusTone,
 } from "./ui/siteStatus";
 
 const AccountAddressForm = dynamic(
@@ -227,45 +218,6 @@ const AccountAddressForm = dynamic(
     ),
   }
 );
-
-function buildOrderSteps(backendStatus: string): Array<{ key: string; label: string }> {
-  const norm = backendStatus.toUpperCase();
-  return [
-    {
-      key: "CONFIRMED",
-      label:
-        norm === "PENDING"
-          ? GATEWAY_ORDER_STATUS_LABELS.PENDING
-          : GATEWAY_ORDER_STATUS_LABELS.CONFIRMED,
-    },
-    { key: "PREPARING", label: GATEWAY_ORDER_STATUS_LABELS.PREPARING },
-    { key: "SHIPPING", label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING },
-    {
-      key: "DELIVERED",
-      label:
-        norm === "COMPLETED"
-          ? GATEWAY_ORDER_STATUS_LABELS.COMPLETED
-          : GATEWAY_ORDER_STATUS_LABELS.DELIVERED,
-    },
-  ];
-}
-
-function getOrderStepIndex(backendStatus: string): number {
-  switch (backendStatus.toUpperCase()) {
-    case "PENDING":
-    case "CONFIRMED":
-      return 0;
-    case "PREPARING":
-      return 1;
-    case "SHIPPING":
-      return 2;
-    case "DELIVERED":
-    case "COMPLETED":
-      return 3;
-    default:
-      return -1;
-  }
-}
 
 const CANCEL_REASONS = [
   "Đổi địa chỉ nhận hàng",
@@ -318,6 +270,7 @@ export interface OrderDetailClientViewProps {
   initialOrder: OrderView | null;
   suggestedProducts: Product[];
   initialShipment?: GatewayShipment | null;
+  pendingRedelivery?: string | null;
   initialReturnShipment?: GatewayShipment | null;
   initialReturnRequest?: GatewayReturnRequest | null;
   initialRefunds?: GatewayRefund[];
@@ -335,6 +288,7 @@ function OrderDetailInner({
   initialOrder,
   suggestedProducts,
   initialShipment = null,
+  pendingRedelivery = null,
   initialReturnShipment = null,
   initialReturnRequest = null,
   initialRefunds = [],
@@ -396,6 +350,17 @@ function OrderDetailInner({
     }
   }, [order?.id, orderId, router]);
 
+  // Carriers and the shop update the order while the buyer is away: catch up when the tab is shown again.
+  const isOnItsWay = ["CONFIRMED", "PREPARING", "SHIPPING"].includes(order?.backendStatus ?? "");
+  useEffect(() => {
+    if (!isOnItsWay) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reloadOrder();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isOnItsWay, reloadOrder]);
+
   useEffect(() => {
     const orderChanged = prevOrderIdRef.current !== orderId;
     prevOrderIdRef.current = orderId;
@@ -414,6 +379,7 @@ function OrderDetailInner({
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
       prevInitialShipmentRef.current = initialShipment;
       setShipment((prev) => (orderChanged ? initialShipment : (initialShipment ?? prev)));
+      setRedeliverySent(false);
     }
     if (orderChanged || prevInitialReturnShipmentRef.current !== initialReturnShipment) {
       prevInitialReturnShipmentRef.current = initialReturnShipment;
@@ -512,10 +478,8 @@ function OrderDetailInner({
   const [redeliveryDate, setRedeliveryDate] = useState<string>(() => getVietnamTodayIso());
   const [redeliveryNote, setRedeliveryNote] = useState("");
   const [submittingRedelivery, setSubmittingRedelivery] = useState(false);
-  const [redeliveryFeedback, setRedeliveryFeedback] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
+  const [redeliveryError, setRedeliveryError] = useState("");
+  const [redeliverySent, setRedeliverySent] = useState(false);
 
   // Refunds bank account submission:
   // - Single shared form applies to all pending VietQR legs without a saved bank account yet (T27j).
@@ -883,7 +847,7 @@ function OrderDetailInner({
   const handleRequestRedelivery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!order || submittingRedelivery) return;
-    setRedeliveryFeedback(null);
+    setRedeliveryError("");
     setSubmittingRedelivery(true);
     try {
       const res = await api<{ shipment?: GatewayShipment }>(
@@ -898,20 +862,15 @@ function OrderDetailInner({
       );
       if (res.shipment) setShipment(res.shipment);
       setRedeliveryNote("");
-      setRedeliveryFeedback({
-        ok: true,
-        message: "Đã gửi yêu cầu giao lại cho đơn vị vận chuyển.",
-      });
+      setRedeliverySent(true);
       showToast("Đã gửi yêu cầu giao lại.");
       router.refresh();
     } catch (err) {
-      setRedeliveryFeedback({
-        ok: false,
-        message:
-          err instanceof ApiError
-            ? err.message
-            : "Không thể gửi yêu cầu giao lại lúc này. Vui lòng thử lại sau.",
-      });
+      setRedeliveryError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gửi yêu cầu giao lại lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setSubmittingRedelivery(false);
     }
@@ -1431,19 +1390,6 @@ function OrderDetailInner({
     payment_status: order.paymentStatusRaw,
     payment_expires_at: order.paymentExpiresAt,
   });
-  const orderSteps = buildOrderSteps(order.backendStatus);
-  const currentStepIdx = getOrderStepIndex(order.backendStatus);
-  const isCompletedOrder = order.backendStatus.toUpperCase() === "COMPLETED";
-  const isTerminalSpecial =
-    order.backendStatus === "CANCELLED" ||
-    order.backendStatus === "RETURN_REQUESTED" ||
-    order.backendStatus === "RETURNED";
-  const progressPercent = isCompletedOrder
-    ? 100
-    : currentStepIdx <= 0
-      ? 12
-      : Math.round((currentStepIdx / (orderSteps.length - 1)) * 100);
-
   const returnTracking = returnRequest?.return_tracking_code || returnShipment?.tracking_code || "";
   const returnLabelHref = buildShippingLabelHref(returnTracking, order.id);
   const returnStatusMeta = returnRequest ? getReturnStatusInfo(returnRequest.status) : null;
@@ -1505,6 +1451,7 @@ function OrderDetailInner({
       })
     : null;
   const canRedeliver = canRequestRedelivery(shipment);
+  const redeliveryPending = Boolean(pendingRedelivery) || redeliverySent;
   const reviewableItems = order.items.filter((item) => !item.isGift);
   const hasGifts = reviewableItems.length < order.items.length;
   const canReview = canReviewOrderStatus(order.backendStatus);
@@ -1513,15 +1460,6 @@ function OrderDetailInner({
     shipment_job_status: order.shipmentJobStatus,
   });
   const persistedSurchargeHref = !pendingSurcharge ? buildPendingAddressSurchargeHref(order) : null;
-  const shippingGuidance = resolveShippingInTransitGuidance({
-    orderStatus: order.backendStatus,
-    canCancel: order.canCancel,
-    canUpdateAddress,
-    trackingCode: shipment?.tracking_code || order.trackingCode,
-    carrierLabel: shipment?.carrier_code
-      ? formatCarrierLabel(shipment.carrier_code)
-      : order.carrier,
-  });
   const existingReturnEvidenceCount =
     (returnRequest?.evidence_urls ?? []).filter((u) => u.trim()).length + buyerEvidenceKeys.length;
   const maxEscalateUploadSlots = Math.max(0, EVIDENCE_MAX_COUNT - existingReturnEvidenceCount);
@@ -1533,16 +1471,6 @@ function OrderDetailInner({
         preview: addrPreview,
       })
     : null;
-
-  const orderTimelineItems: TimelineItem[] = order.timeline
-    .slice()
-    .reverse()
-    .map((ev, idx) => ({
-      id: `${ev.timestamp}-${idx}`,
-      at: ev.timestamp ? formatDateTimeVi(ev.timestamp) : "",
-      title: ev.title,
-      description: ev.note || undefined,
-    }));
 
   const hasPrimaryHeaderAction = Boolean(
     (showOnlinePaymentBox && order.paymentId) || order.canConfirmReceived
@@ -1583,72 +1511,70 @@ function OrderDetailInner({
         </Alert>
       )}
 
-      {/* Status progress + items */}
-      <Card className="border border-border">
-        <CardHeader className="border-b border-border pb-4">
-          <CardTitle>Trạng thái đơn hàng</CardTitle>
-          {order.updatedAt && (
-            <CardAction>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {formatDateTimeVi(order.updatedAt)}
-              </span>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!isTerminalSpecial ? (
-            <div className="space-y-3">
-              <Progress value={progressPercent} aria-label="Tiến trình giao hàng" />
-              <ol
-                className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
-                aria-label="Các bước xử lý đơn hàng"
-              >
-                {orderSteps.map((step, idx) => {
-                  const done = isCompletedOrder || currentStepIdx > idx;
-                  const current = !isCompletedOrder && currentStepIdx === idx;
-                  return (
-                    <li
-                      key={step.key}
-                      aria-current={current ? "step" : undefined}
-                      className={cn(
-                        "flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs",
-                        done
-                          ? "border-brand/40 bg-background text-foreground"
-                          : current
-                            ? "border-brand bg-background font-semibold text-foreground"
-                            : "border-border bg-muted/40 text-muted-foreground"
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded-full text-xs",
-                          done
-                            ? "bg-brand text-brand-foreground"
-                            : current
-                              ? "border-2 border-brand text-brand"
-                              : "border border-border text-muted-foreground"
-                        )}
-                      >
-                        {done ? <Check className="size-3" /> : idx + 1}
-                      </span>
-                      <span className="truncate">{step.label}</span>
-                    </li>
-                  );
-                })}
-              </ol>
+      <OrderTrackingCard
+        order={order}
+        shipment={shipment}
+        statusMeta={statusMeta}
+        onCopy={(value, label) => void copyValue(value, label)}
+      >
+        {canRedeliver && redeliveryPending && (
+          <Alert role="status">
+            <AlertTitle>Đã gửi yêu cầu giao lại</AlertTitle>
+            <AlertDescription>
+              {pendingRedelivery || "Đang chờ đơn vị vận chuyển giao lại."}
+            </AlertDescription>
+          </Alert>
+        )}
+        {canRedeliver && !redeliveryPending && (
+          <form
+            onSubmit={handleRequestRedelivery}
+            className="space-y-3 rounded-xl border border-border bg-background p-4"
+          >
+            <p className="text-sm font-semibold text-foreground">
+              Giao hàng chưa thành công — yêu cầu giao lại
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="redelivery-date">Ngày hẹn giao lại</FieldLabel>
+                <Input
+                  id="redelivery-date"
+                  type="date"
+                  min={getVietnamTodayIso()}
+                  value={redeliveryDate}
+                  onChange={(e) => setRedeliveryDate(e.target.value)}
+                  disabled={submittingRedelivery}
+                  className="h-10 bg-card"
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="redelivery-note">Ghi chú cho bưu tá</FieldLabel>
+                <Input
+                  id="redelivery-note"
+                  type="text"
+                  value={redeliveryNote}
+                  onChange={(e) => setRedeliveryNote(e.target.value)}
+                  placeholder="Ví dụ: Giao trong giờ hành chính, gọi trước 15 phút"
+                  disabled={submittingRedelivery}
+                  className="h-10 bg-card"
+                />
+              </Field>
             </div>
-          ) : (
-            <Alert variant={order.backendStatus === "CANCELLED" ? "destructive" : "default"}>
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertTitle>{statusMeta.label}</AlertTitle>
-              <AlertDescription>
-                {order.returnReason ?? order.cancelReason ?? statusMeta.description}
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
+            {redeliveryError && (
+              <Alert variant="destructive">
+                <AlertDescription>{redeliveryError}</AlertDescription>
+              </Alert>
+            )}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={submittingRedelivery}
+              className="min-h-10 sm:min-h-8"
+            >
+              {submittingRedelivery ? "Đang gửi..." : "Gửi yêu cầu giao lại"}
+            </Button>
+          </form>
+        )}
+      </OrderTrackingCard>
 
       {/* Order items */}
       <Card className="border border-border">
@@ -1716,79 +1642,6 @@ function OrderDetailInner({
           })}
         </CardContent>
       </Card>
-
-      {/* Forward Shipment & Redelivery */}
-      {shipment && (
-        <Card className="border border-border" aria-label="Thông tin vận đơn">
-          <CardHeader className="border-b border-border pb-4">
-            <CardTitle>Vận đơn giao hàng</CardTitle>
-            <CardAction>
-              <StatusBadge tone={shipmentStatusTone(shipment.status)}>
-                {getShipmentStatusInfo(shipment.status).label}
-              </StatusBadge>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-foreground">
-              Đơn vị vận chuyển: <strong>{formatCarrierLabel(shipment.carrier_code)}</strong> · Mã
-              vận đơn:{" "}
-              <strong className="font-mono tabular-nums">
-                {shipment.tracking_code || "Đang cập nhật"}
-              </strong>
-            </p>
-
-            {canRedeliver && (
-              <form
-                onSubmit={handleRequestRedelivery}
-                className="space-y-3 rounded-xl border border-border bg-background p-4"
-              >
-                <p className="text-sm font-semibold text-foreground">
-                  Giao hàng chưa thành công — yêu cầu giao lại
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="redelivery-date">Ngày hẹn giao lại</FieldLabel>
-                    <Input
-                      id="redelivery-date"
-                      type="date"
-                      min={getVietnamTodayIso()}
-                      value={redeliveryDate}
-                      onChange={(e) => setRedeliveryDate(e.target.value)}
-                      disabled={submittingRedelivery}
-                      className="h-10 bg-card"
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="redelivery-note">Ghi chú cho bưu tá</FieldLabel>
-                    <Input
-                      id="redelivery-note"
-                      type="text"
-                      value={redeliveryNote}
-                      onChange={(e) => setRedeliveryNote(e.target.value)}
-                      placeholder="Ví dụ: Giao trong giờ hành chính, gọi trước 15 phút"
-                      disabled={submittingRedelivery}
-                      className="h-10 bg-card"
-                    />
-                  </Field>
-                </div>
-                {redeliveryFeedback && (
-                  <Alert variant={redeliveryFeedback.ok ? "default" : "destructive"}>
-                    <AlertDescription>{redeliveryFeedback.message}</AlertDescription>
-                  </Alert>
-                )}
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submittingRedelivery}
-                  className="min-h-10 sm:min-h-8"
-                >
-                  {submittingRedelivery ? "Đang gửi..." : "Gửi yêu cầu giao lại"}
-                </Button>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      )}
 
       {/* Return Request (10-status lifecycle + Escalate + Additional Evidence) */}
       {returnRequest && returnStatusMeta && returnProgress && (
@@ -2679,37 +2532,6 @@ function OrderDetailInner({
         </Card>
       )}
 
-      {/* In-transit SHIPPING guidance (replaces hidden cancel & address-edit actions) */}
-      {shippingGuidance && (
-        <Alert className="border-border" role="status">
-          <AlertCircle className="size-4" aria-hidden="true" />
-          <AlertTitle>{shippingGuidance.title}</AlertTitle>
-          <AlertDescription className="space-y-1.5">
-            <p>{shippingGuidance.summary}</p>
-            <p>{shippingGuidance.returnHint}</p>
-            <p>{shippingGuidance.carrierHint}</p>
-            {shippingGuidance.trackingCode && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs text-muted-foreground">Mã vận đơn:</span>
-                <code className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
-                  {shippingGuidance.trackingCode}
-                </code>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-10 sm:min-h-8"
-                  onClick={() => void copyValue(shippingGuidance.trackingCode!, "mã vận đơn")}
-                >
-                  <Copy className="size-3.5" aria-hidden="true" />
-                  <span>Sao chép mã vận đơn</span>
-                </Button>
-              </div>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
-
       {/* Persisted pending address surcharge link (visible after reloading /orders/[id]) */}
       {persistedSurchargeHref && (
         <Alert
@@ -3050,23 +2872,6 @@ function OrderDetailInner({
         </Card>
       )}
 
-      {/* Read-only Order Timeline (always visible per A2) */}
-      {orderTimelineItems.length > 0 && (
-        <Card className="border border-border">
-          <CardHeader className="border-b border-border pb-4">
-            <CardTitle>Nhật ký hành trình</CardTitle>
-            <CardAction>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {orderTimelineItems.length} mốc
-              </span>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <Timeline items={orderTimelineItems} />
-          </CardContent>
-        </Card>
-      )}
-
       {/* Cancel Order Collapsible */}
       {order.canCancel && (
         <Card className="border border-border py-0">
@@ -3166,24 +2971,6 @@ function OrderDetailInner({
           <p className="text-sm leading-5 text-muted-foreground">
             {order.shippingAddress || "Đang cập nhật địa chỉ"}
           </p>
-          {order.trackingCode && (
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
-              <span className="truncate tabular-nums">
-                {order.carrier ? `${order.carrier} · ` : ""}
-                Vận đơn: <strong className="text-foreground">{order.trackingCode}</strong>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="size-10 sm:size-7"
-                aria-label="Sao chép mã vận đơn"
-                onClick={() => void copyValue(order.trackingCode!, "mã vận đơn")}
-              >
-                <Copy className="size-3" aria-hidden="true" />
-              </Button>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -3296,7 +3083,7 @@ function OrderDetailInner({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 md:justify-end">
           {showOnlinePaymentBox && order.paymentId && (
             <Button asChild size="sm" className="min-h-10 sm:min-h-9">
               <Link

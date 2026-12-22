@@ -5656,6 +5656,8 @@ type PublicOrderSummary struct {
 	CreatedAt            *timestamppb.Timestamp      `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt            *timestamppb.Timestamp      `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	DeliveredAt          *timestamppb.Timestamp      `protobuf:"bytes,18,opt,name=delivered_at,json=deliveredAt,proto3" json:"delivered_at,omitempty"`
+	// Unset before the parcel exists, after a failed attempt, once delivered, or when shipping is unreachable.
+	EstimatedDeliveryAt *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=estimated_delivery_at,json=estimatedDeliveryAt,proto3" json:"estimated_delivery_at,omitempty"`
 }
 
 func (x *PublicOrderSummary) Reset() {
@@ -5812,6 +5814,13 @@ func (x *PublicOrderSummary) GetUpdatedAt() *timestamppb.Timestamp {
 func (x *PublicOrderSummary) GetDeliveredAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.DeliveredAt
+	}
+	return nil
+}
+
+func (x *PublicOrderSummary) GetEstimatedDeliveryAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EstimatedDeliveryAt
 	}
 	return nil
 }
@@ -8711,7 +8720,7 @@ var file_nexusmart_order_v1_order_proto_rawDesc = []byte{
 	0x5f, 0x61, 0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67,
 	0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65,
 	0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x09, 0x63, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x41, 0x74,
-	0x22, 0x89, 0x07, 0x0a, 0x12, 0x50, 0x75, 0x62, 0x6c, 0x69, 0x63, 0x4f, 0x72, 0x64, 0x65, 0x72,
+	0x22, 0xd9, 0x07, 0x0a, 0x12, 0x50, 0x75, 0x62, 0x6c, 0x69, 0x63, 0x4f, 0x72, 0x64, 0x65, 0x72,
 	0x53, 0x75, 0x6d, 0x6d, 0x61, 0x72, 0x79, 0x12, 0x1d, 0x0a, 0x0a, 0x6f, 0x72, 0x64, 0x65, 0x72,
 	0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x09, 0x6f, 0x72, 0x64,
 	0x65, 0x72, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x37, 0x0a, 0x06, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73,
@@ -8767,7 +8776,12 @@ var file_nexusmart_order_v1_order_proto_rawDesc = []byte{
 	0x0c, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x65, 0x64, 0x5f, 0x61, 0x74, 0x18, 0x12, 0x20,
 	0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f,
 	0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52,
-	0x0b, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x65, 0x64, 0x41, 0x74, 0x22, 0x77, 0x0a, 0x12,
+	0x0b, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x65, 0x64, 0x41, 0x74, 0x12, 0x4e, 0x0a, 0x15,
+	0x65, 0x73, 0x74, 0x69, 0x6d, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65,
+	0x72, 0x79, 0x5f, 0x61, 0x74, 0x18, 0x13, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69,
+	0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x13, 0x65, 0x73, 0x74, 0x69, 0x6d, 0x61, 0x74,
+	0x65, 0x64, 0x44, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x79, 0x41, 0x74, 0x22, 0x77, 0x0a, 0x12,
 	0x4c, 0x6f, 0x6f, 0x6b, 0x75, 0x70, 0x4f, 0x72, 0x64, 0x65, 0x72, 0x52, 0x65, 0x71, 0x75, 0x65,
 	0x73, 0x74, 0x12, 0x1d, 0x0a, 0x0a, 0x6f, 0x72, 0x64, 0x65, 0x72, 0x5f, 0x63, 0x6f, 0x64, 0x65,
 	0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x09, 0x6f, 0x72, 0x64, 0x65, 0x72, 0x43, 0x6f, 0x64,
@@ -9651,96 +9665,97 @@ var file_nexusmart_order_v1_order_proto_depIdxs = []int32{
 	95,  // 75: nexusmart.order.v1.PublicOrderSummary.created_at:type_name -> google.protobuf.Timestamp
 	95,  // 76: nexusmart.order.v1.PublicOrderSummary.updated_at:type_name -> google.protobuf.Timestamp
 	95,  // 77: nexusmart.order.v1.PublicOrderSummary.delivered_at:type_name -> google.protobuf.Timestamp
-	70,  // 78: nexusmart.order.v1.LookupOrderResponse.order:type_name -> nexusmart.order.v1.PublicOrderSummary
-	11,  // 79: nexusmart.order.v1.UpdateOrderAddressResponse.order:type_name -> nexusmart.order.v1.Order
-	10,  // 80: nexusmart.order.v1.UpdateOrderAddressResponse.resolved_address:type_name -> nexusmart.order.v1.OrderAddressSnapshot
-	95,  // 81: nexusmart.order.v1.UpdateOrderAddressResponse.surcharge_expires_at:type_name -> google.protobuf.Timestamp
-	7,   // 82: nexusmart.order.v1.BatchShipOrderResult.outcome:type_name -> nexusmart.order.v1.BatchShipOrderOutcome
-	75,  // 83: nexusmart.order.v1.BatchShipOrdersResponse.results:type_name -> nexusmart.order.v1.BatchShipOrderResult
-	78,  // 84: nexusmart.order.v1.GetPickingListResponse.items:type_name -> nexusmart.order.v1.PickingListItem
-	0,   // 85: nexusmart.order.v1.ShopCustomer.last_order_status:type_name -> nexusmart.order.v1.OrderStatus
-	95,  // 86: nexusmart.order.v1.ShopCustomer.last_order_at:type_name -> google.protobuf.Timestamp
-	95,  // 87: nexusmart.order.v1.ShopCustomer.first_order_at:type_name -> google.protobuf.Timestamp
-	10,  // 88: nexusmart.order.v1.ShopCustomer.last_shipping_address:type_name -> nexusmart.order.v1.OrderAddressSnapshot
-	95,  // 89: nexusmart.order.v1.ShopCustomer.note_updated_at:type_name -> google.protobuf.Timestamp
-	81,  // 90: nexusmart.order.v1.ListShopCustomersResponse.customers:type_name -> nexusmart.order.v1.ShopCustomer
-	0,   // 91: nexusmart.order.v1.ShopCustomerOrderSummary.status:type_name -> nexusmart.order.v1.OrderStatus
-	95,  // 92: nexusmart.order.v1.ShopCustomerOrderSummary.created_at:type_name -> google.protobuf.Timestamp
-	81,  // 93: nexusmart.order.v1.GetShopCustomerResponse.customer:type_name -> nexusmart.order.v1.ShopCustomer
-	85,  // 94: nexusmart.order.v1.GetShopCustomerResponse.recent_orders:type_name -> nexusmart.order.v1.ShopCustomerOrderSummary
-	81,  // 95: nexusmart.order.v1.UpdateShopCustomerCRMResponse.customer:type_name -> nexusmart.order.v1.ShopCustomer
-	89,  // 96: nexusmart.order.v1.GetFlashSaleOrderStatsResponse.items:type_name -> nexusmart.order.v1.FlashSaleItemOrderStat
-	17,  // 97: nexusmart.order.v1.OrderService.CreateCheckout:input_type -> nexusmart.order.v1.CreateCheckoutRequest
-	19,  // 98: nexusmart.order.v1.OrderService.GetOrder:input_type -> nexusmart.order.v1.GetOrderRequest
-	21,  // 99: nexusmart.order.v1.OrderService.GetOrderInvoice:input_type -> nexusmart.order.v1.GetOrderInvoiceRequest
-	23,  // 100: nexusmart.order.v1.OrderService.ListOrders:input_type -> nexusmart.order.v1.ListOrdersRequest
-	25,  // 101: nexusmart.order.v1.OrderService.CancelOrder:input_type -> nexusmart.order.v1.CancelOrderRequest
-	27,  // 102: nexusmart.order.v1.OrderService.SellerConfirmOrder:input_type -> nexusmart.order.v1.SellerConfirmOrderRequest
-	29,  // 103: nexusmart.order.v1.OrderService.SellerShipOrder:input_type -> nexusmart.order.v1.SellerShipOrderRequest
-	31,  // 104: nexusmart.order.v1.OrderService.BuyerConfirmReceived:input_type -> nexusmart.order.v1.BuyerConfirmReceivedRequest
-	33,  // 105: nexusmart.order.v1.OrderService.RequestReturn:input_type -> nexusmart.order.v1.RequestReturnRequest
-	35,  // 106: nexusmart.order.v1.OrderService.GetOrderTimeline:input_type -> nexusmart.order.v1.GetOrderTimelineRequest
-	37,  // 107: nexusmart.order.v1.OrderService.MarkPaymentResult:input_type -> nexusmart.order.v1.MarkPaymentResultRequest
-	39,  // 108: nexusmart.order.v1.OrderService.RetryPayment:input_type -> nexusmart.order.v1.RetryPaymentRequest
-	41,  // 109: nexusmart.order.v1.OrderService.GetReturnRequest:input_type -> nexusmart.order.v1.GetReturnRequestRequest
-	43,  // 110: nexusmart.order.v1.OrderService.ListReturnRequests:input_type -> nexusmart.order.v1.ListReturnRequestsRequest
-	45,  // 111: nexusmart.order.v1.OrderService.RespondReturn:input_type -> nexusmart.order.v1.RespondReturnRequest
-	47,  // 112: nexusmart.order.v1.OrderService.EscalateReturn:input_type -> nexusmart.order.v1.EscalateReturnRequest
-	49,  // 113: nexusmart.order.v1.OrderService.AddReturnEvidence:input_type -> nexusmart.order.v1.AddReturnEvidenceRequest
-	51,  // 114: nexusmart.order.v1.OrderService.ConfirmReturnReceived:input_type -> nexusmart.order.v1.ConfirmReturnReceivedRequest
-	53,  // 115: nexusmart.order.v1.OrderService.DisputeReturnGoods:input_type -> nexusmart.order.v1.DisputeReturnGoodsRequest
-	55,  // 116: nexusmart.order.v1.OrderService.AdminResolveReturn:input_type -> nexusmart.order.v1.AdminResolveReturnRequest
-	60,  // 117: nexusmart.order.v1.OrderService.GetSellerReport:input_type -> nexusmart.order.v1.GetSellerReportRequest
-	62,  // 118: nexusmart.order.v1.OrderService.GetPlatformReport:input_type -> nexusmart.order.v1.GetPlatformReportRequest
-	64,  // 119: nexusmart.order.v1.OrderService.ListOrdersNeedingReview:input_type -> nexusmart.order.v1.ListOrdersNeedingReviewRequest
-	66,  // 120: nexusmart.order.v1.OrderService.ResolveOrderReview:input_type -> nexusmart.order.v1.ResolveOrderReviewRequest
-	71,  // 121: nexusmart.order.v1.OrderService.LookupOrder:input_type -> nexusmart.order.v1.LookupOrderRequest
-	73,  // 122: nexusmart.order.v1.OrderService.UpdateOrderAddress:input_type -> nexusmart.order.v1.UpdateOrderAddressRequest
-	76,  // 123: nexusmart.order.v1.OrderService.BatchShipOrders:input_type -> nexusmart.order.v1.BatchShipOrdersRequest
-	79,  // 124: nexusmart.order.v1.OrderService.GetPickingList:input_type -> nexusmart.order.v1.GetPickingListRequest
-	82,  // 125: nexusmart.order.v1.OrderService.ListShopCustomers:input_type -> nexusmart.order.v1.ListShopCustomersRequest
-	84,  // 126: nexusmart.order.v1.OrderService.GetShopCustomer:input_type -> nexusmart.order.v1.GetShopCustomerRequest
-	87,  // 127: nexusmart.order.v1.OrderService.UpdateShopCustomerCRM:input_type -> nexusmart.order.v1.UpdateShopCustomerCRMRequest
-	90,  // 128: nexusmart.order.v1.OrderService.GetFlashSaleOrderStats:input_type -> nexusmart.order.v1.GetFlashSaleOrderStatsRequest
-	92,  // 129: nexusmart.order.v1.OrderService.HasBuyerOrders:input_type -> nexusmart.order.v1.HasBuyerOrdersRequest
-	18,  // 130: nexusmart.order.v1.OrderService.CreateCheckout:output_type -> nexusmart.order.v1.CreateCheckoutResponse
-	20,  // 131: nexusmart.order.v1.OrderService.GetOrder:output_type -> nexusmart.order.v1.GetOrderResponse
-	22,  // 132: nexusmart.order.v1.OrderService.GetOrderInvoice:output_type -> nexusmart.order.v1.GetOrderInvoiceResponse
-	24,  // 133: nexusmart.order.v1.OrderService.ListOrders:output_type -> nexusmart.order.v1.ListOrdersResponse
-	26,  // 134: nexusmart.order.v1.OrderService.CancelOrder:output_type -> nexusmart.order.v1.CancelOrderResponse
-	28,  // 135: nexusmart.order.v1.OrderService.SellerConfirmOrder:output_type -> nexusmart.order.v1.SellerConfirmOrderResponse
-	30,  // 136: nexusmart.order.v1.OrderService.SellerShipOrder:output_type -> nexusmart.order.v1.SellerShipOrderResponse
-	32,  // 137: nexusmart.order.v1.OrderService.BuyerConfirmReceived:output_type -> nexusmart.order.v1.BuyerConfirmReceivedResponse
-	34,  // 138: nexusmart.order.v1.OrderService.RequestReturn:output_type -> nexusmart.order.v1.RequestReturnResponse
-	36,  // 139: nexusmart.order.v1.OrderService.GetOrderTimeline:output_type -> nexusmart.order.v1.GetOrderTimelineResponse
-	38,  // 140: nexusmart.order.v1.OrderService.MarkPaymentResult:output_type -> nexusmart.order.v1.MarkPaymentResultResponse
-	40,  // 141: nexusmart.order.v1.OrderService.RetryPayment:output_type -> nexusmart.order.v1.RetryPaymentResponse
-	42,  // 142: nexusmart.order.v1.OrderService.GetReturnRequest:output_type -> nexusmart.order.v1.GetReturnRequestResponse
-	44,  // 143: nexusmart.order.v1.OrderService.ListReturnRequests:output_type -> nexusmart.order.v1.ListReturnRequestsResponse
-	46,  // 144: nexusmart.order.v1.OrderService.RespondReturn:output_type -> nexusmart.order.v1.RespondReturnResponse
-	48,  // 145: nexusmart.order.v1.OrderService.EscalateReturn:output_type -> nexusmart.order.v1.EscalateReturnResponse
-	50,  // 146: nexusmart.order.v1.OrderService.AddReturnEvidence:output_type -> nexusmart.order.v1.AddReturnEvidenceResponse
-	52,  // 147: nexusmart.order.v1.OrderService.ConfirmReturnReceived:output_type -> nexusmart.order.v1.ConfirmReturnReceivedResponse
-	54,  // 148: nexusmart.order.v1.OrderService.DisputeReturnGoods:output_type -> nexusmart.order.v1.DisputeReturnGoodsResponse
-	56,  // 149: nexusmart.order.v1.OrderService.AdminResolveReturn:output_type -> nexusmart.order.v1.AdminResolveReturnResponse
-	61,  // 150: nexusmart.order.v1.OrderService.GetSellerReport:output_type -> nexusmart.order.v1.GetSellerReportResponse
-	63,  // 151: nexusmart.order.v1.OrderService.GetPlatformReport:output_type -> nexusmart.order.v1.GetPlatformReportResponse
-	65,  // 152: nexusmart.order.v1.OrderService.ListOrdersNeedingReview:output_type -> nexusmart.order.v1.ListOrdersNeedingReviewResponse
-	67,  // 153: nexusmart.order.v1.OrderService.ResolveOrderReview:output_type -> nexusmart.order.v1.ResolveOrderReviewResponse
-	72,  // 154: nexusmart.order.v1.OrderService.LookupOrder:output_type -> nexusmart.order.v1.LookupOrderResponse
-	74,  // 155: nexusmart.order.v1.OrderService.UpdateOrderAddress:output_type -> nexusmart.order.v1.UpdateOrderAddressResponse
-	77,  // 156: nexusmart.order.v1.OrderService.BatchShipOrders:output_type -> nexusmart.order.v1.BatchShipOrdersResponse
-	80,  // 157: nexusmart.order.v1.OrderService.GetPickingList:output_type -> nexusmart.order.v1.GetPickingListResponse
-	83,  // 158: nexusmart.order.v1.OrderService.ListShopCustomers:output_type -> nexusmart.order.v1.ListShopCustomersResponse
-	86,  // 159: nexusmart.order.v1.OrderService.GetShopCustomer:output_type -> nexusmart.order.v1.GetShopCustomerResponse
-	88,  // 160: nexusmart.order.v1.OrderService.UpdateShopCustomerCRM:output_type -> nexusmart.order.v1.UpdateShopCustomerCRMResponse
-	91,  // 161: nexusmart.order.v1.OrderService.GetFlashSaleOrderStats:output_type -> nexusmart.order.v1.GetFlashSaleOrderStatsResponse
-	93,  // 162: nexusmart.order.v1.OrderService.HasBuyerOrders:output_type -> nexusmart.order.v1.HasBuyerOrdersResponse
-	130, // [130:163] is the sub-list for method output_type
-	97,  // [97:130] is the sub-list for method input_type
-	97,  // [97:97] is the sub-list for extension type_name
-	97,  // [97:97] is the sub-list for extension extendee
-	0,   // [0:97] is the sub-list for field type_name
+	95,  // 78: nexusmart.order.v1.PublicOrderSummary.estimated_delivery_at:type_name -> google.protobuf.Timestamp
+	70,  // 79: nexusmart.order.v1.LookupOrderResponse.order:type_name -> nexusmart.order.v1.PublicOrderSummary
+	11,  // 80: nexusmart.order.v1.UpdateOrderAddressResponse.order:type_name -> nexusmart.order.v1.Order
+	10,  // 81: nexusmart.order.v1.UpdateOrderAddressResponse.resolved_address:type_name -> nexusmart.order.v1.OrderAddressSnapshot
+	95,  // 82: nexusmart.order.v1.UpdateOrderAddressResponse.surcharge_expires_at:type_name -> google.protobuf.Timestamp
+	7,   // 83: nexusmart.order.v1.BatchShipOrderResult.outcome:type_name -> nexusmart.order.v1.BatchShipOrderOutcome
+	75,  // 84: nexusmart.order.v1.BatchShipOrdersResponse.results:type_name -> nexusmart.order.v1.BatchShipOrderResult
+	78,  // 85: nexusmart.order.v1.GetPickingListResponse.items:type_name -> nexusmart.order.v1.PickingListItem
+	0,   // 86: nexusmart.order.v1.ShopCustomer.last_order_status:type_name -> nexusmart.order.v1.OrderStatus
+	95,  // 87: nexusmart.order.v1.ShopCustomer.last_order_at:type_name -> google.protobuf.Timestamp
+	95,  // 88: nexusmart.order.v1.ShopCustomer.first_order_at:type_name -> google.protobuf.Timestamp
+	10,  // 89: nexusmart.order.v1.ShopCustomer.last_shipping_address:type_name -> nexusmart.order.v1.OrderAddressSnapshot
+	95,  // 90: nexusmart.order.v1.ShopCustomer.note_updated_at:type_name -> google.protobuf.Timestamp
+	81,  // 91: nexusmart.order.v1.ListShopCustomersResponse.customers:type_name -> nexusmart.order.v1.ShopCustomer
+	0,   // 92: nexusmart.order.v1.ShopCustomerOrderSummary.status:type_name -> nexusmart.order.v1.OrderStatus
+	95,  // 93: nexusmart.order.v1.ShopCustomerOrderSummary.created_at:type_name -> google.protobuf.Timestamp
+	81,  // 94: nexusmart.order.v1.GetShopCustomerResponse.customer:type_name -> nexusmart.order.v1.ShopCustomer
+	85,  // 95: nexusmart.order.v1.GetShopCustomerResponse.recent_orders:type_name -> nexusmart.order.v1.ShopCustomerOrderSummary
+	81,  // 96: nexusmart.order.v1.UpdateShopCustomerCRMResponse.customer:type_name -> nexusmart.order.v1.ShopCustomer
+	89,  // 97: nexusmart.order.v1.GetFlashSaleOrderStatsResponse.items:type_name -> nexusmart.order.v1.FlashSaleItemOrderStat
+	17,  // 98: nexusmart.order.v1.OrderService.CreateCheckout:input_type -> nexusmart.order.v1.CreateCheckoutRequest
+	19,  // 99: nexusmart.order.v1.OrderService.GetOrder:input_type -> nexusmart.order.v1.GetOrderRequest
+	21,  // 100: nexusmart.order.v1.OrderService.GetOrderInvoice:input_type -> nexusmart.order.v1.GetOrderInvoiceRequest
+	23,  // 101: nexusmart.order.v1.OrderService.ListOrders:input_type -> nexusmart.order.v1.ListOrdersRequest
+	25,  // 102: nexusmart.order.v1.OrderService.CancelOrder:input_type -> nexusmart.order.v1.CancelOrderRequest
+	27,  // 103: nexusmart.order.v1.OrderService.SellerConfirmOrder:input_type -> nexusmart.order.v1.SellerConfirmOrderRequest
+	29,  // 104: nexusmart.order.v1.OrderService.SellerShipOrder:input_type -> nexusmart.order.v1.SellerShipOrderRequest
+	31,  // 105: nexusmart.order.v1.OrderService.BuyerConfirmReceived:input_type -> nexusmart.order.v1.BuyerConfirmReceivedRequest
+	33,  // 106: nexusmart.order.v1.OrderService.RequestReturn:input_type -> nexusmart.order.v1.RequestReturnRequest
+	35,  // 107: nexusmart.order.v1.OrderService.GetOrderTimeline:input_type -> nexusmart.order.v1.GetOrderTimelineRequest
+	37,  // 108: nexusmart.order.v1.OrderService.MarkPaymentResult:input_type -> nexusmart.order.v1.MarkPaymentResultRequest
+	39,  // 109: nexusmart.order.v1.OrderService.RetryPayment:input_type -> nexusmart.order.v1.RetryPaymentRequest
+	41,  // 110: nexusmart.order.v1.OrderService.GetReturnRequest:input_type -> nexusmart.order.v1.GetReturnRequestRequest
+	43,  // 111: nexusmart.order.v1.OrderService.ListReturnRequests:input_type -> nexusmart.order.v1.ListReturnRequestsRequest
+	45,  // 112: nexusmart.order.v1.OrderService.RespondReturn:input_type -> nexusmart.order.v1.RespondReturnRequest
+	47,  // 113: nexusmart.order.v1.OrderService.EscalateReturn:input_type -> nexusmart.order.v1.EscalateReturnRequest
+	49,  // 114: nexusmart.order.v1.OrderService.AddReturnEvidence:input_type -> nexusmart.order.v1.AddReturnEvidenceRequest
+	51,  // 115: nexusmart.order.v1.OrderService.ConfirmReturnReceived:input_type -> nexusmart.order.v1.ConfirmReturnReceivedRequest
+	53,  // 116: nexusmart.order.v1.OrderService.DisputeReturnGoods:input_type -> nexusmart.order.v1.DisputeReturnGoodsRequest
+	55,  // 117: nexusmart.order.v1.OrderService.AdminResolveReturn:input_type -> nexusmart.order.v1.AdminResolveReturnRequest
+	60,  // 118: nexusmart.order.v1.OrderService.GetSellerReport:input_type -> nexusmart.order.v1.GetSellerReportRequest
+	62,  // 119: nexusmart.order.v1.OrderService.GetPlatformReport:input_type -> nexusmart.order.v1.GetPlatformReportRequest
+	64,  // 120: nexusmart.order.v1.OrderService.ListOrdersNeedingReview:input_type -> nexusmart.order.v1.ListOrdersNeedingReviewRequest
+	66,  // 121: nexusmart.order.v1.OrderService.ResolveOrderReview:input_type -> nexusmart.order.v1.ResolveOrderReviewRequest
+	71,  // 122: nexusmart.order.v1.OrderService.LookupOrder:input_type -> nexusmart.order.v1.LookupOrderRequest
+	73,  // 123: nexusmart.order.v1.OrderService.UpdateOrderAddress:input_type -> nexusmart.order.v1.UpdateOrderAddressRequest
+	76,  // 124: nexusmart.order.v1.OrderService.BatchShipOrders:input_type -> nexusmart.order.v1.BatchShipOrdersRequest
+	79,  // 125: nexusmart.order.v1.OrderService.GetPickingList:input_type -> nexusmart.order.v1.GetPickingListRequest
+	82,  // 126: nexusmart.order.v1.OrderService.ListShopCustomers:input_type -> nexusmart.order.v1.ListShopCustomersRequest
+	84,  // 127: nexusmart.order.v1.OrderService.GetShopCustomer:input_type -> nexusmart.order.v1.GetShopCustomerRequest
+	87,  // 128: nexusmart.order.v1.OrderService.UpdateShopCustomerCRM:input_type -> nexusmart.order.v1.UpdateShopCustomerCRMRequest
+	90,  // 129: nexusmart.order.v1.OrderService.GetFlashSaleOrderStats:input_type -> nexusmart.order.v1.GetFlashSaleOrderStatsRequest
+	92,  // 130: nexusmart.order.v1.OrderService.HasBuyerOrders:input_type -> nexusmart.order.v1.HasBuyerOrdersRequest
+	18,  // 131: nexusmart.order.v1.OrderService.CreateCheckout:output_type -> nexusmart.order.v1.CreateCheckoutResponse
+	20,  // 132: nexusmart.order.v1.OrderService.GetOrder:output_type -> nexusmart.order.v1.GetOrderResponse
+	22,  // 133: nexusmart.order.v1.OrderService.GetOrderInvoice:output_type -> nexusmart.order.v1.GetOrderInvoiceResponse
+	24,  // 134: nexusmart.order.v1.OrderService.ListOrders:output_type -> nexusmart.order.v1.ListOrdersResponse
+	26,  // 135: nexusmart.order.v1.OrderService.CancelOrder:output_type -> nexusmart.order.v1.CancelOrderResponse
+	28,  // 136: nexusmart.order.v1.OrderService.SellerConfirmOrder:output_type -> nexusmart.order.v1.SellerConfirmOrderResponse
+	30,  // 137: nexusmart.order.v1.OrderService.SellerShipOrder:output_type -> nexusmart.order.v1.SellerShipOrderResponse
+	32,  // 138: nexusmart.order.v1.OrderService.BuyerConfirmReceived:output_type -> nexusmart.order.v1.BuyerConfirmReceivedResponse
+	34,  // 139: nexusmart.order.v1.OrderService.RequestReturn:output_type -> nexusmart.order.v1.RequestReturnResponse
+	36,  // 140: nexusmart.order.v1.OrderService.GetOrderTimeline:output_type -> nexusmart.order.v1.GetOrderTimelineResponse
+	38,  // 141: nexusmart.order.v1.OrderService.MarkPaymentResult:output_type -> nexusmart.order.v1.MarkPaymentResultResponse
+	40,  // 142: nexusmart.order.v1.OrderService.RetryPayment:output_type -> nexusmart.order.v1.RetryPaymentResponse
+	42,  // 143: nexusmart.order.v1.OrderService.GetReturnRequest:output_type -> nexusmart.order.v1.GetReturnRequestResponse
+	44,  // 144: nexusmart.order.v1.OrderService.ListReturnRequests:output_type -> nexusmart.order.v1.ListReturnRequestsResponse
+	46,  // 145: nexusmart.order.v1.OrderService.RespondReturn:output_type -> nexusmart.order.v1.RespondReturnResponse
+	48,  // 146: nexusmart.order.v1.OrderService.EscalateReturn:output_type -> nexusmart.order.v1.EscalateReturnResponse
+	50,  // 147: nexusmart.order.v1.OrderService.AddReturnEvidence:output_type -> nexusmart.order.v1.AddReturnEvidenceResponse
+	52,  // 148: nexusmart.order.v1.OrderService.ConfirmReturnReceived:output_type -> nexusmart.order.v1.ConfirmReturnReceivedResponse
+	54,  // 149: nexusmart.order.v1.OrderService.DisputeReturnGoods:output_type -> nexusmart.order.v1.DisputeReturnGoodsResponse
+	56,  // 150: nexusmart.order.v1.OrderService.AdminResolveReturn:output_type -> nexusmart.order.v1.AdminResolveReturnResponse
+	61,  // 151: nexusmart.order.v1.OrderService.GetSellerReport:output_type -> nexusmart.order.v1.GetSellerReportResponse
+	63,  // 152: nexusmart.order.v1.OrderService.GetPlatformReport:output_type -> nexusmart.order.v1.GetPlatformReportResponse
+	65,  // 153: nexusmart.order.v1.OrderService.ListOrdersNeedingReview:output_type -> nexusmart.order.v1.ListOrdersNeedingReviewResponse
+	67,  // 154: nexusmart.order.v1.OrderService.ResolveOrderReview:output_type -> nexusmart.order.v1.ResolveOrderReviewResponse
+	72,  // 155: nexusmart.order.v1.OrderService.LookupOrder:output_type -> nexusmart.order.v1.LookupOrderResponse
+	74,  // 156: nexusmart.order.v1.OrderService.UpdateOrderAddress:output_type -> nexusmart.order.v1.UpdateOrderAddressResponse
+	77,  // 157: nexusmart.order.v1.OrderService.BatchShipOrders:output_type -> nexusmart.order.v1.BatchShipOrdersResponse
+	80,  // 158: nexusmart.order.v1.OrderService.GetPickingList:output_type -> nexusmart.order.v1.GetPickingListResponse
+	83,  // 159: nexusmart.order.v1.OrderService.ListShopCustomers:output_type -> nexusmart.order.v1.ListShopCustomersResponse
+	86,  // 160: nexusmart.order.v1.OrderService.GetShopCustomer:output_type -> nexusmart.order.v1.GetShopCustomerResponse
+	88,  // 161: nexusmart.order.v1.OrderService.UpdateShopCustomerCRM:output_type -> nexusmart.order.v1.UpdateShopCustomerCRMResponse
+	91,  // 162: nexusmart.order.v1.OrderService.GetFlashSaleOrderStats:output_type -> nexusmart.order.v1.GetFlashSaleOrderStatsResponse
+	93,  // 163: nexusmart.order.v1.OrderService.HasBuyerOrders:output_type -> nexusmart.order.v1.HasBuyerOrdersResponse
+	131, // [131:164] is the sub-list for method output_type
+	98,  // [98:131] is the sub-list for method input_type
+	98,  // [98:98] is the sub-list for extension type_name
+	98,  // [98:98] is the sub-list for extension extendee
+	0,   // [0:98] is the sub-list for field type_name
 }
 
 func init() { file_nexusmart_order_v1_order_proto_init() }

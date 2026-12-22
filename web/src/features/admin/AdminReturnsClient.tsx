@@ -908,6 +908,7 @@ function ReturnsWorkspace({
         description: ev.note ? localizeTimelineNote(ev.note) : undefined,
       };
     });
+    timelineItems.reverse();
 
     return (
       <div key={ret.id} className="space-y-4 px-4 pb-6">

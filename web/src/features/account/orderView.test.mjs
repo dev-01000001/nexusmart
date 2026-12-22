@@ -9,6 +9,7 @@ import {
   buildMapGatewayOrderOptions,
   countOrdersByBackendStatus,
   filterOrdersByBackendStatus,
+  searchOrders,
   mapGatewayOrder,
   mapOrderStatus,
   mapPaymentStatus,
@@ -1517,4 +1518,22 @@ test("gift rows never replace the bought row of the same SKU, for reviews or for
     reorderLines(order).map((l) => [l.skuId, l.quantity]),
     [["s-1", 2]]
   );
+});
+
+test("searchOrders matches order code, tracking code and unaccented product names", () => {
+  const orders = [
+    { id: "a", orderCode: "NM-20261222-ABC", items: [{ productName: "Áo thun Đỏ đậm" }] },
+    {
+      id: "b",
+      orderCode: "NM-20261222-XYZ",
+      trackingCode: "GHN-77",
+      items: [{ productName: "Quần" }],
+    },
+  ];
+  const ids = (query) => searchOrders(orders, query).map((o) => o.id);
+  assert.deepEqual(ids("  "), ["a", "b"]);
+  assert.deepEqual(ids("abc"), ["a"]);
+  assert.deepEqual(ids("ao thun do"), ["a"]);
+  assert.deepEqual(ids("ghn-77"), ["b"]);
+  assert.deepEqual(ids("giày"), []);
 });

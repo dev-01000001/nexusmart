@@ -383,6 +383,7 @@ export interface GwOrderShipment {
   cod_amount_vnd: number;
   cod_fee_vnd?: number;
   redelivery_count?: number;
+  estimated_delivery_at?: string;
   events: GwShipmentEvent[];
   created_at?: string;
   updated_at?: string;
@@ -481,6 +482,9 @@ export function normalizeSellerShipmentResponse(raw: unknown): SellerShipmentPay
       ? { redelivery_count: Math.max(0, Math.trunc(rawShipment.redelivery_count)) }
       : {}),
     events,
+    ...(typeof rawShipment.estimated_delivery_at === "string"
+      ? { estimated_delivery_at: rawShipment.estimated_delivery_at }
+      : {}),
     ...(typeof rawShipment.created_at === "string" ? { created_at: rawShipment.created_at } : {}),
     ...(typeof rawShipment.updated_at === "string" ? { updated_at: rawShipment.updated_at } : {}),
   };

@@ -671,6 +671,8 @@ message PublicOrderSummary {
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
   google.protobuf.Timestamp delivered_at = 18;
+  // Unset before the parcel exists, after a failed attempt, once delivered, or when shipping is unreachable.
+  google.protobuf.Timestamp estimated_delivery_at = 19;
 }
 
 message LookupOrderRequest {

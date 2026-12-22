@@ -7,6 +7,7 @@ import type {
   GatewayRefund,
   GatewayReturnRequest,
   GatewayShipment,
+  GatewayShipmentResponse,
 } from "@/lib/gateway-types";
 import type { GwProduct } from "@/lib/catalog-map";
 import { loadOrderCatalogLookups } from "@/lib/catalog";
@@ -126,6 +127,8 @@ export interface BuyerOrderDetailResult {
   suggestedProducts: Product[];
   shop?: Shop;
   shipment: GatewayShipment | null;
+  /** What the buyer asked for, while the carrier has not tried again yet. */
+  pendingRedelivery: string | null;
   returnShipment: GatewayShipment | null;
   returnRequest: GatewayReturnRequest | null;
   refunds: GatewayRefund[];
@@ -167,7 +170,7 @@ export async function fetchBuyerOrder(
   const canEditAddr = canBuyerUpdateOrderAddressB26(raw);
 
   const [shipRes, retShipRes, retRes, refundsRes, reviewsRes, addrRes] = await Promise.allSettled([
-    gw<{ shipment?: GatewayShipment | null }>(`/api/v1/shipping/shipments/${encodedId}`),
+    gw<GatewayShipmentResponse>(`/api/v1/shipping/shipments/${encodedId}`),
     gw<{ shipment?: GatewayShipment | null }>(`/api/v1/shipping/shipments/${encodedId}`, {
       query: { direction: "RETURN" },
     }),
@@ -184,6 +187,10 @@ export async function fetchBuyerOrder(
       : Promise.resolve({ addresses: [] as GatewayAddress[] }),
   ]);
 
+  const lastFailure =
+    shipRes.status === "fulfilled"
+      ? (shipRes.value.events ?? []).filter((ev) => ev.status === "FAILED").at(-1)
+      : undefined;
   const returnRequest = retRes.status === "fulfilled" ? retRes.value : null;
   const order = mapGatewayOrder(raw, lookups, buildMapGatewayOrderOptions(returnRequest));
 
@@ -192,6 +199,8 @@ export async function fetchBuyerOrder(
     suggestedProducts,
     shop: opts.siteShop ?? undefined,
     shipment: shipRes.status === "fulfilled" ? (shipRes.value.shipment ?? null) : null,
+    pendingRedelivery:
+      lastFailure?.raw_status === "redelivery_requested" ? lastFailure.description : null,
     returnShipment: retShipRes.status === "fulfilled" ? (retShipRes.value.shipment ?? null) : null,
     returnRequest,
     refunds:

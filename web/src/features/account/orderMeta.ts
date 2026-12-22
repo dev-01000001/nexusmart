@@ -986,48 +986,6 @@ export function validateEvidenceUrls(rawUrls: readonly string[]): {
   return { ok: true, urls: cleaned };
 }
 
-export interface ShippingInTransitGuidance {
-  title: string;
-  summary: string;
-  returnHint: string;
-  carrierHint: string;
-  trackingCode: string | null;
-  carrierLabel: string | null;
-}
-
-/**
- * Concise buyer guidance shown when an order is already in `SHIPPING` (in-transit)
- * and both pre-pickup address edit and order cancellation are closed.
- */
-export function resolveShippingInTransitGuidance(input: {
-  orderStatus?: string | null;
-  canCancel?: boolean;
-  canUpdateAddress?: boolean;
-  trackingCode?: string | null;
-  carrierLabel?: string | null;
-}): ShippingInTransitGuidance | null {
-  const status = (input.orderStatus ?? "").trim().toUpperCase();
-  if (status !== "SHIPPING") return null;
-  if (input.canCancel || input.canUpdateAddress) return null;
-
-  const trackingCode = (input.trackingCode ?? "").trim() || null;
-  const carrierLabel = (input.carrierLabel ?? "").trim() || null;
-  const carrierTarget = carrierLabel ? `đơn vị vận chuyển (${carrierLabel})` : "đơn vị vận chuyển";
-
-  return {
-    title: "Đơn hàng đang giao — không thể hủy hoặc sửa địa chỉ",
-    summary:
-      "Đơn hàng đã được bàn giao cho đơn vị vận chuyển nên hiện không thể hủy đơn hoặc thay đổi địa chỉ nhận hàng.",
-    returnHint:
-      "Nếu không còn nhu cầu, bạn có thể nhận hàng trước rồi gửi yêu cầu trả hàng/hoàn tiền ngay tại trang đơn hàng này.",
-    carrierHint: trackingCode
-      ? `Nếu cần hỗ trợ điều phối giao hàng, vui lòng liên hệ ${carrierTarget} kèm mã vận đơn ${trackingCode}.`
-      : `Nếu cần hỗ trợ điều phối giao hàng, vui lòng liên hệ ${carrierTarget} khi có mã vận đơn.`,
-    trackingCode,
-    carrierLabel,
-  };
-}
-
 function isStrictHttpsEvidenceUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);

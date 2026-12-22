@@ -1062,6 +1062,7 @@ type publicOrderSummaryDTO struct {
 	CreatedAt            string                         `json:"created_at,omitempty"`
 	UpdatedAt            string                         `json:"updated_at,omitempty"`
 	DeliveredAt          string                         `json:"delivered_at,omitempty"`
+	EstimatedDeliveryAt  string                         `json:"estimated_delivery_at,omitempty"`
 }
 
 func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO {
@@ -1110,6 +1111,7 @@ func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO
 		CreatedAt:            httpx.FormatTimestamp(o.GetCreatedAt()),
 		UpdatedAt:            httpx.FormatTimestamp(o.GetUpdatedAt()),
 		DeliveredAt:          httpx.FormatTimestamp(o.GetDeliveredAt()),
+		EstimatedDeliveryAt:  httpx.FormatTimestamp(o.GetEstimatedDeliveryAt()),
 	}
 }
 

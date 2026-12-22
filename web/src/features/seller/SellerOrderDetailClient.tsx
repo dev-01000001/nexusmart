@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatCarrierLabel, formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import { getSalesChannelMeta, normalizeSalesChannel } from "@/lib/salesChannel";
+import { describeDeliveryEstimate } from "@/features/account/deliveryEstimate";
 import {
   buildShippingLabelHref,
   getReturnStatusInfo,
@@ -359,6 +360,7 @@ export function SellerOrderDetailClient({
 
   const shipmentStatusInfo = shipment?.status ? getShipmentStatusInfo(shipment.status) : null;
   const shipmentFeeVnd = resolveSellerShipmentFeeVnd(shipment);
+  const estimate = describeDeliveryEstimate(shipment?.estimated_delivery_at);
   const paymentStatusLabel =
     order.payment_status || (order.payment_method ?? "").toUpperCase() === "COD"
       ? formatPaymentStatusVi(order.payment_status ?? "", order.payment_method, order.status)
@@ -405,17 +407,19 @@ export function SellerOrderDetailClient({
       description: noteText || undefined,
     };
   });
+  orderTimelineItems.reverse();
 
   const shipmentTimelineItems: TimelineItem[] = shipmentEvents.map((ev) => {
     const stInfo = getShipmentStatusInfo(ev.status);
-    const descParts = [ev.description, ev.location].filter(Boolean);
+    const description = [ev.description, ev.location].filter(Boolean).join(" · ");
     return {
       id: ev.id,
       at: ev.occurred_at ? formatDateTimeVi(ev.occurred_at) : EMPTY_DASH,
-      title: stInfo.label,
-      description: descParts.length > 0 ? descParts.join(" · ") : undefined,
+      title: ev.raw_status === "redelivery_requested" ? "Khách yêu cầu giao lại" : stInfo.label,
+      description: description && description !== stInfo.label ? description : undefined,
     };
   });
+  shipmentTimelineItems.reverse();
 
   return (
     <PageContainer size="detail">
@@ -996,6 +1000,11 @@ export function SellerOrderDetailClient({
                         {shipmentStatusInfo?.label ?? "Đang cập nhật"}
                       </dd>
                     </div>
+                    {estimate ? (
+                      <p className={estimate.late ? "text-badge-warning-ink" : "text-foreground"}>
+                        {estimate.text}
+                      </p>
+                    ) : null}
                     {shipmentFeeVnd > 0 ? (
                       <div className="flex items-baseline justify-between gap-2">
                         <dt className="text-muted-foreground">Phí đơn vị vận chuyển</dt>

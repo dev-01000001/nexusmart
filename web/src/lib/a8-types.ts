@@ -78,6 +78,7 @@ export interface PublicOrderSummary {
   created_at?: string;
   updated_at?: string;
   delivered_at?: string;
+  estimated_delivery_at?: string;
 }
 
 export interface PublicOrderDiscountLine {
