@@ -5,7 +5,7 @@ export PROTOC := $(HOME)/.local/bin/protoc
 GO_MODULES := pkg/common gen/go \
 	$(wildcard services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant tools/catalog-gen evals/assistant)
 
-PY_TEST_DIRS := deploy/observability deploy/k8s tools/chaos tools/backup tools/healthcheck tools/catalog-gen tools/import-vn-wards
+PY_TEST_DIRS := deploy/observability deploy/k8s deploy/k3s tools/chaos tools/backup tools/healthcheck tools/catalog-gen tools/import-vn-wards
 
 .PHONY: proto lint test test-py test-db coverage up down demo demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
 

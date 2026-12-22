@@ -1,0 +1,35 @@
+# Single-node k3s v1.37.2 in Docker through k3d v5.9.0 (ADR-0008). Created by `up.sh cluster`, which also mounts the data directory.
+# Every port binds to 127.0.0.1; public traffic only enters through cloudflared.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: nexusmart
+servers: 1
+agents: 0
+image: rancher/k3s:v1.37.2-k3s1
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+ports:
+  - {port: "127.0.0.1:3400:30400", nodeFilters: ["server:0:direct"]}   # grafana
+  - {port: "127.0.0.1:9090:30090", nodeFilters: ["server:0:direct"]}   # prometheus
+  - {port: "127.0.0.1:9093:30093", nodeFilters: ["server:0:direct"]}   # alertmanager
+  - {port: "127.0.0.1:8092:30092", nodeFilters: ["server:0:direct"]}   # aiops
+  - {port: "127.0.0.1:3300:30300", nodeFilters: ["server:0:direct"]}   # web (acceptance checks)
+  - {port: "127.0.0.1:28080:30080", nodeFilters: ["server:0:direct"]}  # gateway (acceptance checks)
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      - {arg: "--disable=traefik,servicelb", nodeFilters: ["server:0"]}
+      # The host disk is shared and usually above 80% full: with the defaults (image GC at 85%, eviction below 5% free) kubelet deletes freshly imported images.
+      - {arg: "--kubelet-arg=image-gc-high-threshold=97", nodeFilters: ["server:0"]}
+      - {arg: "--kubelet-arg=image-gc-low-threshold=95", nodeFilters: ["server:0"]}
+      - {arg: "--kubelet-arg=eviction-hard=memory.available<200Mi,nodefs.available<2%,imagefs.available<2%", nodeFilters: ["server:0"]}
+      - {arg: "--kubelet-arg=container-log-max-size=20Mi", nodeFilters: ["server:0"]}
+  kubeconfig:
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false

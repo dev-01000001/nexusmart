@@ -46,7 +46,8 @@ bash -n "${K8S_DIR}/scripts/rollback.sh"
 bash -n "${K8S_DIR}/scripts/smoke-test.sh"
 bash -n "${K8S_DIR}/scripts/grafana-annotate.sh"
 bash -n "${REPO_ROOT}/tools/backup/pitr-drill.sh"
-echo "  OK: all deploy/k8s and PITR shell scripts pass bash -n"
+for f in "${REPO_ROOT}"/deploy/k3s/*.sh; do bash -n "${f}"; done
+echo "  OK: all deploy/k8s, deploy/k3s and PITR shell scripts pass bash -n"
 
 echo "==> [2/5] Checking repository hygiene (no committed kind: Secret, EOL ingress-nginx, or binary .tgz charts)"
 if find "${HELM_DIR}" "${K8S_DIR}" -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.tpl' \) \
@@ -65,8 +66,9 @@ if find "${HELM_DIR}" -type f -name '*.tgz' | grep -q .; then
 fi
 echo "  OK: 0 committed kind: Secret manifests, 0 EOL ingress-nginx refs, 0 .tgz archives"
 
-echo "==> [3/5] Validating deploy/k8s/namespaces.yaml and backup-pvc.yaml with kubeconform (K8s ${K8S_VERSION})"
-kubeconform -strict -summary -kubernetes-version "${K8S_VERSION}" "${K8S_DIR}/namespaces.yaml" "${K8S_DIR}/backup-pvc.yaml"
+echo "==> [3/5] Validating namespaces.yaml, backup-pvc.yaml and the deploy/k3s manifests with kubeconform (K8s ${K8S_VERSION})"
+kubeconform -strict -summary -kubernetes-version "${K8S_VERSION}" "${K8S_DIR}/namespaces.yaml" "${K8S_DIR}/backup-pvc.yaml" \
+  "${REPO_ROOT}/deploy/k3s/infra.yaml" "${REPO_ROOT}/deploy/k3s/monitoring.yaml"
 
 echo "==> [4/5] Running helm lint --strict and helm template | kubeconform across ${#SERVICES[@]} services x ${#ENVIRONMENTS[@]} envs"
 total_checks=0

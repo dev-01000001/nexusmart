@@ -1,0 +1,3 @@
+# aiops runs in the monitoring namespace and calls the Kubernetes API with its own ServiceAccount (RBAC in monitoring.yaml).
+serviceAccount: {create: true, automountServiceAccountToken: true}
+networkPolicy: {enabled: false}
