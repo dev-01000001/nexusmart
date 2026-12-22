@@ -1067,7 +1067,11 @@ func summarizeOrderParcel(items []db.OrderItem) (int32, string, error) {
 	var totalWeight64 int64
 	summaryParts := make([]string, 0, len(items))
 	for _, it := range items {
-		summaryParts = append(summaryParts, fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity))
+		part := fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity)
+		if it.GiftProgramID != "" {
+			part += " (quà tặng)"
+		}
+		summaryParts = append(summaryParts, part)
 		if it.Quantity <= 0 {
 			continue
 		}

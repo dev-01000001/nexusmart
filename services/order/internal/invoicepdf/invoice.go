@@ -184,9 +184,9 @@ func (w *writer) items(items []*orderv1.OrderItem) {
 		w.textAt(nameX, y, nameW, gopdf.Left, note)
 		w.font(regular, 9.5, ink)
 		// List price × quantity, so the lines add up to "Tạm tính"; discounts are itemised below.
-		w.textAt(priceX, w.y, priceW, gopdf.Right, formatVND(it.GetUnitPriceVnd()))
+		w.textAt(priceX, w.y, priceW, gopdf.Right, formatVND(unitPrice(it)))
 		w.textAt(qtyX, w.y, qtyW, gopdf.Right, strconv.Itoa(int(it.GetQuantity())))
-		w.textAt(totalX, w.y, totalW, gopdf.Right, formatVND(it.GetUnitPriceVnd()*int64(it.GetQuantity())))
+		w.textAt(totalX, w.y, totalW, gopdf.Right, formatVND(unitPrice(it)*int64(it.GetQuantity())))
 		w.y += rowH + 2
 		w.rule(margin, contentW, 0.15, line)
 		w.y += 2.5
@@ -258,8 +258,20 @@ func summaryLines(o *orderv1.Order) []amountLine {
 	return lines
 }
 
+// unitPrice is the list price, or 0 for a gift: gifts are not part of the goods total.
+func unitPrice(it *orderv1.OrderItem) int64 {
+	if it.GetGiftProgramId() != "" {
+		return 0
+	}
+	return it.GetUnitPriceVnd()
+}
+
 func itemNote(it *orderv1.OrderItem) string {
-	return strings.TrimSpace(it.GetSkuName())
+	gift := ""
+	if it.GetGiftProgramId() != "" {
+		gift = "Quà tặng (giá bán " + formatVND(it.GetUnitPriceVnd()) + ")"
+	}
+	return joinNonEmpty(" · ", it.GetSkuName(), gift)
 }
 
 // PaymentLabel states in words whether money has changed hands for this order.

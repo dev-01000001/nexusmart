@@ -170,6 +170,7 @@ func aggregateToPublicOrderSummary(agg store.OrderAggregate, snap *orderv1.Order
 			SkuName:      it.SKUName,
 			Quantity:     it.Quantity,
 			LineTotalVnd: it.LineTotalVND,
+			IsGift:       it.GiftProgramID != "",
 		})
 	}
 

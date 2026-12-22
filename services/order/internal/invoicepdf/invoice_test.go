@@ -35,6 +35,7 @@ func sampleOrder(items int) *orderv1.Order {
 		o.Items = append(o.Items, it)
 		o.SubtotalVnd += it.UnitPriceVnd * int64(it.Quantity)
 	}
+	o.Items = append(o.Items, &orderv1.OrderItem{ProductName: "Áo thun cotton cổ tròn", SkuName: "Trắng / Size M", UnitPriceVnd: 199_000, Quantity: 1, GiftProgramId: "gp-1"})
 	o.TotalPayableVnd = o.SubtotalVnd - 20_000 - 15_000 - 30_000 + 32_000
 	return o
 }
@@ -49,6 +50,13 @@ func TestSummaryLinesAddUpToTotal(t *testing.T) {
 	}
 	if sum != o.TotalPayableVnd {
 		t.Fatalf("summary lines add up to %d, total payable is %d", sum, o.TotalPayableVnd)
+	}
+	var rows int64
+	for _, it := range o.Items {
+		rows += unitPrice(it) * int64(it.Quantity)
+	}
+	if rows != o.SubtotalVnd {
+		t.Fatalf("item rows add up to %d, goods total is %d", rows, o.SubtotalVnd)
 	}
 }
 
