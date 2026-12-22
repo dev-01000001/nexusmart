@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Copy, Package, Percent, Plus, Search, Tag, X, Zap } from "lucide-react";
 import {
+  DiscardDialog,
   EmptyState,
   ErrorState,
   IndexRowCard,
@@ -64,6 +65,7 @@ import {
   localVnInputToIso,
   resolveSubmitVnDatetimeLocal,
 } from "@/features/admin/adminMeta";
+import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import {
   buildFlashWindowTabs,
@@ -78,7 +80,6 @@ import {
   parseVoucherFilterStatus,
   resolveFlashWindowStatus,
   resolveVoucherDisplayBadge,
-  shouldConfirmDiscard,
   validateSellerVoucherCreateFields,
   validateSellerVoucherEditFields,
   VOUCHER_FILTER_TAB_OPTIONS,
@@ -523,7 +524,7 @@ export function SellerPromotionsClient({
   };
 
   const handleRequestCloseVoucherForm = () => {
-    if (shouldConfirmDiscard(isVoucherDirty)) {
+    if (isVoucherDirty) {
       setConfirmDiscardVoucher(true);
       return;
     }
@@ -572,8 +573,9 @@ export function SellerPromotionsClient({
     showToast(`Đã sao chép mã ${code}.`);
   };
 
-  const handleSaveVoucher = async (e: React.FormEvent) => {
+  const handleSaveVoucher = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     const code = vCode.trim().toUpperCase().replace(/\s+/g, "");
     const val = Math.trunc(Number(vValue) || 0);
     const minOrder = Math.max(0, Math.trunc(Number(vMinOrder) || 0));
@@ -597,6 +599,7 @@ export function SellerPromotionsClient({
       if (hasVoucherFieldErrors(editFieldErrors)) {
         setVFieldErrors(editFieldErrors);
         setVError(null);
+        requestAnimationFrame(() => focusAndShakeInvalid(form));
         return;
       }
 
@@ -667,6 +670,7 @@ export function SellerPromotionsClient({
     if (hasVoucherFieldErrors(createFieldErrors)) {
       setVFieldErrors(createFieldErrors);
       setVError(null);
+      requestAnimationFrame(() => focusAndShakeInvalid(form));
       return;
     }
 
@@ -2127,30 +2131,15 @@ export function SellerPromotionsClient({
         </SheetContent>
       </Sheet>
 
-      {/* Discard Voucher Form Changes Confirmation */}
-      <AlertDialog open={confirmDiscardVoucher} onOpenChange={setConfirmDiscardVoucher}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Bỏ thay đổi?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Các thay đổi chưa được lưu trong biểu mẫu mã giảm giá sẽ bị mất.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Tiếp tục chỉnh sửa</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setConfirmDiscardVoucher(false);
-                resetVoucherForm();
-                setShowVoucherForm(false);
-              }}
-            >
-              Bỏ thay đổi
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardDialog
+        open={confirmDiscardVoucher}
+        onOpenChange={setConfirmDiscardVoucher}
+        description="Các thay đổi chưa được lưu trong biểu mẫu mã giảm giá sẽ bị mất."
+        onDiscard={() => {
+          resetVoucherForm();
+          setShowVoucherForm(false);
+        }}
+      />
 
       {/* Delete Voucher Confirmation */}
       <AlertDialog

@@ -12,6 +12,7 @@ export interface PageContainerProps {
   size: PageContainerSize;
   className?: string;
   children: React.ReactNode;
+  ref?: React.Ref<HTMLDivElement>;
 }
 
 /**
@@ -20,6 +21,10 @@ export interface PageContainerProps {
  * shares one consistent left axis across all seller/admin routes and `PageHeader` primary actions
  * align flush-right with the body column.
  */
-export function PageContainer({ size, className, children }: PageContainerProps) {
-  return <div className={cn(PAGE_CONTAINER_CLASSES[size], className)}>{children}</div>;
+export function PageContainer({ size, className, children, ref }: PageContainerProps) {
+  return (
+    <div ref={ref} className={cn(PAGE_CONTAINER_CLASSES[size], className)}>
+      {children}
+    </div>
+  );
 }

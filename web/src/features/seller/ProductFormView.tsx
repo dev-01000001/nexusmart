@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   DetailLayout,
+  DiscardDialog,
   EmptyState,
   ErrorState,
   MediaUploader,
@@ -89,6 +90,7 @@ import {
 import { useSellerContext } from "./SellerShell";
 import { endsWithSentencePunctuation } from "./sellerHelpers";
 import {
+  aiPanelNotice,
   applyAiDescriptionPanelEvent,
   buildDescribeProductAttributes,
   buildSkuPayloadName,
@@ -262,6 +264,7 @@ export function ProductFormView({
   const [saving, setSaving] = useState(false);
   const [busyStockId, setBusyStockId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -274,7 +277,7 @@ export function ProductFormView({
     draft: DescribeProductResult | null;
     error: string | null;
   }>({ draft: null, error: null });
-  const aiError = aiPanel.error;
+  const [aiAttempted, setAiAttempted] = useState(false);
   const aiDraft = aiPanel.draft;
 
   const isDirty = useMemo(() => {
@@ -508,6 +511,7 @@ export function ProductFormView({
     setCombinationsTruncated(false);
     setFieldErrors({});
     setErrorMsg(null);
+    setAiAttempted(false);
     showToast("Đã hoàn tác các thay đổi chưa lưu.");
   };
 
@@ -598,14 +602,12 @@ export function ProductFormView({
     attributes: buildDescribeProductAttributes(skuRows),
   });
 
+  const aiNotice = aiPanelNotice(describeReadiness, aiAttempted, aiPanel.error);
+
   const handleGenerateDescription = async () => {
+    setAiAttempted(!describeReadiness.ready);
     if (!describeReadiness.ready) {
-      setAiPanel((prev) =>
-        applyAiDescriptionPanelEvent(prev, {
-          type: "error",
-          message: describeReadiness.reason ?? "Thông tin đầu vào chưa đủ để tạo mô tả.",
-        })
-      );
+      setAiPanel({ draft: null, error: null });
       if (describeReadiness.focusField) {
         focusErrorField(describeReadiness.focusField);
       }
@@ -1000,15 +1002,14 @@ export function ProductFormView({
                           </div>
                         </div>
 
-                        {!aiError && !describeReadiness.ready ? (
+                        {aiNotice?.isError ? <FieldError>{aiNotice.text}</FieldError> : null}
+                        {aiNotice && !aiNotice.isError ? (
                           <p className="text-xs text-muted-foreground" role="status">
-                            {describeReadiness.reason}
+                            {aiNotice.text}
                           </p>
                         ) : null}
 
-                        {aiError ? <FieldError>{aiError}</FieldError> : null}
-
-                        {!aiError && aiDraft && (
+                        {!aiPanel.error && aiDraft && (
                           <div
                             className="space-y-2.5 rounded-lg border border-border bg-card p-3"
                             role="region"
@@ -1819,7 +1820,9 @@ export function ProductFormView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => router.push("/seller/products")}
+                      onClick={() =>
+                        isDirty ? setConfirmLeave(true) : router.push("/seller/products")
+                      }
                     >
                       Hủy
                     </Button>
@@ -2131,6 +2134,17 @@ export function ProductFormView({
               </Card>
             </>
           }
+        />
+
+        <DiscardDialog
+          open={confirmLeave}
+          onOpenChange={setConfirmLeave}
+          description={
+            mode === "create"
+              ? "Sản phẩm chưa được lưu. Thông tin đã nhập sẽ bị mất khi bạn rời trang."
+              : "Các thay đổi chưa được lưu của sản phẩm sẽ bị mất khi bạn rời trang."
+          }
+          onDiscard={() => router.push("/seller/products")}
         />
 
         {/* Delete Product Confirmation Dialog */}

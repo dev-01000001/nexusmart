@@ -124,8 +124,12 @@ export function formatCompactVnd(amount: number): string {
     return `${sign}${val} tr₫`;
   }
   if (abs >= 1_000) {
-    const val = Math.round(abs / 1_000);
-    return `${sign}${formatGroupedInteger(val)}k₫`;
+    // One decimal below 100k, so neighbouring ticks such as 1.500 and 2.000 read differently.
+    const val = (abs / 1_000)
+      .toFixed(abs < 100_000 ? 1 : 0)
+      .replace(".", ",")
+      .replace(/,0$/, "");
+    return `${sign}${val}k₫`;
   }
   return `${sign}${abs}₫`;
 }

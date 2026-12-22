@@ -1,6 +1,7 @@
 export * from "./AppShell";
 export * from "./AuthSplit";
 export * from "./DetailLayout";
+export * from "./DiscardDialog";
 export * from "./EmptyState";
 export * from "./ErrorState";
 export * from "./InvoiceDownloadButton";

@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Gift, Plus, Search } from "lucide-react";
-import { EmptyState, ErrorState, IndexTable, MetricStrip, StatusBadge } from "@/components/app";
+import {
+  DiscardDialog,
+  EmptyState,
+  ErrorState,
+  IndexTable,
+  MetricStrip,
+  StatusBadge,
+} from "@/components/app";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -99,6 +106,8 @@ export function PromotionsGiftProgramsTab({
   const [editing, setEditing] = useState<GwGiftProgram | null>(null);
   const [confirmEnd, setConfirmEnd] = useState<GwGiftProgram | null>(null);
   const [ending, setEnding] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const sellable = useMemo(
     () =>
@@ -128,6 +137,11 @@ export function PromotionsGiftProgramsTab({
   const setFormOpen = (open: boolean) => {
     if (!open) setEditing(null);
     onShowFormChange(open);
+  };
+
+  const requestCloseForm = () => {
+    if (formDirty) setConfirmDiscard(true);
+    else setFormOpen(false);
   };
 
   const handleSaved = async (program: GwGiftProgram, nextWarnings: string[]) => {
@@ -250,18 +264,29 @@ export function PromotionsGiftProgramsTab({
         </IndexTable>
       </section>
 
-      <Sheet open={showForm} onOpenChange={setFormOpen}>
+      <Sheet
+        open={showForm}
+        onOpenChange={(open) => (open ? setFormOpen(true) : requestCloseForm())}
+      >
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
           {/* Mounted per opening, so the form always starts from the program being edited. */}
           <GiftProgramFormBody
             key={editing?.id ?? "new"}
             editing={editing}
             products={sellable}
-            onCancel={() => setFormOpen(false)}
+            onDirtyChange={setFormDirty}
+            onCancel={requestCloseForm}
             onSaved={handleSaved}
           />
         </SheetContent>
       </Sheet>
+
+      <DiscardDialog
+        open={confirmDiscard}
+        onOpenChange={setConfirmDiscard}
+        description="Các thay đổi chưa được lưu trong biểu mẫu chương trình Mua X tặng Y sẽ bị mất."
+        onDiscard={() => setFormOpen(false)}
+      />
 
       <AlertDialog open={Boolean(confirmEnd)} onOpenChange={(open) => !open && setConfirmEnd(null)}>
         <AlertDialogContent>
@@ -371,21 +396,28 @@ function GiftProgramRow({
 function GiftProgramFormBody({
   editing,
   products,
+  onDirtyChange,
   onCancel,
   onSaved,
 }: {
   editing: GwGiftProgram | null;
   products: GwSellerProduct[];
+  onDirtyChange: (dirty: boolean) => void;
   onCancel: () => void;
   onSaved: (program: GwGiftProgram, warnings: string[]) => Promise<void>;
 }) {
   const [form, setForm] = useState<GiftProgramForm>(() =>
     editing ? giftProgramToForm(editing) : newGiftProgramForm(Date.now())
   );
+  const [initialForm] = useState(form);
   const [otherGift, setOtherGift] = useState(Boolean(editing?.gift));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<GiftProgramForm>) => setForm((prev) => ({ ...prev, ...patch }));
+  const dirty =
+    otherGift !== Boolean(editing?.gift) || JSON.stringify(form) !== JSON.stringify(initialForm);
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   const giftOptions = useMemo(
     () => products.flatMap((product) => product.skus.map((sku) => ({ product, sku }))),

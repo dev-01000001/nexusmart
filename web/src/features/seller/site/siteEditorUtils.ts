@@ -1668,6 +1668,38 @@ export function buildCleanTemplateConfigPayload(config: SiteTemplateConfig): Sit
   };
 }
 
+/** Labels of the free-input fields; the selects of the visual editor cannot hold a refused value. */
+const TEMPLATE_FIELD_LABELS: Readonly<Record<string, string>> = {
+  "theme.accent_color": "Màu nhấn",
+  "theme.brand_name": "Tên thương hiệu",
+  "theme.tagline": "Khẩu hiệu ngắn",
+  "theme.logo_url": "Ảnh logo",
+  "theme.banner_url": "Ảnh dự phòng cho các khối",
+  "layout.announcement_text": "Nội dung thông báo",
+  "pages.catalog.columns": "Số cột trang danh sách",
+  "pages.catalog.intro_title": "Tiêu đề đầu trang danh sách",
+  "pages.catalog.intro_subtitle": "Mô tả ngắn trang danh sách",
+  "pages.cart.trust_note": "Cam kết dưới nút thanh toán",
+  "seo.meta_title": "Tiêu đề tìm kiếm",
+  "seo.meta_description": "Mô tả tìm kiếm",
+  "seo.og_image_url": "Ảnh chia sẻ (OG Image)",
+};
+
+/** Where a template issue sits, in the words of the visual editor; "" when it has no label there. */
+function templateIssueLabel(path: string, config: SiteTemplateConfig): string {
+  const inSection = /^(?:pages\.(catalog|pdp|cart|info)\.)?sections\[(\d+)\]/.exec(path);
+  if (inSection) {
+    const pageKey = (inSection[1] ?? "home") as TemplatePageKey;
+    const index = Number(inSection[2]);
+    const pageLabel = TEMPLATE_PAGE_TABS.find((tab) => tab.key === pageKey)?.label;
+    const typeLabel = SECTION_V2_TYPE_META[getPageSections(config, pageKey)[index]?.type]?.label;
+    return `${pageLabel}, khối #${index + 1}${typeLabel ? ` (${typeLabel})` : ""}`;
+  }
+  if (path.startsWith("navigation.header")) return "Menu đầu trang";
+  if (path.startsWith("navigation.footer_columns")) return "Cột liên kết chân trang";
+  return TEMPLATE_FIELD_LABELS[path] ?? "";
+}
+
 /** Validate full v2 template draft on the client (subdomain + strict schema + XSS/SVG/SSRF + WCAG). */
 export function validateTemplateDraftClient(
   subdomain: string,
@@ -1678,7 +1710,9 @@ export function validateTemplateDraftClient(
   const res = validateSiteTemplateJson(config);
   if (!res.ok) {
     const first = res.issues[0];
-    return first ? `[${first.path}] ${first.message}` : "Cấu hình giao diện chưa hợp lệ.";
+    if (!first) return "Cấu hình giao diện chưa hợp lệ.";
+    const label = templateIssueLabel(first.path, config);
+    return label ? `${label}: ${first.message}` : first.message;
   }
   return null;
 }

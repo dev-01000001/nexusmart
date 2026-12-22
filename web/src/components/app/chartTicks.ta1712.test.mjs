@@ -1,6 +1,7 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/components/app/chartTicks.ta1712.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { formatCompactVnd, formatInt } from "../../lib/format.ts";
 import { computeChartLeftPad, computeRoundTicks } from "./chartTicks.ts";
 
 test("computeRoundTicks(0, 1) returns strictly increasing unique integer ticks", () => {
@@ -34,4 +35,17 @@ test("computeRoundTicks(0, 1_000_000) keeps the round ticks as before", () => {
 test("computeChartLeftPad leaves room for short VND ticks and long compact labels", () => {
   assert.ok(computeChartLeftPad(["0₫", "1₫", "2₫"]) >= 52);
   assert.ok(computeChartLeftPad(["0₫", "750k₫", "1,3 tr₫"]) >= 7 * 8 + 18);
+});
+
+test("no two axis ticks print the same label, for counts or VND", () => {
+  const maxima = [];
+  for (let max = 0; max <= 2_000; max++) maxima.push(max);
+  for (let max = 2_000; max <= 5_000_000_000; max = Math.ceil(max * 1.07)) maxima.push(max);
+  for (const max of maxima) {
+    const ticks = computeRoundTicks(0, max, 4);
+    for (const format of [formatInt, formatCompactVnd]) {
+      const labels = ticks.map(format);
+      assert.equal(new Set(labels).size, labels.length, `max ${max}: ${labels.join(" | ")}`);
+    }
+  }
 });

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Percent, Plus, Trash2 } from "lucide-react";
 import {
+  DiscardDialog,
   EmptyState,
   ErrorState,
   IndexTable,
@@ -57,11 +58,11 @@ import {
   localVnInputToIso,
   resolveSubmitVnDatetimeLocal,
 } from "@/features/admin/adminMeta";
+import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import {
   hasDiscountProgramFieldErrors,
   isDiscountProgramFormDirty,
-  shouldConfirmDiscard,
   validateDiscountProgramFields,
   type DiscountProgramFieldErrors,
   type DiscountProgramFormSnapshot,
@@ -220,7 +221,7 @@ export function PromotionsDiscountProgramsTab({
   }, []);
 
   const handleRequestCloseForm = () => {
-    if (shouldConfirmDiscard(isProgramDirty)) {
+    if (isProgramDirty) {
       setConfirmDiscardOpen(true);
       return;
     }
@@ -292,8 +293,9 @@ export function PromotionsDiscountProgramsTab({
     setFieldErrors((prev) => ({ ...prev, itemRows: {} }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     const cleanName = name.trim();
     const startsIso = editingProgram
       ? resolveSubmitVnDatetimeLocal(startsAt, editingProgram.starts_at)
@@ -320,6 +322,7 @@ export function PromotionsDiscountProgramsTab({
     if (hasDiscountProgramFieldErrors(nextFieldErrors)) {
       setFieldErrors(nextFieldErrors);
       setFormError(null);
+      requestAnimationFrame(() => focusAndShakeInvalid(form));
       return;
     }
 
@@ -1063,30 +1066,15 @@ export function PromotionsDiscountProgramsTab({
         </SheetContent>
       </Sheet>
 
-      {/* Discard Program Form Changes Confirmation */}
-      <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Bỏ thay đổi?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Các thay đổi chưa được lưu trong biểu mẫu chương trình giảm giá sẽ bị mất.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Tiếp tục chỉnh sửa</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setConfirmDiscardOpen(false);
-                resetForm();
-                onCloseForm();
-              }}
-            >
-              Bỏ thay đổi
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DiscardDialog
+        open={confirmDiscardOpen}
+        onOpenChange={setConfirmDiscardOpen}
+        description="Các thay đổi chưa được lưu trong biểu mẫu chương trình giảm giá sẽ bị mất."
+        onDiscard={() => {
+          resetForm();
+          onCloseForm();
+        }}
+      />
 
       {/* End Program Confirmation */}
       <AlertDialog

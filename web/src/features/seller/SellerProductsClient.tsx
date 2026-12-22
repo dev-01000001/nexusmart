@@ -55,6 +55,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -132,6 +133,7 @@ import {
   partitionProductsForBulkVisibility,
   shouldApplyStockUpdateToList,
   shouldHideStaleProducts,
+  stockDraftError,
   translateProductImportErrorExtended,
   translateProductImportRowErrorExtended,
   updateStockDraftForSavedSku,
@@ -261,6 +263,8 @@ export function SellerProductsClient({
     }
     return init;
   });
+  // SKUs whose last save was refused; the message itself follows the draft being typed.
+  const [stockSaveRefused, setStockSaveRefused] = useState<Record<string, boolean>>({});
   const [savingSkuId, setSavingSkuId] = useState<string | null>(null);
   const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<GwSellerProduct | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -693,16 +697,13 @@ export function SellerProductsClient({
     setHistoryTarget(null);
   };
 
-  const handleUpdateSkuStock = async (sku: GwSellerSku, targetStock: number) => {
-    const newStock = Math.trunc(targetStock);
-    if (!Number.isFinite(newStock) || newStock < 0) {
-      showToast("Số lượng tồn kho phải là số nguyên không âm.");
-      return;
-    }
-    if (newStock < sku.reserved_stock) {
-      showToast(`Tồn kho không được nhỏ hơn số lượng đang giữ (${formatInt(sku.reserved_stock)}).`);
-      return;
-    }
+  const handleSaveStockDraft = (sku: GwSellerSku, draft: string) => {
+    const refused = stockDraftError(draft, sku.reserved_stock) !== null;
+    setStockSaveRefused((prev) => ({ ...prev, [sku.id]: refused }));
+    if (!refused) void handleUpdateSkuStock(sku, Number(draft));
+  };
+
+  const handleUpdateSkuStock = async (sku: GwSellerSku, newStock: number) => {
     setSavingSkuId(sku.id);
     setConflictNotice(null);
     const capturedContextKey = listContextKeyRef.current;
@@ -1570,6 +1571,10 @@ export function SellerProductsClient({
                                           allSkus.map((sku) => {
                                             const draftVal =
                                               stockDrafts[sku.id] ?? String(sku.stock);
+                                            const stockError = stockSaveRefused[sku.id]
+                                              ? stockDraftError(draftVal, sku.reserved_stock)
+                                              : null;
+                                            const stockErrorId = `stock-error-${sku.id}`;
                                             const isSaving = savingSkuId === sku.id;
                                             return (
                                               <div
@@ -1615,6 +1620,10 @@ export function SellerProductsClient({
                                                       }))
                                                     }
                                                     aria-label={`Tồn kho tổng của ${sku.sku_code}`}
+                                                    aria-invalid={Boolean(stockError)}
+                                                    aria-describedby={
+                                                      stockError ? stockErrorId : undefined
+                                                    }
                                                     className="h-8 w-20 bg-card text-right tabular-nums"
                                                   />
                                                   <Button
@@ -1623,10 +1632,7 @@ export function SellerProductsClient({
                                                     size="xs"
                                                     disabled={isSaving}
                                                     onClick={() =>
-                                                      void handleUpdateSkuStock(
-                                                        sku,
-                                                        Number(draftVal)
-                                                      )
+                                                      handleSaveStockDraft(sku, draftVal)
                                                     }
                                                   >
                                                     {isSaving ? "Đang lưu..." : "Lưu"}
@@ -1644,6 +1650,12 @@ export function SellerProductsClient({
                                                     <span>Lịch sử tồn kho</span>
                                                   </Button>
                                                 </div>
+                                                <FieldError
+                                                  id={stockErrorId}
+                                                  className="basis-full text-right text-xs"
+                                                >
+                                                  {stockError}
+                                                </FieldError>
                                               </div>
                                             );
                                           })
@@ -1743,6 +1755,10 @@ export function SellerProductsClient({
                               <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-2.5">
                                 {allSkus.map((sku) => {
                                   const draftVal = stockDrafts[sku.id] ?? String(sku.stock);
+                                  const stockError = stockSaveRefused[sku.id]
+                                    ? stockDraftError(draftVal, sku.reserved_stock)
+                                    : null;
+                                  const stockErrorId = `stock-error-mobile-${sku.id}`;
                                   const isSaving = savingSkuId === sku.id;
                                   return (
                                     <div
@@ -1778,6 +1794,8 @@ export function SellerProductsClient({
                                             }))
                                           }
                                           aria-label={`Tồn kho của ${sku.sku_code}`}
+                                          aria-invalid={Boolean(stockError)}
+                                          aria-describedby={stockError ? stockErrorId : undefined}
                                           className="h-10 w-24 text-right tabular-nums"
                                         />
                                         <Button
@@ -1786,9 +1804,7 @@ export function SellerProductsClient({
                                           size="sm"
                                           className="min-h-10"
                                           disabled={isSaving}
-                                          onClick={() =>
-                                            void handleUpdateSkuStock(sku, Number(draftVal))
-                                          }
+                                          onClick={() => handleSaveStockDraft(sku, draftVal)}
                                         >
                                           {isSaving ? "Đang lưu..." : "Lưu"}
                                         </Button>
@@ -1802,6 +1818,9 @@ export function SellerProductsClient({
                                           Lịch sử tồn kho
                                         </Button>
                                       </div>
+                                      <FieldError id={stockErrorId} className="text-xs">
+                                        {stockError}
+                                      </FieldError>
                                     </div>
                                   );
                                 })}
@@ -2347,10 +2366,9 @@ export function SellerProductsClient({
             <Info className="size-4" aria-hidden="true" />
             <AlertDescription>
               <p>
-                Chỉ hỗ trợ <strong>tạo mới sản phẩm</strong>. Tệp CSV UTF-8 tối đa{" "}
-                <strong>1 MB</strong> và{" "}
-                <strong>{formatInt(MAX_IMPORT_CSV_ROWS)} dòng dữ liệu</strong>. Sản phẩm tạo thành
-                công sẽ vào mục <strong>Chờ duyệt</strong>.
+                Tệp CSV UTF-8 tối đa <strong>1 MB</strong> và{" "}
+                <strong>{formatInt(MAX_IMPORT_CSV_ROWS)} dòng dữ liệu</strong>. Sản phẩm tạo mới sẽ
+                vào mục <strong>Chờ duyệt</strong>.
               </p>
             </AlertDescription>
           </Alert>

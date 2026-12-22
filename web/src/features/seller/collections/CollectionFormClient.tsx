@@ -71,6 +71,7 @@ import type {
   GatewayProduct,
 } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
+import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { useSellerContext } from "../SellerShell";
 import {
   getSellerProductStatusMeta,
@@ -203,6 +204,7 @@ export function CollectionFormClient({
     createInitialValues(initialCollection)
   );
   const [fieldErrors, setFieldErrors] = useState<CollectionFormErrors>({});
+  const formRef = useRef<HTMLDivElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState<boolean>(false);
@@ -384,6 +386,7 @@ export function CollectionFormClient({
     setFieldErrors(check.errors);
     if (!check.valid) {
       setFormError("Vui lòng kiểm tra các trường thông tin được đánh dấu trước khi lưu.");
+      requestAnimationFrame(() => focusAndShakeInvalid(formRef.current));
       return;
     }
 
@@ -530,7 +533,7 @@ export function CollectionFormClient({
   const parsedMaxPreview = parseCollectionPriceVndInput(values.smartMaxPriceInput);
 
   return (
-    <PageContainer size="detail">
+    <PageContainer size="detail" ref={formRef}>
       <SaveBar
         visible={isDirty}
         saving={saving}
@@ -905,7 +908,7 @@ export function CollectionFormClient({
                   </div>
 
                   {fieldErrors.manualProductIds ? (
-                    <FieldError>{fieldErrors.manualProductIds}</FieldError>
+                    <FieldError tabIndex={-1}>{fieldErrors.manualProductIds}</FieldError>
                   ) : null}
 
                   <Separator />
@@ -1038,7 +1041,7 @@ export function CollectionFormClient({
                   </CardHeader>
                   <CardContent className="space-y-5">
                     {fieldErrors.smartRules ? (
-                      <FieldError>{fieldErrors.smartRules}</FieldError>
+                      <FieldError tabIndex={-1}>{fieldErrors.smartRules}</FieldError>
                     ) : null}
 
                     {/* Match mode */}
@@ -1258,7 +1261,7 @@ export function CollectionFormClient({
                       </div>
 
                       {fieldErrors.smartCategoryIds ? (
-                        <FieldError>{fieldErrors.smartCategoryIds}</FieldError>
+                        <FieldError tabIndex={-1}>{fieldErrors.smartCategoryIds}</FieldError>
                       ) : null}
                     </div>
                   </CardContent>

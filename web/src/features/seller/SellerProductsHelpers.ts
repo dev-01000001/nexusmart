@@ -15,6 +15,7 @@ import {
   type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "../../lib/a8-types.ts";
+import { formatInt } from "../../lib/format.ts";
 import type { GwSellerProduct, GwSellerSku } from "./sellerApiTypes.ts";
 
 export function buildSellerProductsListContextKey(input: {
@@ -283,6 +284,19 @@ export function updateStockDraftForSavedSku(
     ...prevDrafts,
     [savedSku.id]: String(savedSku.stock),
   };
+}
+
+/** Why a typed stock quantity cannot be saved, or null when it can. */
+export function stockDraftError(draft: string, reservedStock: number): string | null {
+  // Number("") is 0, which would wipe the stock of an emptied input.
+  const quantity = draft.trim() === "" ? NaN : Number(draft);
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    return "Số lượng tồn kho phải là số nguyên không âm.";
+  }
+  if (quantity < reservedStock) {
+    return `Tồn kho không được nhỏ hơn số lượng đang giữ (${formatInt(reservedStock)}).`;
+  }
+  return null;
 }
 
 export interface StockUpdateStateInput {

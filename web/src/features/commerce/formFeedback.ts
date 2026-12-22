@@ -24,12 +24,17 @@ function shakeElement(el: HTMLElement | null | undefined): void {
 }
 
 /**
- * Moves focus to the first invalid control (`[aria-invalid="true"]`) inside `form` and
- * shakes each invalid field wrapper (or the form-level alert if no field is invalid).
+ * Moves focus to the first invalid control (`[aria-invalid="true"]`) inside `form`, or to a
+ * `<FieldError tabIndex={-1}>` when the error belongs to no single control, and shakes each invalid
+ * field wrapper (or the form-level alert if no field is invalid).
  */
 export function focusAndShakeInvalid(form: HTMLElement | null): void {
   if (!form) return;
-  const invalidControls = Array.from(form.querySelectorAll<HTMLElement>('[aria-invalid="true"]'));
+  const invalidControls = Array.from(
+    form.querySelectorAll<HTMLElement>(
+      '[aria-invalid="true"], [data-slot="field-error"][tabindex="-1"]'
+    )
+  );
   if (invalidControls.length > 0) {
     invalidControls[0].focus();
     const shaken = new Set<HTMLElement>();

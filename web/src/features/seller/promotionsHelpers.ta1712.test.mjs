@@ -8,7 +8,6 @@ import {
   isDiscountProgramFormDirty,
   isVoucherFormDirty,
   resolveVoucherDisplayBadge,
-  shouldConfirmDiscard,
   validateDiscountProgramFields,
   validateSellerVoucherCreateFields,
   validateSellerVoucherEditFields,
@@ -197,11 +196,8 @@ describe("U13: Dirty-state guards for discard confirmation dialog", () => {
       endsAt: "2027-01-02T13:00",
       newUserOnly: false,
     };
-    assert.equal(shouldConfirmDiscard(isVoucherFormDirty({ ...voucherBase }, voucherBase)), false);
-    assert.equal(
-      shouldConfirmDiscard(isVoucherFormDirty({ ...voucherBase, value: "30000" }, voucherBase)),
-      true
-    );
+    assert.equal(isVoucherFormDirty({ ...voucherBase }, voucherBase), false);
+    assert.equal(isVoucherFormDirty({ ...voucherBase, value: "30000" }, voucherBase), true);
 
     const programBase = {
       name: "",
@@ -210,23 +206,19 @@ describe("U13: Dirty-state guards for discard confirmation dialog", () => {
       items: [{ sku_id: "sku-1", discounted_price_vnd: "170000", per_user_limit: "0" }],
     };
     assert.equal(
-      shouldConfirmDiscard(
-        isDiscountProgramFormDirty(
-          { ...programBase, items: programBase.items.map((it) => ({ ...it })) },
-          programBase
-        )
+      isDiscountProgramFormDirty(
+        { ...programBase, items: programBase.items.map((it) => ({ ...it })) },
+        programBase
       ),
       false
     );
     assert.equal(
-      shouldConfirmDiscard(
-        isDiscountProgramFormDirty(
-          {
-            ...programBase,
-            items: [{ sku_id: "sku-1", discounted_price_vnd: "160000", per_user_limit: "0" }],
-          },
-          programBase
-        )
+      isDiscountProgramFormDirty(
+        {
+          ...programBase,
+          items: [{ sku_id: "sku-1", discounted_price_vnd: "160000", per_user_limit: "0" }],
+        },
+        programBase
       ),
       true
     );

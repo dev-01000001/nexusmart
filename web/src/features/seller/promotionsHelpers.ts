@@ -743,7 +743,3 @@ export function isDiscountProgramFormDirty(
   }
   return false;
 }
-
-export function shouldConfirmDiscard(isDirty: boolean): boolean {
-  return isDirty;
-}

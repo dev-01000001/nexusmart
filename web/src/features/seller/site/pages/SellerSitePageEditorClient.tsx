@@ -133,7 +133,7 @@ export function SellerSitePageEditorClient({
   );
   const [slugTouched, setSlugTouched] = useState<boolean>(Boolean(initialPage || systemSlug));
   const [dirty, setDirty] = useState<boolean>(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saveRefused, setSaveRefused] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [publishing, setPublishing] = useState<boolean>(false);
@@ -160,6 +160,24 @@ export function SellerSitePageEditorClient({
     [savedPage]
   );
 
+  const draft = useMemo(
+    () => ({
+      slug: form.slug.trim().toLowerCase(),
+      title: form.title.trim(),
+      meta_title: form.meta_title.trim(),
+      meta_description: form.meta_description.trim(),
+      og_image_url: form.og_image_url.trim(),
+      blocks: cleanPageBlocksPayload(form.blocks),
+    }),
+    [form]
+  );
+  const validation = useMemo(
+    () => validateSitePageDraftClient({ ...draft, isSystem, shopId: site?.shop_id }),
+    [draft, isSystem, site?.shop_id]
+  );
+  // Shown once a save was refused, then judged on the current input so a corrected field clears.
+  const fieldErrors = saveRefused ? validation.errors : {};
+
   const patchForm = (patch: Partial<EditorFormState>) => {
     setForm((prev) => ({ ...prev, ...patch }));
     setDirty(true);
@@ -179,46 +197,20 @@ export function SellerSitePageEditorClient({
   const handleDiscard = () => {
     setForm(buildInitialForm(savedPage, systemSlug));
     setDirty(false);
-    setFieldErrors({});
+    setSaveRefused(false);
     setFormError(null);
   };
 
   const persistDraft = async (): Promise<GatewaySitePage | null> => {
-    const cleanedBlocks = cleanPageBlocksPayload(form.blocks);
-    const cleanedSlug = form.slug.trim().toLowerCase();
-    const cleanedTitle = form.title.trim();
-    const cleanedMetaTitle = form.meta_title.trim();
-    const cleanedMetaDesc = form.meta_description.trim();
-    const cleanedOgImage = form.og_image_url.trim();
-
-    const validation = validateSitePageDraftClient({
-      slug: cleanedSlug,
-      title: cleanedTitle,
-      meta_title: cleanedMetaTitle,
-      meta_description: cleanedMetaDesc,
-      og_image_url: cleanedOgImage,
-      blocks: cleanedBlocks,
-      isSystem,
-      shopId: site?.shop_id,
-    });
+    setSaveRefused(!validation.ok);
     if (!validation.ok) {
-      setFieldErrors(validation.errors);
       setFormError(validation.firstError || "Vui lòng kiểm tra lại thông tin trang nội dung.");
       return null;
     }
 
-    setFieldErrors({});
     setFormError(null);
     setSaving(true);
     try {
-      const payload = {
-        slug: cleanedSlug,
-        title: cleanedTitle,
-        meta_title: cleanedMetaTitle,
-        meta_description: cleanedMetaDesc,
-        og_image_url: cleanedOgImage,
-        blocks: cleanedBlocks,
-      };
       const isCreate = !savedPage?.id;
       const res = await api<{ page: GatewaySitePage | null }>(
         isCreate
@@ -226,7 +218,7 @@ export function SellerSitePageEditorClient({
           : `/api/seller/site/pages/${encodeURIComponent(savedPage.id)}`,
         {
           method: isCreate ? "POST" : "PUT",
-          body: payload,
+          body: draft,
         }
       );
       if (!res.page) {
@@ -481,6 +473,7 @@ export function SellerSitePageEditorClient({
                   </div>
                   <Input
                     id="page-title"
+                    aria-invalid={Boolean(fieldErrors.title)}
                     type="text"
                     value={form.title}
                     maxLength={MAX_PAGE_TITLE_RUNES}
@@ -509,6 +502,7 @@ export function SellerSitePageEditorClient({
                     </span>
                     <Input
                       id="page-slug"
+                      aria-invalid={Boolean(fieldErrors.slug)}
                       type="text"
                       value={form.slug}
                       maxLength={MAX_PAGE_SLUG_LENGTH}
@@ -652,6 +646,7 @@ export function SellerSitePageEditorClient({
                   </div>
                   <Input
                     id="page-meta-title"
+                    aria-invalid={Boolean(fieldErrors.meta_title)}
                     type="text"
                     value={form.meta_title}
                     maxLength={MAX_PAGE_META_TITLE_RUNES}
@@ -676,6 +671,7 @@ export function SellerSitePageEditorClient({
                   </div>
                   <Textarea
                     id="page-meta-description"
+                    aria-invalid={Boolean(fieldErrors.meta_description)}
                     value={form.meta_description}
                     maxLength={MAX_PAGE_META_DESC_RUNES}
                     rows={3}
@@ -697,6 +693,7 @@ export function SellerSitePageEditorClient({
                   </FieldLabel>
                   <Input
                     id="page-og-image"
+                    aria-invalid={Boolean(fieldErrors.og_image_url)}
                     type="text"
                     value={form.og_image_url}
                     maxLength={500}

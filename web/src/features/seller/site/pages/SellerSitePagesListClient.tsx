@@ -384,7 +384,7 @@ export function SellerSitePagesListClient({
                       type="search"
                       value={keyword}
                       onChange={(e) => setKeyword(e.target.value)}
-                      placeholder="Tìm theo tiêu đề hoặc đường dẫn..."
+                      placeholder="Tiêu đề, đường dẫn"
                       aria-label="Tìm trang nội dung"
                       className="h-8 bg-card pl-8 text-sm"
                     />

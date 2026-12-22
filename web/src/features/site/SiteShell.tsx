@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { CalendarOff } from "lucide-react";
+import { CalendarOff, Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { SiteConfig, SiteNavigationLink } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import type { ShopVacationState } from "./shopTrustSignals";
@@ -290,6 +291,24 @@ export function SiteShell({
     );
   };
 
+  const headerActions = previewMode ? (
+    // The preview is inert, but at phone width the menu button is the only sign of the navigation.
+    <Button asChild variant="secondary" size="icon-lg" className="lg:hidden">
+      <span aria-hidden="true">
+        <Menu className="size-4" />
+      </span>
+    </Button>
+  ) : (
+    <SiteHeaderActions
+      brandName={brandName}
+      shopId={shopId}
+      rootHost={platformOrigin}
+      showSearchSlot={showSearchSlot}
+      navItems={drawerNavItems}
+      hasFlashSale={hasFlashSale}
+    />
+  );
+
   const renderHeader = () => {
     if (headerStyle === "centered-masthead") {
       return (
@@ -317,16 +336,7 @@ export function SiteShell({
             </span>
             {wrapBrand(renderBrandMark({ centeredWordmark: "editorial" }))}
             <div className="flex shrink-0 items-center justify-end lg:min-w-max lg:flex-1 lg:basis-0">
-              {!previewMode && (
-                <SiteHeaderActions
-                  brandName={brandName}
-                  shopId={shopId}
-                  rootHost={platformOrigin}
-                  showSearchSlot={showSearchSlot}
-                  navItems={drawerNavItems}
-                  hasFlashSale={hasFlashSale}
-                />
-              )}
+              {headerActions}
             </div>
           </div>
           <div
@@ -368,16 +378,7 @@ export function SiteShell({
             </div>
             {wrapBrand(renderBrandMark({ centeredWordmark: "maison" }))}
             <div className="flex shrink-0 items-center justify-end lg:min-w-max lg:flex-1 lg:basis-0">
-              {!previewMode && (
-                <SiteHeaderActions
-                  brandName={brandName}
-                  shopId={shopId}
-                  rootHost={platformOrigin}
-                  showSearchSlot={showSearchSlot}
-                  navItems={drawerNavItems}
-                  hasFlashSale={hasFlashSale}
-                />
-              )}
+              {headerActions}
             </div>
           </div>
           <div
@@ -439,16 +440,7 @@ export function SiteShell({
             ) : (
               <SiteNav previewMode={previewMode} items={headerNavItems} />
             )}
-            {!previewMode && (
-              <SiteHeaderActions
-                brandName={brandName}
-                shopId={shopId}
-                rootHost={platformOrigin}
-                showSearchSlot={showSearchSlot}
-                navItems={drawerNavItems}
-                hasFlashSale={hasFlashSale}
-              />
-            )}
+            {headerActions}
           </div>
         </header>
       );
@@ -484,16 +476,7 @@ export function SiteShell({
               )}
               <SiteNav previewMode={previewMode} items={headerNavItems} />
             </div>
-            {!previewMode && (
-              <SiteHeaderActions
-                brandName={brandName}
-                shopId={shopId}
-                rootHost={platformOrigin}
-                showSearchSlot={showSearchSlot}
-                navItems={drawerNavItems}
-                hasFlashSale={hasFlashSale}
-              />
-            )}
+            {headerActions}
           </div>
         </header>
       );
@@ -523,16 +506,7 @@ export function SiteShell({
         >
           {wrapBrand(renderBrandMark())}
           <SiteNav previewMode={previewMode} items={headerNavItems} />
-          {!previewMode && (
-            <SiteHeaderActions
-              brandName={brandName}
-              shopId={shopId}
-              rootHost={platformOrigin}
-              showSearchSlot={showSearchSlot}
-              navItems={drawerNavItems}
-              hasFlashSale={hasFlashSale}
-            />
-          )}
+          {headerActions}
         </div>
       </header>
     );

@@ -265,7 +265,7 @@ export function SellerCollectionsClient({
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Tìm theo tên hoặc đường dẫn..."
+                  placeholder="Tên, đường dẫn"
                   aria-label="Tìm bộ sưu tập"
                   className="h-8 bg-card pr-7 pl-8 text-sm"
                 />

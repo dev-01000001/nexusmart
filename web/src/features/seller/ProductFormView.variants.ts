@@ -674,3 +674,16 @@ export function applyAiDescriptionPanelEvent<T>(
   }
   return { draft: null, error: prev.error };
 }
+
+/**
+ * Message under the AI description button. Missing info is judged on the current inputs, so it is a
+ * hint until an attempt is refused, then an error that leaves as soon as the inputs suffice.
+ */
+export function aiPanelNotice(
+  readiness: Pick<DescribeProductReadinessResult, "ready" | "reason">,
+  attempted: boolean,
+  requestError: string | null
+): { text: string; isError: boolean } | null {
+  if (!readiness.ready && readiness.reason) return { text: readiness.reason, isError: attempted };
+  return requestError ? { text: requestError, isError: true } : null;
+}
