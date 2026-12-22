@@ -48,6 +48,16 @@ func TestComputeCostUSDMicros_AllModelsAndMultipliers(t *testing.T) {
 			wantPriced:       true,
 		},
 		{
+			name:             "claude-sonnet-5-6 all 4 token types",
+			model:            "claude-sonnet-5-6",
+			inputTokens:      1_000,  // 2_000 micros
+			outputTokens:     500,    // 5_000 micros
+			cacheWriteTokens: 4_000,  // 10_000 micros (1.25x input)
+			cacheReadTokens:  10_000, // 1_000 micros (0.05x input)
+			wantMicros:       18_000,
+			wantPriced:       true,
+		},
+		{
 			name:             "claude-haiku-5-5 all 4 token types",
 			model:            "claude-haiku-5-5",
 			inputTokens:      10_000, // 1_000 micros
@@ -176,7 +186,7 @@ func TestComputeCostUSDMicros_AllModelsAndMultipliers(t *testing.T) {
 		})
 	}
 
-	// Verify exact cache write (1.25x) and cache read (0.10x or 0.05x) ratios across all 5 models.
+	// Verify exact cache write (1.25x) and cache read (0.10x or 0.05x) ratios across all models.
 	for model, p := range modelPricingTable {
 		if p.CacheWriteMicroUSDPer1M*4 != p.InputMicroUSDPer1M*5 {
 			t.Errorf("model %s: cache write rate %d is not 1.25x input %d", model, p.CacheWriteMicroUSDPer1M, p.InputMicroUSDPer1M)

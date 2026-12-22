@@ -630,6 +630,18 @@ func TestEstimateUsageCostVND_TableAndFallback(t *testing.T) {
 			wantCostVND: 116, // 115.6844 -> ceil 116
 		},
 		{
+			name:  "claude-sonnet-5-6 all 4 token types",
+			model: "claude-sonnet-5-6",
+			usage: Usage{
+				InputTokens:              1_000_000, // $2.00 -> 52,000
+				OutputTokens:             1_000_000, // $10.00 -> 260,000
+				CacheCreationInputTokens: 1_000_000, // $2.50 -> 65,000
+				CacheReadInputTokens:     1_000_000, // $0.10 -> 2,600
+			},
+			usdVNDRate:  26000,
+			wantCostVND: 52000 + 260000 + 65000 + 2600,
+		},
+		{
 			name:  "claude-haiku-5-5 all 4 token types including 0.125 and 0.01",
 			model: "claude-haiku-5-5",
 			usage: Usage{

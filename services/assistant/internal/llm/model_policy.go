@@ -55,6 +55,15 @@ var modelPricingTable = []modelPricingEntry{
 		},
 	},
 	{
+		prefix: "claude-sonnet-5-6",
+		pricing: ModelPricing{
+			InputMilliUSDPer1M:      2000,  // $2.00 / 1M
+			OutputMilliUSDPer1M:     10000, // $10.00 / 1M
+			CacheWriteMilliUSDPer1M: 2500,  // $2.50 / 1M
+			CacheReadMilliUSDPer1M:  100,   // $0.10 / 1M
+		},
+	},
+	{
 		prefix: "claude-haiku-5-5",
 		pricing: ModelPricing{
 			InputMilliUSDPer1M:      100, // $0.10 / 1M

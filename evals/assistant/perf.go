@@ -33,6 +33,12 @@ var modelPricingTable = map[string]ModelPricing{
 		CacheWriteMicroUSDPer1M: 2_500_000,
 		CacheReadMicroUSDPer1M:  100_000,
 	},
+	"claude-sonnet-5-6": {
+		InputMicroUSDPer1M:      2_000_000,
+		OutputMicroUSDPer1M:     10_000_000,
+		CacheWriteMicroUSDPer1M: 2_500_000,
+		CacheReadMicroUSDPer1M:  100_000,
+	},
 	"claude-haiku-5-5": {
 		InputMicroUSDPer1M:      100_000,
 		OutputMicroUSDPer1M:     500_000,
