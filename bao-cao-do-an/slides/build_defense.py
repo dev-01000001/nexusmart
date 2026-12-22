@@ -412,7 +412,9 @@ def build():
         "2 phút. Đăng nhập sẵn các tab: người bán, người mua; dùng cửa hàng đã duyệt sẵn. "
         "Đăng ký cửa hàng, quản trị duyệt, nhập CSV không demo trực tiếp; nếu Hội đồng muốn xem: video 05 có màn "
         "duyệt cửa hàng, phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
-        "(.runs/walkthrough-2312b, 6 luồng, quay ngày 23/12)."))
+        "(.runs/walkthrough-2312b/video, 6 luồng, quay ngày 23/12).\n"
+        "Câu hỏi AI đã thử ổn định, gõ ở trang áo thun Xám đá: “Áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size "
+        "nào?”, rồi “Đơn hàng gần nhất của mình đang tới đâu rồi?”. Dự phòng: “Áo này có những màu nào, còn size L không?”."))
     demo = [
         "Người bán chỉnh giao diện, xuất bản website; xem tên miền riêng",
         "Người mua tìm kiếm không dấu, đặt hàng, thanh toán VietQR (giả lập)",
