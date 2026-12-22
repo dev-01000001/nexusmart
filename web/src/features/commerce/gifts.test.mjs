@@ -53,7 +53,7 @@ test("hints say exactly which units count towards the gift", () => {
   );
   assert.equal(
     giftNotice(gift({ missing_order_vnd: 50000 })),
-    "Mua thêm 50.000₫ tiền hàng để được tặng thêm 1."
+    "Mua thêm 50.000₫ tiền hàng để được tặng 1 Áo thun (Trắng / M)."
   );
   assert.equal(
     giftNotice(gift({ missing_quantity: 1, missing_order_vnd: 50000 })),

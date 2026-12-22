@@ -69,9 +69,11 @@ export function giftNotice(g: GwGiftItem): string | null {
     const missingValue =
       g.missing_order_vnd > 0 ? `${formatVnd(g.missing_order_vnd)} tiền hàng` : "";
     if (!missingUnits && !missingValue) return null;
-    const reward = g.same_sku
-      ? `tặng thêm ${formatInt(g.gift_quantity)}`
-      : `tặng ${formatInt(g.gift_quantity)} ${label}`;
+    // The missing units already name the product; a missing order value alone does not.
+    const reward =
+      g.same_sku && missingUnits
+        ? `tặng thêm ${formatInt(g.gift_quantity)}`
+        : `tặng ${formatInt(g.gift_quantity)} ${label}`;
     if (missingUnits && missingValue) {
       return `Còn thiếu ${missingUnits} và ${missingValue} để được ${reward}.`;
     }
