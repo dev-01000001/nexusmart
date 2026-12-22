@@ -232,7 +232,7 @@ export function OrderTrackingCard({
           </div>
         )}
 
-        {status === "SHIPPING" && (
+        {status === "SHIPPING" && !shipment?.exception_kind && (
           <p className="border-t border-border pt-4 text-sm text-muted-foreground">
             Đơn đã giao cho đơn vị vận chuyển nên không thể hủy hoặc đổi địa chỉ. Nếu không còn nhu
             cầu, bạn nhận hàng rồi gửi yêu cầu trả hàng/hoàn tiền tại trang này.
