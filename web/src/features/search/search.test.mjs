@@ -292,6 +292,7 @@ test("normalizeSearchResponse preserves camelCase BFF item fields (priceVnd, ori
         originalPriceVnd: 229000,
         totalStock: 178,
         inStock: true,
+        giftLabel: "Mua 1 tặng 1",
       },
     ],
     total: 1,
@@ -307,6 +308,7 @@ test("normalizeSearchResponse preserves camelCase BFF item fields (priceVnd, ori
   assert.equal(res.items[0].originalPriceVnd, 229000);
   assert.equal(res.items[0].totalStock, 178);
   assert.equal(res.items[0].inStock, true);
+  assert.equal(res.items[0].giftLabel, "Mua 1 tặng 1");
   assert.deepEqual(res.facets.categories, [{ value: "ao-thun", label: "Áo thun", count: 1 }]);
 
   // originalPriceVnd <= maxPriceVnd must be omitted so range cards never show a lower strikethrough price.

@@ -427,6 +427,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
   const score = Number.isFinite(rawScore) ? rawScore : undefined;
   const createdAt = cleanText(obj.createdAt, 64) || undefined;
   const isFlashSale = Boolean(obj.isFlashSale);
+  const giftLabel = cleanText(obj.giftLabel, 60);
 
   return {
     id,
@@ -456,6 +457,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
     ...(colors ? { colors } : {}),
     ...(sizes ? { sizes } : {}),
     ...(isFlashSale ? { isFlashSale } : {}),
+    ...(giftLabel ? { giftLabel } : {}),
     ...(fabric ? { fabric } : {}),
     ...(gsm ? { gsm } : {}),
     ...(score !== undefined ? { score } : {}),
