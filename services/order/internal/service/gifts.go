@@ -14,7 +14,7 @@ import (
 )
 
 var errGiftChanged = status.Error(codes.FailedPrecondition,
-	"GIFT_CHANGED: Quà tặng của đơn đã thay đổi. Vui lòng xem lại quà rồi đặt hàng lại.")
+	"GIFT_CHANGED: Quà tặng của đơn vừa thay đổi. Vui lòng xem lại quà rồi đặt hàng lại.")
 
 // resolveGifts asks promotion-service which "Mua X tặng Y" gifts the order earns and adds them to the plans.
 // It fails when the buyer was promised more than the order now gets, so nobody finds out after paying.
