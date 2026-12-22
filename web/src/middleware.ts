@@ -5,6 +5,7 @@ import {
   buildSiteCspHeader,
   getAppOrigins,
   getSiteRootDomain,
+  isTrustedProxyHeadersEnabled,
 } from "@/lib/server/config";
 import { GatewayError } from "@/lib/server/errors";
 import {
@@ -208,6 +209,18 @@ function resolveWwwRootRedirect(
   return `${targetOrigin}${safePath}${search}`;
 }
 
+/**
+ * Where to send a visitor who reached Cloudflare over plain HTTP, so a password never travels
+ * unencrypted. `cf-connecting-ip` tells visitors apart from Kubernetes probes and in-cluster
+ * calls, which stay on HTTP: Next fills in `x-forwarded-proto: http` when the header is missing.
+ */
+function resolveHttpsRedirect(req: NextRequest, rawHost: string): string | null {
+  if (!isTrustedProxyHeadersEnabled() || !req.headers.get("cf-connecting-ip")) return null;
+  if (resolveRequestProto(req.headers, req.url) !== "http") return null;
+  const { pathname, search } = req.nextUrl;
+  return `https://${normalizeHostHeader(rawHost).hostname}${pathname}${search}`;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
@@ -228,6 +241,14 @@ export async function middleware(req: NextRequest) {
 
   // Unknown, reserved, multi-level, forbidden, or malformed host -> 404 without calling backend.
   if (hostClass.kind === "unknown") return notFoundResponse();
+
+  const httpsRedirect = resolveHttpsRedirect(req, rawHost);
+  if (httpsRedirect) {
+    return NextResponse.redirect(httpsRedirect, {
+      status: 308,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
 
   const headers = strippedHeaders(req);
   const trace = resolveTraceContext(req.headers);
