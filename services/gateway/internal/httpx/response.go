@@ -139,6 +139,7 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.PermissionDenied:
 		if code := extractDomainCode(msg,
 			"MAKER_CHECKER_CONFLICT",
+			"SITE_REVIEW_SELF",
 			"BUYER_BLOCKED_BY_SHOP",
 			"VOUCHER_MESSAGE_SELLER_ONLY",
 			"SUPPORT_TICKET_NOT_ASSIGNED",
@@ -162,6 +163,7 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.AlreadyExists:
 		if code := extractDomainCode(msg,
 			"COLLECTION_SLUG_TAKEN",
+			"SITE_REVIEW_ALREADY_DECIDED",
 			"SITE_PAGE_SLUG_TAKEN",
 			"OAUTH_EMAIL_TAKEN",
 			"GIFT_PROGRAM_OVERLAP",
@@ -212,6 +214,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"SITE_PAGE_LIMIT_EXCEEDED",
 			"SITE_PAGE_SYSTEM_PROTECTED",
 			"SITE_SUSPENDED",
+			"SITE_REVIEW_CLOSED",
 			"NO_SELECTED_ITEMS",
 			"CASE_NOT_OPEN",
 			"SUPPORT_TICKET_CLOSED",

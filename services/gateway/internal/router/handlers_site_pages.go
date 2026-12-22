@@ -50,9 +50,11 @@ type sellerSitePageDTO struct {
 	OgImageURL            string          `json:"og_image_url"`
 	Blocks                json.RawMessage `json:"blocks"`
 	HasUnpublishedChanges bool            `json:"has_unpublished_changes"`
-	PublishedAt           string          `json:"published_at,omitempty"`
-	CreatedAt             string          `json:"created_at,omitempty"`
-	UpdatedAt             string          `json:"updated_at,omitempty"`
+	// Only set by reads and publish: the request that is waiting, or the newest rejected one.
+	LatestReview *siteReviewDTO `json:"latest_review,omitempty"`
+	PublishedAt  string         `json:"published_at,omitempty"`
+	CreatedAt    string         `json:"created_at,omitempty"`
+	UpdatedAt    string         `json:"updated_at,omitempty"`
 }
 
 func sitePageStatusString(st userv1.SitePageStatus) string {
@@ -219,9 +221,17 @@ func (h *handler) handleSellerListSitePages(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	reviews := make(map[string]*siteReviewDTO, len(resp.GetLatestReviews()))
+	for _, v := range resp.GetLatestReviews() {
+		reviews[v.GetPageId()] = mapSiteReview(v)
+	}
 	pages := make([]*sellerSitePageDTO, 0, len(resp.GetPages()))
 	for _, p := range resp.GetPages() {
-		pages = append(pages, mapSellerSitePage(p))
+		dto := mapSellerSitePage(p)
+		if dto != nil {
+			dto.LatestReview = reviews[dto.ID]
+		}
+		pages = append(pages, dto)
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
@@ -301,8 +311,12 @@ func (h *handler) handleSellerGetSitePage(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	page := mapSellerSitePage(resp.GetPage())
+	if page != nil {
+		page.LatestReview = mapSiteReview(resp.GetLatestReview())
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"page": mapSellerSitePage(resp.GetPage()),
+		"page": page,
 	})
 }
 
@@ -381,8 +395,15 @@ func (h *handler) handleSellerPublishSitePage(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	page := mapSellerSitePage(resp.GetPage())
+	review := mapSiteReview(resp.GetReview())
+	if page != nil {
+		page.LatestReview = review
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"page": mapSellerSitePage(resp.GetPage()),
+		"page":    page,
+		"outcome": publishOutcome(resp.GetReview()),
+		"review":  review,
 	})
 }
 

@@ -1173,6 +1173,9 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			}},
 		}, nil
 
+	case "user.site_publish_reviewed":
+		return buildSitePublishReviewedPlan(env.Payload, now)
+
 	case "user.shop_status_changed":
 		return buildShopStatusChangedPlan(env.Payload, env.OccurredAt, now)
 

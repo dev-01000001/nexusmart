@@ -1119,6 +1119,11 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/sites/{shop_id}/domains", "/api/v1/admin/sites/s-1/domains", auth.CapSitesRead, "", "", nil},
 		{http.MethodDelete, "/api/v1/admin/sites/{shop_id}/domains/{id}", "/api/v1/admin/sites/s-1/domains/dom-1", auth.CapSitesDomainsWrite, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/sites/{site_id}/suspend", "/api/v1/admin/sites/site-1/suspend", auth.CapSitesSuspend, "", `{"suspend":true,"reason":"policy"}`, nil},
+		{http.MethodGet, "/api/v1/admin/site-publish-reviews", "/api/v1/admin/site-publish-reviews", auth.CapSitesRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/site-publish-reviews/{id}", "/api/v1/admin/site-publish-reviews/rev-1", auth.CapSitesRead, "", "", nil},
+		{http.MethodPost, "/api/v1/admin/site-publish-reviews/{id}/decide", "/api/v1/admin/site-publish-reviews/rev-1/decide", auth.CapSitesReview, "", `{"decision":"APPROVE"}`, nil},
+		{http.MethodGet, "/api/v1/admin/site-publish-rules", "/api/v1/admin/site-publish-rules", auth.CapSitesRead, "", "", nil},
+		{http.MethodPut, "/api/v1/admin/site-publish-rules", "/api/v1/admin/site-publish-rules", auth.CapSitesPublishRulesWrite, "", `{"rules":[{"rule":"ALL","enabled":true,"required_approvals":1}]}`, nil},
 		{http.MethodGet, "/api/v1/admin/approvals", "/api/v1/admin/approvals", auth.CapApprovalsRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/approvals/shop/{id}/decide", "/api/v1/admin/approvals/shop/appr-1/decide", auth.CapShopsSuspendDecide, "", `{"decision":"APPROVE","note":"verified"}`, nil},
 		{http.MethodPost, "/api/v1/admin/approvals/refund/{id}/decide", "/api/v1/admin/approvals/refund/ref-1/decide", auth.CapRefundsApprove, "", `{"approve":true,"note":"verified"}`, nil},
@@ -1898,4 +1903,24 @@ func TestW3B2_PaginationOverflowReturns400InvalidArgument(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (u *w3b2UserClient) ListSitePublishReviews(context.Context, *userv1.ListSitePublishReviewsRequest, ...grpc.CallOption) (*userv1.ListSitePublishReviewsResponse, error) {
+	return &userv1.ListSitePublishReviewsResponse{}, nil
+}
+
+func (u *w3b2UserClient) GetSitePublishReview(_ context.Context, in *userv1.GetSitePublishReviewRequest, _ ...grpc.CallOption) (*userv1.GetSitePublishReviewResponse, error) {
+	return &userv1.GetSitePublishReviewResponse{Review: &userv1.SitePublishReview{Id: in.GetReviewId()}}, nil
+}
+
+func (u *w3b2UserClient) DecideSitePublishReview(_ context.Context, in *userv1.DecideSitePublishReviewRequest, _ ...grpc.CallOption) (*userv1.DecideSitePublishReviewResponse, error) {
+	return &userv1.DecideSitePublishReviewResponse{Review: &userv1.SitePublishReview{Id: in.GetReviewId()}}, nil
+}
+
+func (u *w3b2UserClient) ListSitePublishRules(context.Context, *userv1.ListSitePublishRulesRequest, ...grpc.CallOption) (*userv1.ListSitePublishRulesResponse, error) {
+	return &userv1.ListSitePublishRulesResponse{}, nil
+}
+
+func (u *w3b2UserClient) UpdateSitePublishRules(_ context.Context, in *userv1.UpdateSitePublishRulesRequest, _ ...grpc.CallOption) (*userv1.UpdateSitePublishRulesResponse, error) {
+	return &userv1.UpdateSitePublishRulesResponse{Rules: in.GetRules()}, nil
 }

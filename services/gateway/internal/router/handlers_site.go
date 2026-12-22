@@ -194,7 +194,8 @@ func (h *handler) handleSellerGetSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"site": mapSite(resp.GetSite()),
+		"site":          mapSite(resp.GetSite()),
+		"latest_review": mapSiteReview(resp.GetLatestReview()),
 	})
 }
 
@@ -264,6 +265,8 @@ func (h *handler) handleSellerPublishSite(w http.ResponseWriter, r *http.Request
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"site":    mapSite(resp.GetSite()),
 		"version": mapSiteVersion(resp.GetVersion()),
+		"outcome": publishOutcome(resp.GetReview()),
+		"review":  mapSiteReview(resp.GetReview()),
 	})
 }
 
@@ -302,6 +305,8 @@ func (h *handler) handleSellerRollbackSite(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"site":    mapSite(resp.GetSite()),
 		"version": mapSiteVersion(resp.GetVersion()),
+		"outcome": publishOutcome(resp.GetReview()),
+		"review":  mapSiteReview(resp.GetReview()),
 	})
 }
 
