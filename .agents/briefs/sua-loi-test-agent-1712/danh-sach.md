@@ -1,5 +1,7 @@
 # Danh sách lỗi từ đợt test_agent 17/12/2026 (NexusMart prod 1c1e8656, mã 32ca5883)
 
+> **Trạng thái 22/12/2026:** đã sửa đủ 28 mục trên nhánh `fix/test-agent-1712`. 27 mục đã kiểm trên trình duyệt thật. M7 kiểm bằng test Go (`services/user/internal/site/validate_test.go`), vì môi trường thử không nối Cloudflare thật.
+
 Nguồn:
 - `_ledgers/2026-12-17-test-agent-nexusmart/loi-doc-ma.md`: 8 lỗi đọc mã, gồm 5 P2 và 3 P3.
 - `_ledgers/2026-12-17-test-agent-nexusmart/loi-ux-tu-luot-chay.md` và `du-lieu/bao-cao-nexusmart-2055.json`: 68 mục UX từ 21 lượt chạy, 66/144 kịch bản xanh.

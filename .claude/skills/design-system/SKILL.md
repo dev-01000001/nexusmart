@@ -78,7 +78,7 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
 - **9 kiểu trang (§9)**:
   - **A1 (Danh sách + bảng)**: `MetricStrip` (tuỳ trang) + `IndexTable` (tabs giữ đúng bộ lọc thật, nút tìm/lọc, checkbox lô chỉ khi có thao tác lô, hỗ trợ hàng mở rộng, xem nhanh bằng `Sheet`). Mobile đổi sang danh sách `IndexRowCard`.
   - **A2 (Chi tiết 2/3 + 1/3)**: `DetailLayout` tối đa `max-w-5xl` (`< 1024` xếp dọc), bọc cùng `PageHeader` trong `PageContainer size="detail"` canh trái, cột chính là thẻ mặt hàng + thanh toán + `Timeline` chỉ đọc; cột phụ là ghi chú, khách hàng, vận chuyển.
-  - **A3 (Form tạo/sửa)**: lưới 2/3 + 1/3 như A2, `FieldError` dưới từng ô, hiện `SaveBar` dính đỉnh nền `topbar` khi có thay đổi chưa lưu.
+  - **A3 (Form tạo/sửa)**: lưới 2/3 + 1/3 như A2, `FieldError` dưới từng ô, hiện `SaveBar` dính đỉnh nền `topbar` khi có thay đổi chưa lưu. Mọi nút làm mất dữ liệu đã nhập đều hỏi lại bằng `DiscardDialog` (`SaveBar` đã có sẵn); form chiếm cả trang ở Kênh Người Bán thêm `LeaveGuard` (`web/src/features/seller/LeaveGuard.tsx`) cho link và tải lại trang.
   - **A4 (Tổng quan / phân tích)**: chọn kỳ + lưới `KpiChartCard` (3 cột `≥ 1280`, 2 cột `≥ 768`, 1 cột mobile) dùng `LineChart`/`BarChart` phẳng; chỉ hiện số liệu thật từ API.
   - **A5 (Cài đặt / hồ sơ)**: khổ `max-w-3xl` canh trái (`PageContainer size="settings"` bọc cả `PageHeader`), mỗi nhóm chia 1/3 tiêu đề + mô tả và 2/3 thẻ form, lưu qua `SaveBar`.
   - **A6 (Hộp thư)**: 2 cột (danh sách hội thoại 320px có chấm `brand` chưa đọc + luồng tin); mobile hiển thị một cột kèm nút quay lại.
