@@ -13,6 +13,13 @@ export function parseStateParam(raw: string | null): AdminViewState | null {
   return null;
 }
 
+/** Takes a link's parameter out of the address, so that following the same link again is a change. */
+export function dropSearchParam(name: string): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(name);
+  window.history.replaceState(null, "", url);
+}
+
 /**
  * Converts a `<input type="datetime-local">` string entered in Vietnam time (UTC+7)
  * into a UTC ISO-8601 timestamp, or `""` when empty or invalid.

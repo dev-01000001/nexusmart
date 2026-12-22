@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { canAccessAdminPath, getUserRoleLabel, roleHasCapability } from "@/lib/admin-rbac";
 import type { GatewayUser, UserStatus } from "@/lib/gateway-types";
 import type { SessionUser } from "@/lib/server/session";
+import { AdminNotificationBell } from "./AdminNotificationBell";
 import { AdminUserProvider } from "./AdminUserContext";
 import {
   ADMIN_SIDEBAR_STORAGE_KEY,
@@ -147,6 +148,7 @@ export function AdminShell({
           homeHref="/admin"
           navGroups={navGroups}
           commandItems={commandItems}
+          headerActions={<AdminNotificationBell />}
           account={account}
           storageKey={ADMIN_SIDEBAR_STORAGE_KEY}
         >

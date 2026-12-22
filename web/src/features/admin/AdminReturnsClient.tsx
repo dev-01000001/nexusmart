@@ -74,7 +74,7 @@ import {
   localizeTimelineNote,
   parseSafeEvidenceUrl,
 } from "@/features/account/orderMeta";
-import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
+import { EMPTY_DASH, dropSearchParam, formatShortTimeDateVi } from "./adminMeta";
 import type { GwAdminOrder } from "./adminApiTypes";
 import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import { useAdminContext } from "./AdminShell";
@@ -245,9 +245,7 @@ function ReturnsWorkspace({
     Record<string, Pick<GatewayUser, "id" | "full_name" | "email">>
   >({});
   const buyerLookedUpRef = useRef<Set<string>>(new Set());
-  const [drawerOpen, setDrawerOpen] = useState(
-    Boolean(initialSelected && initialItems.some((r) => r.id === initialSelected))
-  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"detail" | "conversation">("detail");
   const [conversationById, setConversationById] = useState<Record<string, CaseConversationState>>(
     {}
@@ -399,9 +397,10 @@ function ReturnsWorkspace({
     return (
       filteredItems.find((r) => r.id === selectedId) ??
       items.find((r) => r.id === selectedId) ??
+      detailById[selectedId] ??
       null
     );
-  }, [filteredItems, items, selectedId]);
+  }, [filteredItems, items, detailById, selectedId]);
 
   const activeReturn = activeListItem ? (detailById[activeListItem.id] ?? activeListItem) : null;
 
@@ -495,6 +494,14 @@ function ReturnsWorkspace({
     },
     []
   );
+
+  // Open the case a link names (?selected=), also when the link is followed on this page. The rows
+  // are the newest cases, so the linked one is fetched rather than looked up.
+  useEffect(() => {
+    if (!initialSelected) return;
+    setSelectedId(initialSelected);
+    void fetchDetail(initialSelected).then(() => setDrawerOpen(true));
+  }, [initialSelected, fetchDetail]);
 
   useEffect(() => {
     if (!drawerOpen || !activeListItem) {
@@ -1873,7 +1880,13 @@ function ReturnsWorkspace({
         )}
       </IndexTable>
 
-      <Sheet open={drawerOpen && Boolean(activeReturn)} onOpenChange={setDrawerOpen}>
+      <Sheet
+        open={drawerOpen && Boolean(activeReturn)}
+        onOpenChange={(open) => {
+          setDrawerOpen(open);
+          if (!open) dropSearchParam("selected");
+        }}
+      >
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
           {activeReturn ? (
             <>

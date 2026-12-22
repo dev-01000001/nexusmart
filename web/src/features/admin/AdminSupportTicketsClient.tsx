@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Headset,
@@ -55,7 +56,7 @@ import type {
   GatewaySupportTicketsResponse,
   GatewayUpdateSupportTicketResponse,
 } from "@/lib/gateway-types";
-import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
+import { EMPTY_DASH, dropSearchParam, formatShortTimeDateVi } from "./adminMeta";
 import { useAdminContext } from "./AdminShell";
 import {
   canMutateSupportTicket,
@@ -65,6 +66,7 @@ import {
   getSupportTicketStatusMeta,
   isWaitingSupportTicket,
   mergeSupportMessages,
+  parseSupportTicketId,
   SUPPORT_STAFF_SENDER_LABEL,
   validateSupportMessageInput,
   validateUpdateSupportTicketInput,
@@ -98,6 +100,7 @@ export function AdminSupportTicketsClient({
   const { user, showToast } = useAdminContext();
   const canWrite = roleHasCapability(user.role, "support_tickets.write");
   const canReadShops = roleHasCapability(user.role, "shops.read");
+  const linkedTicketId = parseSupportTicketId(useSearchParams().get("ticket_id"));
 
   const [activeSection, setActiveSection] = useState<"tickets" | "quality">("tickets");
   const [items, setItems] = useState<GatewaySupportTicket[]>(initialItems);
@@ -264,9 +267,11 @@ export function AdminSupportTicketsClient({
     }
   };
 
+  const selectedShopId = selectedTicket?.shop_id ?? "";
   const shopIds = useMemo(
-    () => Array.from(new Set(items.map((item) => item.shop_id).filter(Boolean))),
-    [items]
+    () =>
+      Array.from(new Set([...items.map((item) => item.shop_id), selectedShopId].filter(Boolean))),
+    [items, selectedShopId]
   );
   const { getShopName } = useAdminShopNames(shopIds, { enabled: canReadShops });
 
@@ -317,7 +322,7 @@ export function AdminSupportTicketsClient({
     void fetchTickets(statusTab, nextPage);
   };
 
-  const openTicketDrawer = (ticket: GatewaySupportTicket) => {
+  const openTicketDrawer = useCallback((ticket: GatewaySupportTicket) => {
     setSelectedTicket(ticket);
     setFormError(null);
     const norm = ticket.status.trim().toLowerCase();
@@ -329,7 +334,35 @@ export function AdminSupportTicketsClient({
       setTargetStatus("in_progress");
     }
     setResolutionNote(ticket.resolution_note ?? "");
+  }, []);
+
+  const closeTicketDrawer = () => {
+    setSelectedTicket(null);
+    setFormError(null);
+    dropSearchParam("ticket_id");
   };
+
+  // Open the ticket a notification links to, also when the link is followed on this page.
+  useEffect(() => {
+    if (!linkedTicketId) return;
+    let current = true;
+    api<{ ticket: GatewaySupportTicket }>(
+      `/api/admin/support-tickets/${encodeURIComponent(linkedTicketId)}`
+    )
+      .then(({ ticket }) => {
+        if (!current) return;
+        setActiveSection("tickets");
+        openTicketDrawer(ticket);
+      })
+      .catch((err) => {
+        if (!current) return;
+        showToast(getErrorMessage(err, "Không thể mở phiếu hỗ trợ. Vui lòng thử lại."));
+        dropSearchParam("ticket_id");
+      });
+    return () => {
+      current = false;
+    };
+  }, [linkedTicketId, openTicketDrawer, showToast]);
 
   const submitUpdate = async (
     ticket: GatewaySupportTicket,
@@ -572,10 +605,7 @@ export function AdminSupportTicketsClient({
           <Sheet
             open={Boolean(selectedTicket)}
             onOpenChange={(open: boolean) => {
-              if (!open) {
-                setSelectedTicket(null);
-                setFormError(null);
-              }
+              if (!open) closeTicketDrawer();
             }}
           >
             <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
@@ -890,7 +920,7 @@ export function AdminSupportTicketsClient({
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => setSelectedTicket(null)}
+                          onClick={closeTicketDrawer}
                           disabled={submitting}
                         >
                           Đóng bảng

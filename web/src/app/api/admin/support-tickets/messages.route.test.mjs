@@ -6,6 +6,7 @@ import { setupRouteTestLoader } from "../../../../test-utils/routeLoader.mjs";
 
 const mockState = setupRouteTestLoader();
 const { GET, POST } = await import("./[id]/messages/route.ts");
+const { GET: GET_TICKET } = await import("./[id]/route.ts");
 
 const HOST = "nexusmart.localhost";
 const TICKET_ID = "11111111-2222-4333-8444-555555555555";
@@ -160,6 +161,36 @@ test("UC-AI12: POST /api/admin/support-tickets/[id]/messages enforces support_ti
     assert.ok(
       typeof capturedBody.client_msg_id === "string" && capturedBody.client_msg_id.length > 0
     );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("GET /api/admin/support-tickets/[id] returns the ticket a notification links to", async () => {
+  const origFetch = globalThis.fetch;
+  const paths = [];
+  let role = "ops";
+  try {
+    globalThis.fetch = async (input) => {
+      const url = new URL(typeof input === "string" ? input : (input.href ?? input.url));
+      if (url.pathname === "/api/v1/users/me") {
+        return jsonRes({ user: { id: "staff-1", role, status: "ACTIVE" } });
+      }
+      paths.push(url.pathname);
+      return jsonRes({ ticket: { id: TICKET_ID, ticket_code: "HT-1" } });
+    };
+    const get = (id) =>
+      GET_TICKET(makeReq(`/api/admin/support-tickets/${id}`, { role }), {
+        params: Promise.resolve({ id }),
+      });
+
+    const res = await get(TICKET_ID);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).ticket.ticket_code, "HT-1");
+    assert.equal((await get("not-a-ticket")).status, 400);
+    role = "accountant";
+    assert.equal((await get(TICKET_ID)).status, 403);
+    assert.deepEqual(paths, [`/api/v1/admin/support-tickets/${TICKET_ID}`]);
   } finally {
     globalThis.fetch = origFetch;
   }
