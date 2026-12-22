@@ -80,6 +80,12 @@ const (
 	UserService_ListSiteTemplates_FullMethodName           = "/nexusmart.user.v1.UserService/ListSiteTemplates"
 	UserService_GetSiteTemplate_FullMethodName             = "/nexusmart.user.v1.UserService/GetSiteTemplate"
 	UserService_ApplySiteTemplate_FullMethodName           = "/nexusmart.user.v1.UserService/ApplySiteTemplate"
+	UserService_ListSitePublishReviews_FullMethodName      = "/nexusmart.user.v1.UserService/ListSitePublishReviews"
+	UserService_GetSitePublishReview_FullMethodName        = "/nexusmart.user.v1.UserService/GetSitePublishReview"
+	UserService_DecideSitePublishReview_FullMethodName     = "/nexusmart.user.v1.UserService/DecideSitePublishReview"
+	UserService_CancelSitePublishReview_FullMethodName     = "/nexusmart.user.v1.UserService/CancelSitePublishReview"
+	UserService_ListSitePublishRules_FullMethodName        = "/nexusmart.user.v1.UserService/ListSitePublishRules"
+	UserService_UpdateSitePublishRules_FullMethodName      = "/nexusmart.user.v1.UserService/UpdateSitePublishRules"
 	UserService_ListSitePages_FullMethodName               = "/nexusmart.user.v1.UserService/ListSitePages"
 	UserService_GetSitePage_FullMethodName                 = "/nexusmart.user.v1.UserService/GetSitePage"
 	UserService_CreateSitePage_FullMethodName              = "/nexusmart.user.v1.UserService/CreateSitePage"
@@ -171,6 +177,12 @@ type UserServiceClient interface {
 	ListSiteTemplates(ctx context.Context, in *ListSiteTemplatesRequest, opts ...grpc.CallOption) (*ListSiteTemplatesResponse, error)
 	GetSiteTemplate(ctx context.Context, in *GetSiteTemplateRequest, opts ...grpc.CallOption) (*GetSiteTemplateResponse, error)
 	ApplySiteTemplate(ctx context.Context, in *ApplySiteTemplateRequest, opts ...grpc.CallOption) (*ApplySiteTemplateResponse, error)
+	ListSitePublishReviews(ctx context.Context, in *ListSitePublishReviewsRequest, opts ...grpc.CallOption) (*ListSitePublishReviewsResponse, error)
+	GetSitePublishReview(ctx context.Context, in *GetSitePublishReviewRequest, opts ...grpc.CallOption) (*GetSitePublishReviewResponse, error)
+	DecideSitePublishReview(ctx context.Context, in *DecideSitePublishReviewRequest, opts ...grpc.CallOption) (*DecideSitePublishReviewResponse, error)
+	CancelSitePublishReview(ctx context.Context, in *CancelSitePublishReviewRequest, opts ...grpc.CallOption) (*CancelSitePublishReviewResponse, error)
+	ListSitePublishRules(ctx context.Context, in *ListSitePublishRulesRequest, opts ...grpc.CallOption) (*ListSitePublishRulesResponse, error)
+	UpdateSitePublishRules(ctx context.Context, in *UpdateSitePublishRulesRequest, opts ...grpc.CallOption) (*UpdateSitePublishRulesResponse, error)
 	ListSitePages(ctx context.Context, in *ListSitePagesRequest, opts ...grpc.CallOption) (*ListSitePagesResponse, error)
 	GetSitePage(ctx context.Context, in *GetSitePageRequest, opts ...grpc.CallOption) (*GetSitePageResponse, error)
 	CreateSitePage(ctx context.Context, in *CreateSitePageRequest, opts ...grpc.CallOption) (*CreateSitePageResponse, error)
@@ -815,6 +827,66 @@ func (c *userServiceClient) ApplySiteTemplate(ctx context.Context, in *ApplySite
 	return out, nil
 }
 
+func (c *userServiceClient) ListSitePublishReviews(ctx context.Context, in *ListSitePublishReviewsRequest, opts ...grpc.CallOption) (*ListSitePublishReviewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSitePublishReviewsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListSitePublishReviews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetSitePublishReview(ctx context.Context, in *GetSitePublishReviewRequest, opts ...grpc.CallOption) (*GetSitePublishReviewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSitePublishReviewResponse)
+	err := c.cc.Invoke(ctx, UserService_GetSitePublishReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) DecideSitePublishReview(ctx context.Context, in *DecideSitePublishReviewRequest, opts ...grpc.CallOption) (*DecideSitePublishReviewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideSitePublishReviewResponse)
+	err := c.cc.Invoke(ctx, UserService_DecideSitePublishReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) CancelSitePublishReview(ctx context.Context, in *CancelSitePublishReviewRequest, opts ...grpc.CallOption) (*CancelSitePublishReviewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelSitePublishReviewResponse)
+	err := c.cc.Invoke(ctx, UserService_CancelSitePublishReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) ListSitePublishRules(ctx context.Context, in *ListSitePublishRulesRequest, opts ...grpc.CallOption) (*ListSitePublishRulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSitePublishRulesResponse)
+	err := c.cc.Invoke(ctx, UserService_ListSitePublishRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UpdateSitePublishRules(ctx context.Context, in *UpdateSitePublishRulesRequest, opts ...grpc.CallOption) (*UpdateSitePublishRulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSitePublishRulesResponse)
+	err := c.cc.Invoke(ctx, UserService_UpdateSitePublishRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *userServiceClient) ListSitePages(ctx context.Context, in *ListSitePagesRequest, opts ...grpc.CallOption) (*ListSitePagesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListSitePagesResponse)
@@ -1120,6 +1192,12 @@ type UserServiceServer interface {
 	ListSiteTemplates(context.Context, *ListSiteTemplatesRequest) (*ListSiteTemplatesResponse, error)
 	GetSiteTemplate(context.Context, *GetSiteTemplateRequest) (*GetSiteTemplateResponse, error)
 	ApplySiteTemplate(context.Context, *ApplySiteTemplateRequest) (*ApplySiteTemplateResponse, error)
+	ListSitePublishReviews(context.Context, *ListSitePublishReviewsRequest) (*ListSitePublishReviewsResponse, error)
+	GetSitePublishReview(context.Context, *GetSitePublishReviewRequest) (*GetSitePublishReviewResponse, error)
+	DecideSitePublishReview(context.Context, *DecideSitePublishReviewRequest) (*DecideSitePublishReviewResponse, error)
+	CancelSitePublishReview(context.Context, *CancelSitePublishReviewRequest) (*CancelSitePublishReviewResponse, error)
+	ListSitePublishRules(context.Context, *ListSitePublishRulesRequest) (*ListSitePublishRulesResponse, error)
+	UpdateSitePublishRules(context.Context, *UpdateSitePublishRulesRequest) (*UpdateSitePublishRulesResponse, error)
 	ListSitePages(context.Context, *ListSitePagesRequest) (*ListSitePagesResponse, error)
 	GetSitePage(context.Context, *GetSitePageRequest) (*GetSitePageResponse, error)
 	CreateSitePage(context.Context, *CreateSitePageRequest) (*CreateSitePageResponse, error)
@@ -1336,6 +1414,24 @@ func (UnimplementedUserServiceServer) GetSiteTemplate(context.Context, *GetSiteT
 }
 func (UnimplementedUserServiceServer) ApplySiteTemplate(context.Context, *ApplySiteTemplateRequest) (*ApplySiteTemplateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ApplySiteTemplate not implemented")
+}
+func (UnimplementedUserServiceServer) ListSitePublishReviews(context.Context, *ListSitePublishReviewsRequest) (*ListSitePublishReviewsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSitePublishReviews not implemented")
+}
+func (UnimplementedUserServiceServer) GetSitePublishReview(context.Context, *GetSitePublishReviewRequest) (*GetSitePublishReviewResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSitePublishReview not implemented")
+}
+func (UnimplementedUserServiceServer) DecideSitePublishReview(context.Context, *DecideSitePublishReviewRequest) (*DecideSitePublishReviewResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DecideSitePublishReview not implemented")
+}
+func (UnimplementedUserServiceServer) CancelSitePublishReview(context.Context, *CancelSitePublishReviewRequest) (*CancelSitePublishReviewResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CancelSitePublishReview not implemented")
+}
+func (UnimplementedUserServiceServer) ListSitePublishRules(context.Context, *ListSitePublishRulesRequest) (*ListSitePublishRulesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSitePublishRules not implemented")
+}
+func (UnimplementedUserServiceServer) UpdateSitePublishRules(context.Context, *UpdateSitePublishRulesRequest) (*UpdateSitePublishRulesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateSitePublishRules not implemented")
 }
 func (UnimplementedUserServiceServer) ListSitePages(context.Context, *ListSitePagesRequest) (*ListSitePagesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListSitePages not implemented")
@@ -2528,6 +2624,114 @@ func _UserService_ApplySiteTemplate_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_ListSitePublishReviews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSitePublishReviewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListSitePublishReviews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListSitePublishReviews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListSitePublishReviews(ctx, req.(*ListSitePublishReviewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetSitePublishReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSitePublishReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetSitePublishReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetSitePublishReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetSitePublishReview(ctx, req.(*GetSitePublishReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_DecideSitePublishReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideSitePublishReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).DecideSitePublishReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_DecideSitePublishReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).DecideSitePublishReview(ctx, req.(*DecideSitePublishReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_CancelSitePublishReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelSitePublishReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).CancelSitePublishReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_CancelSitePublishReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).CancelSitePublishReview(ctx, req.(*CancelSitePublishReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_ListSitePublishRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSitePublishRulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListSitePublishRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListSitePublishRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListSitePublishRules(ctx, req.(*ListSitePublishRulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UpdateSitePublishRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSitePublishRulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UpdateSitePublishRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UpdateSitePublishRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UpdateSitePublishRules(ctx, req.(*UpdateSitePublishRulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _UserService_ListSitePages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListSitePagesRequest)
 	if err := dec(in); err != nil {
@@ -3210,6 +3414,30 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApplySiteTemplate",
 			Handler:    _UserService_ApplySiteTemplate_Handler,
+		},
+		{
+			MethodName: "ListSitePublishReviews",
+			Handler:    _UserService_ListSitePublishReviews_Handler,
+		},
+		{
+			MethodName: "GetSitePublishReview",
+			Handler:    _UserService_GetSitePublishReview_Handler,
+		},
+		{
+			MethodName: "DecideSitePublishReview",
+			Handler:    _UserService_DecideSitePublishReview_Handler,
+		},
+		{
+			MethodName: "CancelSitePublishReview",
+			Handler:    _UserService_CancelSitePublishReview_Handler,
+		},
+		{
+			MethodName: "ListSitePublishRules",
+			Handler:    _UserService_ListSitePublishRules_Handler,
+		},
+		{
+			MethodName: "UpdateSitePublishRules",
+			Handler:    _UserService_UpdateSitePublishRules_Handler,
 		},
 		{
 			MethodName: "ListSitePages",

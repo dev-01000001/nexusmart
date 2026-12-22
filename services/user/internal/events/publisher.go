@@ -48,6 +48,23 @@ type PasswordResetRequestedPayload struct {
 // SubjectShopReviewed is the NATS JetStream subject for shop review decisions (UC-A01).
 const SubjectShopReviewed = "user.shop_reviewed"
 
+// SubjectSitePublishReviewed is the NATS JetStream subject for a final decision on storefront content.
+const SubjectSitePublishReviewed = "user.site_publish_reviewed"
+
+// SitePublishReviewedPayload is emitted on `user.site_publish_reviewed` via outbox_events (docs/contracts.md §5).
+// Decision is APPROVED or REJECTED; Kind is SITE, ROLLBACK or PAGE.
+type SitePublishReviewedPayload struct {
+	ReviewID    string `json:"review_id"`
+	ShopID      string `json:"shop_id"`
+	OwnerUserID string `json:"owner_user_id"`
+	ShopName    string `json:"shop_name"`
+	Kind        string `json:"kind"`
+	PageID      string `json:"page_id,omitempty"`
+	PageTitle   string `json:"page_title,omitempty"`
+	Decision    string `json:"decision"`
+	Reason      string `json:"reason"`
+}
+
 // SubjectPasswordChanged is the NATS JetStream subject emitted when a user changes or resets their password (UC-B19).
 const SubjectPasswordChanged = "user.password_changed"
 

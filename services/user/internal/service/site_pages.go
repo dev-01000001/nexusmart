@@ -236,7 +236,11 @@ func (s *Server) ListSitePages(ctx context.Context, req *userv1.ListSitePagesReq
 	for _, r := range rows {
 		out = append(out, toProtoSellerSitePage(r))
 	}
-	return &userv1.ListSitePagesResponse{Pages: out, Total: total}, nil
+	reviews, err := s.latestPageReviews(ctx, shopID, rows...)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "failed to load site page reviews")
+	}
+	return &userv1.ListSitePagesResponse{Pages: out, Total: total, LatestReviews: reviews}, nil
 }
 
 // GetSitePage returns one page (draft view) by page_id or slug. Seller (own shop) or staff with sites.read.
@@ -263,7 +267,15 @@ func (s *Server) GetSitePage(ctx context.Context, req *userv1.GetSitePageRequest
 		}
 		return nil, status.Error(codes.Internal, "failed to load site page")
 	}
-	return &userv1.GetSitePageResponse{Page: toProtoSellerSitePage(row)}, nil
+	resp := &userv1.GetSitePageResponse{Page: toProtoSellerSitePage(row)}
+	reviews, err := s.latestPageReviews(ctx, shopID, row)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "failed to load site page review")
+	}
+	if len(reviews) > 0 {
+		resp.LatestReview = reviews[0]
+	}
+	return resp, nil
 }
 
 // CreateSitePage creates a DRAFT page (draft_* only). Slugs about/policies become system pages.
@@ -336,6 +348,7 @@ func (s *Server) UpdateSitePageDraft(ctx context.Context, req *userv1.UpdateSite
 		return nil, err
 	}
 
+	kw := s.loadKeywords(ctx)
 	var updated db.SitePage
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		if _, txErr := lockSitePageScope(ctx, q, shopID); txErr != nil {
@@ -352,6 +365,9 @@ func (s *Server) UpdateSitePageDraft(ctx context.Context, req *userv1.UpdateSite
 			}
 			if site.IsSystemPageSlug(newSlug) {
 				return status.Error(codes.InvalidArgument, site.ErrPageSlugReserved.Error())
+			}
+			if txErr = checkLiveName(ctx, q, kw, "slug", newSlug, existing.Status == SitePageStatusPublished); txErr != nil {
+				return txErr
 			}
 			slug = newSlug
 		}
@@ -384,9 +400,14 @@ func (s *Server) PublishSitePage(ctx context.Context, req *userv1.PublishSitePag
 		return nil, errSitePageNotFound
 	}
 
-	var published db.SitePage
+	kw := s.loadKeywords(ctx)
+	var (
+		published db.SitePage
+		review    *db.SitePublishReview
+	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
-		if _, txErr := lockSitePageScope(ctx, q, shopID); txErr != nil {
+		st, txErr := lockSitePageScope(ctx, q, shopID)
+		if txErr != nil {
 			return txErr
 		}
 		existing, txErr := lockSitePage(ctx, q, shopID, pageID)
@@ -398,9 +419,27 @@ func (s *Server) PublishSitePage(ctx context.Context, req *userv1.PublishSitePag
 		if txErr = json.Compact(&compact, existing.DraftBlocks); txErr != nil {
 			return txErr
 		}
-		if _, txErr = validateSitePageInput(shopID, existing.DraftTitle, existing.DraftMetaTitle,
-			existing.DraftMetaDescription, existing.DraftOgImageUrl, compact.String()); txErr != nil {
+		in, txErr := validateSitePageInput(shopID, existing.DraftTitle, existing.DraftMetaTitle,
+			existing.DraftMetaDescription, existing.DraftOgImageUrl, compact.String())
+		if txErr != nil {
 			return txErr
+		}
+		content, txErr := json.Marshal(pageSnapshot{
+			Title: in.meta.Title, MetaTitle: in.meta.MetaTitle, MetaDescription: in.meta.MetaDescription,
+			OGImageURL: in.meta.OGImageURL, Blocks: in.blocks,
+		})
+		if txErr != nil {
+			return txErr
+		}
+		review, txErr = s.reviewOrPass(ctx, q, kw, publishSubmission{
+			site: st, kind: reviewKindPage, pageID: existing.ID, pageSlug: existing.Slug, content: content, claims: claims,
+		})
+		if txErr != nil {
+			return txErr
+		}
+		if review != nil {
+			published = existing
+			return nil
 		}
 		actorID := claims.UserID()
 		published, txErr = q.PublishSitePageDraft(ctx, db.PublishSitePageDraftParams{PublishedBy: &actorID, ShopID: shopID, ID: pageID})
@@ -413,7 +452,11 @@ func (s *Server) PublishSitePage(ctx context.Context, req *userv1.PublishSitePag
 	if err != nil {
 		return nil, sitePageTxError(err, "failed to publish site page")
 	}
-	return &userv1.PublishSitePageResponse{Page: toProtoSellerSitePage(published)}, nil
+	resp := &userv1.PublishSitePageResponse{Page: toProtoSellerSitePage(published)}
+	if review != nil {
+		resp.Review = toProtoSiteReview(*review)
+	}
+	return resp, nil
 }
 
 // UnpublishSitePage sets HIDDEN (draft_* and published_* kept) and audits site_page.unpublish.
@@ -434,6 +477,10 @@ func (s *Server) UnpublishSitePage(ctx context.Context, req *userv1.UnpublishSit
 		}
 		existing, txErr := lockSitePage(ctx, q, shopID, pageID)
 		if txErr != nil {
+			return txErr
+		}
+		// A waiting request would put the page back online once approved.
+		if _, txErr = q.CancelPendingPageReview(ctx, pageID); txErr != nil {
 			return txErr
 		}
 		hidden, txErr = q.HideSitePage(ctx, db.HideSitePageParams{ShopID: shopID, ID: pageID})
@@ -470,6 +517,10 @@ func (s *Server) DeleteSitePage(ctx context.Context, req *userv1.DeleteSitePageR
 		}
 		if existing.IsSystem {
 			return errSitePageSystemDelete
+		}
+		// A waiting request would put the page back online once approved.
+		if _, txErr = q.CancelPendingPageReview(ctx, pageID); txErr != nil {
+			return txErr
 		}
 		n, txErr := q.DeleteCustomSitePage(ctx, db.DeleteCustomSitePageParams{ShopID: shopID, ID: pageID})
 		if txErr != nil {

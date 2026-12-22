@@ -68,6 +68,7 @@ type Options struct {
 	CFPollInterval          time.Duration
 	GoogleOAuth             *GoogleOAuthClient
 	FacebookOAuth           *FacebookOAuthClient
+	Keywords                KeywordRules
 	Now                     func() time.Time
 }
 

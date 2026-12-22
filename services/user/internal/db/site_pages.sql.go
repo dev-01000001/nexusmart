@@ -514,6 +514,70 @@ func (q *Queries) PublishSitePageDraft(ctx context.Context, arg PublishSitePageD
 	return i, err
 }
 
+const publishSitePageSnapshot = `-- name: PublishSitePageSnapshot :one
+UPDATE site_pages
+SET status = 'PUBLISHED',
+    published_title = $1,
+    published_meta_title = $2,
+    published_meta_description = $3,
+    published_og_image_url = $4,
+    published_blocks = $5,
+    published_by = $6,
+    published_at = NOW(),
+    updated_at = NOW()
+WHERE shop_id = $7 AND id = $8
+RETURNING id, site_id, shop_id, slug, is_system, status, draft_title, draft_meta_title, draft_meta_description, draft_og_image_url, draft_blocks, published_title, published_meta_title, published_meta_description, published_og_image_url, published_blocks, published_by, published_at, created_at, updated_at
+`
+
+type PublishSitePageSnapshotParams struct {
+	Title           string  `json:"title"`
+	MetaTitle       string  `json:"meta_title"`
+	MetaDescription string  `json:"meta_description"`
+	OgImageUrl      string  `json:"og_image_url"`
+	Blocks          []byte  `json:"blocks"`
+	PublishedBy     *string `json:"published_by"`
+	ShopID          string  `json:"shop_id"`
+	ID              string  `json:"id"`
+}
+
+// Publishes reviewed content without touching draft_*, which the seller may have edited since.
+func (q *Queries) PublishSitePageSnapshot(ctx context.Context, arg PublishSitePageSnapshotParams) (SitePage, error) {
+	row := q.db.QueryRow(ctx, publishSitePageSnapshot,
+		arg.Title,
+		arg.MetaTitle,
+		arg.MetaDescription,
+		arg.OgImageUrl,
+		arg.Blocks,
+		arg.PublishedBy,
+		arg.ShopID,
+		arg.ID,
+	)
+	var i SitePage
+	err := row.Scan(
+		&i.ID,
+		&i.SiteID,
+		&i.ShopID,
+		&i.Slug,
+		&i.IsSystem,
+		&i.Status,
+		&i.DraftTitle,
+		&i.DraftMetaTitle,
+		&i.DraftMetaDescription,
+		&i.DraftOgImageUrl,
+		&i.DraftBlocks,
+		&i.PublishedTitle,
+		&i.PublishedMetaTitle,
+		&i.PublishedMetaDescription,
+		&i.PublishedOgImageUrl,
+		&i.PublishedBlocks,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateSitePageDraft = `-- name: UpdateSitePageDraft :one
 UPDATE site_pages
 SET slug = $3,

@@ -786,6 +786,8 @@ message GetSiteDraftRequest {
 
 message GetSiteDraftResponse {
   Site site = 1;
+  // Set while a publish or rollback waits for review, or after the newest one was rejected.
+  SitePublishReview latest_review = 2;
 }
 
 message SaveSiteDraftRequest {
@@ -805,7 +807,10 @@ message PublishSiteRequest {
 
 message PublishSiteResponse {
   Site site = 1;
+  // Unset when the content waits for review; the live site is then unchanged.
   SiteVersion version = 2;
+  // Set only when the content waits for review.
+  SitePublishReview review = 3;
 }
 
 message RollbackSiteRequest {
@@ -816,7 +821,10 @@ message RollbackSiteRequest {
 
 message RollbackSiteResponse {
   Site site = 1;
+  // Unset when the content waits for review; the live site is then unchanged.
   SiteVersion version = 2;
+  // Set only when the content waits for review.
+  SitePublishReview review = 3;
 }
 
 message ListSiteVersionsRequest {
@@ -1008,6 +1016,8 @@ message ListSitePagesRequest {
 message ListSitePagesResponse {
   repeated SitePage pages = 1;
   int64 total = 2;
+  // Newest review per page, only when it is waiting or was rejected.
+  repeated SitePublishReview latest_reviews = 3;
 }
 
 message GetSitePageRequest {
@@ -1018,6 +1028,7 @@ message GetSitePageRequest {
 
 message GetSitePageResponse {
   SitePage page = 1;
+  SitePublishReview latest_review = 2;
 }
 
 message CreateSitePageRequest {
@@ -1057,6 +1068,8 @@ message PublishSitePageRequest {
 
 message PublishSitePageResponse {
   SitePage page = 1;
+  // Set only when the page waits for review; the live page is then unchanged.
+  SitePublishReview review = 2;
 }
 
 message UnpublishSitePageRequest {
@@ -1093,6 +1106,142 @@ message ListPublicSitePagesByHostRequest {
 message ListPublicSitePagesByHostResponse {
   // Compact list (blocks_json = "") of PUBLISHED pages for sitemap/navigation.
   repeated SitePage pages = 1;
+}
+
+// --- Review of storefront content before it goes live ---
+
+enum SitePublishRuleKey {
+  SITE_PUBLISH_RULE_KEY_UNSPECIFIED = 0;
+  SITE_PUBLISH_RULE_KEY_KEYWORD = 1;
+  SITE_PUBLISH_RULE_KEY_FIRST_PUBLISH = 2;
+  SITE_PUBLISH_RULE_KEY_PAST_VIOLATION = 3;
+  SITE_PUBLISH_RULE_KEY_ALL = 4;
+}
+
+enum SitePublishReviewKind {
+  SITE_PUBLISH_REVIEW_KIND_UNSPECIFIED = 0;
+  SITE_PUBLISH_REVIEW_KIND_SITE = 1;
+  SITE_PUBLISH_REVIEW_KIND_ROLLBACK = 2;
+  SITE_PUBLISH_REVIEW_KIND_PAGE = 3;
+}
+
+enum SitePublishReviewStatus {
+  SITE_PUBLISH_REVIEW_STATUS_UNSPECIFIED = 0;
+  SITE_PUBLISH_REVIEW_STATUS_PENDING = 1;
+  SITE_PUBLISH_REVIEW_STATUS_APPROVED = 2;
+  SITE_PUBLISH_REVIEW_STATUS_REJECTED = 3;
+  SITE_PUBLISH_REVIEW_STATUS_CANCELLED = 4;
+}
+
+message SitePublishRule {
+  SitePublishRuleKey rule = 1;
+  bool enabled = 2;
+  // 1 or 2 different reviewers.
+  int32 required_approvals = 3;
+  // Used by PAST_VIOLATION only, 1..365.
+  int32 lookback_days = 4;
+  string updated_by = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message SitePublishReviewReason {
+  SitePublishRuleKey rule = 1;
+  // KEYWORD: JSON path of the field and the terms found in it.
+  string field = 2;
+  repeated string terms = 3;
+  // KEYWORD: true when the keyword list could not be loaded, so nothing was scanned.
+  bool scan_unavailable = 4;
+}
+
+message SitePublishReviewDecision {
+  string decided_by = 1;
+  ReviewDecision decision = 2;
+  string reason = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message SitePublishReview {
+  string id = 1;
+  string site_id = 2;
+  string shop_id = 3;
+  SitePublishReviewKind kind = 4;
+  SitePublishReviewStatus status = 5;
+  string page_id = 6;
+  string page_title = 7;
+  string version_id = 8;
+  string note = 9;
+  repeated SitePublishReviewReason reasons = 10;
+  int32 required_approvals = 11;
+  string submitted_by = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp closed_at = 14;
+  // Reason given with a rejection.
+  string closed_reason = 15;
+  // Staff list and detail only.
+  string shop_name = 16;
+  string subdomain = 17;
+  int32 approval_count = 18;
+  // Staff detail only: the submitted content.
+  string snapshot_json = 19;
+}
+
+message ListSitePublishReviewsRequest {
+  SitePublishReviewStatus status = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListSitePublishReviewsResponse {
+  repeated SitePublishReview reviews = 1;
+  int64 total = 2;
+}
+
+message GetSitePublishReviewRequest {
+  string review_id = 1;
+}
+
+message GetSitePublishReviewResponse {
+  SitePublishReview review = 1;
+  // What visitors see now, in the same shape as snapshot_json; empty when nothing is live.
+  string live_json = 2;
+  repeated SitePublishReviewDecision decisions = 3;
+}
+
+message DecideSitePublishReviewRequest {
+  string review_id = 1;
+  // APPROVE or REJECT.
+  ReviewDecision decision = 2;
+  // Required for REJECT, at most 500 characters.
+  string reason = 3;
+}
+
+message DecideSitePublishReviewResponse {
+  // PENDING when another reviewer still has to approve.
+  SitePublishReview review = 1;
+}
+
+message CancelSitePublishReviewRequest {
+  string review_id = 1;
+}
+
+message CancelSitePublishReviewResponse {
+  SitePublishReview review = 1;
+}
+
+message ListSitePublishRulesRequest {}
+
+message ListSitePublishRulesResponse {
+  repeated SitePublishRule rules = 1;
+  // Active staff accounts that can approve; a rule asking for more can never be satisfied.
+  int32 reviewer_count = 2;
+}
+
+message UpdateSitePublishRulesRequest {
+  repeated SitePublishRule rules = 1;
+}
+
+message UpdateSitePublishRulesResponse {
+  repeated SitePublishRule rules = 1;
 }
 
 // --- UC-B19: Active Sessions & Email Change with OTP ---
@@ -1360,6 +1509,12 @@ service UserService {
   rpc ListSiteTemplates(ListSiteTemplatesRequest) returns (ListSiteTemplatesResponse);
   rpc GetSiteTemplate(GetSiteTemplateRequest) returns (GetSiteTemplateResponse);
   rpc ApplySiteTemplate(ApplySiteTemplateRequest) returns (ApplySiteTemplateResponse);
+  rpc ListSitePublishReviews(ListSitePublishReviewsRequest) returns (ListSitePublishReviewsResponse);
+  rpc GetSitePublishReview(GetSitePublishReviewRequest) returns (GetSitePublishReviewResponse);
+  rpc DecideSitePublishReview(DecideSitePublishReviewRequest) returns (DecideSitePublishReviewResponse);
+  rpc CancelSitePublishReview(CancelSitePublishReviewRequest) returns (CancelSitePublishReviewResponse);
+  rpc ListSitePublishRules(ListSitePublishRulesRequest) returns (ListSitePublishRulesResponse);
+  rpc UpdateSitePublishRules(UpdateSitePublishRulesRequest) returns (UpdateSitePublishRulesResponse);
   rpc ListSitePages(ListSitePagesRequest) returns (ListSitePagesResponse);
   rpc GetSitePage(GetSitePageRequest) returns (GetSitePageResponse);
   rpc CreateSitePage(CreateSitePageRequest) returns (CreateSitePageResponse);

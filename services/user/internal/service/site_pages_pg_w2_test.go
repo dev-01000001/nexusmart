@@ -30,6 +30,10 @@ func newW2PGServer(t *testing.T) (*Server, *pgxpool.Pool) {
 			t.Fatalf("RunMigrations #%d: %v", i+1, err)
 		}
 	}
+	// These tests are about publishing itself; the review rules have their own tests (TestPG_SiteReview*).
+	if _, err := pool.Exec(ctx, `UPDATE site_publish_rules SET enabled = FALSE`); err != nil {
+		t.Fatalf("switch off publish rules: %v", err)
+	}
 	srv, _, _ := newPGTestServer(t, pool, Options{})
 	return srv, pool
 }

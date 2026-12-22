@@ -209,7 +209,12 @@ func (s *Server) GetSiteDraft(ctx context.Context, req *userv1.GetSiteDraftReque
 		return nil, status.Error(codes.Internal, "failed to load site draft")
 	}
 
+	latest, err := s.latestSiteReview(ctx, row.ID, row.PublishedAt)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "failed to load site review")
+	}
 	return &userv1.GetSiteDraftResponse{
+		LatestReview: latest,
 		Site: toProtoSiteFields(
 			row.ID, row.ShopID, row.ShopName, row.Subdomain,
 			s.sitePrimaryHost(row.Subdomain, row.PrimaryHost),
@@ -356,6 +361,7 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		newRecordMade  bool
 		rolledBackInTx bool
 	)
+	kw := s.loadKeywords(ctx)
 	err = s.store.WithTx(ctx, func(q db.Querier) (retErr error) {
 		defer func() {
 			if retErr != nil && newRecordMade && newRecordID != "" && newRecordID != oldRecordID && s.cf != nil {
@@ -414,6 +420,11 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		}
 
 		subdomainChanged := !isCreate && !strings.EqualFold(existing.Subdomain, sub)
+		if isCreate || subdomainChanged {
+			if txErr = checkLiveName(ctx, q, kw, "subdomain", sub, existing.Status == SiteStatusPublished); txErr != nil {
+				return txErr
+			}
+		}
 		if subdomainChanged {
 			if curSubDom, subErr := q.GetSiteSubdomainDomain(ctx, existing.ID); subErr == nil {
 				oldHost = strings.TrimSpace(curSubDom.Host)
@@ -567,33 +578,13 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		return nil, err
 	}
 
+	kw := s.loadKeywords(ctx)
 	var (
-		detail         db.GetSiteDetailByIDRow
-		version        db.SiteVersion
-		host           string
-		oldHost        string
-		oldRecordID    string
-		cfRecordID     string
-		cfRecordMade   bool
-		rolledBackInTx bool
+		detail  db.GetSiteDetailByIDRow
+		version *db.SiteVersion
+		review  *db.SitePublishReview
 	)
-	err = s.store.WithTx(ctx, func(q db.Querier) (retErr error) {
-		defer func() {
-			if retErr != nil && cfRecordMade && cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
-				rolledBackInTx = true
-				cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), cfCleanupTimeout)
-				if delErr := s.cf.DeleteDNSRecord(cleanupCtx, cfRecordID); delErr != nil {
-					s.log.WarnContext(ctx, "cloudflare rollback delete subdomain dns record failed on publish",
-						slog.String("shop_id", shopID),
-						slog.String("host", host),
-						slog.String("record_id", cfRecordID),
-						slog.String("error", cloudflare.SanitizeError(delErr)),
-					)
-				}
-				cleanupCancel()
-			}
-		}()
-
+	err = s.withSiteDNSTx(ctx, shopID, "publish", func(q db.Querier, dns *siteDNSChange) error {
 		lockedShop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
@@ -615,140 +606,35 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		if existing.Status == SiteStatusSuspended {
 			return status.Error(codes.FailedPrecondition, "SITE_SUSPENDED: suspended site cannot be published")
 		}
-
-		_, primaryHost, vErr := s.validateSiteSubdomain(existing.Subdomain)
-		if vErr != nil {
+		if _, _, vErr := s.validateSiteSubdomain(existing.Subdomain); vErr != nil {
 			return vErr
 		}
 		_, canonicalJSON, vErr := site.ValidateAndCanonicalizeConfigForShop(existing.DraftConfig, shopID)
 		if vErr != nil {
 			return status.Error(codes.InvalidArgument, vErr.Error())
 		}
-		host = primaryHost
 
-		if txErr = q.LockDomainHost(ctx, primaryHost); txErr != nil {
-			return txErr
-		}
-
-		if otherDom, domErr := q.GetDomainByHostForUpdate(ctx, primaryHost); domErr == nil {
-			if otherDom.SiteID != existing.ID {
-				return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: domain host is already in use")
-			}
-		} else if !isNotFoundErr(domErr) {
-			return domErr
-		}
-
-		needProvision := false
-		if curSubDom, domErr := q.GetSiteSubdomainDomain(ctx, existing.ID); domErr != nil {
-			if !isNotFoundErr(domErr) {
-				return domErr
-			}
-			needProvision = true
-		} else {
-			hasRecord := curSubDom.CfRecordID != nil && strings.TrimSpace(*curSubDom.CfRecordID) != ""
-			hostChanged := !strings.EqualFold(curSubDom.Host, primaryHost)
-			if !hasRecord || hostChanged {
-				needProvision = true
-				if hostChanged && hasRecord {
-					oldHost = strings.TrimSpace(curSubDom.Host)
-					oldRecordID = strings.TrimSpace(*curSubDom.CfRecordID)
-				}
-			}
-		}
-
-		if needProvision {
-			cfCtx, cfCancel := context.WithTimeout(ctx, cfSubdomainProvisionTimeout)
-			recID, created, cfErr := s.cf.EnsureSubdomainRecord(cfCtx, primaryHost)
-			cfCancel()
-			if cfErr != nil {
-				return s.mapEnsureSubdomainError(ctx, shopID, primaryHost, "publish", cfErr)
-			}
-			cfRecordID = strings.TrimSpace(recID)
-			cfRecordMade = created
-		}
-
-		upsertedSub, txErr := q.UpsertSiteSubdomainDomain(ctx, db.UpsertSiteSubdomainDomainParams{
-			ID:     uuid.NewString(),
-			SiteID: existing.ID,
-			Lower:  primaryHost,
+		review, txErr = s.reviewOrPass(ctx, q, kw, publishSubmission{
+			site: existing, kind: reviewKindSite, content: canonicalJSON, note: note, claims: claims,
 		})
 		if txErr != nil {
 			return txErr
 		}
-		if cfRecordID != "" {
-			recID := cfRecordID
-			if _, txErr = q.UpdateDomainCFRecordID(ctx, db.UpdateDomainCFRecordIDParams{
-				ID:         upsertedSub.ID,
-				CfRecordID: &recID,
-			}); txErr != nil {
-				return txErr
+		if review == nil {
+			v, _, pErr := s.publishSiteConfigTx(ctx, q, dns, claims, existing, canonicalJSON, claims.UserID(), note)
+			if pErr != nil {
+				return pErr
 			}
+			version = &v
 		}
-
-		maxVer, txErr := q.GetMaxSiteVersionNumber(ctx, existing.ID)
-		if txErr != nil {
-			return txErr
-		}
-
-		version, txErr = q.CreateSiteVersion(ctx, db.CreateSiteVersionParams{
-			ID:            uuid.NewString(),
-			SiteID:        existing.ID,
-			VersionNumber: maxVer + 1,
-			Config:        canonicalJSON,
-			PublishedBy:   claims.UserID(),
-			Note:          note,
-		})
-		if txErr != nil {
-			return txErr
-		}
-
-		verID := version.ID
-		updated, txErr := q.UpdateSitePublished(ctx, db.UpdateSitePublishedParams{
-			ID:                 existing.ID,
-			PublishedVersionID: &verID,
-		})
-		if txErr != nil {
-			return txErr
-		}
-
-		afterSnap := auditSiteSnapshot(updated)
-		afterSnap["version_number"] = version.VersionNumber
-		if _, txErr = q.InsertAuditLog(ctx, db.InsertAuditLogParams{
-			ID:         uuid.NewString(),
-			ActorID:    claims.UserID(),
-			ActorRole:  claims.Role,
-			Action:     "site.publish",
-			TargetType: "site",
-			TargetID:   existing.ID,
-			BeforeJSON: marshalAuditJSON(auditSiteSnapshot(existing)),
-			AfterJSON:  marshalAuditJSON(afterSnap),
-			Reason:     note,
-			IPAddress:  auditIPFromContext(ctx, claims, ""),
-		}); txErr != nil {
-			return txErr
-		}
-
-		detail, txErr = q.GetSiteDetailByID(ctx, updated.ID)
+		detail, txErr = q.GetSiteDetailByID(ctx, existing.ID)
 		return txErr
 	})
 	if err != nil {
-		if !rolledBackInTx && cfRecordMade && cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
-			s.safeDeleteSubdomainDNSRecord(ctx, shopID, host, cfRecordID)
-		}
-		if _, ok := status.FromError(err); ok {
-			return nil, err
-		}
-		if isUniqueViolation(err) {
-			return nil, status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
-		}
-		return nil, status.Error(codes.Internal, "failed to publish site")
+		return nil, siteTxError(err, "failed to publish site")
 	}
 
-	if oldRecordID != "" && oldRecordID != cfRecordID && oldHost != "" && !strings.EqualFold(oldHost, host) {
-		s.safeDeleteSubdomainDNSRecord(ctx, shopID, oldHost, oldRecordID)
-	}
-
-	return &userv1.PublishSiteResponse{
+	resp := &userv1.PublishSiteResponse{
 		Site: toProtoSiteFields(
 			detail.ID, detail.ShopID, detail.ShopName, detail.Subdomain,
 			s.sitePrimaryHost(detail.Subdomain, detail.PrimaryHost),
@@ -756,8 +642,192 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 			detail.PublishedVersionID, detail.PublishedVersionNumber, detail.PublishedAt,
 			detail.SuspendedReason, detail.CreatedAt, detail.UpdatedAt,
 		),
-		Version: toProtoSiteVersion(version),
-	}, nil
+	}
+	if version != nil {
+		resp.Version = toProtoSiteVersion(*version)
+	}
+	if review != nil {
+		resp.Review = toProtoSiteReview(*review)
+	}
+	return resp, nil
+}
+
+// siteDNSChange is the Cloudflare side of a publish: what was created, and what it replaces.
+type siteDNSChange struct {
+	host        string
+	recordID    string
+	created     bool
+	oldHost     string
+	oldRecordID string
+}
+
+// withSiteDNSTx runs fn in a transaction and keeps Cloudflare in step with it: a DNS record created by
+// fn is deleted when the transaction fails, and the record it replaces is deleted after commit.
+func (s *Server) withSiteDNSTx(ctx context.Context, shopID, action string, fn func(q db.Querier, dns *siteDNSChange) error) error {
+	var dns siteDNSChange
+	cleaned := false
+	undo := func() bool {
+		return dns.created && dns.recordID != "" && dns.recordID != dns.oldRecordID && s.cf != nil
+	}
+	err := s.store.WithTx(ctx, func(q db.Querier) (retErr error) {
+		// Runs while the host lock is still held, so nobody else can adopt the record first.
+		defer func() {
+			if retErr == nil || !undo() {
+				return
+			}
+			cleaned = true
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfCleanupTimeout)
+			defer cancel()
+			if delErr := s.cf.DeleteDNSRecord(cleanupCtx, dns.recordID); delErr != nil {
+				s.log.WarnContext(ctx, "cloudflare rollback delete subdomain dns record failed",
+					slog.String("action", action),
+					slog.String("shop_id", shopID),
+					slog.String("host", dns.host),
+					slog.String("record_id", dns.recordID),
+					slog.String("error", cloudflare.SanitizeError(delErr)),
+				)
+			}
+		}()
+		return fn(q, &dns)
+	})
+	if err != nil {
+		if !cleaned && undo() {
+			s.safeDeleteSubdomainDNSRecord(ctx, shopID, dns.host, dns.recordID)
+		}
+		return err
+	}
+	if dns.oldRecordID != "" && dns.oldRecordID != dns.recordID && dns.oldHost != "" && !strings.EqualFold(dns.oldHost, dns.host) {
+		s.safeDeleteSubdomainDNSRecord(ctx, shopID, dns.oldHost, dns.oldRecordID)
+	}
+	return nil
+}
+
+// siteTxError keeps gRPC status errors and hides everything else behind fallback.
+func siteTxError(err error, fallback string) error {
+	if _, ok := status.FromError(err); ok {
+		return err
+	}
+	if isUniqueViolation(err) {
+		return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
+	}
+	return status.Error(codes.Internal, fallback)
+}
+
+// publishSiteConfigTx makes config the live version of the site: it provisions the subdomain, adds an
+// immutable version and moves the live pointer. The caller holds the shop and site locks. actor is who
+// triggered it (seller, or the reviewer of an approved request); publishedBy is the seller who wrote it.
+func (s *Server) publishSiteConfigTx(ctx context.Context, q db.Querier, dns *siteDNSChange, actor *auth.Claims, existing db.Site, config []byte, publishedBy, note string) (db.SiteVersion, db.Site, error) {
+	var none db.SiteVersion
+	fail := func(err error) (db.SiteVersion, db.Site, error) { return none, existing, err }
+
+	_, primaryHost, err := s.validateSiteSubdomain(existing.Subdomain)
+	if err != nil {
+		return fail(err)
+	}
+	dns.host = primaryHost
+
+	if err = q.LockDomainHost(ctx, primaryHost); err != nil {
+		return fail(err)
+	}
+	if otherDom, domErr := q.GetDomainByHostForUpdate(ctx, primaryHost); domErr == nil {
+		if otherDom.SiteID != existing.ID {
+			return fail(status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: domain host is already in use"))
+		}
+	} else if !isNotFoundErr(domErr) {
+		return fail(domErr)
+	}
+
+	needProvision := false
+	if curSubDom, domErr := q.GetSiteSubdomainDomain(ctx, existing.ID); domErr != nil {
+		if !isNotFoundErr(domErr) {
+			return fail(domErr)
+		}
+		needProvision = true
+	} else {
+		hasRecord := curSubDom.CfRecordID != nil && strings.TrimSpace(*curSubDom.CfRecordID) != ""
+		hostChanged := !strings.EqualFold(curSubDom.Host, primaryHost)
+		if !hasRecord || hostChanged {
+			needProvision = true
+			if hostChanged && hasRecord {
+				dns.oldHost = strings.TrimSpace(curSubDom.Host)
+				dns.oldRecordID = strings.TrimSpace(*curSubDom.CfRecordID)
+			}
+		}
+	}
+	if needProvision {
+		cfCtx, cfCancel := context.WithTimeout(ctx, cfSubdomainProvisionTimeout)
+		recID, created, cfErr := s.cf.EnsureSubdomainRecord(cfCtx, primaryHost)
+		cfCancel()
+		if cfErr != nil {
+			return fail(s.mapEnsureSubdomainError(ctx, existing.ShopID, primaryHost, "publish", cfErr))
+		}
+		dns.recordID = strings.TrimSpace(recID)
+		dns.created = created
+	}
+
+	upsertedSub, err := q.UpsertSiteSubdomainDomain(ctx, db.UpsertSiteSubdomainDomainParams{
+		ID:     uuid.NewString(),
+		SiteID: existing.ID,
+		Lower:  primaryHost,
+	})
+	if err != nil {
+		return fail(err)
+	}
+	if dns.recordID != "" {
+		recID := dns.recordID
+		if _, err = q.UpdateDomainCFRecordID(ctx, db.UpdateDomainCFRecordIDParams{
+			ID:         upsertedSub.ID,
+			CfRecordID: &recID,
+		}); err != nil {
+			return fail(err)
+		}
+	}
+
+	maxVer, err := q.GetMaxSiteVersionNumber(ctx, existing.ID)
+	if err != nil {
+		return fail(err)
+	}
+	version, err := q.CreateSiteVersion(ctx, db.CreateSiteVersionParams{
+		ID:            uuid.NewString(),
+		SiteID:        existing.ID,
+		VersionNumber: maxVer + 1,
+		Config:        config,
+		PublishedBy:   publishedBy,
+		Note:          note,
+	})
+	if err != nil {
+		return fail(err)
+	}
+	updated, err := q.UpdateSitePublished(ctx, db.UpdateSitePublishedParams{
+		ID:                 existing.ID,
+		PublishedVersionID: &version.ID,
+	})
+	if err != nil {
+		return fail(err)
+	}
+
+	afterSnap := auditSiteSnapshot(updated)
+	afterSnap["version_number"] = version.VersionNumber
+	if err = s.auditSite(ctx, q, actor, "site.publish", existing, afterSnap, note); err != nil {
+		return fail(err)
+	}
+	return version, updated, nil
+}
+
+func (s *Server) auditSite(ctx context.Context, q db.Querier, actor *auth.Claims, action string, before db.Site, after map[string]any, reason string) error {
+	_, err := q.InsertAuditLog(ctx, db.InsertAuditLogParams{
+		ID:         uuid.NewString(),
+		ActorID:    actor.UserID(),
+		ActorRole:  actor.Role,
+		Action:     action,
+		TargetType: "site",
+		TargetID:   before.ID,
+		BeforeJSON: marshalAuditJSON(auditSiteSnapshot(before)),
+		AfterJSON:  marshalAuditJSON(after),
+		Reason:     reason,
+		IPAddress:  auditIPFromContext(ctx, actor, ""),
+	})
+	return err
 }
 
 // RollbackSite restores published_version_id and draft_config to an existing immutable version
@@ -781,9 +851,15 @@ func (s *Server) RollbackSite(ctx context.Context, req *userv1.RollbackSiteReque
 		return nil, status.Error(codes.InvalidArgument, "note must be at most 200 characters")
 	}
 
+	if !isValidUUID(claims.UserID()) {
+		return nil, status.Error(codes.Unauthenticated, "invalid actor user id")
+	}
+
+	kw := s.loadKeywords(ctx)
 	var (
 		detail  db.GetSiteDetailByIDRow
 		version db.SiteVersion
+		review  *db.SitePublishReview
 	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		lockedShop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
@@ -817,6 +893,17 @@ func (s *Server) RollbackSite(ctx context.Context, req *userv1.RollbackSiteReque
 		}
 		if version.SiteID != existing.ID {
 			return status.Error(codes.NotFound, "site version not found")
+		}
+
+		review, txErr = s.reviewOrPass(ctx, q, kw, publishSubmission{
+			site: existing, kind: reviewKindRollback, versionID: version.ID, content: version.Config, note: note, claims: claims,
+		})
+		if txErr != nil {
+			return txErr
+		}
+		if review != nil {
+			detail, txErr = q.GetSiteDetailByID(ctx, existing.ID)
+			return txErr
 		}
 
 		verID := version.ID
@@ -856,7 +943,7 @@ func (s *Server) RollbackSite(ctx context.Context, req *userv1.RollbackSiteReque
 		return nil, status.Error(codes.Internal, "failed to rollback site")
 	}
 
-	return &userv1.RollbackSiteResponse{
+	resp := &userv1.RollbackSiteResponse{
 		Site: toProtoSiteFields(
 			detail.ID, detail.ShopID, detail.ShopName, detail.Subdomain,
 			s.sitePrimaryHost(detail.Subdomain, detail.PrimaryHost),
@@ -864,8 +951,13 @@ func (s *Server) RollbackSite(ctx context.Context, req *userv1.RollbackSiteReque
 			detail.PublishedVersionID, detail.PublishedVersionNumber, detail.PublishedAt,
 			detail.SuspendedReason, detail.CreatedAt, detail.UpdatedAt,
 		),
-		Version: toProtoSiteVersion(version),
-	}, nil
+	}
+	if review != nil {
+		resp.Review = toProtoSiteReview(*review)
+	} else {
+		resp.Version = toProtoSiteVersion(version)
+	}
+	return resp, nil
 }
 
 // ListSiteVersions lists immutable published versions for the shop's site (newest first).

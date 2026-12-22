@@ -218,6 +218,41 @@ type SitePage struct {
 	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
+type SitePublishReview struct {
+	ID                string     `json:"id"`
+	SiteID            string     `json:"site_id"`
+	ShopID            string     `json:"shop_id"`
+	Kind              string     `json:"kind"`
+	PageID            *string    `json:"page_id"`
+	VersionID         *string    `json:"version_id"`
+	Snapshot          []byte     `json:"snapshot"`
+	Note              string     `json:"note"`
+	Reasons           []byte     `json:"reasons"`
+	RequiredApprovals int32      `json:"required_approvals"`
+	Status            string     `json:"status"`
+	SubmittedBy       string     `json:"submitted_by"`
+	CreatedAt         time.Time  `json:"created_at"`
+	ClosedAt          *time.Time `json:"closed_at"`
+	ClosedReason      string     `json:"closed_reason"`
+}
+
+type SitePublishReviewDecision struct {
+	ReviewID  string    `json:"review_id"`
+	DecidedBy string    `json:"decided_by"`
+	Decision  string    `json:"decision"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SitePublishRule struct {
+	Rule              string    `json:"rule"`
+	Enabled           bool      `json:"enabled"`
+	RequiredApprovals int32     `json:"required_approvals"`
+	LookbackDays      int32     `json:"lookback_days"`
+	UpdatedBy         *string   `json:"updated_by"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
 type SiteTemplate struct {
 	ID              string    `json:"id"`
 	Slug            string    `json:"slug"`

@@ -64,6 +64,21 @@ SET status = 'PUBLISHED',
 WHERE shop_id = sqlc.arg(shop_id) AND id = sqlc.arg(id)
 RETURNING *;
 
+-- name: PublishSitePageSnapshot :one
+-- Publishes reviewed content without touching draft_*, which the seller may have edited since.
+UPDATE site_pages
+SET status = 'PUBLISHED',
+    published_title = sqlc.arg(title),
+    published_meta_title = sqlc.arg(meta_title),
+    published_meta_description = sqlc.arg(meta_description),
+    published_og_image_url = sqlc.arg(og_image_url),
+    published_blocks = sqlc.arg(blocks),
+    published_by = sqlc.arg(published_by),
+    published_at = NOW(),
+    updated_at = NOW()
+WHERE shop_id = sqlc.arg(shop_id) AND id = sqlc.arg(id)
+RETURNING *;
+
 -- name: HideSitePage :one
 UPDATE site_pages
 SET status = 'HIDDEN',
