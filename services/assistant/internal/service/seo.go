@@ -127,7 +127,7 @@ func (s *Service) SuggestSeo(ctx context.Context, cc tools.CallContext, req Sugg
 	}
 	if len(result.Suggestions) == 0 {
 		// Not an error: the call worked and was paid for. The page tells the seller to add keywords.
-		s.logger.WarnContext(ctx, "suggest seo LLM returned nothing usable", slog.String("shop_id", cc.SellerShopID))
+		s.logger.WarnContext(ctx, "suggest seo LLM returned nothing usable", slog.String("shop_id", cc.SellerShopID), slog.String("stop_reason", resp.StopReason))
 		s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, suggestSeoEndpoint, modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "invalid_response")
 		return result, nil
 	}

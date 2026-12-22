@@ -206,6 +206,38 @@ func TestAnthropicProvider_ModelParamsTemperatureEffortAndCaching(t *testing.T) 
 	})
 }
 
+// The API counts thinking and answer together against max_tokens, so an answer-sized limit alone would
+// cut the answer off on models that think without being asked.
+func TestAnthropicProvider_CompleteLeavesRoomForThinking(t *testing.T) {
+	t.Parallel()
+	for model, want := range map[string]int{
+		"claude-haiku-5-5":  256 + 2048,
+		"claude-sonnet-5-5": 256 + 2048,
+		"claude-opus-4-8":   256,
+		"claude-haiku-4-5":  256,
+	} {
+		var sent struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+			_, _ = io.WriteString(w, `{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`)
+		}))
+		p, err := NewAnthropicProvider(AnthropicConfig{BaseURL: srv.URL, APIKey: "k", Model: model})
+		if err != nil {
+			t.Fatalf("NewAnthropicProvider: %v", err)
+		}
+		resp, err := p.Complete(context.Background(), CompleteRequest{Prompt: "hello", MaxTokens: 256})
+		srv.Close()
+		if err != nil || resp.Text != "ok" {
+			t.Errorf("%s: text = %q, err = %v", model, resp.Text, err)
+		}
+		if sent.MaxTokens != want {
+			t.Errorf("%s: max_tokens = %d, want %d", model, sent.MaxTokens, want)
+		}
+	}
+}
+
 func TestAnthropicProvider_ParseRealSSEFixtures(t *testing.T) {
 	t.Parallel()
 
