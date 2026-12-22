@@ -1,4 +1,5 @@
 import { formatInt, formatVnd } from "../../lib/format.ts";
+import type { GwCart } from "./types.ts";
 
 /** One gift of a previewed order, or what the order still misses to earn it (`entitled_quantity` 0). */
 export interface GwGiftItem {
@@ -126,4 +127,17 @@ export function giftsForQuantity(p: GwGiftProgram, quantity: number, stock: numb
   if (p.max_gifts_per_order > 0) gifts = Math.min(gifts, p.max_gifts_per_order);
   if (!p.gift) gifts = Math.min(gifts, Math.max(0, stock - quantity));
   return gifts;
+}
+
+/** The cart line of `skuId` as the gift box needs it; null when no program covers this SKU. */
+export function cartLineGiftOffer(
+  programs: readonly GwGiftProgram[],
+  cart: GwCart | null | undefined,
+  skuId: string
+): { skuId: string; quantity: number; stock: number } | null {
+  if (!programs.some((p) => p.skus.some((s) => s.sku_id === skuId))) return null;
+  const line = (cart?.shop_groups ?? [])
+    .flatMap((group) => group.items ?? [])
+    .find((item) => item.sku_id === skuId);
+  return line ? { skuId, quantity: line.quantity, stock: line.available_stock } : null;
 }

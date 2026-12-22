@@ -25,6 +25,8 @@ export interface CartConfirmSheetProps {
   addedSubtotalVnd: number;
   cartItemCount: number;
   addedNotice: string | null;
+  /** Extra lines under the added item, such as the gift it earns. */
+  children?: React.ReactNode;
 }
 
 export function CartConfirmSheet({
@@ -37,6 +39,7 @@ export function CartConfirmSheet({
   addedSubtotalVnd,
   cartItemCount,
   addedNotice,
+  children,
 }: CartConfirmSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -77,6 +80,8 @@ export function CartConfirmSheet({
             </div>
           </div>
 
+          {children}
+
           {addedNotice && (
             <p className="text-sm leading-5 text-muted-foreground" role="status">
               {addedNotice}
@@ -91,13 +96,7 @@ export function CartConfirmSheet({
             onClick={() => onOpenChange(false)}
           >
             <Link href="/cart">
-              {cartItemCount > 0 ? (
-                <>
-                  Xem giỏ hàng (<span className="tabular-nums">{formatInt(cartItemCount)}</span>)
-                </>
-              ) : (
-                "Xem giỏ hàng"
-              )}
+              {cartItemCount > 0 ? `Xem giỏ hàng (${formatInt(cartItemCount)})` : "Xem giỏ hàng"}
             </Link>
           </Button>
           <Button

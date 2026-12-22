@@ -958,6 +958,7 @@ export function CheckoutClient({
   const totalQty = cartItems.reduce((sum, it) => sum + it.raw.quantity, 0);
   const codAreaSupported = activeQuote ? activeQuote.cod_supported !== false : undefined;
   const shopBreakdown = breakdown?.shops?.[0] ?? null;
+  const giftQty = (shopBreakdown?.gifts ?? []).reduce((sum, g) => sum + g.quantity, 0);
   const flashLineEvals = useMemo(
     () =>
       evaluateShopFlashLines({
@@ -2160,19 +2161,19 @@ export function CheckoutClient({
           <Accordion type="single" collapsible>
             <AccordionItem value="mobile-summary" className="border-b-0">
               <AccordionTrigger className="min-h-12 items-center px-4 py-3.5 hover:no-underline">
-                <span className="flex min-w-0 flex-1 items-center justify-between gap-2 pr-2">
-                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <ShoppingBag className="size-4 shrink-0 text-brand" aria-hidden="true" />
-                    <span>
-                      Xem đơn hàng ·{" "}
-                      <span className="tabular-nums">
-                        {isCalculating ? "Đang tính…" : formatVnd(finalPayable)}
-                      </span>
+                <span className="flex min-w-0 flex-1 items-center gap-3 pr-2">
+                  <ShoppingBag className="size-4 shrink-0 text-brand" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">
+                      Xem đơn hàng
+                    </span>
+                    <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+                      {totalQty} sản phẩm{giftQty > 0 && ` + ${giftQty} quà`}
                     </span>
                   </span>
-                  <Badge variant="secondary" className="rounded-full tabular-nums">
-                    {totalQty} sản phẩm
-                  </Badge>
+                  <span className="shrink-0 text-base font-semibold text-foreground tabular-nums">
+                    {isCalculating ? "Đang tính…" : formatVnd(finalPayable)}
+                  </span>
                 </span>
               </AccordionTrigger>
               <AccordionContent className="border-t border-border px-4 pt-4 pb-4">

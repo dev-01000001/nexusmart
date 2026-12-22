@@ -97,7 +97,7 @@ import {
   isNewUserOnlyVoucher,
   resolvePdpVoucherButtonState,
 } from "./pdpVoucherHelpers";
-import type { GwGiftProgram } from "@/features/commerce/gifts";
+import { cartLineGiftOffer, type GwGiftProgram } from "@/features/commerce/gifts";
 import { PdpGiftOffer } from "./PdpGiftOffer";
 import { useSitePathname } from "./SiteChrome";
 import type { ShopVacationState } from "./shopTrustSignals";
@@ -330,6 +330,8 @@ export function SitePdpView({
     addedSubtotalVnd: number;
     cartItemCount: number;
     imageSrc: string;
+    giftOffer: ReturnType<typeof cartLineGiftOffer>;
+    notice: string | null;
   } | null>(null);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
   const [intentReady, setIntentReady] = useState(false);
@@ -827,6 +829,12 @@ export function SitePdpView({
           addedSubtotalVnd,
           cartItemCount: fullCart.itemCount > 0 ? fullCart.itemCount : actualAdded,
           imageSrc: target.imageSrc,
+          // Flash Sale units earn no gift, so the drawer stays quiet about it.
+          giftOffer: target.flashSaleItemId
+            ? null
+            : cartLineGiftOffer(giftPrograms, cartAfterAdd, target.skuId),
+          // The drawer already shows what was added; only a smaller quantity needs explaining.
+          notice: actualAdded < target.qty ? (res.message ?? null) : null,
         });
         setDrawerMounted(true);
         setDrawerOpen(true);
@@ -2200,8 +2208,16 @@ export function SitePdpView({
           variantLabel={drawerSummary?.variantLabel ?? drawerVariantLabel}
           addedSubtotalVnd={drawerSummary?.addedSubtotalVnd ?? displayPrice * clampedQty}
           cartItemCount={drawerSummary?.cartItemCount ?? clampedQty}
-          addedNotice={addedNotice}
-        />
+          addedNotice={drawerSummary?.notice ?? null}
+        >
+          {drawerSummary?.giftOffer && (
+            <PdpGiftOffer
+              programs={giftPrograms}
+              {...drawerSummary.giftOffer}
+              isFlashPrice={false}
+            />
+          )}
+        </CartConfirmSheet>
       )}
     </div>
   );

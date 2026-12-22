@@ -542,9 +542,7 @@ function GiftProgramFormBody({
         />
 
         <FieldSet className="gap-4">
-          <FieldLegend variant="label" className="mb-0">
-            Thời gian và tên
-          </FieldLegend>
+          <FieldLegend variant="label">Thời gian và tên</FieldLegend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="gp-start">Bắt đầu</FieldLabel>
@@ -582,9 +580,7 @@ function GiftProgramFormBody({
         </FieldSet>
 
         <FieldSet className="gap-4">
-          <FieldLegend variant="label" className="mb-0">
-            Điều kiện và giới hạn
-          </FieldLegend>
+          <FieldLegend variant="label">Điều kiện và giới hạn</FieldLegend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {LIMIT_FIELDS.map((f) => (
               <Field key={f.key}>

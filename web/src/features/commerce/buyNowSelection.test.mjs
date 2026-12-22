@@ -239,7 +239,7 @@ test("R6-ui-07: CartConfirmSheet and SitePdpView show added item effective price
   );
   assert.match(
     sheetSrc,
-    /Xem giỏ hàng\s*\(\s*<span[^>]*>\s*\{formatInt\(cartItemCount\)\}\s*<\/span>\s*\)/,
+    /Xem giỏ hàng \(\$\{formatInt\(cartItemCount\)\}\)/,
     "CartConfirmSheet primary cart link must show 'Xem giỏ hàng (n)' when cartItemCount > 0"
   );
   assert.match(

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  cartLineGiftOffer,
   giftNotice,
   giftRuleLabel,
   giftsForQuantity,
@@ -107,4 +108,21 @@ test("card labels follow the backend product id", () => {
     ),
     ["Mua 1 tặng 1", "Mua 2 tặng quà", undefined]
   );
+});
+
+test("the add-to-cart drawer counts what is already in the cart, only for SKUs in a program", () => {
+  const programs = [{ skus: [{ sku_id: "sku-1", product_id: "prod-1" }] }];
+  const cart = {
+    shop_groups: [
+      { items: [{ sku_id: "sku-1", quantity: 3, available_stock: 9 }] },
+      { items: [{ sku_id: "sku-2", quantity: 1, available_stock: 4 }] },
+    ],
+  };
+  assert.deepEqual(cartLineGiftOffer(programs, cart, "sku-1"), {
+    skuId: "sku-1",
+    quantity: 3,
+    stock: 9,
+  });
+  assert.equal(cartLineGiftOffer(programs, cart, "sku-2"), null);
+  assert.equal(cartLineGiftOffer(programs, null, "sku-1"), null);
 });
