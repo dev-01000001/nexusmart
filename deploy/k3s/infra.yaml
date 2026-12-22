@@ -1,5 +1,9 @@
 # Stateful services for the single-node k3s cluster, ported one to one from docker-compose.yml (same images and flags).
 # Data lives in <state dir>/data/<name> on the host (hostPath), so it can be copied from the Docker volumes and outlives the cluster.
+# Parallel: with the default policy a pod that never becomes ready blocks its own rollback.
+# system-node-critical: on this shared machine the kernel and kubelet must not pick a database first when memory or disk run out.
+# publishNotReadyAddresses: with one replica, a slow probe must not cut a working datastore off; compose did not either.
+# CONFIG-<name> is replaced by up.sh with the version of the Secret or ConfigMap, so a pod restarts only when that changed.
 # ponytail: one Postgres instance without CNPG/PITR (ADR-0008 task T4); move to deploy/k8s/cnpg when point-in-time recovery is needed.
 apiVersion: v1
 kind: Namespace
@@ -13,6 +17,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: postgres}
   ports: [{name: p5432, port: 5432}]
 ---
@@ -22,10 +27,14 @@ metadata: {name: postgres, namespace: nexusmart-production, labels: {app.kuberne
 spec:
   serviceName: postgres
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: postgres}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-postgres"}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -36,7 +45,7 @@ spec:
           args: ["postgres","-c","max_connections=300"]
           ports: [{containerPort: 5432}]
           envFrom: [{secretRef: {name: nexusmart-postgres-secret}}]
-          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d postgres"]}, periodSeconds: 5, timeoutSeconds: 5}
+          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d postgres"]}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 256Mi}, limits: {memory: 2Gi}}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
@@ -47,6 +56,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: search-postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: search-postgres}
   ports: [{name: p5432, port: 5432}]
 ---
@@ -56,10 +66,14 @@ metadata: {name: search-postgres, namespace: nexusmart-production, labels: {app.
 spec:
   serviceName: search-postgres
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: search-postgres}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-search-postgres"}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -69,7 +83,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports: [{containerPort: 5432}]
           envFrom: [{secretRef: {name: nexusmart-search-postgres-secret}}]
-          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d search_db"]}, periodSeconds: 5, timeoutSeconds: 5}
+          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d search_db"]}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 384Mi}}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
@@ -80,6 +94,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: meilisearch, namespace: nexusmart-production, labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: meilisearch}
   ports: [{name: p7700, port: 7700}]
 ---
@@ -89,10 +104,14 @@ metadata: {name: meilisearch, namespace: nexusmart-production, labels: {app.kube
 spec:
   serviceName: meilisearch
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: meilisearch}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-meilisearch"}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -102,7 +121,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports: [{containerPort: 7700}]
           envFrom: [{secretRef: {name: nexusmart-meilisearch-secret}}]
-          readinessProbe: {httpGet: {path: /health, port: 7700}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /health, port: 7700}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
             - {name: data, mountPath: /meili_data}
@@ -113,6 +132,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: redis, namespace: nexusmart-production, labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: redis}
   ports: [{name: p6379, port: 6379}]
 ---
@@ -122,10 +142,14 @@ metadata: {name: redis, namespace: nexusmart-production, labels: {app.kubernetes
 spec:
   serviceName: redis
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: redis}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-redis"}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -136,7 +160,7 @@ spec:
           command: ["sh","-c","set -- docker-entrypoint.sh redis-server --appendonly yes\nif [ -n \"$REDIS_PASSWORD\" ]; then set -- \"$@\" --requirepass \"$REDIS_PASSWORD\"; fi\nexec \"$@\"\n"]
           ports: [{containerPort: 6379}]
           envFrom: [{secretRef: {name: nexusmart-redis-secret}}]
-          readinessProbe: {exec: {command: ["sh","-c","[ \"$(REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping)\" = PONG ]"]}, periodSeconds: 5, timeoutSeconds: 5}
+          readinessProbe: {exec: {command: ["sh","-c","[ \"$(REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping)\" = PONG ]"]}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
             - {name: data, mountPath: /data}
@@ -147,6 +171,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: nats, namespace: nexusmart-production, labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: nats}
   ports: [{name: p4222, port: 4222}, {name: p8222, port: 8222}]
 ---
@@ -156,10 +181,13 @@ metadata: {name: nats, namespace: nexusmart-production, labels: {app.kubernetes.
 spec:
   serviceName: nats
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: nats}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -169,7 +197,7 @@ spec:
           imagePullPolicy: IfNotPresent
           args: ["-js","-m","8222","-sd","/data"]
           ports: [{containerPort: 4222}, {containerPort: 8222}]
-          readinessProbe: {httpGet: {path: /healthz, port: 8222}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: 8222}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
             - {name: data, mountPath: /data}
@@ -180,6 +208,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: mailpit, namespace: nexusmart-production, labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: mailpit}
   ports: [{name: p1025, port: 1025}, {name: p8025, port: 8025}]
 ---
@@ -189,9 +218,11 @@ metadata: {name: mailpit, namespace: nexusmart-production, labels: {app.kubernet
 spec:
   serviceName: mailpit
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: mailpit}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -201,13 +232,14 @@ spec:
           image: axllent/mailpit:v1.20
           imagePullPolicy: IfNotPresent
           ports: [{containerPort: 1025}, {containerPort: 8025}]
-          readinessProbe: {httpGet: {path: /readyz, port: 8025}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /readyz, port: 8025}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}
 ---
 apiVersion: v1
 kind: Service
 metadata: {name: seaweedfs, namespace: nexusmart-production, labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: seaweedfs}
   ports: [{name: p8333, port: 8333}]
 ---
@@ -217,10 +249,14 @@ metadata: {name: seaweedfs, namespace: nexusmart-production, labels: {app.kubern
 spec:
   serviceName: seaweedfs
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: seaweedfs}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-seaweedfs"}
     spec:
+      priorityClassName: system-node-critical
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
@@ -231,7 +267,7 @@ spec:
           args: ["server","-volume.max=30","-master.volumeSizeLimitMB=256","-filer","-filer.exposeDirectoryData=false","-s3","-s3.port=8333","-s3.port.iceberg=0","-s3.port.lance=0","-s3.iam=false","-s3.iam.readOnly=true"]
           ports: [{containerPort: 8333}]
           envFrom: [{secretRef: {name: nexusmart-seaweedfs-secret}}]
-          readinessProbe: {httpGet: {path: /healthz, port: 8333}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: 8333}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
             - {name: data, mountPath: /data}
@@ -242,6 +278,7 @@ apiVersion: v1
 kind: Service
 metadata: {name: otel-collector, namespace: nexusmart-production, labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}}
 spec:
+  publishNotReadyAddresses: true
   selector: {app.kubernetes.io/name: otel-collector}
   ports: [{name: p4317, port: 4317}, {name: p4318, port: 4318}, {name: p8889, port: 8889}, {name: p13133, port: 13133}]
 ---
@@ -251,9 +288,12 @@ metadata: {name: otel-collector, namespace: nexusmart-production, labels: {app.k
 spec:
   serviceName: otel-collector
   replicas: 1
+  podManagementPolicy: Parallel
   selector: {matchLabels: {app.kubernetes.io/name: otel-collector}}
   template:
-    metadata: {labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}}
+    metadata:
+      labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}
+      annotations: {nexusmart/config: "CONFIG-otel-collector"}
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -264,7 +304,7 @@ spec:
           imagePullPolicy: IfNotPresent
           args: ["--config=/etc/otel-collector-config.yaml"]
           ports: [{containerPort: 4317}, {containerPort: 4318}, {containerPort: 8889}, {containerPort: 13133}]
-          readinessProbe: {httpGet: {path: /, port: 13133}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /, port: 13133}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 6}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}
           volumeMounts:
             - {name: cfg, mountPath: /etc/otel-collector-config.yaml, subPath: otel-collector-config.yaml}
@@ -286,6 +326,12 @@ apiVersion: v1
 kind: Service
 metadata: {name: web-nodeport, namespace: nexusmart-production}
 spec: {type: NodePort, selector: {app.kubernetes.io/name: web}, ports: [{port: 3000, targetPort: http, nodePort: 30300}]}
+---
+# S3 port for the media backup: reachable on the node address from this machine and its k3d network, not published on the host.
+apiVersion: v1
+kind: Service
+metadata: {name: seaweedfs-nodeport, namespace: nexusmart-production}
+spec: {type: NodePort, selector: {app.kubernetes.io/name: seaweedfs}, ports: [{port: 8333, nodePort: 30333}]}
 ---
 # Charts only admit pods from this namespace and monitoring; also admit the acceptance ports from the host (k3d binds them to 127.0.0.1).
 apiVersion: networking.k8s.io/v1

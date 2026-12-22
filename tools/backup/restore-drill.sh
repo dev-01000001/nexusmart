@@ -153,7 +153,7 @@ cleanup() {
   fi
   if [[ "$STARTED_CONTAINER" == "true" ]]; then
     log "Cleaning up temporary container ${RESTORE_CONTAINER}..."
-    docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
+    docker rm -f -v "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
   fi
   if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
     rm -rf "$TMP_DIR"

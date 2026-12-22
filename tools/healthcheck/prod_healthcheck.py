@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Production health-check for nexusmartai.store (stdlib only).
 
-Runs one check pass (external HTTP, local Docker Compose containers, disk free space,
+Runs one check pass (external HTTP, local k3s workloads or Docker Compose containers, disk free space,
 latest backup age), alerts on state transitions (healthy <-> broken) and every 6 hours
 while still broken, logs single-line JSON to stdout, and exits 0 (healthy) or 1 (unhealthy).
 """
@@ -40,6 +40,8 @@ HTTP_RETRIES = 1
 HTTP_RETRY_DELAY_SEC = 1.0
 HTTP_MAX_BODY_BYTES = 1024 * 1024
 DOCKER_TIMEOUT_SEC = 15.0
+K8S_NAMESPACES = ("nexusmart-production", "monitoring")
+K8S_RECHECK_SEC = 60.0
 SMTP_TIMEOUT_SEC = 15.0
 REMINDER_INTERVAL_SEC = 6 * 3600
 
@@ -367,6 +369,72 @@ def check_docker(
     return errors
 
 
+def _k8s_items(kubeconfig: Path, namespace: str, runner: CmdRunner) -> list[dict[str, Any]]:
+    res = runner(
+        ["kubectl", "--kubeconfig", str(kubeconfig), "-n", namespace, "get",
+         "deployments,statefulsets,daemonsets,pods", "-o", "json"],
+        cwd=None,
+        timeout=DOCKER_TIMEOUT_SEC,
+    )
+    if res.returncode != 0:
+        detail = (res.stderr or "").strip().splitlines()
+        raise ValueError(detail[-1][:120] if detail else f"mã thoát {res.returncode}")
+    items = json.loads(res.stdout).get("items")
+    if not items:
+        raise ValueError("không có workload nào")
+    return items
+
+
+def _k8s_pass(kubeconfig: Path, runner: CmdRunner, restarts: dict[str, int]) -> list[str]:
+    errors: list[str] = []
+    for namespace in K8S_NAMESPACES:
+        try:
+            items = _k8s_items(kubeconfig, namespace, runner)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            errors.append(f"k8s {namespace}: kubectl lỗi ({type(exc).__name__}: {str(exc)[:120]})")
+            continue
+        for item in items:
+            name, status = item["metadata"]["name"], item.get("status") or {}
+            if item["kind"] == "Pod":
+                for ctr in status.get("containerStatuses") or []:
+                    key = f"k8s/{ctr['name']}"
+                    restarts[key] = restarts.get(key, 0) + int(ctr.get("restartCount") or 0)
+                continue
+            if item["kind"] == "DaemonSet":
+                want, ready = status.get("desiredNumberScheduled", 0), status.get("numberReady", 0)
+            else:
+                want, ready = item["spec"].get("replicas", 1), status.get("readyReplicas", 0)
+            if want < 1 or ready < want:
+                errors.append(f"k8s {name}: sẵn sàng {ready}/{want}")
+    return errors
+
+
+def check_k8s(
+    kubeconfig: Path,
+    prev_restarts: dict[str, int] | None = None,
+    *,
+    new_restarts: dict[str, int] | None = None,
+    runner: CmdRunner = _default_run_cmd,
+    recheck_sec: float = K8S_RECHECK_SEC,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> list[str]:
+    """Check k3s workloads: every replica ready, container restart counts stable."""
+    prev = prev_restarts or {}
+    restarts: dict[str, int] = {}
+    errors = _k8s_pass(kubeconfig, runner, restarts)
+    if errors:
+        # A deploy briefly takes single-replica workloads down: only report what is still broken a minute later.
+        sleep_fn(recheck_sec)
+        restarts = {}
+        errors = _k8s_pass(kubeconfig, runner, restarts)
+    for key, count in restarts.items():
+        if count > prev.get(key, count):
+            errors.append(f"{key}: RestartCount tăng ({prev[key]} -> {count})")
+    if new_restarts is not None:
+        new_restarts.update(restarts)
+    return errors
+
+
 def check_disk(
     compose_dir: Path,
     min_free_gib: float = DEFAULT_MIN_FREE_GIB,
@@ -581,6 +649,7 @@ def run_once(
     max_backup_age_hours: float = DEFAULT_MAX_BACKUP_AGE_HOURS,
     dry_run: bool = False,
     project: str = DEFAULT_PROJECT,
+    kubeconfig: Path | str | None = None,
     now_dt: datetime | None = None,
     http_opener: HttpOpener = urllib.request.urlopen,
     http_timeout: float = HTTP_TIMEOUT_SEC,
@@ -632,16 +701,21 @@ def run_once(
         retry_delay=http_retry_delay,
         opener=http_opener,
     )
-    docker_errors = check_docker(
-        compose_path,
-        prev_restarts,
-        new_restarts=new_restarts,
-        project=project,
-        runner=docker_runner,
-    )
+    if kubeconfig is not None:
+        workload_errors = check_k8s(
+            Path(kubeconfig).expanduser(), prev_restarts, new_restarts=new_restarts, runner=docker_runner
+        )
+    else:
+        workload_errors = check_docker(
+            compose_path,
+            prev_restarts,
+            new_restarts=new_restarts,
+            project=project,
+            runner=docker_runner,
+        )
     disk_errors = check_disk(compose_path, min_free_gib, disk_usage_fn=disk_usage_fn)
     backup_errors = check_backup_age(backup_dir, max_backup_age_hours, now_ts)
-    errors = http_errors + docker_errors + disk_errors + backup_errors
+    errors = http_errors + workload_errors + disk_errors + backup_errors
 
     status = "fail" if errors else "ok"
     log_json(
@@ -784,6 +858,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Thư mục chứa docker compose production",
     )
     parser.add_argument(
+        "--kubeconfig",
+        default=None,
+        help="Kiểm tra workload trên k3s bằng kubeconfig này thay cho Docker Compose",
+    )
+    parser.add_argument(
         "--env-file",
         default=None,
         help="File .env (mặc định <compose-dir>/.env; chỉ đọc SMTP_* và HEALTHCHECK_*)",
@@ -823,6 +902,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return run_once(
         base_url=args.base_url,
         compose_dir=args.compose_dir,
+        kubeconfig=args.kubeconfig,
         env_file=args.env_file,
         state_file=args.state_file,
         min_free_gib=args.min_free_gib,

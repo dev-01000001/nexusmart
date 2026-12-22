@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Acceptance check of the k3s deployment through its 127.0.0.1 ports, without the public domain. Exits non-zero on any failure.
+#   verify.sh        everything
+#   verify.sh app    only the shop itself (deploy.sh rolls back when this fails)
 #   SITE  root domain (default nexusmartai.store)      SHOP  a published shop slug (default saigon-basics)
 set -uo pipefail
 export KUBECONFIG="${K3S_STATE:-$HOME/nexusmart-prod/k3s}/kubeconfig"
 SITE="${SITE:-nexusmartai.store}"; SHOP="${SHOP:-saigon-basics}"; fail=0
 check() { if [ "$2" -ge "$3" ] 2>/dev/null; then echo "ok    $1: $2"; else echo "FAIL  $1: ${2:-no answer}, need at least $3"; fail=1; fi; }
-http() { local n=$1 c; shift; c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$@"); if [ "$c" = 200 ]; then echo "ok    $n"; else echo "FAIL  $n: HTTP $c"; fail=1; fi; }
+# A pod is ready a moment before its port answers on the host.
+CURL=(curl -s -m 20 --retry 10 --retry-delay 3 --retry-max-time 90 --retry-all-errors)
+http() { local n=$1 c; shift; c=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$@"); if [ "$c" = 200 ]; then echo "ok    $n"; else echo "FAIL  $n: HTTP $c"; fail=1; fi; }
 rows() { kubectl -n nexusmart-production exec postgres-0 -- sh -c "psql -U \"\$POSTGRES_USER\" -d $1 -XAtc 'select count(*) from $2'" 2>/dev/null; }
 prom() { curl -sG -m 10 http://127.0.0.1:9090/api/v1/query --data-urlencode "query=$1" | python3 -I -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else 0)' 2>/dev/null; }
 count() { kubectl get --raw "/api/v1/namespaces/monitoring/services/$1" 2>/dev/null | python3 -I -c 'import json,sys; print(len(json.load(sys.stdin).get(sys.argv[1]) or []))' "$2" 2>/dev/null; }
@@ -14,8 +18,12 @@ http "web home page" -H "Host: $SITE" http://127.0.0.1:3300/
 http "web shop $SHOP" -H "Host: $SHOP.$SITE" http://127.0.0.1:3300/
 http "gateway readiness" http://127.0.0.1:28080/readyz
 http "gateway categories" http://127.0.0.1:28080/api/v1/categories
+src=$("${CURL[@]}" -H "Host: $SITE" http://127.0.0.1:3300/api/site-templates | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("source"))' 2>/dev/null)
+if [ "$src" = gateway ]; then echo "ok    web -> gateway -> user"; else echo "FAIL  web -> gateway -> user: source=${src:-none}"; fail=1; fi
+if kubectl -n nexusmart-production exec deploy/assistant -- sh -c 'for i in 1 2 3 4 5 6; do wget -qO /dev/null -T 5 http://gateway:8080/healthz && exit 0; sleep 3; done; exit 1' 2>/dev/null; then echo "ok    assistant -> gateway"; else echo "FAIL  assistant -> gateway"; fail=1; fi
 check "users" "$(rows user_db users)" 1
 check "products" "$(rows product_db products)" 1
+if [ "${1:-}" = app ]; then exit $fail; fi
 check "services up in Prometheus" "$(prom 'count(up{job="nexusmart-services"}==1)')" 14
 check "containers with CPU/memory metrics" "$(prom 'count(count by (service)(container_memory_working_set_bytes{service!=""}))')" 20
 check "containers with logs in Loki" "$(count 'loki:3100/proxy/loki/api/v1/label/service/values' data)" 15

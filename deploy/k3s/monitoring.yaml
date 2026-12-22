@@ -151,7 +151,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: telegram-relay
-          image: nexusmart-prod-telegram-relay:k3s
+          image: nexusmart-prod-telegram-relay:SHA
           imagePullPolicy: IfNotPresent
           envFrom: [{secretRef: {name: nexusmart-telegram-relay-secret}}]
           readinessProbe: {httpGet: {path: /healthz, port: 8099}, periodSeconds: 10, timeoutSeconds: 5}

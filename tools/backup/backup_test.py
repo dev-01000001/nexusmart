@@ -1076,6 +1076,40 @@ exit 1
             )
             self.assertEqual(os.readlink(backup_root / "latest"), "20260101T000000Z")
 
+    def test_kube_namespace_reads_pods_through_kubectl_only(self) -> None:
+        bash_bin = find_bash4()
+        with tempfile.TemporaryDirectory(prefix="backup-kube-test-") as tmp:
+            tmp_path = pathlib.Path(tmp)
+            bin_dir = tmp_path / "bin"
+            bin_dir.mkdir()
+            log_file = tmp_path / "commands.log"
+            build_fake_docker_and_aws(bin_dir, log_file, tmp_path / "s3")
+            # kubectl -n <ns> get pod <pod> ... | kubectl -n <ns> exec [-i] <pod> -- <cmd>, answered by the docker fake under another name.
+            (bin_dir / "docker").rename(tmp_path / "pod-shell")
+            make_executable(bin_dir / "docker", "#!/bin/sh\necho 'docker must not be used' >&2; exit 1\n")
+            make_executable(bin_dir / "kubectl", f"""#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1 $2" == "-n shop" ]] || exit 9
+verb="$3"; shift 3
+if [[ "$verb" == get ]]; then echo Running; exit 0; fi
+stdin=(); if [[ "$1" == -i ]]; then stdin=(-i); shift; fi
+pod="$1"; [[ "$2" == -- ]] || exit 9; shift 2
+exec "{tmp_path}/pod-shell" exec "${{stdin[@]}}" "$pod" "$@"
+""")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "SEARCH_PG", "MEDIA", "COMPOSE"))}
+            env.update({"PATH": f"{bin_dir}:{env['PATH']}", "KUBE_NAMESPACE": "shop", "REQUIRE_SEARCH_DB": "true"})
+            backups = tmp_path / "out"
+            res = subprocess.run(
+                [bash_bin, str(BACKUP_SH), "--backup-dir", str(backups), "--no-media"],
+                capture_output=True, text=True, timeout=60, env=env,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual(
+                sorted(p.name for p in (backups / "latest").glob("*.dump")),
+                ["order_db.dump", "search_db.dump", "user_db.dump"],
+            )
+            self.assertIn("source=k8s:postgres-0", res.stdout)
+
     def test_no_media_flag_skips_aws_cli_sync(self) -> None:
         bash4 = find_bash4()
         with tempfile.TemporaryDirectory() as tmp_str:

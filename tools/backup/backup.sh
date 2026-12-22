@@ -15,6 +15,18 @@ fi
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nexusmart}"
+# KUBE_NAMESPACE set: the datastores run as pods on the k3s cluster (deploy/k3s), so reach them with kubectl instead of docker.
+KUBE_NAMESPACE="${KUBE_NAMESPACE:-}"
+MEDIA_NETWORK="${MEDIA_NETWORK:-}"
+SOURCE_KIND="docker"
+if [[ -n "$KUBE_NAMESPACE" ]]; then
+  SOURCE_KIND="k8s"
+  PG_CONTAINER="${PG_CONTAINER:-postgres-0}"
+  SEARCH_PG_CONTAINER="${SEARCH_PG_CONTAINER:-search-postgres-0}"
+  MEDIA_CONTAINER="${MEDIA_CONTAINER:-seaweedfs-0}"
+  MEDIA_NETWORK="${MEDIA_NETWORK:-k3d-nexusmart}"
+  MEDIA_S3_ENDPOINT="${MEDIA_S3_ENDPOINT:-http://k3d-nexusmart-server-0:30333}"
+fi
 PG_CONTAINER="${PG_CONTAINER:-${COMPOSE_PROJECT_NAME}-postgres-1}"
 PG_HOST="${PG_HOST:-}"
 PG_PORT="${PG_PORT:-5432}"
@@ -78,6 +90,7 @@ Options:
   -h, --help               Show this help
 
 Environment variables:
+  KUBE_NAMESPACE (back up the pods of a k3s namespace; uses KUBECONFIG), MEDIA_NETWORK,
   COMPOSE_PROJECT_NAME, PG_CONTAINER, PG_HOST, PG_PORT, PG_USER, PGPASSWORD, PG_DATABASES,
   SEARCH_PG_CONTAINER, SEARCH_PG_HOST, SEARCH_PG_PORT, SEARCH_PG_DB, INCLUDE_SEARCH_DB, REQUIRE_SEARCH_DB,
   MEDIA_CONTAINER, INCLUDE_MEDIA, REQUIRE_MEDIA, MEDIA_BUCKETS, MEDIA_S3_ENDPOINT, MEDIA_AWS_CLI_IMAGE,
@@ -331,12 +344,41 @@ if [[ -n "$PG_HOST" || -z "$PG_CONTAINER" ]]; then
   PG_HOST="${PG_HOST:-127.0.0.1}"
 fi
 
+# A "container" is a Docker container, or a pod when KUBE_NAMESPACE is set.
+container_exec() {
+  local -a stdin=()
+  if [[ "$1" == "-i" ]]; then stdin=(-i); shift; fi
+  local name="$1"
+  shift
+  if [[ -n "$KUBE_NAMESPACE" ]]; then
+    kubectl -n "$KUBE_NAMESPACE" exec ${stdin[@]+"${stdin[@]}"} "$name" -- "$@"
+  else
+    docker exec ${stdin[@]+"${stdin[@]}"} "$name" "$@"
+  fi
+}
+
+container_running() {
+  if [[ -n "$KUBE_NAMESPACE" ]]; then
+    [[ "$(kubectl -n "$KUBE_NAMESPACE" get pod "$1" -o jsonpath='{.status.phase}' 2>/dev/null || true)" == "Running" ]]
+  else
+    [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || true)" == "true" ]]
+  fi
+}
+
+container_env() {
+  if [[ -n "$KUBE_NAMESPACE" ]]; then
+    kubectl -n "$KUBE_NAMESPACE" exec "$1" -- env
+  else
+    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1"
+  fi
+}
+
 # Wrappers execute strictly read-only client commands against a source Postgres instance.
 run_psql_target() {
   local use_docker="$1" container="$2" host="$3" port="$4"
   shift 4
   if [[ "$use_docker" == "true" ]]; then
-    docker exec -i "$container" psql -U "$PG_USER" "$@"
+    container_exec -i "$container" psql -U "$PG_USER" "$@"
   else
     psql -h "$host" -p "$port" -U "$PG_USER" "$@"
   fi
@@ -346,7 +388,7 @@ run_pg_dump_target() {
   local use_docker="$1" container="$2" host="$3" port="$4"
   shift 4
   if [[ "$use_docker" == "true" ]]; then
-    docker exec "$container" pg_dump -U "$PG_USER" "$@"
+    container_exec "$container" pg_dump -U "$PG_USER" "$@"
   else
     pg_dump -h "$host" -p "$port" -U "$PG_USER" "$@"
   fi
@@ -358,7 +400,7 @@ run_psql() {
 
 run_pg_dumpall() {
   if [[ "$USE_DOCKER" == "true" ]]; then
-    docker exec "$PG_CONTAINER" pg_dumpall -U "$PG_USER" "$@"
+    container_exec "$PG_CONTAINER" pg_dumpall -U "$PG_USER" "$@"
   else
     pg_dumpall -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" "$@"
   fi
@@ -402,7 +444,8 @@ trap cleanup EXIT INT TERM
 # Preflight checks.
 if [[ "$USE_DOCKER" == "true" ]]; then
   command -v docker >/dev/null 2>&1 || die "docker CLI not found in PATH"
-  if [[ "$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null || true)" != "true" ]]; then
+  [[ -z "$KUBE_NAMESPACE" ]] || command -v kubectl >/dev/null 2>&1 || die "kubectl not found in PATH"
+  if ! container_running "$PG_CONTAINER"; then
     die "Postgres container '$PG_CONTAINER' is not running"
   fi
 else
@@ -464,7 +507,7 @@ chmod 700 "$STAGING_DIR"
 
 SOURCE_DESC="${PG_HOST}:${PG_PORT}"
 if [[ "$USE_DOCKER" == "true" ]]; then
-  SOURCE_DESC="docker:${PG_CONTAINER}"
+  SOURCE_DESC="${SOURCE_KIND}:${PG_CONTAINER}"
 fi
 
 log "Starting backup snapshot=${TIMESTAMP} source=${SOURCE_DESC} pg=${PG_VERSION} format=${DUMP_FORMAT} databases=${#DATABASES[@]}"
@@ -580,8 +623,8 @@ if [[ "$INCLUDE_SEARCH_DB" == "true" && -z "$PG_DATABASES" && "$has_search_db" =
     log "Backing up dedicated search database '${SEARCH_PG_DB}' from ${SEARCH_SOURCE}"
     backup_one_db "false" "" "$SEARCH_PG_HOST" "$SEARCH_PG_PORT" "$SEARCH_PG_DB"
   elif [[ "$USE_DOCKER" == "true" && -n "$SEARCH_PG_CONTAINER" ]]; then
-    if [[ "$(docker inspect -f '{{.State.Running}}' "$SEARCH_PG_CONTAINER" 2>/dev/null || true)" == "true" ]]; then
-      SEARCH_SOURCE="docker:${SEARCH_PG_CONTAINER}"
+    if container_running "$SEARCH_PG_CONTAINER"; then
+      SEARCH_SOURCE="${SOURCE_KIND}:${SEARCH_PG_CONTAINER}"
       log "Backing up dedicated search database '${SEARCH_PG_DB}' from ${SEARCH_SOURCE}"
       backup_one_db "true" "$SEARCH_PG_CONTAINER" "" "" "$SEARCH_PG_DB"
     elif [[ "$REQUIRE_SEARCH_DB" == "true" || "$SEARCH_PG_CONTAINER_EXPLICIT" == "true" ]]; then
@@ -610,10 +653,10 @@ backup_media() {
     fi
   done
 
-  media_network="$(
+  media_network="${MEDIA_NETWORK:-$(
     docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{println}}{{end}}' "$container" 2>/dev/null \
       | awk 'NF { print $1; exit }'
-  )"
+  )}"
   [[ -n "$media_network" ]] || die "Could not determine Docker network for media container '${container}'"
 
   MEDIA_TMP_DIR="$(mktemp -d -t nexusmart-media-env.XXXXXX)"
@@ -642,7 +685,7 @@ backup_media() {
         fi
         ;;
     esac
-  done < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container")
+  done < <(container_env "$container")
   unset env_line
 
   if [[ "$has_ak" != "true" || "$has_sk" != "true" ]]; then
@@ -699,15 +742,15 @@ backup_media() {
   rm -rf "$MEDIA_TMP_DIR"
   MEDIA_TMP_DIR=""
   CHECKSUM_FILES+=("media/MANIFEST.tsv")
-  MEDIA_SOURCE="docker:${container}"
+  MEDIA_SOURCE="${SOURCE_KIND}:${container}"
 
   media_elapsed=$(( $(date +%s) - media_start ))
   log "Backed up media from ${MEDIA_SOURCE} (${TOTAL_MEDIA_BUCKETS} buckets, ${TOTAL_MEDIA_OBJECTS} objects, ${TOTAL_MEDIA_BYTES} bytes, ${media_elapsed}s)"
 }
 
-# Back up SeaweedFS media buckets (docker compose mode only, unless skipped with --no-media).
+# Back up SeaweedFS media buckets (docker compose and k3s modes only, unless skipped with --no-media).
 if [[ "$INCLUDE_MEDIA" == "true" && "$USE_DOCKER" == "true" && -n "$MEDIA_CONTAINER" ]]; then
-  if [[ "$(docker inspect -f '{{.State.Running}}' "$MEDIA_CONTAINER" 2>/dev/null || true)" == "true" ]]; then
+  if container_running "$MEDIA_CONTAINER"; then
     backup_media "$MEDIA_CONTAINER"
   elif [[ "$REQUIRE_MEDIA" == "true" || "$MEDIA_CONTAINER_EXPLICIT" == "true" ]]; then
     die "Media SeaweedFS container '${MEDIA_CONTAINER}' is not running"
