@@ -172,7 +172,32 @@ type cachedChatEntry struct {
 	Products         []guardrail.GroundedProduct `json:"products,omitempty"`
 	GroundedProducts []persistedGroundedProduct  `json:"grounded_products,omitempty"`
 	ToolResults      []ToolResultEventData       `json:"tool_results,omitempty"`
+	Lookups          []cachedLookup              `json:"lookups,omitempty"`
 	Model            string                      `json:"model,omitempty"`
+}
+
+// cachedLookup is one product or policy search a cached answer was built from, with a hash of
+// what the model read.
+type cachedLookup struct {
+	Name string         `json:"name"`
+	Args map[string]any `json:"args,omitempty"`
+	Hash string         `json:"hash"`
+}
+
+// lookupsUnchanged repeats the searches behind a cached answer and reports whether they still
+// return what the model read, so a hit saves the LLM call without quoting an old price, stock
+// level or policy.
+func (s *Service) lookupsUnchanged(ctx context.Context, cc tools.CallContext, lookups []cachedLookup) bool {
+	for _, l := range lookups {
+		if s.tools == nil {
+			return false
+		}
+		res := s.tools.Execute(ctx, cc, l.Name, l.Args)
+		if hashCacheKey("lookup", string(compactToolResultForLLMWithGuardrail(res, s.guardrail))) != l.Hash {
+			return false
+		}
+	}
+	return true
 }
 
 // StreamChat orchestrates guardrails, caching, quotas, LLM streaming, tool execution,
@@ -371,7 +396,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	if s.quota != nil && cacheKey != "" {
 		if raw, hit, err := s.quota.GetCache(ctx, cacheKey); err == nil && hit {
 			var cached cachedChatEntry
-			if unmarshalErr := json.Unmarshal(raw, &cached); unmarshalErr == nil && strings.TrimSpace(cached.Text) != "" {
+			if unmarshalErr := json.Unmarshal(raw, &cached); unmarshalErr == nil && strings.TrimSpace(cached.Text) != "" && s.lookupsUnchanged(ctx, cc, cached.Lookups) {
 				s.metrics.IncCache("chat", true)
 				for _, tr := range cached.ToolResults {
 					if err := emit(SSEEvent{Type: "tool_result", Data: tr}); err != nil {
@@ -460,6 +485,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		citationSeen          = make(map[string]bool)
 		toolCallAudit         []map[string]any
 		emittedToolResults    []ToolResultEventData
+		lookups               []cachedLookup
 		usedPrivateTool       bool
 		skipCache             bool
 		calledCatalogTool     bool
@@ -779,6 +805,9 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			emittedToolResults = append(emittedToolResults, toolResult)
 
 			resJSON := compactToolResultForLLMWithGuardrail(res, s.guardrail)
+			if tc.Name == tools.ToolSearchProducts || tc.Name == tools.ToolSearchPolicies {
+				lookups = append(lookups, cachedLookup{Name: tc.Name, Args: tc.Arguments, Hash: hashCacheKey("lookup", string(resJSON))})
+			}
 			llmMsgs = append(llmMsgs, llm.Message{
 				Role:       llm.RoleTool,
 				ToolCallID: tc.ID,
@@ -852,6 +881,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			Products:         retrievedProducts,
 			GroundedProducts: toPersistedGroundedProducts(groundingItems),
 			ToolResults:      cachedToolResults,
+			Lookups:          lookups,
 			Model:            modelName,
 		})
 		if marshalErr == nil {
