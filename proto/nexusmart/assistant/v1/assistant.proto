@@ -93,6 +93,34 @@ message DescribeProductResponse {
   UsageMetrics usage = 5;
 }
 
+// Asks for search titles and descriptions for one page of the seller's own website.
+// Nothing is saved: the seller picks a suggestion and edits it before saving.
+message SuggestSeoRequest {
+  string shop_name = 1;
+  // Title of the page; empty means the home page.
+  string page_title = 2;
+  // What the shop or page says about itself: tagline, page text.
+  string summary = 3;
+  repeated string product_names = 4;
+  // Words the seller wants to be found by.
+  repeated string keywords = 5;
+  // Titles already suggested, so that asking again gives different ones.
+  repeated string seen_titles = 6;
+}
+
+message SeoSuggestion {
+  // At most 70 characters.
+  string title = 1;
+  // At most 160 characters.
+  string description = 2;
+}
+
+message SuggestSeoResponse {
+  repeated SeoSuggestion suggestions = 1;
+  bool ai_generated = 2;
+  UsageMetrics usage = 3;
+}
+
 message ChatHistoryMessage {
   string sender = 1;
   string body = 2;
@@ -509,6 +537,7 @@ service AssistantService {
   rpc Handoff(HandoffRequest) returns (HandoffResponse);
   rpc SellerReport(SellerReportRequest) returns (SellerReportResponse);
   rpc DescribeProduct(DescribeProductRequest) returns (DescribeProductResponse);
+  rpc SuggestSeo(SuggestSeoRequest) returns (SuggestSeoResponse);
   rpc SuggestReply(SuggestReplyRequest) returns (SuggestReplyResponse);
   rpc GetReviewSummary(GetReviewSummaryRequest) returns (GetReviewSummaryResponse);
   rpc RefreshReviewSummary(RefreshReviewSummaryRequest) returns (RefreshReviewSummaryResponse);

@@ -259,6 +259,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.assistant.v1.AssistantService/Handoff":                          nil,
 	"/nexusmart.assistant.v1.AssistantService/SellerReport":                     nil,
 	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":                  nil,
+	"/nexusmart.assistant.v1.AssistantService/SuggestSeo":                       nil,
 	"/nexusmart.assistant.v1.AssistantService/SuggestReply":                     nil,
 	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary":             nil,
 	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":                   nil,

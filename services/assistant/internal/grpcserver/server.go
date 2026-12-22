@@ -21,6 +21,7 @@ type AssistantBackend interface {
 	Handoff(ctx context.Context, cc tools.CallContext, req service.HandoffRequest) (*service.HandoffResult, error)
 	SellerReport(ctx context.Context, cc tools.CallContext, question, period string) (*service.SellerReportResult, error)
 	DescribeProduct(ctx context.Context, cc tools.CallContext, req service.DescribeProductRequest) (*service.DescribeProductResult, error)
+	SuggestSeo(ctx context.Context, cc tools.CallContext, req service.SuggestSeoRequest) (*service.SuggestSeoResult, error)
 	SuggestReply(ctx context.Context, cc tools.CallContext, req service.SuggestReplyRequest) (*service.SuggestReplyResult, error)
 	GetReviewSummary(ctx context.Context, productID string) (*service.ReviewSummaryResult, error)
 	RefreshReviewSummary(ctx context.Context, productID, shopID string, reviews []service.ReviewInput) (*service.ReviewSummaryResult, error)
@@ -166,6 +167,33 @@ func (s *Server) DescribeProduct(ctx context.Context, req *assistantv1.DescribeP
 		Highlights:      res.Highlights,
 		AiGenerated:     res.AIGenerated,
 		Usage:           toProtoUsage(res.Usage),
+	}, nil
+}
+
+func (s *Server) SuggestSeo(ctx context.Context, req *assistantv1.SuggestSeoRequest) (*assistantv1.SuggestSeoResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.SuggestSeo(ctx, cc, service.SuggestSeoRequest{
+		ShopName:     req.GetShopName(),
+		PageTitle:    req.GetPageTitle(),
+		Summary:      req.GetSummary(),
+		ProductNames: req.GetProductNames(),
+		Keywords:     req.GetKeywords(),
+		SeenTitles:   req.GetSeenTitles(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	suggestions := make([]*assistantv1.SeoSuggestion, 0, len(res.Suggestions))
+	for _, sug := range res.Suggestions {
+		suggestions = append(suggestions, &assistantv1.SeoSuggestion{Title: sug.Title, Description: sug.Description})
+	}
+	return &assistantv1.SuggestSeoResponse{
+		Suggestions: suggestions,
+		AiGenerated: res.AIGenerated,
+		Usage:       toProtoUsage(res.Usage),
 	}, nil
 }
 

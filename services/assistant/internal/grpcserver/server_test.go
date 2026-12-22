@@ -23,6 +23,7 @@ type fakeBackend struct {
 	sellerErr     error
 	describeErr   error
 	feedbackSaved bool
+	lastSeoReq    service.SuggestSeoRequest
 }
 
 func (f *fakeBackend) Handoff(_ context.Context, cc tools.CallContext, req service.HandoffRequest) (*service.HandoffResult, error) {
@@ -65,6 +66,15 @@ func (f *fakeBackend) DescribeProduct(_ context.Context, cc tools.CallContext, r
 		Description:     "Mô tả hay",
 		Highlights:      []string{"Cotton"},
 		AIGenerated:     true,
+	}, nil
+}
+
+func (f *fakeBackend) SuggestSeo(_ context.Context, cc tools.CallContext, req service.SuggestSeoRequest) (*service.SuggestSeoResult, error) {
+	f.lastCC = cc
+	f.lastSeoReq = req
+	return &service.SuggestSeoResult{
+		Suggestions: []service.SeoSuggestion{{Title: "Áo thun Cotton | " + req.ShopName, Description: "Áo thun may tại xưởng."}},
+		AIGenerated: true,
 	}, nil
 }
 

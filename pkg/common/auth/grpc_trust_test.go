@@ -445,6 +445,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/Handoff",
 		"/nexusmart.assistant.v1.AssistantService/SellerReport",
 		"/nexusmart.assistant.v1.AssistantService/DescribeProduct",
+		"/nexusmart.assistant.v1.AssistantService/SuggestSeo",
 		"/nexusmart.assistant.v1.AssistantService/SuggestReply",
 		"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary",
 		"/nexusmart.assistant.v1.AssistantService/SubmitFeedback",
