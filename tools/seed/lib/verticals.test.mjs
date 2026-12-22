@@ -2073,3 +2073,34 @@ test("verticals convergence (e): product demoted to PENDING after PUT is re-appr
     harness.cleanup();
   }
 });
+
+test("a site waiting for its first review is approved by the admin, or the seed stops", async () => {
+  const { ensurePublishedSite } = await import("./verticals.mjs");
+  const run = async (adminToken, decided) => {
+    const calls = [];
+    let status = "DRAFT";
+    const api = async (method, path, { token, body } = {}) => {
+      calls.push(`${token} ${method} ${path}`);
+      if (path.endsWith("/publish")) {
+        return { status: 200, data: { outcome: "PENDING_REVIEW", review: { id: "rv-1" } } };
+      }
+      if (path.endsWith("/rv-1/decide")) {
+        assert.equal(body.decision, "APPROVE");
+        if (decided.status === "APPROVED") status = "PUBLISHED";
+        return { status: 200, data: { review: decided } };
+      }
+      return { status: 200, data: { site: { subdomain: "gom", status, config: {} } } };
+    };
+    const spec = { subdomain: "gom", publishNote: "", config: { schema_version: 2 } };
+    const result = await ensurePublishedSite("tok-seller", spec, "x.test", api, adminToken);
+    return { result, calls };
+  };
+
+  const { result, calls } = await run("tok-admin", { status: "APPROVED" });
+  assert.equal(result.site.status, "PUBLISHED");
+  assert.ok(calls.includes("tok-admin POST /api/v1/admin/site-publish-reviews/rv-1/decide"));
+
+  const half = { status: "PENDING", approval_count: 1, required_approvals: 2 };
+  await assert.rejects(run("tok-admin", half), /still needs approval \(1\/2\)/);
+  await assert.rejects(run(undefined, { status: "APPROVED" }), /no admin token/);
+});

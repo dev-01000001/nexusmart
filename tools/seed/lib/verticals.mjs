@@ -390,7 +390,22 @@ async function fetchPublishedSiteConfig(host, apiFn) {
   return res.data.site.config ?? null;
 }
 
-export async function ensurePublishedSite(sellerToken, spec, siteRootDomain, apiFn) {
+/** Approves a submitted site as admin; the first version of every site waits for this. */
+async function approveSiteReview(review, adminToken, apiFn) {
+  if (!adminToken) throw new Error(`Site review ${review.id} is waiting and no admin token was given`);
+  const res = await apiFn(
+    "POST",
+    `/api/v1/admin/site-publish-reviews/${encodeURIComponent(review.id)}/decide`,
+    { token: adminToken, body: { decision: "APPROVE", reason: "" } }
+  );
+  if (res.data?.review?.status !== "APPROVED") {
+    throw new Error(
+      `Site review ${review.id} still needs approval (${res.data?.review?.approval_count}/${res.data?.review?.required_approvals}); approve it at /admin/sites/reviews`
+    );
+  }
+}
+
+export async function ensurePublishedSite(sellerToken, spec, siteRootDomain, apiFn, adminToken) {
   const getRes = await apiFn("GET", "/api/v1/seller/site", {
     token: sellerToken,
     allowStatuses: [404],
@@ -435,6 +450,12 @@ export async function ensurePublishedSite(sellerToken, spec, siteRootDomain, api
       note: spec.publishNote,
     },
   });
+
+  if (pubRes.data?.outcome === "PENDING_REVIEW") {
+    await approveSiteReview(pubRes.data.review, adminToken, apiFn);
+    const liveRes = await apiFn("GET", "/api/v1/seller/site", { token: sellerToken });
+    return { created: true, site: liveRes.data.site };
+  }
 
   const publishedSite = pubRes.data?.site ?? { subdomain: targetSubdomain, status: "PUBLISHED" };
   return { created: true, site: publishedSite };
@@ -1014,7 +1035,8 @@ export async function seedVerticalShop({
         config: siteConfig,
       },
       siteRootDomain,
-      apiFn
+      apiFn,
+      adminToken
     );
     if (siteRes.created) siteStats.created += 1;
     else siteStats.existing += 1;

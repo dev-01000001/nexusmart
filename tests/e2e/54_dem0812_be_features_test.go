@@ -327,9 +327,7 @@ func TestE2E_Dem0812_ForgotPasswordSiteHostResetLinks(t *testing.T) {
 				"reason":  "e2e dem0812 forgot-password site cleanup",
 			})
 	})
-	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", seller.AccessToken, nil, map[string]any{
-		"note": "dem0812 forgot-password site_host test",
-	}, http.StatusOK)
+	env.publishSite(t, seller.AccessToken, "dem0812 forgot-password site_host test")
 
 	// Separate buyers avoid Mailpit email collision and per-email reset rate limiting.
 	buyerPublished := env.registerVerifyAndLogin(t, "d0812-fp-pub")

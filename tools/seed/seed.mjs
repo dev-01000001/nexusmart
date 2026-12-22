@@ -3327,6 +3327,7 @@ export async function seedShowcaseSites({
   skipMissingShops = false,
   logger = console.warn,
   apiFn = apiRequest,
+  adminToken,
 }) {
   const showcaseSiteSpecs = buildShowcaseSiteSpecs(productByStaticId);
   const templates = { skipped: true, available: 0, applied: 0 };
@@ -3369,7 +3370,8 @@ export async function seedShowcaseSites({
       sellerEntry.token,
       spec,
       siteRootDomain,
-      apiFn
+      apiFn,
+      adminToken
     );
     if (created) result.created += 1;
     else result.existing += 1;
@@ -4412,6 +4414,7 @@ async function main() {
 
     // 3d. 4 legacy showcase sites (NO custom domains in trung-bay; custom domains belong to hoat-dong).
     legacySiteResult = await seedShowcaseSites({
+      adminToken,
       sellerByStaticShopId,
       productByStaticId,
       siteRootDomain: SITE_ROOT_DOMAIN,

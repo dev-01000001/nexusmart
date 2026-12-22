@@ -94,9 +94,7 @@ func TestE2E_W2_SitePages_Navigation_SEO_LifecycleAndSecurity(t *testing.T) {
 				"reason":  "e2e wave2 site pages test cleanup",
 			})
 	})
-	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", sellerA.AccessToken, nil, map[string]any{
-		"note": "W2 initial publish",
-	}, http.StatusOK)
+	env.publishSite(t, sellerA.AccessToken, "W2 initial publish")
 
 	var aboutPageID string
 	var customPageID string

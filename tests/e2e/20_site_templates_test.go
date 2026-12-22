@@ -219,13 +219,7 @@ func TestE2E_SiteTemplates_DiscoveryApplyPublishRollbackSecurityAndRBAC(t *testi
 		baseDraft = editOut.Site.Config
 
 		// Publish v1 -> verify public GET /api/v1/sites/by-host.
-		pub1Resp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", tmplSeller.AccessToken, nil, map[string]any{
-			"note": "E2E template v1",
-		}, http.StatusOK)
-		var pub1Out SitePublishResponse
-		if err := DecodeJSON(pub1Resp, &pub1Out); err != nil {
-			t.Fatalf("decode publish v1: %v", err)
-		}
+		pub1Out := env.publishSite(t, tmplSeller.AccessToken, "E2E template v1")
 		if pub1Out.Site.Status != "PUBLISHED" || pub1Out.Version.VersionNumber != 1 || pub1Out.Version.ID == "" {
 			t.Fatalf("unexpected publish v1 response: %+v", pub1Out)
 		}

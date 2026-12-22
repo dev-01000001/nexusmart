@@ -16,6 +16,7 @@ import {
   fillCart,
   loginOn,
   quoteShipping,
+  publishFirstVersion,
   registerBuyer,
   verifyBuyerPhone,
 } from "./lib/fixtures.mjs";
@@ -146,11 +147,7 @@ describe("23. Wave 2 (Customers CRM, Collections, Site Pages, Navigation, SEO & 
       );
       createdSiteId = draftOut.site.id;
 
-      expectStatus(
-        await sellerA.client.post("/api/seller/site/publish", { note: "Publish W2 web e2e" }),
-        200,
-        "POST /api/seller/site/publish (W2)"
-      );
+      await publishFirstVersion(sellerA.client, admin, "Publish W2 web e2e");
 
       // 3. Create MANUAL and SMART collections via seller BFF.
       expectStatus(

@@ -18,6 +18,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import {
+  approveSiteReviewAsAdmin,
   assert,
   CREDS,
   gotoPage,
@@ -1424,6 +1425,15 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await pubDlg.waitFor({ state: "hidden", timeout: 25_000 });
 
         const sellerTok = await ensureSellerToken();
+        seg.cap("[Admin] Duyệt lần xuất bản đầu tiên");
+        const pending = (
+          await gwJson("GET", "/api/v1/seller/site", { token: sellerTok })
+        ).data?.latest_review;
+        assert(
+          pending?.status === "PENDING",
+          `Lần xuất bản đầu phải chờ duyệt, nhận ${pending?.status}`,
+        );
+        await approveSiteReviewAsAdmin(browser, origin, pending.id);
         const siteData = await pollUntil(
           "Site chuyển PUBLISHED với logo_url /media/shops/...",
           async () => {

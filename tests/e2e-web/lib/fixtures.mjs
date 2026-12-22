@@ -922,3 +922,25 @@ export async function createEphemeralSeller(label = "site-owner", rootHost = ROO
 
   return { browser, client, user: login.user, shopId, shopName, creds };
 }
+
+/**
+ * Publishes the first version of a site the way it happens in the product: the seller's request waits,
+ * an admin opens it and approves it. Returns `{ site, version }` as they are after approval.
+ */
+export async function publishFirstVersion(sellerClient, admin, note) {
+  const sent = expectStatus(await sellerClient.post("/api/seller/site/publish", { note }), 200, "first publish");
+  assert.equal(sent.outcome, "PENDING_REVIEW", "the first version of a site must wait for review");
+  assert.equal(sent.version, null, "no version may exist before approval");
+
+  const reviewId = sent.review.id;
+  expectStatus(await admin.page("/admin/sites/reviews"), 200, "GET /admin/sites/reviews");
+  expectStatus(await admin.page(`/admin/sites/reviews/${reviewId}`), 200, "GET /admin/sites/reviews/[id]");
+  const decidePath = `/api/admin/site-publish-reviews/${reviewId}/decide`;
+  expectStatus(await sellerClient.post(decidePath, { decision: "APPROVE" }), 403, "seller approves own site");
+  const decided = expectStatus(await admin.post(decidePath, { decision: "APPROVE" }), 200, "admin approves site");
+  assert.equal(decided.review.status, "APPROVED");
+
+  const { site } = expectStatus(await sellerClient.get("/api/seller/site"), 200, "GET /api/seller/site");
+  const { versions } = expectStatus(await sellerClient.get("/api/seller/site/versions"), 200, "GET versions");
+  return { site, version: versions[0] };
+}

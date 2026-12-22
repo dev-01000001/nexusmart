@@ -10,6 +10,7 @@ import {
   createEphemeralSeller,
   demoCredentials,
   loginOn,
+  publishFirstVersion,
   registerBuyer,
 } from "./lib/fixtures.mjs";
 
@@ -166,10 +167,7 @@ describe("08. Site templates discovery, apply-template, draft customization, pub
       assert.equal(saveData.site?.draft_config?.layout?.archetype, primaryTpl.archetype);
 
       // 3. Publish via POST /api/seller/site/publish and verify live site renders 200 with template layout.
-      const pubRes = await sellerA.client.post("/api/seller/site/publish", {
-        note: `Publish template ${primaryTpl.id}`,
-      });
-      const pubData = expectStatus(pubRes, 200, "POST /api/seller/site/publish");
+      const pubData = await publishFirstVersion(sellerA.client, admin, `Publish template ${primaryTpl.id}`);
       assert.equal(pubData.site?.status, "PUBLISHED");
       const publishedVersionId = pubData.version?.id;
       assert.ok(publishedVersionId, "publish must return version.id");

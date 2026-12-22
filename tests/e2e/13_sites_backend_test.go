@@ -366,13 +366,7 @@ func TestE2E_SitesBackend_ValidationLifecycleRBACAndAudit(t *testing.T) {
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/sites/by-shop/"+url.PathEscape(seller1.ShopID), "", nil, nil, http.StatusNotFound)
 
 		// Publish v1 -> 200.
-		pub1Resp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", seller1.AccessToken, nil, map[string]any{
-			"note": "E2E publish v1",
-		}, http.StatusOK)
-		var pub1Out SitePublishResponse
-		if err := DecodeJSON(pub1Resp, &pub1Out); err != nil {
-			t.Fatalf("decode publish v1: %v", err)
-		}
+		pub1Out := env.publishSite(t, seller1.AccessToken, "E2E publish v1")
 		if pub1Out.Site.Status != "PUBLISHED" || pub1Out.Version.VersionNumber != 1 || pub1Out.Version.ID == "" {
 			t.Fatalf("unexpected publish v1 response: %+v", pub1Out)
 		}

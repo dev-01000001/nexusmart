@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import {
+  approveSiteReviewAsAdmin,
   assert,
   CREDS,
   rootOrigin,
@@ -564,6 +565,16 @@ async function applyAndPublishTemplate(
       `Xuất bản mẫu "${tpl.name}" thất bại (HTTP ${pubRes?.status() ?? "timeout"})`,
     );
     await publishDialog.waitFor({ state: "hidden", timeout: 15_000 });
+    const { outcome, review } = await pubRes.json();
+    if (outcome === "PENDING_REVIEW") {
+      await approveSiteReviewAsAdmin(
+        sellerPage.context().browser(),
+        rootUrl,
+        review.id,
+      );
+      setupLog.push("Lần xuất bản đầu của shop: admin duyệt trên trang quản trị.");
+      await gotoSafe(sellerPage, `${rootUrl}/seller/site`, tracker);
+    }
     await sellerPage.waitForTimeout(500);
     break;
   }

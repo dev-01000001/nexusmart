@@ -121,6 +121,36 @@ export async function loginViaBrowser(page, entryUrl, { email, password }) {
   );
 }
 
+/** Approves one storefront review on the admin screen, in a browser session of its own. */
+export async function approveSiteReviewAsAdmin(browser, rootUrl, reviewId) {
+  const ctx = await createContext(browser);
+  try {
+    const page = await ctx.newPage();
+    await loginViaBrowser(page, `${rootUrl}/login`, CREDS.admin);
+    await gotoPage(page, `${rootUrl}/admin/sites/reviews/${reviewId}`);
+    await page.getByRole("button", { name: "Duyệt", exact: true }).click();
+    const [resp] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes(`/site-publish-reviews/${reviewId}/decide`) &&
+          r.request().method() === "POST",
+        { timeout: 20_000 },
+      ),
+      page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Duyệt", exact: true })
+        .click(),
+    ]);
+    const data = await resp.json().catch(() => null);
+    assert(
+      data?.review?.status === "APPROVED",
+      `Admin duyệt website thất bại: HTTP ${resp.status()}`,
+    );
+  } finally {
+    await ctx.close();
+  }
+}
+
 const RATE_LIMIT_TEXT_RE = /Bạn thao tác quá nhanh/i;
 const RATE_LIMIT_MAX_RETRIES = 6;
 const RATE_LIMIT_MIN_WAIT_MS = 2_000;

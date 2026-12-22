@@ -12,6 +12,7 @@ import {
   extractMetaContent,
   loginOn,
   makeSiteConfig,
+  publishFirstVersion,
   registerBuyer,
 } from "./lib/fixtures.mjs";
 
@@ -96,11 +97,7 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
       assert.equal(sellerBPreview.text.includes(v1Hero), false, "Seller B preview with ?shop_id= leaked Seller A's draft");
 
       // --- 2. Publish v1 -> poll until public 200 with v1; Seller B cannot rollback Seller A's version ---
-      const pubV1 = expectStatus(
-        await sellerA.client.post("/api/seller/site/publish", { note: "Publish v1" }),
-        200,
-        "POST /api/seller/site/publish (v1)"
-      );
+      const pubV1 = await publishFirstVersion(sellerA.client, admin, "Publish v1");
       assert.equal(pubV1.site.status, "PUBLISHED");
       const v1VersionId = pubV1.version.id;
       assert.ok(v1VersionId, "publish v1 must return version.id");
@@ -407,6 +404,7 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
       );
       assert.ok((adminList.items ?? []).some((s) => s.id === createdSiteId), "Admin /api/admin/sites must list test site");
       expectStatus(await admin.page("/admin/sites"), 200, "GET /admin/sites");
+      expectStatus(await admin.page("/admin/sites/rules"), 200, "GET /admin/sites/rules");
 
       const suspRes = expectStatus(
         await admin.post(`/api/admin/sites/${encodeURIComponent(createdSiteId)}/suspend`, {

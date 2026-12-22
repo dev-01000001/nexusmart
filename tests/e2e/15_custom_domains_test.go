@@ -27,13 +27,7 @@ func createAndPublishSiteForDomainTest(
 		"config":    validSiteConfigPayload(seller.ShopName, heroTitle, accentHex),
 	}, http.StatusOK)
 
-	pubResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", seller.AccessToken, nil, map[string]any{
-		"note": "E2E custom domains publish",
-	}, http.StatusOK)
-	var pubOut SitePublishResponse
-	if err := DecodeJSON(pubResp, &pubOut); err != nil {
-		t.Fatalf("decode publish site (%s): %v", subdomain, err)
-	}
+	pubOut := env.publishSite(t, seller.AccessToken, "E2E custom domains publish")
 	if pubOut.Site.ID == "" || pubOut.Site.Status != "PUBLISHED" {
 		t.Fatalf("unexpected published site (%s): %+v", subdomain, pubOut.Site)
 	}

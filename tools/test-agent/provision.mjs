@@ -1152,7 +1152,8 @@ export async function provisionTestAgent(
       config: siteConfig,
     },
     siteRootDomain,
-    apiFn
+    apiFn,
+    adminToken
   );
 
   // 3. Buyers (email OTP + phone OTP verified + default Hanoi address -> COD ready).

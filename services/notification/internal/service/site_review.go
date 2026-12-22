@@ -40,7 +40,7 @@ func buildSitePublishReviewedPlan(payload json.RawMessage, now time.Time) (*even
 		body = what + " đã được duyệt và đang hiển thị cho khách."
 	case "REJECTED":
 		title = "Nội dung website chưa được duyệt"
-		body = what + " chưa được duyệt. Khách vẫn thấy nội dung cũ."
+		body = what + " chưa được duyệt. Khách chưa thấy nội dung này."
 		if reason := strings.TrimSpace(p.Reason); reason != "" {
 			body += fmt.Sprintf(" Lý do: %s.", strings.TrimSuffix(reason, "."))
 		}

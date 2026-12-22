@@ -62,9 +62,7 @@ func TestE2E_UCB21_ShopTrustMetrics(t *testing.T) {
 				"reason":  "e2e ucb21 shop trust test cleanup",
 			})
 	})
-	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/publish", seller.AccessToken, nil, map[string]any{
-		"note": "ucb21 shop trust verification",
-	}, http.StatusOK)
+	env.publishSite(t, seller.AccessToken, "ucb21 shop trust verification")
 
 	// 1. Verify created_at (RFC3339) on public shop and public site endpoints.
 	parseShopCreatedAt := func(label, path string) time.Time {
