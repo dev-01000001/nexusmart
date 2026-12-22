@@ -764,7 +764,7 @@ func (m *MemStore) GetShopResponseStats(_ context.Context, shopID string, since 
 	}
 
 	for _, msg := range m.messages {
-		if msg.IsAutoReply || (msg.SenderRole != RoleSeller && msg.SenderRole != RoleSupport) {
+		if msg.IsAutoReply || msg.SenderRole != RoleSeller {
 			continue
 		}
 		agg, ok := perConv[msg.ConversationID]

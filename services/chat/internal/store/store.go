@@ -142,7 +142,8 @@ type ListBlockedBuyersResult struct {
 	Total int64
 }
 
-// ShopResponseStats holds aggregated shop chat responsiveness metrics (UC-S09/B21).
+// ShopResponseStats holds aggregated shop chat responsiveness metrics (UC-S09/B21). Only what the shop's own people
+// write counts as a reply: not automatic replies, and not NexusMart support stepping in.
 type ShopResponseStats struct {
 	ShopID                  string
 	ResponseRatePct         int32

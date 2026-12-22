@@ -404,26 +404,28 @@ func TestUC_B21_S09_GetShopResponseStatsAndShortCache(t *testing.T) {
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c1.ID, SenderID: "shop:" + shopID, SenderRole: store.RoleSeller, Kind: store.KindText, Body: "auto", IsAutoReply: true, Now: now.Add(-48*time.Hour + time.Second)})
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c1.ID, SenderID: "s1", SenderRole: store.RoleSeller, Kind: store.KindText, Body: "hello", Now: now.Add(-48*time.Hour + 120*time.Second)})
 
-	// Conv 2: buyer msg + CSKH support reply (240s) -> counts as replied within 24h, 240s.
+	// Conv 2: NexusMart support answers first (240s), the shop after it (600s) -> the shop replied, in 600s.
 	c2, _, _ := st.CreateOrGetConversation(ctx, "b2", shopID, "")
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c2.ID, SenderID: "b2", SenderRole: store.RoleBuyer, Kind: store.KindText, Body: "help", Now: now.Add(-24 * time.Hour)})
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c2.ID, SenderID: "cskh-1", SenderRole: store.RoleSupport, Kind: store.KindText, Body: "support here", Now: now.Add(-24*time.Hour + 240*time.Second)})
+	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c2.ID, SenderID: "s1", SenderRole: store.RoleSeller, Kind: store.KindText, Body: "shop here", Now: now.Add(-24*time.Hour + 600*time.Second)})
 
-	// Conv 3: buyer msg + auto-reply ONLY -> NOT replied (excluded auto-reply).
+	// Conv 3: buyer msg + auto-reply + support reply, nothing from the shop itself -> NOT replied.
 	c3, _, _ := st.CreateOrGetConversation(ctx, "b3", shopID, "")
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c3.ID, SenderID: "b3", SenderRole: store.RoleBuyer, Kind: store.KindText, Body: "anyone?", Now: now.Add(-12 * time.Hour)})
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c3.ID, SenderID: "shop:" + shopID, SenderRole: store.RoleSeller, Kind: store.KindText, Body: "auto", IsAutoReply: true, Now: now.Add(-12*time.Hour + 2*time.Second)})
+	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c3.ID, SenderID: "cskh-1", SenderRole: store.RoleSupport, Kind: store.KindText, Body: "support here", Now: now.Add(-12*time.Hour + 60*time.Second)})
 
 	// Conv 4: buyer msg OLDER than 30d -> excluded from 30d window.
 	c4, _, _ := st.CreateOrGetConversation(ctx, "b4", shopID, "")
 	_, _, _ = st.CreateMessage(ctx, store.CreateMessageInput{ConversationID: c4.ID, SenderID: "b4", SenderRole: store.RoleBuyer, Kind: store.KindText, Body: "old", Now: now.Add(-35 * 24 * time.Hour)})
 
-	// Expected: 3 considered, 2 replied within 24h -> 67%, avg=(120+240)/2 = 180s.
+	// Expected: 3 considered, 2 replied by the shop within 24h -> 67%, avg=(120+600)/2 = 360s.
 	stats, err := svc.GetShopResponseStats(ctx, shopID)
 	if err != nil {
 		t.Fatalf("GetShopResponseStats: %v", err)
 	}
-	if stats.ConversationsConsidered != 3 || stats.ResponseRatePct != 67 || stats.AvgFirstResponseSeconds != 180 || stats.WindowDays != 30 {
+	if stats.ConversationsConsidered != 3 || stats.ResponseRatePct != 67 || stats.AvgFirstResponseSeconds != 360 || stats.WindowDays != 30 {
 		t.Fatalf("unexpected stats: %+v", stats)
 	}
 

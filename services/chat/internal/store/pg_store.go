@@ -983,7 +983,7 @@ func (s *PGStore) GetShopResponseStats(ctx context.Context, shopID string, since
 				WHERE r.conversation_id = bf.conversation_id
 				  AND r.seq > bf.first_buyer_seq
 				  AND r.is_auto_reply = FALSE
-				  AND r.sender_role IN ('seller', 'support')
+				  AND r.sender_role = 'seller'
 				ORDER BY r.seq ASC
 				LIMIT 1
 			) fr ON TRUE

@@ -117,15 +117,17 @@ func TestPGStore_TronBo0912_QuickRepliesBlocksAndResponseStats_Postgres(t *testi
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c1.ID, SenderID: "shop:" + shopID, SenderRole: RoleSeller, Kind: KindText, Body: "auto", IsAutoReply: true, Now: now.Add(-48*time.Hour + time.Second)})
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c1.ID, SenderID: sellerID, SenderRole: RoleSeller, Kind: KindText, Body: "s1", Now: now.Add(-48*time.Hour + 120*time.Second)})
 
-	// c2: buyer + CSKH support reply (240s) -> within 24h, 240s.
+	// c2: buyer + NexusMart support (240s) + the shop after it (600s) -> the shop replied, in 600s.
 	c2, _, _ := st.CreateOrGetConversation(ctx, buyer2, shopID, "")
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c2.ID, SenderID: buyer2, SenderRole: RoleBuyer, Kind: KindText, Body: "b2", Now: now.Add(-24 * time.Hour)})
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c2.ID, SenderID: "cskh-1", SenderRole: RoleSupport, Kind: KindText, Body: "sup", Now: now.Add(-24*time.Hour + 240*time.Second)})
+	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c2.ID, SenderID: sellerID, SenderRole: RoleSeller, Kind: KindText, Body: "s2", Now: now.Add(-24*time.Hour + 600*time.Second)})
 
-	// c3: buyer + auto-reply only -> NOT replied.
+	// c3: buyer + auto-reply + support reply, nothing from the shop itself -> NOT replied.
 	c3, _, _ := st.CreateOrGetConversation(ctx, buyer3, shopID, "")
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c3.ID, SenderID: buyer3, SenderRole: RoleBuyer, Kind: KindText, Body: "b3", Now: now.Add(-6 * time.Hour)})
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c3.ID, SenderID: "shop:" + shopID, SenderRole: RoleSeller, Kind: KindText, Body: "auto", IsAutoReply: true, Now: now.Add(-6*time.Hour + 2*time.Second)})
+	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{ConversationID: c3.ID, SenderID: "cskh-1", SenderRole: RoleSupport, Kind: KindText, Body: "sup", Now: now.Add(-6*time.Hour + 60*time.Second)})
 
 	// cOld: buyer message > 30 days ago -> excluded.
 	cOld, _, _ := st.CreateOrGetConversation(ctx, buyerOld, shopID, "")
@@ -135,7 +137,7 @@ func TestPGStore_TronBo0912_QuickRepliesBlocksAndResponseStats_Postgres(t *testi
 	if err != nil {
 		t.Fatalf("GetShopResponseStats: %v", err)
 	}
-	if stats.ConversationsConsidered != 3 || stats.ResponseRatePct != 67 || stats.AvgFirstResponseSeconds != 180 || stats.WindowDays != 30 {
+	if stats.ConversationsConsidered != 3 || stats.ResponseRatePct != 67 || stats.AvgFirstResponseSeconds != 360 || stats.WindowDays != 30 {
 		t.Fatalf("unexpected PG response stats: %+v", stats)
 	}
 }
