@@ -38,16 +38,12 @@ def build(compose, aiops_token, rehearsal=False):
         "KUBE_API_URL": "https://kubernetes.default.svc",
         "NATS_MONITOR_URL": f"http://nats.{APP}:8222/healthz",
         "OTEL_EXPORTER_OTLP_ENDPOINT": f"otel-collector.{APP}:4317",
-        # ADR-0007: real LLM root-cause analysis and automatic remediation both need the project owner's approval.
-        "LLM_MODE": "mock",
-        "AIOPS_DRY_RUN": "true",
-        "AIOPS_AUTO_REMEDIATE": "false",
     })
-    aiops.pop("ANTHROPIC_API_KEY", None)
 
     if rehearsal:
         env["notification"].update({"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_USERNAME": "", "SMTP_PASSWORD": ""})
         env["assistant"]["LLM_MODE"] = "mock"
+        aiops.update({"LLM_MODE": "mock", "AIOPS_DRY_RUN": "true", "AIOPS_AUTO_REMEDIATE": "false"})
 
     return {"apiVersion": "v1", "kind": "List", "items": [
         {

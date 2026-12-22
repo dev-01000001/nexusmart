@@ -29,6 +29,10 @@ helm_up() { # <service> <namespace> [helm args]
     --set "image.repository=docker.io/library/nexusmart-prod-$1" --set-string "image.tag=$sha" \
     --set-string "podAnnotations.nexusmart/config=$(versions "$2" "secret/nexusmart-$1-secret")" --timeout 5m --force-conflicts "${@:3}" >/dev/null
 }
+aiops_post() { # <path> <json>: aiops may be down or not installed yet, and that never stops a deploy
+  printf 'header = "Authorization: Bearer %s"\n' "$(cat "$K/aiops-token")" | curl -sf -o /dev/null -m 5 -K - -H 'Content-Type: application/json' \
+    -d "$2" "http://127.0.0.1:8092/api/v1/$1" || { echo "aiops did not record $1: $2" >&2; return 1; }
+}
 ready() { # <namespace> <workload> <timeout>
   kubectl -n "$1" rollout status "$2" --timeout="$3" && return
   kubectl -n "$1" get pods -l "app.kubernetes.io/name=${2#*/}" -o wide >&2; kubectl -n "$1" logs "$2" --all-containers --tail=30 >&2 || true
@@ -63,15 +67,15 @@ apps)
   # A deploy that was killed leaves its release "pending", and helm refuses to upgrade that.
   for r in $(helm -n $APP list --pending -q); do helm -n $APP rollback "$r" >/dev/null || helm -n $APP uninstall "$r"; done
   before=$(kubectl -n $APP get deploy -o jsonpath='{range .items[*]}{.spec.template.spec.containers[0].image}{"\n"}{end}')
+  # A rollout is slow for a moment: without this window aiops would restart services in the middle of a deploy. It also mutes their alerts.
+  for s in $APPS; do aiops_post maintenance "{\"service\":\"$s\",\"reason\":\"deploy $sha\",\"duration_minutes\":6}" || break; done
   for s in $APPS; do if [ -f "$C/values-$s.yaml" ]; then helm_up "$s" $APP -f "$C/values-$s.yaml"; else helm_up "$s" $APP; fi; done
   # provision-prod.sh points these at Mailpit for a moment; when it was killed they are still there.
   kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- >/dev/null
-  # aiops relates an incident to the releases just before it. It may be down or not installed yet: that never stops a deploy.
+  # aiops relates an incident to the releases just before it.
   for s in $APPS; do
     i="docker.io/library/nexusmart-prod-$s:$sha"; if grep -qxF "$i" <<<"$before"; then continue; fi
-    printf 'header = "Authorization: Bearer %s"\n' "$(cat "$K/aiops-token")" | curl -sf -o /dev/null -m 5 -K - -H 'Content-Type: application/json' \
-      -d "{\"service\":\"$s\",\"version\":\"$sha\",\"image\":\"$i\",\"commit\":\"$sha\"}" http://127.0.0.1:8092/api/v1/deploys \
-      || { echo "aiops did not record this deploy ($s)" >&2; break; }
+    aiops_post deploys "{\"service\":\"$s\",\"version\":\"$sha\",\"image\":\"$i\",\"commit\":\"$sha\"}" || break
   done
   for s in $APPS; do ready $APP "deploy/$s" 300s; done ;;
 monitoring)
@@ -87,8 +91,13 @@ monitoring)
   cm monitoring grafana-datasources --from-file="$O/grafana/provisioning/datasources/datasources.yml"
   cm monitoring grafana-providers --from-file="$O/grafana/provisioning/dashboards/dashboards.yml"
   cm monitoring grafana-dashboards --from-file="$O/grafana/dashboards"
+  # Public Prometheus page: user nexusmart, password in this file. The salt is fixed so that a deploy does not restart the pod.
+  [ -s "$K/prometheus-password" ] || (umask 077; openssl rand -hex 16 > "$K/prometheus-password")
+  printf 'nexusmart:%s\n' "$(openssl passwd -6 -salt nexusmart -stdin < "$K/prometheus-password")" \
+    | kubectl -n monitoring create secret generic prometheus-public --from-file=htpasswd=/dev/stdin --dry-run=client -o yaml | apply
   sed "s#nexusmart-prod-telegram-relay:SHA#nexusmart-prod-telegram-relay:$sha#" "$C/monitoring.yaml" | kubectl apply -f -
   stamp monitoring deploy/prometheus cm/prometheus-config cm/prometheus-rules
+  stamp monitoring deploy/prometheus-public cm/prometheus-public secret/prometheus-public
   stamp monitoring deploy/alertmanager cm/alertmanager-config secret/nexusmart-aiops-secret
   stamp monitoring deploy/telegram-relay secret/nexusmart-telegram-relay-secret
   stamp monitoring deploy/loki cm/loki-config
@@ -96,7 +105,7 @@ monitoring)
   stamp monitoring deploy/grafana cm/grafana-datasources cm/grafana-providers cm/grafana-dashboards secret/nexusmart-grafana-secret
   stamp monitoring ds/promtail cm/promtail-config
   helm_up aiops monitoring -f "$C/values-aiops.yaml"
-  for s in prometheus alertmanager telegram-relay loki tempo grafana kube-state-metrics aiops; do ready monitoring "deploy/$s" 600s; done
+  for s in prometheus prometheus-public alertmanager telegram-relay loki tempo grafana kube-state-metrics aiops; do ready monitoring "deploy/$s" 600s; done
   for s in promtail node-exporter; do ready monitoring "ds/$s" 120s; done ;;
 tunnel)
   if [ -n "$flag" ]; then echo "the tunnel carries public traffic: not available in a rehearsal" >&2; exit 2; fi

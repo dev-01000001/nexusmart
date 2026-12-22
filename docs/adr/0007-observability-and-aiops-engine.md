@@ -112,6 +112,7 @@
    - **Trả lời (`w3-plan.md` §1.1 câu 5)**: Chốt giữ giả định Grafana/Loki/Tempo (AGPL-3.0 nội bộ, đúng `docs/spec.md`), nhưng vì máy hiện có `14,6 GB` RAM (đã chạm điều kiện `< 16 GB`), B4 T2 bắt buộc phải đo RAM thật — không đạt thì chuyển sang VictoriaMetrics (`v1.157.0`) + VictoriaLogs (`v1.54.0` / LTS `v1.52.2`).
 2. **Với `UC-OPS04` (ưu tiên Thấp)**: có muốn bật chế độ **tự động thực thi** `restart pod`/`scale` trên staging để quay video demo, hay chỉ để chế độ **đề xuất + DevOps bấm xác nhận** (human-in-the-loop)?
    - **Trả lời**: Chưa chốt, mặc định chế độ đề xuất + duyệt tay (human-in-the-loop) và chỉ làm khung allowlist nếu B4 T4 còn dư công (mức Thấp), đổi được sau.
+   - **Chốt 2026-12-23**: bật LLM RCA thật và cho aiops tự `restart`/`scale` trên production (nguyên văn: «bật llm ops và cho ai tự quyết định restart service các kiểu»). Trần: `LLM_DAILY_BUDGET_USD`, `LLM_DAILY_MAX_CALLS`, `AIOPS_MAX_ACTIONS_PER_HOUR` trong `.env`.
 3. **Kênh Telegram cảnh báo**: dùng **1 bot + 1 group riêng cho staging và production** (phân biệt bằng tag/topic) để tránh nhầm lẫn khi chạy tiêm lỗi `UC-OPS08` trên staging?
    - **Trả lời**: Chưa chốt, mặc định 1 bot + 1 group phân biệt tag/topic cho staging và prod (token Telegram phải hỏi chủ dự án khi tới B4), đổi được sau.
 

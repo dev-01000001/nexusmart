@@ -56,7 +56,7 @@ impl AiopsEngine {
 
     pub fn with_store(config: Config, metrics: Metrics, store: AiopsStore) -> Self {
         let http = ResilientHttpClient::new(Duration::from_secs(config.http_timeout_secs));
-        let llm = build_llm_provider(&config, http.clone());
+        let llm = build_llm_provider(&config);
         let adapter = build_runtime_adapter(&config, http.clone());
         Self::with_components_and_store(config, metrics, http, llm, adapter, store)
     }

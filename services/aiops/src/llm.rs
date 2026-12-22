@@ -52,9 +52,31 @@ pub trait LlmProvider: Send + Sync {
     async fn analyze(&self, req: &RcaRequest) -> Result<RcaOutcome, LlmError>;
 }
 
-pub fn build_llm_provider(config: &Config, http: ResilientHttpClient) -> Arc<dyn LlmProvider> {
+/// USD per 1M input and output tokens. An unknown model gets a high price: the daily budget then stops early, never late.
+fn price_per_mtok(model: &str) -> (f64, f64) {
+    if model.starts_with("claude-sonnet-5") {
+        (2.0, 10.0)
+    } else if model.starts_with("claude-opus-5-5") || model.starts_with("claude-opus-5-6") {
+        (4.0, 20.0)
+    } else {
+        (15.0, 75.0)
+    }
+}
+
+pub fn build_llm_provider(config: &Config) -> Arc<dyn LlmProvider> {
     match config.llm_mode {
-        LlmMode::Anthropic => Arc::new(AnthropicProvider::new(config.clone(), http)),
+        // Not the shared client: an analysis takes far longer than its 5 s, and every retry after a timeout is billed again.
+        // ponytail: the poll loop waits for the answer (90 s at most); move RCA to a task if polls must not pause.
+        LlmMode::Anthropic => Arc::new(AnthropicProvider::new(
+            config.clone(),
+            ResilientHttpClient::with_policy(
+                Duration::from_secs(90),
+                0,
+                Duration::from_secs(1),
+                3,
+                Duration::from_secs(60),
+            ),
+        )),
         LlmMode::Mock => Arc::new(MockRcaProvider::new()),
     }
 }
@@ -757,7 +779,8 @@ impl LlmProvider for AnthropicProvider {
         );
         let payload = serde_json::json!({
             "model": self.config.llm_model,
-            "max_tokens": 1024,
+            // The API counts thinking against this limit, and the current models always think.
+            "max_tokens": 8192,
             "system": system_prompt,
             "messages": [
                 {"role": "user", "content": user_content}
@@ -768,8 +791,9 @@ impl LlmProvider for AnthropicProvider {
 
         // Conservative pre-request estimate so concurrent calls cannot bypass daily budget.
         let estimated_input_tokens = (payload_bytes.len() as f64 / 4.0).max(1.0);
-        let reserved_cost = (estimated_input_tokens * (15.0 / 1_000_000.0)
-            + 256.0 * (75.0 / 1_000_000.0))
+        let (input_price, output_price) = price_per_mtok(&self.config.llm_model);
+        let reserved_cost = ((estimated_input_tokens * input_price + 1024.0 * output_price)
+            / 1_000_000.0)
             .max(0.01);
 
         let reserved_day = {
@@ -828,8 +852,8 @@ impl LlmProvider for AnthropicProvider {
             .usage
             .as_ref()
             .map(|u| {
-                (u.input_tokens as f64) * (15.0 / 1_000_000.0)
-                    + (u.output_tokens as f64) * (75.0 / 1_000_000.0)
+                ((u.input_tokens as f64) * input_price + (u.output_tokens as f64) * output_price)
+                    / 1_000_000.0
             })
             .unwrap_or(0.01)
             .max(0.001);
@@ -1015,6 +1039,39 @@ mod tests {
             reason: format!("{metric}={value}"),
             observed_at: Utc::now(),
         }
+    }
+
+    #[test]
+    fn test_unknown_model_is_never_cheaper_than_a_known_one() {
+        let (input, output) = price_per_mtok("claude-next");
+        for model in ["claude-sonnet-5-6", "claude-opus-5-5", "claude-opus-5-6"] {
+            let (i, o) = price_per_mtok(model);
+            assert!(i < input && o < output, "{model}");
+        }
+    }
+
+    /// One real call (about 1 US cent): ANTHROPIC_API_KEY=... LLM_MODEL=... cargo test --lib live_rca -- --ignored --nocapture
+    #[tokio::test]
+    #[ignore]
+    async fn live_rca_returns_a_usable_answer() {
+        let config = Config {
+            llm_mode: LlmMode::Anthropic,
+            ..Config::from_env()
+        };
+        let mut ctx = GatheredContext::default();
+        ctx.service_up.insert("search".into(), false);
+        ctx.dependencies.insert("postgres".into(), true);
+        let out = build_llm_provider(&config)
+            .analyze(&RcaRequest {
+                service: "search".into(),
+                anomalies: vec![signal("search", "service_up", 0.0)],
+                metrics_snapshot: Default::default(),
+                context: ctx,
+            })
+            .await
+            .expect("real RCA");
+        println!("cost ${:.4} {:#?}", out.estimated_cost_usd, out.result);
+        assert_eq!(out.result.root_cause_service, "search");
     }
 
     #[tokio::test]
