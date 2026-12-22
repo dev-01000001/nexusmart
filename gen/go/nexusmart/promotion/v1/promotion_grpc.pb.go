@@ -37,6 +37,12 @@ const (
 	PromotionService_EndShopDiscountProgram_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/EndShopDiscountProgram"
 	PromotionService_ListShopDiscountPrograms_FullMethodName   = "/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms"
 	PromotionService_ListActiveShopDiscounts_FullMethodName    = "/nexusmart.promotion.v1.PromotionService/ListActiveShopDiscounts"
+	PromotionService_CreateGiftProgram_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/CreateGiftProgram"
+	PromotionService_UpdateGiftProgram_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/UpdateGiftProgram"
+	PromotionService_EndGiftProgram_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/EndGiftProgram"
+	PromotionService_ListGiftPrograms_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/ListGiftPrograms"
+	PromotionService_ListActiveGiftPrograms_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/ListActiveGiftPrograms"
+	PromotionService_ResolveGifts_FullMethodName               = "/nexusmart.promotion.v1.PromotionService/ResolveGifts"
 	PromotionService_GetCoinBalance_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/GetCoinBalance"
 	PromotionService_CreditCoins_FullMethodName                = "/nexusmart.promotion.v1.PromotionService/CreditCoins"
 	PromotionService_PreviewDiscounts_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/PreviewDiscounts"
@@ -71,6 +77,12 @@ type PromotionServiceClient interface {
 	EndShopDiscountProgram(ctx context.Context, in *EndShopDiscountProgramRequest, opts ...grpc.CallOption) (*EndShopDiscountProgramResponse, error)
 	ListShopDiscountPrograms(ctx context.Context, in *ListShopDiscountProgramsRequest, opts ...grpc.CallOption) (*ListShopDiscountProgramsResponse, error)
 	ListActiveShopDiscounts(ctx context.Context, in *ListActiveShopDiscountsRequest, opts ...grpc.CallOption) (*ListActiveShopDiscountsResponse, error)
+	CreateGiftProgram(ctx context.Context, in *CreateGiftProgramRequest, opts ...grpc.CallOption) (*CreateGiftProgramResponse, error)
+	UpdateGiftProgram(ctx context.Context, in *UpdateGiftProgramRequest, opts ...grpc.CallOption) (*UpdateGiftProgramResponse, error)
+	EndGiftProgram(ctx context.Context, in *EndGiftProgramRequest, opts ...grpc.CallOption) (*EndGiftProgramResponse, error)
+	ListGiftPrograms(ctx context.Context, in *ListGiftProgramsRequest, opts ...grpc.CallOption) (*ListGiftProgramsResponse, error)
+	ListActiveGiftPrograms(ctx context.Context, in *ListActiveGiftProgramsRequest, opts ...grpc.CallOption) (*ListActiveGiftProgramsResponse, error)
+	ResolveGifts(ctx context.Context, in *ResolveGiftsRequest, opts ...grpc.CallOption) (*ResolveGiftsResponse, error)
 	GetCoinBalance(ctx context.Context, in *GetCoinBalanceRequest, opts ...grpc.CallOption) (*GetCoinBalanceResponse, error)
 	CreditCoins(ctx context.Context, in *CreditCoinsRequest, opts ...grpc.CallOption) (*CreditCoinsResponse, error)
 	PreviewDiscounts(ctx context.Context, in *PreviewDiscountsRequest, opts ...grpc.CallOption) (*PreviewDiscountsResponse, error)
@@ -271,6 +283,66 @@ func (c *promotionServiceClient) ListActiveShopDiscounts(ctx context.Context, in
 	return out, nil
 }
 
+func (c *promotionServiceClient) CreateGiftProgram(ctx context.Context, in *CreateGiftProgramRequest, opts ...grpc.CallOption) (*CreateGiftProgramResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateGiftProgramResponse)
+	err := c.cc.Invoke(ctx, PromotionService_CreateGiftProgram_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) UpdateGiftProgram(ctx context.Context, in *UpdateGiftProgramRequest, opts ...grpc.CallOption) (*UpdateGiftProgramResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateGiftProgramResponse)
+	err := c.cc.Invoke(ctx, PromotionService_UpdateGiftProgram_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) EndGiftProgram(ctx context.Context, in *EndGiftProgramRequest, opts ...grpc.CallOption) (*EndGiftProgramResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EndGiftProgramResponse)
+	err := c.cc.Invoke(ctx, PromotionService_EndGiftProgram_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) ListGiftPrograms(ctx context.Context, in *ListGiftProgramsRequest, opts ...grpc.CallOption) (*ListGiftProgramsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListGiftProgramsResponse)
+	err := c.cc.Invoke(ctx, PromotionService_ListGiftPrograms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) ListActiveGiftPrograms(ctx context.Context, in *ListActiveGiftProgramsRequest, opts ...grpc.CallOption) (*ListActiveGiftProgramsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListActiveGiftProgramsResponse)
+	err := c.cc.Invoke(ctx, PromotionService_ListActiveGiftPrograms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) ResolveGifts(ctx context.Context, in *ResolveGiftsRequest, opts ...grpc.CallOption) (*ResolveGiftsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveGiftsResponse)
+	err := c.cc.Invoke(ctx, PromotionService_ResolveGifts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *promotionServiceClient) GetCoinBalance(ctx context.Context, in *GetCoinBalanceRequest, opts ...grpc.CallOption) (*GetCoinBalanceResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCoinBalanceResponse)
@@ -393,6 +465,12 @@ type PromotionServiceServer interface {
 	EndShopDiscountProgram(context.Context, *EndShopDiscountProgramRequest) (*EndShopDiscountProgramResponse, error)
 	ListShopDiscountPrograms(context.Context, *ListShopDiscountProgramsRequest) (*ListShopDiscountProgramsResponse, error)
 	ListActiveShopDiscounts(context.Context, *ListActiveShopDiscountsRequest) (*ListActiveShopDiscountsResponse, error)
+	CreateGiftProgram(context.Context, *CreateGiftProgramRequest) (*CreateGiftProgramResponse, error)
+	UpdateGiftProgram(context.Context, *UpdateGiftProgramRequest) (*UpdateGiftProgramResponse, error)
+	EndGiftProgram(context.Context, *EndGiftProgramRequest) (*EndGiftProgramResponse, error)
+	ListGiftPrograms(context.Context, *ListGiftProgramsRequest) (*ListGiftProgramsResponse, error)
+	ListActiveGiftPrograms(context.Context, *ListActiveGiftProgramsRequest) (*ListActiveGiftProgramsResponse, error)
+	ResolveGifts(context.Context, *ResolveGiftsRequest) (*ResolveGiftsResponse, error)
 	GetCoinBalance(context.Context, *GetCoinBalanceRequest) (*GetCoinBalanceResponse, error)
 	CreditCoins(context.Context, *CreditCoinsRequest) (*CreditCoinsResponse, error)
 	PreviewDiscounts(context.Context, *PreviewDiscountsRequest) (*PreviewDiscountsResponse, error)
@@ -466,6 +544,24 @@ func (UnimplementedPromotionServiceServer) ListShopDiscountPrograms(context.Cont
 }
 func (UnimplementedPromotionServiceServer) ListActiveShopDiscounts(context.Context, *ListActiveShopDiscountsRequest) (*ListActiveShopDiscountsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListActiveShopDiscounts not implemented")
+}
+func (UnimplementedPromotionServiceServer) CreateGiftProgram(context.Context, *CreateGiftProgramRequest) (*CreateGiftProgramResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateGiftProgram not implemented")
+}
+func (UnimplementedPromotionServiceServer) UpdateGiftProgram(context.Context, *UpdateGiftProgramRequest) (*UpdateGiftProgramResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateGiftProgram not implemented")
+}
+func (UnimplementedPromotionServiceServer) EndGiftProgram(context.Context, *EndGiftProgramRequest) (*EndGiftProgramResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method EndGiftProgram not implemented")
+}
+func (UnimplementedPromotionServiceServer) ListGiftPrograms(context.Context, *ListGiftProgramsRequest) (*ListGiftProgramsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListGiftPrograms not implemented")
+}
+func (UnimplementedPromotionServiceServer) ListActiveGiftPrograms(context.Context, *ListActiveGiftProgramsRequest) (*ListActiveGiftProgramsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListActiveGiftPrograms not implemented")
+}
+func (UnimplementedPromotionServiceServer) ResolveGifts(context.Context, *ResolveGiftsRequest) (*ResolveGiftsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResolveGifts not implemented")
 }
 func (UnimplementedPromotionServiceServer) GetCoinBalance(context.Context, *GetCoinBalanceRequest) (*GetCoinBalanceResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCoinBalance not implemented")
@@ -842,6 +938,114 @@ func _PromotionService_ListActiveShopDiscounts_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PromotionService_CreateGiftProgram_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateGiftProgramRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).CreateGiftProgram(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_CreateGiftProgram_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).CreateGiftProgram(ctx, req.(*CreateGiftProgramRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_UpdateGiftProgram_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateGiftProgramRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).UpdateGiftProgram(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_UpdateGiftProgram_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).UpdateGiftProgram(ctx, req.(*UpdateGiftProgramRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_EndGiftProgram_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EndGiftProgramRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).EndGiftProgram(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_EndGiftProgram_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).EndGiftProgram(ctx, req.(*EndGiftProgramRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_ListGiftPrograms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListGiftProgramsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).ListGiftPrograms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_ListGiftPrograms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).ListGiftPrograms(ctx, req.(*ListGiftProgramsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_ListActiveGiftPrograms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListActiveGiftProgramsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).ListActiveGiftPrograms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_ListActiveGiftPrograms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).ListActiveGiftPrograms(ctx, req.(*ListActiveGiftProgramsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_ResolveGifts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveGiftsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).ResolveGifts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_ResolveGifts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).ResolveGifts(ctx, req.(*ResolveGiftsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PromotionService_GetCoinBalance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetCoinBalanceRequest)
 	if err := dec(in); err != nil {
@@ -1100,6 +1304,30 @@ var PromotionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListActiveShopDiscounts",
 			Handler:    _PromotionService_ListActiveShopDiscounts_Handler,
+		},
+		{
+			MethodName: "CreateGiftProgram",
+			Handler:    _PromotionService_CreateGiftProgram_Handler,
+		},
+		{
+			MethodName: "UpdateGiftProgram",
+			Handler:    _PromotionService_UpdateGiftProgram_Handler,
+		},
+		{
+			MethodName: "EndGiftProgram",
+			Handler:    _PromotionService_EndGiftProgram_Handler,
+		},
+		{
+			MethodName: "ListGiftPrograms",
+			Handler:    _PromotionService_ListGiftPrograms_Handler,
+		},
+		{
+			MethodName: "ListActiveGiftPrograms",
+			Handler:    _PromotionService_ListActiveGiftPrograms_Handler,
+		},
+		{
+			MethodName: "ResolveGifts",
+			Handler:    _PromotionService_ResolveGifts_Handler,
 		},
 		{
 			MethodName: "GetCoinBalance",

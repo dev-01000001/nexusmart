@@ -721,13 +721,14 @@ func TestPostgresStore_HelpersAndScanners(t *testing.T) {
 			[]byte(`[{"voucher_id":"v1","scope":"SHOP","shop_id":"s1","discount_vnd":10000,"has_budget":true}]`),
 			[]byte(`[{"flash_sale_item_id":"fi1","sku_id":"sku1","quantity":2}]`),
 			[]byte(`[]`),
+			[]byte(`[{"gift_program_id":"gp1","sku_id":"sku1","quantity":1,"shop_id":"s1","rules_version":3}]`),
 			[]byte(`{"finalPayableVnd":"90000"}`),
 			[]byte(`["s1"]`),
 			now, &relAt, now,
 		},
 	}
 	res, err := scanReservation(rRow)
-	if err != nil || res.OrderID != "ord-1" || len(res.Vouchers) != 1 || len(res.FlashSaleItems) != 1 || res.ReleasedAt == nil || len(res.ReleasedShops) != 1 {
+	if err != nil || res.OrderID != "ord-1" || len(res.Vouchers) != 1 || len(res.FlashSaleItems) != 1 || len(res.Gifts) != 1 || res.Gifts[0].RulesVersion != 3 || res.ReleasedAt == nil || len(res.ReleasedShops) != 1 {
 		t.Fatalf("scanReservation unexpected: res=%+v err=%v", res, err)
 	}
 	if _, err := scanReservation(&fakeRowScanner{err: errors.New("scan fail")}); err == nil {

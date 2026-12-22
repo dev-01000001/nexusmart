@@ -88,6 +88,8 @@ message OrderItem {
   string flash_sale_item_id = 12;
   int32 commission_bps = 13;
   string shop_program_item_id = 14;
+  // Set on free "Mua X tặng Y" rows: unit_price_vnd is the gift's list price, effective price and line total are 0.
+  string gift_program_id = 15;
 }
 
 message OrderTimelineEvent {
@@ -215,6 +217,13 @@ message CheckoutItemInput {
   string shop_program_item_id = 4;
 }
 
+// A gift the buyer was shown before placing the order.
+message ExpectedGift {
+  string gift_program_id = 1;
+  string sku_id = 2;
+  int32 quantity = 3;
+}
+
 message ShopShippingChoice {
   string shop_id = 1;
   string carrier_code = 2;
@@ -240,6 +249,8 @@ message CreateCheckoutRequest {
   // Optional single-use Flash Sale queue admission token (<= 120s, bound to user + flash_sale_id),
   // required when checkout contains items from a Flash Sale with waiting queue enabled (UC-B16).
   string admission_token = 14;
+  // Optional. Checkout fails with GIFT_CHANGED when the order would get fewer gifts than these.
+  repeated ExpectedGift expected_gifts = 15;
 }
 
 message CreateCheckoutResponse {
@@ -631,6 +642,7 @@ message PublicOrderItem {
   string sku_name = 2;
   int32 quantity = 3;
   int64 line_total_vnd = 4;
+  bool is_gift = 5;
 }
 
 message PublicOrderTimelineEvent {

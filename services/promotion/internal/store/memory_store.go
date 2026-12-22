@@ -32,6 +32,7 @@ type MemoryStore struct {
 	flashItems        map[string]domain.FlashSaleItem
 	shopPrograms      map[string]domain.ShopDiscountProgram
 	shopProgramItems  map[string]domain.ShopDiscountProgramItem
+	giftPrograms      map[string]domain.GiftProgram
 	coinBalances      map[string]int64
 	coinTxns          []domain.CoinTransaction
 	coinRefIndex      map[string]bool
@@ -54,6 +55,7 @@ func NewMemoryStore() *MemoryStore {
 		flashItems:        make(map[string]domain.FlashSaleItem),
 		shopPrograms:      make(map[string]domain.ShopDiscountProgram),
 		shopProgramItems:  make(map[string]domain.ShopDiscountProgramItem),
+		giftPrograms:      make(map[string]domain.GiftProgram),
 		coinBalances:      make(map[string]int64),
 		coinRefIndex:      make(map[string]bool),
 		reservations:      make(map[string]domain.PromotionReservation),
@@ -1942,7 +1944,11 @@ func (m *MemoryStore) CommitReservation(_ context.Context, res domain.PromotionR
 		})
 	}
 
-	mergedUsage := mergeUsageChecks(usageChecks)
+	giftChecks, err := m.checkGiftsLocked(res.Gifts, now)
+	if err != nil {
+		return nil, false, err
+	}
+	mergedUsage := mergeUsageChecks(append(usageChecks, giftChecks...))
 	if res.UserID != "" {
 		for _, uc := range mergedUsage {
 			curUsed := m.userUsage[memUsageKey(uc.kind, uc.targetID, res.UserID)]
@@ -1986,6 +1992,7 @@ func (m *MemoryStore) CommitReservation(_ context.Context, res domain.PromotionR
 		fi.UpdatedAt = now
 		m.flashItems[rf.FlashSaleItemID] = fi
 	}
+	m.addGiftedLocked(res.Gifts, 1)
 	if res.UserID != "" {
 		for _, uc := range mergedUsage {
 			k := memUsageKey(uc.kind, uc.targetID, res.UserID)
@@ -2040,7 +2047,8 @@ func (m *MemoryStore) ReleaseReservation(_ context.Context, orderID string) (*Fu
 
 	now := time.Now().UTC()
 	m.restoreVouchersAndFlashLocked(plan.vouchersToRelease, plan.flashToRelease, now)
-	m.restoreUserUsageLocked(existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease)
+	m.addGiftedLocked(plan.giftsToRelease, -1)
+	m.restoreUserUsageLocked(existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease, plan.giftsToRelease)
 
 	existing.Status = domain.ReservationStatusReleased
 	existing.ReleasedShops = plan.newReleasedShops
@@ -2143,7 +2151,8 @@ func (m *MemoryStore) ReleaseReservationShop(_ context.Context, orderID, shopID,
 
 	now := time.Now().UTC()
 	m.restoreVouchersAndFlashLocked(plan.vouchersToRelease, plan.flashToRelease, now)
-	m.restoreUserUsageLocked(existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease)
+	m.addGiftedLocked(plan.giftsToRelease, -1)
+	m.restoreUserUsageLocked(existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease, plan.giftsToRelease)
 
 	existing.ReleasedShops = plan.newReleasedShops
 	existing.UpdatedAt = now
@@ -2243,21 +2252,12 @@ func (m *MemoryStore) restoreUserUsageLocked(
 	vouchers []domain.ReservedVoucher,
 	flashItems []domain.ReservedFlashItem,
 	shopProgs []domain.ReservedShopProgramItem,
+	gifts []domain.ReservedGift,
 ) {
 	if userID == "" {
 		return
 	}
-	checks := make([]usageCheck, 0, len(vouchers)+len(flashItems)+len(shopProgs))
-	for _, rv := range vouchers {
-		checks = append(checks, usageCheck{kind: domain.UsageKindVoucher, targetID: rv.VoucherID, qty: 1})
-	}
-	for _, rf := range flashItems {
-		checks = append(checks, usageCheck{kind: domain.UsageKindFlash, targetID: rf.FlashSaleItemID, qty: rf.Quantity})
-	}
-	for _, rp := range shopProgs {
-		checks = append(checks, usageCheck{kind: domain.UsageKindShopProgram, targetID: rp.ShopDiscountProgramItemID, qty: rp.Quantity})
-	}
-	for _, uc := range mergeUsageChecks(checks) {
+	for _, uc := range reservedUsage(vouchers, flashItems, shopProgs, gifts) {
 		k := memUsageKey(uc.kind, uc.targetID, userID)
 		next := m.userUsage[k] - uc.qty
 		if next < 0 {
@@ -2306,6 +2306,7 @@ func cloneReservation(r domain.PromotionReservation) domain.PromotionReservation
 	cp.Vouchers = append([]domain.ReservedVoucher(nil), r.Vouchers...)
 	cp.FlashSaleItems = append([]domain.ReservedFlashItem(nil), r.FlashSaleItems...)
 	cp.ShopProgramItems = append([]domain.ReservedShopProgramItem(nil), r.ShopProgramItems...)
+	cp.Gifts = append([]domain.ReservedGift(nil), r.Gifts...)
 	cp.BreakdownJSON = append([]byte(nil), r.BreakdownJSON...)
 	cp.ReleasedShops = append([]string(nil), r.ReleasedShops...)
 	if r.ReleasedAt != nil {

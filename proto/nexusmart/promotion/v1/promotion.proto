@@ -149,6 +149,79 @@ message ActiveShopDiscount {
   google.protobuf.Timestamp ends_at = 10;
 }
 
+// One free line granted to a shop's part of a cart or order.
+message GiftItem {
+  string gift_program_id = 1;
+  string shop_id = 2;
+  string sku_id = 3;
+  // Units given now.
+  int32 quantity = 4;
+  // Units the cart earned before the per-user, total and stock caps. Larger than quantity when gifts run short.
+  int32 entitled_quantity = 5;
+  // Why quantity < entitled_quantity: "USER_LIMIT" or "OUT_OF_GIFTS".
+  string shortage_reason = 6;
+  // Set when nothing is earned yet: paid units and goods value still missing for the first gift.
+  int32 missing_quantity = 7;
+  int64 missing_order_vnd = 8;
+  string program_name = 9;
+  int32 buy_quantity = 10;
+  int32 gift_quantity = 11;
+  // Display fields of sku_id. unit_price_vnd is the list price, i.e. the value of one free unit.
+  string product_id = 12;
+  string product_name = 13;
+  string sku_name = 14;
+  string image_url = 15;
+  int64 unit_price_vnd = 16;
+}
+
+message GiftProgramSKU {
+  string sku_id = 1;
+  string product_id = 2;
+}
+
+// "Mua X tặng Y": every buy_quantity paid units of the program SKUs earn gift_quantity free units.
+// Units sold at a Flash Sale price never count.
+message GiftProgram {
+  string id = 1;
+  string shop_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  ShopDiscountProgramStatus status = 6;
+  repeated GiftProgramSKU skus = 7;
+  int32 buy_quantity = 8;
+  int32 gift_quantity = 9;
+  // Empty: the gift is the purchased SKU itself, counted per SKU.
+  // Otherwise one fixed SKU of the same shop, counted across all program SKUs.
+  string gift_sku_id = 10;
+  // Minimum goods value of the shop order after item-level discounts, before vouchers.
+  int64 min_order_vnd = 11;
+  // Limits in gift units; 0 means no limit.
+  int32 max_gifts_per_order = 12;
+  int32 per_user_limit = 13;
+  int32 total_limit = 14;
+  int32 gifted_count = 15;
+  // Display fields of gift_sku_id; unset when the gift is the purchased SKU.
+  GiftItem gift = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+// Every field a seller can set. Create and Update both take the complete set.
+message GiftProgramInput {
+  string name = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  google.protobuf.Timestamp ends_at = 3;
+  repeated string sku_ids = 4;
+  int32 buy_quantity = 5;
+  int32 gift_quantity = 6;
+  string gift_sku_id = 7;
+  int64 min_order_vnd = 8;
+  int32 max_gifts_per_order = 9;
+  int32 per_user_limit = 10;
+  int32 total_limit = 11;
+}
+
 message CoinTransaction {
   string id = 1;
   string user_id = 2;
@@ -196,6 +269,8 @@ message ShopDiscountBreakdown {
   int64 shop_freeship_discount_vnd = 13;
   // shop_discount_program_item_id values actually applied for this shop; lines exceeding per_user_limit are excluded and billed at regular price.
   repeated string applied_shop_program_item_ids = 14;
+  // Gifts of "Mua X tặng Y" programs. They are free and never part of any amount above.
+  repeated GiftItem gifts = 15;
 }
 
 message DiscountBreakdown {
@@ -460,6 +535,68 @@ message ListActiveShopDiscountsResponse {
   repeated ActiveShopDiscount discounts = 1;
 }
 
+message CreateGiftProgramRequest {
+  GiftProgramInput program = 1;
+}
+
+message CreateGiftProgramResponse {
+  GiftProgram program = 1;
+  repeated string warnings = 2;
+}
+
+message UpdateGiftProgramRequest {
+  string program_id = 1;
+  // Replaces every field, except starts_at once the program has started.
+  GiftProgramInput program = 2;
+}
+
+message UpdateGiftProgramResponse {
+  GiftProgram program = 1;
+  repeated string warnings = 2;
+}
+
+message EndGiftProgramRequest {
+  string program_id = 1;
+}
+
+message EndGiftProgramResponse {
+  GiftProgram program = 1;
+}
+
+message ListGiftProgramsRequest {
+  string shop_id = 1;
+  ShopDiscountProgramStatus status = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListGiftProgramsResponse {
+  repeated GiftProgram programs = 1;
+  int64 total = 2;
+}
+
+// At least one of sku_ids (max 200) or shop_id is required.
+message ListActiveGiftProgramsRequest {
+  repeated string sku_ids = 1;
+  string shop_id = 2;
+}
+
+// Only programs that still have gifts to give.
+message ListActiveGiftProgramsResponse {
+  repeated GiftProgram programs = 1;
+}
+
+// Called by order-service before it reserves stock.
+message ResolveGiftsRequest {
+  string user_id = 1;
+  repeated ShopDiscountInput shop_items = 2;
+}
+
+message ResolveGiftsResponse {
+  // Only gifts with quantity > 0.
+  repeated GiftItem gifts = 1;
+}
+
 message GetCoinBalanceRequest {
   string user_id = 1;
 }
@@ -515,6 +652,8 @@ message ReservePromotionRequest {
   string sales_channel = 10;
   // Required shop ID when sales_channel is "STOREFRONT"; empty for "MARKETPLACE".
   string storefront_shop_id = 11;
+  // Gifts from ResolveGifts whose stock the order already holds. Fails with GIFT_CHANGED when they can no longer be given.
+  repeated GiftItem gift_items = 12;
 }
 
 message ReservePromotionResponse {
@@ -655,6 +794,12 @@ service PromotionService {
   rpc EndShopDiscountProgram(EndShopDiscountProgramRequest) returns (EndShopDiscountProgramResponse);
   rpc ListShopDiscountPrograms(ListShopDiscountProgramsRequest) returns (ListShopDiscountProgramsResponse);
   rpc ListActiveShopDiscounts(ListActiveShopDiscountsRequest) returns (ListActiveShopDiscountsResponse);
+  rpc CreateGiftProgram(CreateGiftProgramRequest) returns (CreateGiftProgramResponse);
+  rpc UpdateGiftProgram(UpdateGiftProgramRequest) returns (UpdateGiftProgramResponse);
+  rpc EndGiftProgram(EndGiftProgramRequest) returns (EndGiftProgramResponse);
+  rpc ListGiftPrograms(ListGiftProgramsRequest) returns (ListGiftProgramsResponse);
+  rpc ListActiveGiftPrograms(ListActiveGiftProgramsRequest) returns (ListActiveGiftProgramsResponse);
+  rpc ResolveGifts(ResolveGiftsRequest) returns (ResolveGiftsResponse);
   rpc GetCoinBalance(GetCoinBalanceRequest) returns (GetCoinBalanceResponse);
   rpc CreditCoins(CreditCoinsRequest) returns (CreditCoinsResponse);
   rpc PreviewDiscounts(PreviewDiscountsRequest) returns (PreviewDiscountsResponse);
