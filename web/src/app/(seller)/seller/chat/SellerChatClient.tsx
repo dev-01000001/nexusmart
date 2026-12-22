@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -126,6 +127,7 @@ import {
   type ChatMessageKind,
   type WsIncomingEvent,
 } from "@/features/chat/chatTypes";
+import { keepOpenConversation } from "./openConversation";
 
 const AVATAR_TONE_CLASSES = [
   "bg-badge-info-bg text-badge-info-ink",
@@ -175,6 +177,18 @@ function connectionStatusMeta(status: ChatConnectionStatus): {
   }
 }
 
+/**
+ * Keeps the address on the open conversation ("" = the list): a reload reopens it, and following a
+ * notification to it later is a change of address again.
+ */
+function setConversationInAddress(id: string): void {
+  window.history.replaceState(
+    null,
+    "",
+    id ? `?conversation_id=${encodeURIComponent(id)}` : window.location.pathname
+  );
+}
+
 export interface SellerChatClientProps {
   sellerUserId?: string;
 }
@@ -183,6 +197,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const { user, shop, showToast } = useSellerContext();
   const currentSellerId = sellerUserId || user.id;
   const shopDisplayName = shop?.name ?? "Cửa hàng";
+  const linkedId = useSearchParams().get("conversation_id")?.trim() ?? "";
 
   const [conversations, setConversations] = useState<ChatConversationDTO[]>([]);
   const [unreadSnapshot, setUnreadSnapshot] = useState<{
@@ -250,6 +265,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const [blockError, setBlockError] = useState<string | null>(null);
 
   const socketRef = useRef<ChatSocketManager | null>(null);
+  const linkedIdRef = useRef<string>("");
   const selectedIdRef = useRef<string>("");
   const conversationsRef = useRef<ChatConversationDTO[]>([]);
   const messagesByConvRef = useRef<Record<string, ChatMessageDTO[]>>({});
@@ -258,6 +274,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
 
+  linkedIdRef.current = linkedId;
   selectedIdRef.current = selectedId;
   conversationsRef.current = conversations;
   messagesByConvRef.current = messagesByConv;
@@ -293,7 +310,11 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               Date.parse(b.last_message_at || b.updated_at || "") -
               Date.parse(a.last_message_at || a.updated_at || "")
           );
-      const list = normalizeList(allSettled.value.conversations);
+      const list = keepOpenConversation(
+        normalizeList(allSettled.value.conversations),
+        conversationsRef.current,
+        selectedIdRef.current
+      );
       const serverUnread = parseUnreadConversationsCount(allSettled.value.unread_conversations);
       const baselineLoadedUnread = countLoadedUnreadConversations(list);
       conversationsRef.current = list;
@@ -315,10 +336,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         setUnrepliedConversations(normalizeList(unrepliedSettled.value.conversations));
       }
       setConversationsError(null);
-      setSelectedId((prev) => {
-        if (prev && list.some((c) => c.id === prev)) return prev;
-        return list[0]?.id ?? "";
-      });
+      setSelectedId((prev) => prev || linkedIdRef.current || (list[0]?.id ?? ""));
     } catch (err) {
       if (!opts.silent) {
         setConversationsError(
@@ -386,6 +404,16 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         );
         const convMeta = normalizeConversation(res.conversation);
         if (convMeta) {
+          if (!conversationsRef.current.some((c) => c.id === convId)) {
+            conversationsRef.current = [...conversationsRef.current, convMeta];
+            setConversations((prev) => keepOpenConversation(prev, [convMeta], convId));
+            // The server's unread total counts it already, so it joins the loaded part of that total.
+            setUnreadSnapshot((prev) => ({
+              ...prev,
+              baselineLoadedUnread:
+                prev.baselineLoadedUnread + countLoadedUnreadConversations([convMeta]),
+            }));
+          }
           setBuyerReadSeqByConv((prev) => mergeBuyerReadCursorsFromConversations(prev, [convMeta]));
           if (typeof convMeta.seller_last_read_seq === "number") {
             sellerMarkedReadSeqRef.current[convId] = Math.max(
@@ -435,11 +463,19 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         }
       } catch (err) {
         if (!afterId) {
-          setMessagesError(
+          const message =
             err instanceof ApiError
               ? err.message
-              : "Không thể tải lịch sử tin nhắn. Vui lòng thử lại."
-          );
+              : "Không thể tải lịch sử tin nhắn. Vui lòng thử lại.";
+          setMessagesError(message);
+          const listed = conversationsRef.current.some((c) => c.id === convId);
+          if (!listed && selectedIdRef.current === convId) {
+            // A link to a conversation that cannot be opened: say so and go back to the inbox.
+            showToast(message);
+            setConversationInAddress("");
+            setSelectedId(conversationsRef.current[0]?.id ?? "");
+            setMobilePane("list");
+          }
         }
       } finally {
         if (!afterId) {
@@ -447,7 +483,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         }
       }
     },
-    [clearConversationUnread, currentSellerId, syncConversationRead]
+    [clearConversationUnread, currentSellerId, showToast, syncConversationRead]
   );
 
   const loadQuickReplies = useCallback(async (signal?: AbortSignal) => {
@@ -534,6 +570,13 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       });
     return () => ctrl.abort();
   }, []);
+
+  // Follow a notification link, also when it arrives while the inbox is already open.
+  useEffect(() => {
+    if (!linkedId || loadingConversations) return;
+    setSelectedId(linkedId);
+    setMobilePane("thread");
+  }, [linkedId, loadingConversations]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -715,7 +758,6 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     () =>
       filteredConversations.find((c) => c.id === selectedId) ??
       conversations.find((c) => c.id === selectedId) ??
-      filteredConversations[0] ??
       null,
     [filteredConversations, conversations, selectedId]
   );
@@ -1184,6 +1226,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   };
 
   const handleSelectThread = (id: string) => {
+    setConversationInAddress(id);
     setSelectedId(id);
     setBlockFormOpen(false);
     setBlockError(null);
@@ -1759,7 +1802,10 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Quay lại danh sách hội thoại"
-                      onClick={() => setMobilePane("list")}
+                      onClick={() => {
+                        setConversationInAddress("");
+                        setMobilePane("list");
+                      }}
                       className="md:hidden"
                     >
                       <ArrowLeft className="size-4" aria-hidden="true" />
@@ -2267,7 +2313,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-                Chọn hội thoại bên trái để xem và phản hồi.
+                {loadingMessages
+                  ? "Đang mở hội thoại..."
+                  : "Chọn hội thoại bên trái để xem và phản hồi."}
               </div>
             )}
           </div>

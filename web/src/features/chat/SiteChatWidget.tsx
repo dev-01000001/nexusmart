@@ -662,7 +662,8 @@ export function SiteChatWidget({
     }
   }, []);
 
-  const loginHref = `/login?next=${encodeURIComponent(pathname || "/")}`;
+  // `?chat=` reopens this panel after the login (see SiteSupportDock).
+  const loginHref = `/login?next=${encodeURIComponent(`${pathname || "/"}?chat=1`)}`;
   const statusInfo = connectionStatusMeta(connStatus);
   const safeContextImage = sanitizeSafeUrl(productContext?.image);
 

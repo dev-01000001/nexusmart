@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,6 +69,23 @@ export interface SiteSupportDockProps {
 }
 
 type DockMode = SupportDockMode;
+
+/**
+ * Opens the chat for `?chat=`, the link of a message notification. A shopper has one conversation
+ * per shop, so its id is not needed. The parameter is then taken out of the address: the next
+ * notification is a change of address again, also after the chat was closed.
+ */
+function ChatLinkListener({ onOpen }: { onOpen: () => void }) {
+  const linked = useSearchParams().has("chat");
+  useEffect(() => {
+    if (!linked) return;
+    onOpen();
+    const url = new URL(window.location.href);
+    url.searchParams.delete("chat");
+    window.history.replaceState(null, "", url);
+  }, [linked, onOpen]);
+  return null;
+}
 
 /**
  * Single unified floating support launcher combining AI Assistant and Shop Chat.
@@ -244,6 +262,10 @@ export function SiteSupportDock({
       data-above-sticky={aboveStickyBar ? "true" : undefined}
       data-desktop-side={dockDesktopSide}
     >
+      <Suspense fallback={null}>
+        <ChatLinkListener onOpen={handleOpenShopChat} />
+      </Suspense>
+
       {mode === "chooser" && (
         <section
           ref={chooserRef}
