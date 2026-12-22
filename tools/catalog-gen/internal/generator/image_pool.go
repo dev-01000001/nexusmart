@@ -55,7 +55,7 @@ func normalizeImagePool(in ImagePool) ImagePool {
 // leaf categories, intended strictly for --dry-run mode and offline unit tests.
 func DefaultImagePool() ImagePool {
 	pool := ImagePool{
-		// 15 fashion leaves using bundled static apparel assets.
+		// 15 apparel leaves using bundled static apparel assets.
 		"cotton-compact": {
 			"/products/ao-thun-cotton-trang.png",
 			"/products/ao-thun-cotton-xam-da.png",
@@ -124,7 +124,7 @@ func DefaultImagePool() ImagePool {
 		},
 	}
 
-	// Non-fashion supported leaves get deterministic leaf-specific static dry-run URLs.
+	// Other supported leaves get deterministic leaf-specific static dry-run URLs.
 	for _, cat := range DefaultCategories() {
 		if _, ok := pool[cat.Slug]; ok {
 			continue
