@@ -254,14 +254,20 @@ test("shared read cache expires after 5 s at most and survives a clock set back"
   assert.equal(await read(), 3);
 });
 
-test("shared read cache never stores or shares a failure", async () => {
-  const cache = createSharedReadCache();
-  let reject;
-  const first = cache.read("k", 5_000, () => new Promise((_, r) => (reject = r)));
-  const second = cache.read("k", 5_000, async () => "own answer");
-  reject(new Error("429 of the first visitor"));
+test("shared read cache never stores a failure and shares all but a rate limit", async () => {
+  for (const [kind, joinerGetsOwnAnswer] of [
+    ["rate_limited", true],
+    ["unavailable", false],
+  ]) {
+    const cache = createSharedReadCache();
+    let reject;
+    const first = cache.read("k", 5_000, () => new Promise((_, r) => (reject = r)));
+    const second = cache.read("k", 5_000, async () => "own answer");
+    reject(Object.assign(new Error(kind), { kind }));
 
-  await assert.rejects(first, /429/);
-  assert.equal(await second, "own answer");
-  assert.equal(await cache.read("k", 5_000, async () => "next answer"), "next answer");
+    await assert.rejects(first, { kind });
+    if (joinerGetsOwnAnswer) assert.equal(await second, "own answer");
+    else await assert.rejects(second, { kind });
+    assert.equal(await cache.read("k", 5_000, async () => "next answer"), "next answer");
+  }
 });

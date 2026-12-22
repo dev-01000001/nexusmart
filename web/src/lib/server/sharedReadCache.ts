@@ -33,9 +33,10 @@ export function createSharedReadCache(now: () => number = () => Date.now()): Sha
       if (running) {
         try {
           return structuredClone(await running) as T;
-        } catch {
-          // The other visitor may have hit their own rate limit: do not share that failure.
-          return load();
+        } catch (err) {
+          // Another visitor's rate limit is not ours. Any other failure would only repeat here.
+          if ((err as { kind?: string } | null)?.kind === "rate_limited") return load();
+          throw err;
         }
       }
       const started = load();
