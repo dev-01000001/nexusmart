@@ -1,5 +1,6 @@
 // Pure error-mapping helper for Seller Site Editor and Admin Site routes (no Next.js server imports).
 import { GatewayError, SAFE_MESSAGES } from "../../../lib/server/errors.ts";
+import { bannedSiteContentMessage } from "../../../lib/site/review.ts";
 
 /**
  * Inspect gateway error detail on the server (never leaking raw backend strings) to choose a
@@ -24,6 +25,10 @@ export function resolveSiteErrorMessage(
 } {
   if (!(err instanceof GatewayError)) {
     return { status: 503, code: "UNAVAILABLE", message: SAFE_MESSAGES.unavailable };
+  }
+
+  if (err.kind === "invalid" && err.code === "BANNED_CONTENT") {
+    return { status: 400, code: err.code, message: bannedSiteContentMessage(err.detail) };
   }
 
   if (err.safeMessageSpecific && err.safeMessage) {

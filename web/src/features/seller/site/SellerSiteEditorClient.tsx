@@ -97,6 +97,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewayCollection, GatewaySitePage } from "@/lib/gateway-types";
 import type { SiteDomainDTO } from "@/lib/site/domains";
+import type { SitePublishOutcome, SiteReview } from "@/lib/site/review";
 import { SITE_UI_FONT_STACKS, isDarkHex } from "@/lib/site/theme";
 import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
@@ -198,6 +199,7 @@ import {
   type DraftSnapshot,
   type EditorTab,
 } from "./siteEditorState";
+import { SiteReviewNotice } from "./SiteReviewNotice";
 import { PreviewToolbar } from "./PreviewToolbar";
 import { navPlanAddPageToHeader } from "./navEditorUtils";
 import { SectionEditorPanel } from "./SectionEditorPanel";
@@ -224,9 +226,17 @@ const SITE_FONT_OPTIONS: ReadonlyArray<{
   stack: SITE_UI_FONT_STACKS[fontKey],
 }));
 
+interface SitePublishResult {
+  site: GwSite | null;
+  version: GwSiteVersion | null;
+  outcome: SitePublishOutcome;
+  review: SiteReview | null;
+}
+
 export interface SellerSiteEditorClientProps {
   initialSite: GwSite | null;
   initialShop: GwSellerShop | null;
+  initialReview: SiteReview | null;
   initialVersions: GwSiteVersion[];
   initialDomains?: SiteDomainDTO[];
   initialTemplates?: PlatformTemplateDTO[];
@@ -252,6 +262,7 @@ export interface SellerSiteEditorClientProps {
 export function SellerSiteEditorClient({
   initialSite,
   initialShop,
+  initialReview,
   initialVersions,
   initialDomains = [],
   initialTemplates,
@@ -328,6 +339,8 @@ export function SellerSiteEditorClient({
 
   const resolvedInitialTab: EditorTab = initialTab ?? (initialSite ? "customize" : "templates");
   const [site, setSite] = useState<GwSite | null>(initialSite);
+  const [review, setReview] = useState<SiteReview | null>(initialReview);
+  useEffect(() => setReview(initialReview), [initialReview]);
   const [versions, setVersions] = useState<GwSiteVersion[]>(initialVersions);
   const [domains, setDomains] = useState<SiteDomainDTO[]>(initialDomains);
   const [activeTab, setActiveTab] = useState<EditorTab>(resolvedInitialTab);
@@ -1098,24 +1111,30 @@ export function SellerSiteEditorClient({
 
     setPublishing(true);
     try {
-      const res = await api<{ site: GwSite | null; version: GwSiteVersion | null }>(
-        "/api/seller/site/publish",
-        {
-          method: "POST",
-          body: { note: publishNote.trim() },
-        }
-      );
+      const res = await api<SitePublishResult>("/api/seller/site/publish", {
+        method: "POST",
+        body: { note: publishNote.trim() },
+      });
       if (res.site) {
         setSite(res.site);
         const publishedSub = res.site.subdomain || cleanSub;
         const publishedCfg = res.site.draft_config ?? config;
         setSavedDraft(createDraftSnapshot(publishedSub, publishedCfg));
       }
+      setReview(res.review);
       setPublishNote("");
       setPublishOpen(false);
-      await refreshVersions();
-      const verLabel = res.version?.version_number ? `v${res.version.version_number}` : "mới nhất";
-      showToast(`Đã xuất bản phiên bản ${verLabel} lên ${res.site?.primary_host || previewHost}.`);
+      if (res.outcome === "PENDING_REVIEW") {
+        showToast("Đã gửi duyệt. Website sẽ cập nhật khi được duyệt.");
+      } else {
+        await refreshVersions();
+        const verLabel = res.version?.version_number
+          ? `v${res.version.version_number}`
+          : "mới nhất";
+        showToast(
+          `Đã xuất bản phiên bản ${verLabel} lên ${res.site?.primary_host || previewHost}.`
+        );
+      }
       router.refresh();
     } catch (err) {
       const msg =
@@ -1132,16 +1151,21 @@ export function SellerSiteEditorClient({
     setFormError(null);
     setRollingBackId(version.id);
     try {
-      const res = await api<{ site: GwSite | null; version: GwSiteVersion | null }>(
-        "/api/seller/site/rollback",
-        {
-          method: "POST",
-          body: {
-            version_id: version.id,
-            note: rollbackNote.trim() || `Khôi phục về phiên bản v${version.version_number}`,
-          },
-        }
-      );
+      const res = await api<SitePublishResult>("/api/seller/site/rollback", {
+        method: "POST",
+        body: {
+          version_id: version.id,
+          note: rollbackNote.trim() || `Khôi phục về phiên bản v${version.version_number}`,
+        },
+      });
+      setReview(res.review);
+      if (res.outcome === "PENDING_REVIEW") {
+        setRollbackNote("");
+        setRollbackTarget(null);
+        showToast(`Đã gửi duyệt yêu cầu khôi phục phiên bản v${version.version_number}.`);
+        router.refresh();
+        return;
+      }
       if (res.site) {
         setSite(res.site);
         const restoredSub = res.site.subdomain || subdomain;
@@ -1256,6 +1280,9 @@ export function SellerSiteEditorClient({
               {statusMeta.label}
               {activePublishedVersionNumber ? ` v${activePublishedVersionNumber}` : ""}
             </StatusBadge>
+            {review?.status === "PENDING" ? (
+              <StatusBadge tone="attention">Chờ duyệt</StatusBadge>
+            ) : null}
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <span
                 aria-hidden="true"
@@ -1444,6 +1471,21 @@ export function SellerSiteEditorClient({
           </AlertDescription>
         </Alert>
       )}
+
+      <SiteReviewNotice
+        review={review}
+        liveText={
+          isPublished && activePublishedVersionNumber
+            ? `Khách vẫn thấy phiên bản v${activePublishedVersionNumber}.`
+            : "Website chưa hiển thị cho khách."
+        }
+        onWithdrawn={() => {
+          setReview(null);
+          showToast("Đã rút yêu cầu duyệt.");
+          router.refresh();
+        }}
+        onError={showToast}
+      />
 
       {formError && (
         <Alert variant="destructive">
@@ -3038,6 +3080,7 @@ export function SellerSiteEditorClient({
             <DialogTitle>Xuất bản website</DialogTitle>
             <DialogDescription>
               Bản nháp hiện tại sẽ được xuất bản công khai lên <strong>{activeHostDisplay}</strong>.
+              Nếu nội dung cần duyệt, khách vẫn thấy bản cũ cho tới khi được duyệt.
             </DialogDescription>
           </DialogHeader>
 
@@ -3103,7 +3146,8 @@ export function SellerSiteEditorClient({
                   Website cửa hàng sẽ khôi phục về cấu hình phiên bản{" "}
                   <strong>v{rollbackTarget.version_number}</strong> (mẫu{" "}
                   <strong>{rollbackTargetTemplateLabel}</strong>). Thay đổi sẽ cập nhật cả bản nháp
-                  và bản đang hiển thị.
+                  và bản đang hiển thị. Nếu cần duyệt, website và bản nháp giữ nguyên cho tới khi
+                  được duyệt.
                 </AlertDialogDescription>
               </AlertDialogHeader>
 

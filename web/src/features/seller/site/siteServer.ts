@@ -12,6 +12,7 @@ import type { PlatformTemplateDTO } from "@/features/site/templateTypes";
 import { normalizeSiteTemplateConfig } from "@/features/site/templateValidator";
 import type { GwSellerShop } from "@/features/seller/sellerApiTypes";
 import { loadSellerShop } from "@/features/seller/sellerServer";
+import type { SiteReview } from "@/lib/site/review";
 import type { GwSite, GwSiteVersion } from "./siteEditorTypes";
 import { summarizeSellerSite, type SellerSiteSummary } from "./siteSummary";
 
@@ -214,7 +215,12 @@ export async function loadPlatformTemplatesServer(): Promise<{
 
 const loadSellerSiteRaw = cache(
   async (): Promise<{
-    data: { site?: RawGwSite | null; shop?: GwSellerShop | null; root_domain?: string } | null;
+    data: {
+      site?: RawGwSite | null;
+      shop?: GwSellerShop | null;
+      root_domain?: string;
+      latest_review?: SiteReview | null;
+    } | null;
     error: string | null;
   }> => {
     const rootDomain = getSiteRootDomain();
@@ -223,6 +229,7 @@ const loadSellerSiteRaw = cache(
         site?: RawGwSite | null;
         shop?: GwSellerShop | null;
         root_domain?: string;
+        latest_review?: SiteReview | null;
       }>("/api/v1/seller/site");
       return { data: res, error: null };
     } catch (err) {
@@ -240,6 +247,7 @@ const loadSellerSiteRaw = cache(
 export async function loadSellerSiteServer(): Promise<{
   site: GwSite | null;
   shop: GwSellerShop | null;
+  latestReview: SiteReview | null;
   rootDomain: string;
   error: string | null;
 }> {
@@ -248,13 +256,20 @@ export async function loadSellerSiteServer(): Promise<{
   const shopResult = shopRes.data;
 
   if (siteResult.error) {
-    return { site: null, shop: shopResult, rootDomain, error: siteResult.error };
+    return {
+      site: null,
+      shop: shopResult,
+      latestReview: null,
+      rootDomain,
+      error: siteResult.error,
+    };
   }
 
   const resolvedRoot = siteResult.data?.root_domain?.trim().toLowerCase() || rootDomain;
   return {
     site: normalizeGwSite(siteResult.data?.site),
     shop: siteResult.data?.shop ?? shopResult,
+    latestReview: siteResult.data?.latest_review ?? null,
     rootDomain: resolvedRoot,
     error: null,
   };

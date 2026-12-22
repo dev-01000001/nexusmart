@@ -39,11 +39,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
-import type { GatewaySitePage } from "@/lib/gateway-types";
+import type { GatewayPublishSitePageResponse, GatewaySitePage } from "@/lib/gateway-types";
 import { buildSitePageMetadata, collectText, shownTitle } from "@/lib/site/seo";
 import { LeaveGuard } from "@/features/seller/LeaveGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { SeoSuggestPanel } from "../SeoSuggestPanel";
+import { SiteReviewNotice } from "../SiteReviewNotice";
 import type { GwSite } from "../siteEditorTypes";
 import { SitePageBlockEditor } from "./SitePageBlockEditor";
 import {
@@ -226,7 +227,8 @@ export function SellerSitePageEditorClient({
         setFormError("Không nhận được dữ liệu trang sau khi lưu. Vui lòng thử lại.");
         return null;
       }
-      setSavedPage(res.page);
+      // Saving a draft leaves a waiting or rejected request as it was; the save response omits it.
+      setSavedPage((prev) => ({ latest_review: prev?.latest_review, ...res.page! }));
       setForm(buildInitialForm(res.page, systemSlug));
       setSlugTouched(true);
       setDirty(false);
@@ -266,7 +268,7 @@ export function SellerSitePageEditorClient({
     setPublishing(true);
     setFormError(null);
     try {
-      const res = await api<{ page: GatewaySitePage | null }>(
+      const res = await api<GatewayPublishSitePageResponse>(
         `/api/seller/site/pages/${encodeURIComponent(targetPage.id)}/publish`,
         { method: "POST" }
       );
@@ -275,7 +277,12 @@ export function SellerSitePageEditorClient({
         setForm(buildInitialForm(res.page, systemSlug));
         setDirty(false);
       }
-      showToast(`Đã xuất bản trang "${res.page?.title || targetPage.title}".`);
+      const title = res.page?.title || targetPage.title;
+      showToast(
+        res.outcome === "PENDING_REVIEW"
+          ? `Đã gửi duyệt trang "${title}".`
+          : `Đã xuất bản trang "${title}".`
+      );
       router.refresh();
     } catch (err) {
       const msg =
@@ -392,7 +399,14 @@ export function SellerSitePageEditorClient({
             {isSystem ? " · Trang hệ thống" : ""}
           </span>
         }
-        badges={<StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>}
+        badges={
+          <>
+            <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
+            {savedPage?.latest_review?.status === "PENDING" ? (
+              <StatusBadge tone="attention">Chờ duyệt</StatusBadge>
+            ) : null}
+          </>
+        }
         secondaryActions={
           <>
             {isPublished ? (
@@ -450,6 +464,21 @@ export function SellerSitePageEditorClient({
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <SiteReviewNotice
+        review={savedPage?.latest_review}
+        liveText={
+          isPublished
+            ? "Khách vẫn thấy nội dung đã xuất bản trước đó."
+            : "Trang chưa hiển thị cho khách."
+        }
+        onWithdrawn={() => {
+          setSavedPage((prev) => prev && { ...prev, latest_review: undefined });
+          showToast("Đã rút yêu cầu duyệt.");
+          router.refresh();
+        }}
+        onError={showToast}
+      />
 
       {formError ? (
         <Alert variant="destructive">

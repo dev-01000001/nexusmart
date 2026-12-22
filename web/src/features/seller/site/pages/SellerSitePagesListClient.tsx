@@ -49,6 +49,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewaySitePage } from "@/lib/gateway-types";
+import { siteReviewStatusMeta, type SitePublishOutcome, type SiteReview } from "@/lib/site/review";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import type { GwSite } from "../siteEditorTypes";
 import {
@@ -57,6 +58,13 @@ import {
   getPublicPathForPageSlug,
   getSitePageStatusMeta,
 } from "./pageBlockUtils";
+
+/** Waiting or rejected review of a page, next to its display status. */
+function PageReviewBadge({ review }: { review: SiteReview | undefined }) {
+  if (!review) return null;
+  const meta = siteReviewStatusMeta(review.status);
+  return <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>;
+}
 
 type StatusFilter = "ALL" | "PUBLISHED" | "DRAFT" | "HIDDEN";
 
@@ -134,11 +142,19 @@ export function SellerSitePagesListClient({
       : `/api/seller/site/pages/${encodeURIComponent(page.id)}/publish`;
     setBusyId(page.id);
     try {
-      const res = await api<{ page: GatewaySitePage | null }>(endpoint, { method: "POST" });
+      const res = await api<{ page: GatewaySitePage | null; outcome?: SitePublishOutcome }>(
+        endpoint,
+        { method: "POST" }
+      );
       if (res.page) {
         setPages((prev) => prev.map((it) => (it.id === page.id ? res.page! : it)));
       }
-      showToast(isPub ? `Đã ẩn trang "${page.title}".` : `Đã xuất bản trang "${page.title}".`);
+      const done = isPub
+        ? "Đã ẩn trang"
+        : res.outcome === "PENDING_REVIEW"
+          ? "Đã gửi duyệt trang"
+          : "Đã xuất bản trang";
+      showToast(`${done} "${page.title}".`);
       router.refresh();
     } catch (err) {
       const msg =
@@ -268,11 +284,14 @@ export function SellerSitePagesListClient({
                     <CardHeader className="pb-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <CardTitle>{existing?.title || card.defaultTitle}</CardTitle>
-                        {statusMeta ? (
-                          <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
-                        ) : (
-                          <StatusBadge tone="neutral">Đang dùng mặc định</StatusBadge>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {statusMeta ? (
+                            <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
+                          ) : (
+                            <StatusBadge tone="neutral">Đang dùng mặc định</StatusBadge>
+                          )}
+                          <PageReviewBadge review={existing?.latest_review} />
+                        </div>
                       </div>
                       <CardDescription className="space-y-1">
                         <span className="block font-mono text-xs text-muted-foreground">
@@ -447,7 +466,10 @@ export function SellerSitePagesListClient({
                                   {publicPath}
                                 </TableCell>
                                 <TableCell>
-                                  <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                                    <PageReviewBadge review={page.latest_review} />
+                                  </div>
                                 </TableCell>
                                 <TableCell className="text-sm text-muted-foreground tabular-nums">
                                   {page.updated_at ? formatDateTimeVi(page.updated_at) : "—"}
@@ -524,7 +546,12 @@ export function SellerSitePagesListClient({
                           <IndexRowCard
                             key={page.id}
                             title={page.title}
-                            badge={<StatusBadge tone={st.tone}>{st.label}</StatusBadge>}
+                            badge={
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                                <PageReviewBadge review={page.latest_review} />
+                              </div>
+                            }
                             meta={
                               <div className="flex w-full flex-col gap-2 pt-1">
                                 <span className="font-mono text-xs text-muted-foreground">

@@ -3,6 +3,8 @@
  * All monetary amounts are 64-bit integer VND (*_vnd), timestamps are RFC3339 UTC strings.
  */
 
+import type { SitePublishOutcome, SiteReview } from "./site/review";
+
 export interface GatewayErrorBody {
   code: string;
   message: string;
@@ -1681,6 +1683,8 @@ export interface GatewaySitePage {
   published_at?: string;
   created_at?: string;
   updated_at?: string;
+  /** Seller reads and publish only: the waiting request, or the newest rejected one. */
+  latest_review?: SiteReview;
 }
 
 export interface GatewayListPublicSitePagesResponse {
@@ -1696,6 +1700,11 @@ export interface GatewayListSellerSitePagesResponse {
 
 export interface GatewaySitePageResponse {
   page: GatewaySitePage;
+}
+
+export interface GatewayPublishSitePageResponse extends GatewaySitePageResponse {
+  outcome: SitePublishOutcome;
+  review: SiteReview | null;
 }
 
 export interface GatewayUpsertSitePageRequest {

@@ -99,6 +99,7 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
     <SellerSiteEditorClient
       initialSite={siteRes.site}
       initialShop={siteRes.shop}
+      initialReview={siteRes.latestReview}
       initialVersions={versionsRes.versions}
       initialDomains={domainsRes.domains}
       initialTemplates={templatesRes.templates}
