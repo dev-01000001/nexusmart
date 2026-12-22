@@ -21,8 +21,8 @@ const VIRTUAL_MODULES = {
   `,
   "virtual:site-search-bar": `
     import React from "react";
-    export function SiteSearchBar({ placeholder }) {
-      return React.createElement("input", { type: "search", placeholder });
+    export function SiteSearchBar() {
+      return React.createElement("input", { type: "search" });
     }
   `,
 };
@@ -129,7 +129,6 @@ test("R6-ui-04: renderHeroSection passes productTotal ?? products.length to Dens
   );
 
   assert.equal(html.includes("18.900 sản phẩm sẵn kho"), true);
-  assert.equal(html.includes("Tìm nhanh trong 18.900 sản phẩm của Kho Gia Dụng..."), true);
   assert.equal(html.includes("Tất cả (18.900)"), true);
   assert.equal(html.includes("2 sản phẩm sẵn kho"), false);
   assert.equal(html.includes("18900"), false);
@@ -180,7 +179,6 @@ test("R6-ui-04: DenseGridHeroSearch formats productCount with formatInt in live 
     })
   );
   assert.equal(liveHtml.includes("1.200 sản phẩm sẵn kho"), true);
-  assert.equal(liveHtml.includes("Tìm nhanh trong 1.200 sản phẩm của Kho Gia Dụng..."), true);
   assert.equal(liveHtml.includes("Tất cả (1.200)"), true);
   assert.equal(liveHtml.includes("1200"), false);
 

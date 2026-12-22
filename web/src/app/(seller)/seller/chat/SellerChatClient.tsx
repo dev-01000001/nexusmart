@@ -2248,7 +2248,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       type="text"
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder={`Nhắn cho ${activeConv.buyer_name}...`}
+                      placeholder="Nhập tin nhắn..."
                       aria-label="Nhập nội dung phản hồi"
                       maxLength={2000}
                       className="h-10 bg-card"

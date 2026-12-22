@@ -132,7 +132,6 @@ export interface SiteSearchBarProps {
   brandName: string;
   shopId?: string;
   initialQuery?: string;
-  placeholder?: string;
   /** Gọn hơn cho header desktop hoặc mobile drawer. */
   compact?: boolean;
   /** "overlay" nổi phía dưới ô nhập (mặc định trên trang); "inline" nằm trong luồng (dùng trong modal). */

@@ -46,7 +46,6 @@ export function SiteSearchBar({
   brandName,
   shopId,
   initialQuery = "",
-  placeholder,
   compact = false,
   dropdownMode = "overlay",
   autoFocus = false,
@@ -484,7 +483,7 @@ export function SiteSearchBar({
                   ? "pr-3 sm:pr-14"
                   : "pr-3"
             )}
-            placeholder={placeholder ?? `Tìm sản phẩm tại ${brandName}...`}
+            placeholder="Tìm sản phẩm..."
             value={value}
             onFocus={() => setOpen(true)}
             onChange={(e) => {

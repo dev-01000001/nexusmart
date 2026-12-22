@@ -156,7 +156,7 @@ export function SiteSearchView({
               id="site-search-input"
               type="search"
               className="h-10 min-w-0 flex-1 bg-card"
-              placeholder={`Tìm sản phẩm của ${brandName}...`}
+              placeholder="Tìm sản phẩm..."
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
             />

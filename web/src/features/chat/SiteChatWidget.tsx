@@ -1124,7 +1124,7 @@ export function SiteChatWidget({
                   className="h-10 flex-1 bg-background text-sm"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Nhắn cho ${brandName}...`}
+                  placeholder="Nhập tin nhắn..."
                   aria-label={`Nhập tin nhắn cho ${brandName}`}
                   maxLength={2000}
                   disabled={!conversationId || loading}

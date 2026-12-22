@@ -59,7 +59,6 @@ export function SiteSearchModal({
             <SiteSearchBar
               brandName={brandName}
               shopId={shopId}
-              placeholder="Tên sản phẩm, danh mục, phân loại..."
               dropdownMode="inline"
               autoFocus
               onNavigate={close}

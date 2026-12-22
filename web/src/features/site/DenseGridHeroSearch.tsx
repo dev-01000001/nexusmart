@@ -63,19 +63,13 @@ export function DenseGridHeroSearch({
             aria-hidden="true"
           >
             <Search className="size-4 shrink-0" />
-            <span className="min-w-0 truncate">
-              Tìm nhanh tên sản phẩm, danh mục, mã SKU tại {brandName}...
-            </span>
+            <span className="min-w-0 truncate">Tìm sản phẩm...</span>
             <span className="ml-auto shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
               Tìm kiếm
             </span>
           </div>
         ) : (
-          <SiteSearchBar
-            brandName={brandName}
-            shopId={shopId}
-            placeholder={`Tìm nhanh trong ${formattedProductCount} sản phẩm của ${brandName}...`}
-          />
+          <SiteSearchBar brandName={brandName} shopId={shopId} />
         )}
       </div>
 

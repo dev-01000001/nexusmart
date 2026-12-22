@@ -63,11 +63,7 @@ export function SiteSearchCommandDialog({
       title={`Tìm sản phẩm tại ${brandName}`}
       description="Nhập tên sản phẩm, danh mục hoặc chọn gợi ý bên dưới."
     >
-      <CommandInput
-        placeholder={`Tìm sản phẩm tại ${brandName}...`}
-        value={query}
-        onValueChange={onQueryChange}
-      />
+      <CommandInput placeholder="Tìm sản phẩm..." value={query} onValueChange={onQueryChange} />
       <CommandList>
         <CommandEmpty>
           {loading

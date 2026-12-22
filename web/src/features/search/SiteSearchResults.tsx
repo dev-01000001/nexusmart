@@ -593,7 +593,6 @@ export function SiteSearchResults({
             brandName={brandName}
             shopId={shopId}
             initialQuery={query}
-            placeholder={`Tìm tên sản phẩm, danh mục tại ${brandName}...`}
             onNavigate={handleSearchNavigate}
           />
         </div>
