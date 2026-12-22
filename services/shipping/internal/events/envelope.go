@@ -38,6 +38,7 @@ type ShipmentUpdatedPayload struct {
 	ReturnRequestID string `json:"return_request_id"`
 	RedeliveryCount int32  `json:"redelivery_count"`
 	FailedAttempts  int32  `json:"failed_attempts"`
+	ExceptionKind   string `json:"exception_kind,omitempty"` // "LOST" or "DAMAGED" with status "failed"
 }
 
 // ShipmentCreateFailedPayload matches docs/contracts.md §5 for shipment.create_failed (E18).

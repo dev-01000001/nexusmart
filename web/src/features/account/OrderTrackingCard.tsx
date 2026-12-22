@@ -16,11 +16,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GATEWAY_ORDER_STATUS_LABELS, formatCarrierLabel, formatDateTimeVi } from "@/lib/format";
-import type { GatewayShipment } from "@/lib/gateway-types";
+import type { GatewayShipment, GatewayShipmentEvent } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
 import { describeDeliveryEstimate } from "./deliveryEstimate";
 import { getShipmentStatusInfo } from "./orderMeta";
 import type { OrderView } from "./orderView";
+import { withPickupEvent } from "./parcelTimeline";
 import { shipmentStatusTone } from "./ui/siteStatus";
 
 const LATEST_EVENTS = 3;
@@ -54,6 +55,7 @@ function orderSteps(status: string): Array<{ label: string; icon: LucideIcon }> 
 export interface OrderTrackingCardProps {
   order: OrderView;
   shipment: GatewayShipment | null;
+  shipmentEvents: GatewayShipmentEvent[];
   statusMeta: { label: string; description: string };
   onCopy: (value: string, label: string) => void;
   /** Shown under the tracking code, for example the redelivery form. */
@@ -64,6 +66,7 @@ export interface OrderTrackingCardProps {
 export function OrderTrackingCard({
   order,
   shipment,
+  shipmentEvents,
   statusMeta,
   onCopy,
   children,
@@ -83,7 +86,7 @@ export function OrderTrackingCard({
   const parcelProblem =
     shipment && PARCEL_PROBLEMS.includes(shipment.status.toUpperCase()) ? shipment.status : null;
 
-  const events: TimelineItem[] = order.timeline
+  const events: TimelineItem[] = withPickupEvent(order.timeline, shipmentEvents)
     .map((ev, idx) => ({
       id: `${ev.timestamp}-${idx}`,
       at: ev.timestamp ? formatDateTimeVi(ev.timestamp) : "",
@@ -99,7 +102,7 @@ export function OrderTrackingCard({
         {parcelProblem && (
           <CardAction>
             <StatusBadge tone={shipmentStatusTone(parcelProblem)}>
-              {getShipmentStatusInfo(parcelProblem).label}
+              {getShipmentStatusInfo(parcelProblem, shipment?.exception_kind).label}
             </StatusBadge>
           </CardAction>
         )}
@@ -199,6 +202,13 @@ export function OrderTrackingCard({
               <span>Sao chép</span>
             </Button>
           </div>
+        )}
+
+        {shipment?.exception_kind && (
+          <p className="text-sm text-foreground">
+            Đơn vị vận chuyển không thể giao lại kiện hàng này. Vui lòng nhắn cửa hàng để được gửi
+            lại hoặc hoàn tiền.
+          </p>
         )}
 
         {children}

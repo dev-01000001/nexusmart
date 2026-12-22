@@ -350,6 +350,30 @@ func (s *OrderService) sellerConfirmTimeout() time.Duration {
 	return time.Duration(hours) * time.Hour
 }
 
+// sellerShipTimeout is counted from the order confirmation, like sellerConfirmTimeout; 0 means no ship deadline.
+func (s *OrderService) sellerShipTimeout() time.Duration {
+	return time.Duration(max(0, s.cfg.SellerShipHours)) * time.Hour
+}
+
+// sellerActionDeadline returns when the seller must act before the order is cancelled automatically, or nil
+// when nothing is due. The auto-cancel sweeps and the due_before filter apply the same rules.
+func (s *OrderService) sellerActionDeadline(ord db.Order) *time.Time {
+	var timeout time.Duration
+	switch statemachine.StringToStatus(ord.Status) {
+	case orderv1.OrderStatus_ORDER_STATUS_CONFIRMED:
+		timeout = s.sellerConfirmTimeout()
+	case orderv1.OrderStatus_ORDER_STATUS_PREPARING:
+		if strings.TrimSpace(ord.TrackingCode) == "" && !store.IsOrderShipmentQueued(ord) {
+			timeout = s.sellerShipTimeout()
+		}
+	}
+	if timeout == 0 {
+		return nil
+	}
+	deadline := store.OrderConfirmedAt(ord).Add(timeout)
+	return &deadline
+}
+
 func (s *OrderService) batchShipMaxItems() int {
 	if s.cfg.BatchShipMaxItems <= 0 {
 		return 50
@@ -462,7 +486,7 @@ func ComputeOrderRewardCoins(ord db.Order, rewardBPS int32) int64 {
 	return (actualMerchPaid * int64(rewardBPS)) / 10000
 }
 
-func aggregateToProtoForCaller(agg store.OrderAggregate, caller callerIdentity) *orderv1.Order {
+func (s *OrderService) aggregateToProtoForCaller(agg store.OrderAggregate, caller callerIdentity) *orderv1.Order {
 	ord := agg.Order
 	canReadAdminOrders := caller.HasCapability(auth.CapOrdersRead)
 	showFees := canViewOrderFees(caller, ord.ShopID)
@@ -554,6 +578,10 @@ func aggregateToProtoForCaller(agg store.OrderAggregate, caller callerIdentity) 
 	}
 	if ord.DeliveredAt != nil {
 		out.DeliveredAt = timestamppb.New(*ord.DeliveredAt)
+	}
+	// Only the owning seller and admins see the deadline, never the buyer.
+	if deadline := s.sellerActionDeadline(ord); (showFees || canReadAdminOrders) && deadline != nil {
+		out.ActionDeadlineAt = timestamppb.New(*deadline)
 	}
 	if agg.ReturnRequestID != "" {
 		out.ReturnRequestId = agg.ReturnRequestID

@@ -685,21 +685,25 @@ WHERE ($1::text = '' OR buyer_id = $1::text)
   )
   AND (
       $8::timestamptz IS NULL
-      OR COALESCE(confirmed_at, created_at) <= $8::timestamptz
-  )
-  AND ($9::text = '' OR sales_channel = $9::text)
-  AND ($10::text = '' OR storefront_shop_id = $10::text)
-  AND ($11::bigint = 0 OR total_payable_vnd = $11::bigint)
-  AND (
-      $12::text = ''
+      OR (status = 'CONFIRMED' AND COALESCE(confirmed_at, updated_at) <= $8::timestamptz)
       OR (
-          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT($12::text, 4)
-          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length($12::text)) = $12::text
+          status = 'PREPARING' AND tracking_code = '' AND shipment_job_status <> 'QUEUED'
+          AND COALESCE(confirmed_at, updated_at) <= $9::timestamptz
+      )
+  )
+  AND ($10::text = '' OR sales_channel = $10::text)
+  AND ($11::text = '' OR storefront_shop_id = $11::text)
+  AND ($12::bigint = 0 OR total_payable_vnd = $12::bigint)
+  AND (
+      $13::text = ''
+      OR (
+          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT($13::text, 4)
+          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length($13::text)) = $13::text
       )
   )
   AND (
-      $13::text = ''
-      OR LOWER(order_code) LIKE $13::text ESCAPE '\'
+      $14::text = ''
+      OR LOWER(order_code) LIKE $14::text ESCAPE '\'
   )
 `
 
@@ -712,6 +716,7 @@ type CountOrdersFilteredParams struct {
 	PaymentMethod          string     `json:"payment_method"`
 	KeywordPattern         string     `json:"keyword_pattern"`
 	DueCutoff              *time.Time `json:"due_cutoff"`
+	ShipDueCutoff          *time.Time `json:"ship_due_cutoff"`
 	SalesChannel           string     `json:"sales_channel"`
 	StorefrontShopID       string     `json:"storefront_shop_id"`
 	AmountVnd              int64      `json:"amount_vnd"`
@@ -729,6 +734,7 @@ func (q *Queries) CountOrdersFiltered(ctx context.Context, arg CountOrdersFilter
 		arg.PaymentMethod,
 		arg.KeywordPattern,
 		arg.DueCutoff,
+		arg.ShipDueCutoff,
 		arg.SalesChannel,
 		arg.StorefrontShopID,
 		arg.AmountVnd,
@@ -1466,6 +1472,43 @@ type FindStaleInProgressCheckoutGroupsParams struct {
 // Multi-replica ceiling: bounded by idempotent ReleasePromotion/ReleaseStock + FailCheckoutGroup.
 func (q *Queries) FindStaleInProgressCheckoutGroups(ctx context.Context, arg FindStaleInProgressCheckoutGroupsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, findStaleInProgressCheckoutGroups, arg.StaleAfterMs, arg.BatchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const findUnshippedOrdersPastTimeout = `-- name: FindUnshippedOrdersPastTimeout :many
+SELECT id
+FROM orders
+WHERE status = 'PREPARING'
+  AND tracking_code = ''
+  AND shipment_job_status <> 'QUEUED'
+  AND pending_shipment_cancel = FALSE
+  AND COALESCE(confirmed_at, updated_at) <= $1::timestamptz
+ORDER BY random()
+LIMIT $2::int
+`
+
+type FindUnshippedOrdersPastTimeoutParams struct {
+	Cutoff     time.Time `json:"cutoff"`
+	BatchLimit int32     `json:"batch_limit"`
+}
+
+func (q *Queries) FindUnshippedOrdersPastTimeout(ctx context.Context, arg FindUnshippedOrdersPastTimeoutParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, findUnshippedOrdersPastTimeout, arg.Cutoff, arg.BatchLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -3959,24 +4002,28 @@ WHERE ($1::text = '' OR buyer_id = $1::text)
   )
   AND (
       $8::timestamptz IS NULL
-      OR COALESCE(confirmed_at, created_at) <= $8::timestamptz
-  )
-  AND ($9::text = '' OR sales_channel = $9::text)
-  AND ($10::text = '' OR storefront_shop_id = $10::text)
-  AND ($11::bigint = 0 OR total_payable_vnd = $11::bigint)
-  AND (
-      $12::text = ''
+      OR (status = 'CONFIRMED' AND COALESCE(confirmed_at, updated_at) <= $8::timestamptz)
       OR (
-          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT($12::text, 4)
-          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length($12::text)) = $12::text
+          status = 'PREPARING' AND tracking_code = '' AND shipment_job_status <> 'QUEUED'
+          AND COALESCE(confirmed_at, updated_at) <= $9::timestamptz
+      )
+  )
+  AND ($10::text = '' OR sales_channel = $10::text)
+  AND ($11::text = '' OR storefront_shop_id = $11::text)
+  AND ($12::bigint = 0 OR total_payable_vnd = $12::bigint)
+  AND (
+      $13::text = ''
+      OR (
+          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT($13::text, 4)
+          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length($13::text)) = $13::text
       )
   )
   AND (
-      $13::text = ''
-      OR LOWER(order_code) LIKE $13::text ESCAPE '\'
+      $14::text = ''
+      OR LOWER(order_code) LIKE $14::text ESCAPE '\'
   )
 ORDER BY created_at DESC, id DESC
-LIMIT $15 OFFSET $14
+LIMIT $16 OFFSET $15
 `
 
 type ListOrdersFilteredParams struct {
@@ -3988,6 +4035,7 @@ type ListOrdersFilteredParams struct {
 	PaymentMethod          string     `json:"payment_method"`
 	KeywordPattern         string     `json:"keyword_pattern"`
 	DueCutoff              *time.Time `json:"due_cutoff"`
+	ShipDueCutoff          *time.Time `json:"ship_due_cutoff"`
 	SalesChannel           string     `json:"sales_channel"`
 	StorefrontShopID       string     `json:"storefront_shop_id"`
 	AmountVnd              int64      `json:"amount_vnd"`
@@ -4007,6 +4055,7 @@ func (q *Queries) ListOrdersFiltered(ctx context.Context, arg ListOrdersFiltered
 		arg.PaymentMethod,
 		arg.KeywordPattern,
 		arg.DueCutoff,
+		arg.ShipDueCutoff,
 		arg.SalesChannel,
 		arg.StorefrontShopID,
 		arg.AmountVnd,

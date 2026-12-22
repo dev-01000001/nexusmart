@@ -162,6 +162,9 @@ message Order {
   string replacement_for_order_id = 41;
   // Active prepaid address-change surcharge payment ID while awaiting additional shipping fee payment (UC-B26).
   string pending_address_change_payment_id = 42;
+  // When the seller must act before the order is cancelled automatically: confirm a CONFIRMED order, or hand
+  // a PREPARING order without a tracking code to a carrier. Set only for the owning seller and admins.
+  google.protobuf.Timestamp action_deadline_at = 43;
 }
 
 message ReturnEvent {
@@ -305,6 +308,7 @@ message ListOrdersRequest {
   string carrier_code = 7;
   string keyword = 8;
   OrderPaymentMethod payment_method = 9;
+  // Keeps only orders whose action_deadline_at is set and not after this time.
   google.protobuf.Timestamp due_before = 10;
   repeated OrderStatus statuses = 11;
   bool include_status_counts = 12;

@@ -164,11 +164,14 @@ func (m *MemoryStore) ListOrdersWithFilter(_ context.Context, filter OrderListFi
 			}
 		}
 		if filter.DueCutoff != nil {
-			baseTime := ord.CreatedAt
-			if ord.ConfirmedAt != nil {
-				baseTime = *ord.ConfirmedAt
+			var cutoff *time.Time
+			switch {
+			case ord.Status == "CONFIRMED":
+				cutoff = filter.DueCutoff
+			case ord.Status == "PREPARING" && ord.TrackingCode == "" && !IsOrderShipmentQueued(ord):
+				cutoff = filter.ShipDueCutoff
 			}
-			if baseTime.After(*filter.DueCutoff) {
+			if cutoff == nil || OrderConfirmedAt(ord).After(*cutoff) {
 				continue
 			}
 		}

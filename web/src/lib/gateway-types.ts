@@ -1037,6 +1037,8 @@ export interface GatewayShipment {
   updated_at?: string;
   /** Set only while the first delivery attempt is still ahead. */
   estimated_delivery_at?: string;
+  /** Set while status is FAILED because the carrier lost or broke the parcel. */
+  exception_kind?: "LOST" | "DAMAGED" | string;
 }
 
 export interface GatewayShipmentEvent {

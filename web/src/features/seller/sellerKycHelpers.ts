@@ -200,6 +200,8 @@ export function getShopViolationKindMeta(kind: string): { label: string; tone: S
       return { label: "Sản phẩm thuộc danh mục hàng cấm", tone: "critical" };
     case "ORDER_CONFIRM_TIMEOUT":
       return { label: "Đơn hàng quá hạn xác nhận (48 giờ)", tone: "warning" };
+    case "ORDER_SHIP_TIMEOUT":
+      return { label: "Đơn hàng quá hạn bàn giao cho đơn vị vận chuyển", tone: "warning" };
     case "PRICE_INFLATION":
       return { label: "Nâng giá trước khuyến mãi", tone: "warning" };
     default:

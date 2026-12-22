@@ -75,7 +75,7 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
   CANCELLED: {
     label: GATEWAY_ORDER_STATUS_LABELS.CANCELLED,
     tone: "neg",
-    description: "Đơn hàng đã được hủy theo yêu cầu hoặc do quá hạn thanh toán.",
+    description: "Đơn hàng đã được hủy.",
   },
   RETURN_REQUESTED: {
     label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED,
@@ -418,7 +418,17 @@ const SHIPMENT_TONES: Record<string, BadgeTone> = {
   CANCELLED: "neg",
 };
 
-export function getShipmentStatusInfo(status: string): { label: string; tone: BadgeTone } {
+const PARCEL_EXCEPTION_LABELS: Record<string, string> = {
+  LOST: "Kiện hàng bị thất lạc",
+  DAMAGED: "Kiện hàng bị hư hỏng",
+};
+
+export function getShipmentStatusInfo(
+  status: string,
+  exceptionKind?: string
+): { label: string; tone: BadgeTone } {
+  const exception = PARCEL_EXCEPTION_LABELS[exceptionKind ?? ""];
+  if (exception) return { label: exception, tone: "neg" };
   const key = status.toUpperCase();
   return {
     label: GATEWAY_SHIPMENT_STATUS_LABELS[key] ?? "Đang cập nhật vận chuyển",
@@ -477,6 +487,9 @@ export function localizeRefundReason(raw: string | null | undefined): string {
   }
   if (lower === "seller_confirm_timeout" || lower === "seller confirm timeout") {
     return "Cửa hàng quá hạn xác nhận đơn hàng";
+  }
+  if (lower === "seller_ship_timeout") {
+    return "Cửa hàng quá thời hạn bàn giao đơn hàng cho đơn vị vận chuyển";
   }
   if (lower === "payment initialization failed") {
     return "Khởi tạo thanh toán thất bại";
@@ -857,6 +870,9 @@ function localizeCoreTimelineNote(trimmed: string): string {
   }
   if (lower.includes("seller_confirm_timeout") || lower.includes("seller confirm timeout")) {
     return "Đơn hàng tự động hủy do cửa hàng quá hạn xác nhận.";
+  }
+  if (lower.includes("seller_ship_timeout")) {
+    return "Đơn hàng tự động hủy do cửa hàng quá thời hạn bàn giao đơn hàng cho đơn vị vận chuyển.";
   }
   if (lower.includes("auto-completed") || lower.includes("auto_complete")) {
     return "Đơn hàng tự động hoàn tất sau 7 ngày kể từ khi giao thành công.";
@@ -1556,9 +1572,12 @@ export const VN_BANK_OPTIONS: Array<{ code: string; label: string }> = [
 ];
 
 export function canRequestRedelivery(
-  shipment: Pick<GatewayShipment, "status" | "direction" | "redelivery_count"> | null | undefined
+  shipment:
+    | Pick<GatewayShipment, "status" | "direction" | "redelivery_count" | "exception_kind">
+    | null
+    | undefined
 ): boolean {
-  if (!shipment) return false;
+  if (!shipment || shipment.exception_kind) return false;
   const st = normalizeEnumSuffix(shipment.status, "SHIPMENT_STATUS_");
   const dir = normalizeEnumSuffix(shipment.direction || "FORWARD", "SHIPMENT_DIRECTION_");
   if (dir !== "FORWARD" || st !== "FAILED") return false;
@@ -1606,7 +1625,8 @@ export function getReturnRequestedTimelineTitle(returnType?: string | null): str
 }
 
 export function getTimelineEventTitle(
-  ev: Pick<GatewayOrderTimelineEvent, "from_status" | "to_status" | "note">,
+  ev: Pick<GatewayOrderTimelineEvent, "from_status" | "to_status" | "note"> &
+    Partial<Pick<GatewayOrderTimelineEvent, "actor_role">>,
   paymentMethod?: string | null,
   returnType?: string | null
 ): string {
@@ -1638,7 +1658,12 @@ export function getTimelineEventTitle(
     case "DELIVERED":
       return "Đơn hàng đã giao thành công";
     case "COMPLETED":
-      return "Khách hàng đã xác nhận nhận hàng";
+      if (fromStatus === "RETURN_REQUESTED") {
+        return "Đã đóng yêu cầu trả hàng · Đơn hàng hoàn tất";
+      }
+      return ev.actor_role === "system"
+        ? "Đơn hàng tự động hoàn tất"
+        : "Khách hàng đã xác nhận nhận hàng";
     case "CANCELLED":
       return "Đơn hàng đã hủy";
     case "RETURN_REQUESTED":

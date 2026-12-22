@@ -101,6 +101,7 @@ type orderDTO struct {
 	CreatedAt                     string                   `json:"created_at,omitempty"`
 	UpdatedAt                     string                   `json:"updated_at,omitempty"`
 	DeliveredAt                   string                   `json:"delivered_at,omitempty"`
+	ActionDeadlineAt              string                   `json:"action_deadline_at,omitempty"`
 	ReturnRequestID               string                   `json:"return_request_id"`
 	ReturnStatus                  string                   `json:"return_status"`
 	ReplacementForOrderID         string                   `json:"replacement_for_order_id"`
@@ -236,9 +237,10 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 	addr := mapOrderAddressSnapshot(o.GetShippingAddress())
 	var commVND, payFeeVND int64
 	var payFeeBps int32
-	var shipmentJobStatus string
+	var shipmentJobStatus, actionDeadlineAt string
 	if showFees || isAdmin {
 		shipmentJobStatus = o.GetShipmentJobStatus()
+		actionDeadlineAt = httpx.FormatTimestamp(o.GetActionDeadlineAt())
 	}
 	if showFees {
 		commVND = o.GetCommissionVnd()
@@ -284,6 +286,7 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 		CreatedAt:                     httpx.FormatTimestamp(o.GetCreatedAt()),
 		UpdatedAt:                     httpx.FormatTimestamp(o.GetUpdatedAt()),
 		DeliveredAt:                   httpx.FormatTimestamp(o.GetDeliveredAt()),
+		ActionDeadlineAt:              actionDeadlineAt,
 		ReturnRequestID:               o.GetReturnRequestId(),
 		ReturnStatus:                  returnStatusString(o.GetReturnStatus()),
 		ReplacementForOrderID:         o.GetReplacementForOrderId(),

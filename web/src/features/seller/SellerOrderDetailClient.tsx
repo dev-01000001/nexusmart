@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatCarrierLabel, formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import { getSalesChannelMeta, normalizeSalesChannel } from "@/lib/salesChannel";
@@ -86,6 +87,7 @@ import {
   isOtherCancelReasonChoice,
   validateSellerCancelReason,
 } from "./sellerOrdersUi";
+import { SellerDeadline } from "./SellerDeadline";
 import { useSellerContext } from "./SellerShell";
 
 const EMPTY_DASH = "—";
@@ -126,9 +128,12 @@ export function SellerOrderDetailClient({
   const pollCountRef = useRef(0);
   const [pollTick, setPollTick] = useState(0);
 
+  const reloadSeqRef = useRef(0);
+
   const reloadDetail = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (!order?.id) return;
+      const seq = ++reloadSeqRef.current;
       if (!opts?.silent) setRefreshing(true);
       try {
         const [ordRes, shipRes] = await Promise.all([
@@ -137,6 +142,7 @@ export function SellerOrderDetailClient({
             () => null
           ),
         ]);
+        if (seq !== reloadSeqRef.current) return;
         if (ordRes.order) setOrder(ordRes.order);
         if (shipRes !== null) {
           const parsedShip = normalizeSellerShipmentResponse(shipRes);
@@ -180,6 +186,16 @@ export function SellerOrderDetailClient({
       window.clearTimeout(timer);
     };
   }, [isShipmentQueued, reloadDetail, pollTick]);
+
+  useVisibleRefresh(
+    () => void reloadDetail({ silent: true }),
+    ["PENDING", "CONFIRMED", "PREPARING", "SHIPPING", "DELIVERED", "RETURN_REQUESTED"].includes(
+      order?.status ?? ""
+    ) &&
+      !busy &&
+      !refreshing &&
+      !cancelOpen
+  );
 
   const carrierOptions = useMemo(() => buildCarrierSelectOptions(order), [order]);
   const activeCarrierOption = useMemo(
@@ -261,6 +277,7 @@ export function SellerOrderDetailClient({
 
   const handleConfirm = async () => {
     if (!canConfirm || busy) return;
+    reloadSeqRef.current++; // drop a background reload that is still on its way
     setBusy(true);
     try {
       const res = await api<{ order: GwSellerOrder }>(
@@ -279,6 +296,7 @@ export function SellerOrderDetailClient({
 
   const handleShip = async () => {
     if (!canShip || busy) return;
+    reloadSeqRef.current++; // drop a background reload that is still on its way
     setBusy(true);
     try {
       const res = await api<{
@@ -334,6 +352,7 @@ export function SellerOrderDetailClient({
       return;
     }
     setCancelError(null);
+    reloadSeqRef.current++;
     setBusy(true);
     try {
       const res = await api<{ order: GwSellerOrder }>(
@@ -358,7 +377,9 @@ export function SellerOrderDetailClient({
 
   const isOtherCancelReason = isOtherCancelReasonChoice(cancelChoice);
 
-  const shipmentStatusInfo = shipment?.status ? getShipmentStatusInfo(shipment.status) : null;
+  const shipmentStatusInfo = shipment?.status
+    ? getShipmentStatusInfo(shipment.status, shipment.exception_kind)
+    : null;
   const shipmentFeeVnd = resolveSellerShipmentFeeVnd(shipment);
   const estimate = describeDeliveryEstimate(shipment?.estimated_delivery_at);
   const paymentStatusLabel =
@@ -507,6 +528,8 @@ export function SellerOrderDetailClient({
           ) : null
         }
       />
+
+      <SellerDeadline order={order} detailed />
 
       {/* Async Shipment Job Banner (QUEUED / FAILED) */}
       {isShipmentQueued || isShipmentFailed ? (
@@ -997,7 +1020,11 @@ export function SellerOrderDetailClient({
                     <div className="flex items-baseline justify-between gap-2">
                       <dt className="text-muted-foreground">Trạng thái vận đơn</dt>
                       <dd className="text-right font-medium text-foreground">
-                        {shipmentStatusInfo?.label ?? "Đang cập nhật"}
+                        {shipment.exception_kind ? (
+                          <StatusBadge tone="critical">{shipmentStatusInfo?.label}</StatusBadge>
+                        ) : (
+                          (shipmentStatusInfo?.label ?? "Đang cập nhật")
+                        )}
                       </dd>
                     </div>
                     {estimate ? (

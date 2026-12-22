@@ -378,8 +378,13 @@ func TestCauChuP5_L2_OneEventOneEmail(t *testing.T) {
 			"method":             "COD",
 			"storefront_shop_id": "shop-1",
 		})
-		if len(repo.notifs) != 1 || len(mail.sent) != 1 {
-			t.Fatalf("L2 COD delivery: want 1 buyer notif + 1 email, got notifs=%d mails=%d", len(repo.notifs), len(mail.sent))
+		perUser := map[string]int{}
+		for _, n := range repo.notifs {
+			perUser[n.UserID]++
+		}
+		// The shop owner also gets one in-app notice from order.delivered, without an email.
+		if perUser["buyer-1"] != 1 || len(repo.notifs) != 2 || len(mail.sent) != 1 {
+			t.Fatalf("L2 COD delivery: want 1 buyer + 1 seller notif and 1 email, got notifs=%v mails=%d", perUser, len(mail.sent))
 		}
 		if !strings.Contains(mail.sent[0].Subject, "đã giao thành công") {
 			t.Errorf("L2 COD delivery email subject = %q, want delivered notice", mail.sent[0].Subject)

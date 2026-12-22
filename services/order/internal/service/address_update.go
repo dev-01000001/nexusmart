@@ -181,7 +181,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	current := &orderv1.OrderAddressSnapshot{}
 	if json.Unmarshal(agg.Order.ShippingAddressJSON, current) == nil && computeAddressChangeRequestHash(current) == requestHash {
 		return &orderv1.UpdateOrderAddressResponse{
-			Order:              aggregateToProtoForCaller(*agg, caller),
+			Order:              s.aggregateToProtoForCaller(*agg, caller),
 			OldShippingFeeVnd:  agg.Order.ShippingFeeVND,
 			NewShippingFeeVnd:  agg.Order.ShippingFeeVND,
 			OldTotalPayableVnd: agg.Order.TotalPayableVND,
@@ -378,7 +378,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 
 	if req.GetPreviewOnly() {
 		return &orderv1.UpdateOrderAddressResponse{
-			Order:                   aggregateToProtoForCaller(*agg, caller),
+			Order:                   s.aggregateToProtoForCaller(*agg, caller),
 			OldShippingFeeVnd:       oldShippingFee,
 			NewShippingFeeVnd:       effectiveNewShippingFee,
 			FeeDeltaVnd:             feeDelta,
@@ -486,7 +486,7 @@ func (s *OrderService) completeAddressChange(
 				switch latest.State {
 				case store.AddressChangeStateCompleted:
 					if agg, aErr := s.store.GetOrderWithDetails(ctx, latest.OrderID); aErr == nil {
-						return buildUpdateOrderAddressResponse(*latest, agg, caller), nil
+						return s.buildUpdateOrderAddressResponse(*latest, agg, caller), nil
 					}
 				case store.AddressChangeStateAborted:
 					return nil, abortedAddressChangeError(*latest)
@@ -494,7 +494,7 @@ func (s *OrderService) completeAddressChange(
 					if agg, aErr := s.store.GetOrderWithDetails(ctx, latest.OrderID); aErr == nil {
 						respChange := *latest
 						respChange.ShipmentQueued = true
-						return buildUpdateOrderAddressResponse(respChange, agg, caller), nil
+						return s.buildUpdateOrderAddressResponse(respChange, agg, caller), nil
 					}
 				}
 			}
@@ -507,7 +507,7 @@ func (s *OrderService) completeAddressChange(
 			"change_id", finalChange.ID, "order_id", finalChange.OrderID, "error", err)
 		finalChange.ShipmentQueued = true
 	}
-	return buildUpdateOrderAddressResponse(finalChange, finalAgg, caller), nil
+	return s.buildUpdateOrderAddressResponse(finalChange, finalAgg, caller), nil
 }
 
 func (s *OrderService) handleExistingAddressChange(
@@ -525,7 +525,7 @@ func (s *OrderService) handleExistingAddressChange(
 		if err != nil {
 			return nil, mapStoreError(err)
 		}
-		return buildUpdateOrderAddressResponse(*existing, agg, caller), nil
+		return s.buildUpdateOrderAddressResponse(*existing, agg, caller), nil
 	case store.AddressChangeStateAborted:
 		return nil, abortedAddressChangeError(*existing)
 	case store.AddressChangeStateAwaitingSurcharge:
@@ -535,7 +535,7 @@ func (s *OrderService) handleExistingAddressChange(
 			if err != nil {
 				return nil, mapStoreError(err)
 			}
-			return buildUpdateOrderAddressResponse(*existing, agg, caller), nil
+			return s.buildUpdateOrderAddressResponse(*existing, agg, caller), nil
 		}
 		claimToken := "retry:" + uuid.NewString()
 		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, existing.ID, claimToken, s.nowFn(), s.addrChangeLease())
@@ -1333,7 +1333,7 @@ func extractAddressAbortCode(err error, fallback string) string {
 	return fallback
 }
 
-func buildUpdateOrderAddressResponse(ch db.OrderAddressChange, agg *store.OrderAggregate, caller callerIdentity) *orderv1.UpdateOrderAddressResponse {
+func (s *OrderService) buildUpdateOrderAddressResponse(ch db.OrderAddressChange, agg *store.OrderAggregate, caller callerIdentity) *orderv1.UpdateOrderAddressResponse {
 	var resolved orderv1.OrderAddressSnapshot
 	if len(ch.NewAddressJSON) > 0 {
 		_ = json.Unmarshal(ch.NewAddressJSON, &resolved)
@@ -1360,7 +1360,7 @@ func buildUpdateOrderAddressResponse(ch db.OrderAddressChange, agg *store.OrderA
 		resp.SurchargeExpiresAt = timestamppb.New(*ch.SurchargeExpiresAt)
 	}
 	if agg != nil {
-		resp.Order = aggregateToProtoForCaller(*agg, caller)
+		resp.Order = s.aggregateToProtoForCaller(*agg, caller)
 	}
 	return resp
 }
@@ -1579,7 +1579,7 @@ func (s *OrderService) applyPendingAddressWithSupersede(
 			cCancel()
 			return abortedAddressChangeError(applyRes.Change)
 		}
-		finalResp = buildUpdateOrderAddressResponse(applyRes.Change, applyRes.Order, caller)
+		finalResp = s.buildUpdateOrderAddressResponse(applyRes.Change, applyRes.Order, caller)
 		return nil
 	}
 
@@ -1692,7 +1692,7 @@ func (s *OrderService) initiatePrepaidAddressSurcharge(
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
-	return buildUpdateOrderAddressResponse(*savedCh, agg, caller), nil
+	return s.buildUpdateOrderAddressResponse(*savedCh, agg, caller), nil
 }
 
 // reconcileAwaitingSurchargeChange handles watchdog recovery for AWAITING_SURCHARGE_PAYMENT intents

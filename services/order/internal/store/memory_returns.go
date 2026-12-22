@@ -912,18 +912,21 @@ func (m *MemoryStore) ApplyReturnShipmentUpdate(_ context.Context, params Return
 }
 
 func (m *MemoryStore) FindConfirmedOrdersForAutoCancel(_ context.Context, cutoff time.Time, limit int32) ([]string, error) {
+	return m.findOrdersConfirmedBefore(cutoff, limit, func(ord db.Order) bool { return ord.Status == "CONFIRMED" })
+}
+
+func (m *MemoryStore) FindUnshippedOrdersForAutoCancel(_ context.Context, cutoff time.Time, limit int32) ([]string, error) {
+	return m.findOrdersConfirmedBefore(cutoff, limit, func(ord db.Order) bool {
+		return ord.Status == "PREPARING" && ord.TrackingCode == "" && !IsOrderShipmentQueued(ord) && !ord.PendingShipmentCancel
+	})
+}
+
+func (m *MemoryStore) findOrdersConfirmedBefore(cutoff time.Time, limit int32, match func(db.Order) bool) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var matched []string
 	for _, ord := range m.orders {
-		if ord.Status != "CONFIRMED" {
-			continue
-		}
-		ts := ord.UpdatedAt
-		if ord.ConfirmedAt != nil {
-			ts = *ord.ConfirmedAt
-		}
-		if !ts.After(cutoff) {
+		if match(ord) && !OrderConfirmedAt(ord).After(cutoff) {
 			matched = append(matched, ord.ID)
 		}
 	}

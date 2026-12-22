@@ -340,6 +340,37 @@ func FormatCarrierService(carrierCode, serviceCode string) string {
 	}
 }
 
+// Parcel exceptions reported while a shipment is in StatusFailed. A parcel with one cannot be redelivered.
+const (
+	ExceptionLost    = "LOST"
+	ExceptionDamaged = "DAMAGED"
+)
+
+// ExceptionKind tells whether a raw carrier status means the parcel is lost or damaged ("" otherwise).
+// Only GHN documents such statuses by name; GHTK numeric codes are not guessed.
+func ExceptionKind(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "lost":
+		return ExceptionLost
+	case "damage":
+		return ExceptionDamaged
+	default:
+		return ""
+	}
+}
+
+// ExceptionDescriptionVI is the default timeline text for a parcel exception.
+func ExceptionDescriptionVI(kind string) string {
+	switch kind {
+	case ExceptionLost:
+		return "Kiện hàng bị thất lạc"
+	case ExceptionDamaged:
+		return "Kiện hàng bị hư hỏng"
+	default:
+		return ""
+	}
+}
+
 // StatusDescriptionVI returns a natural Vietnamese status description for timeline events and notifications (SHP-B8).
 func StatusDescriptionVI(status string) string {
 	switch status {

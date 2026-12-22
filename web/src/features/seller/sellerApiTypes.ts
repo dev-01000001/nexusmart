@@ -174,6 +174,8 @@ export interface GwSellerOrder {
   storefront_shop_id?: string;
   payment_expires_at?: string;
   delivered_at?: string;
+  /** When the order is cancelled automatically unless the seller acts; empty when nothing is due. */
+  action_deadline_at?: string;
   return_request_id?: string;
   return_status?: string;
   needs_manual_review?: boolean;
@@ -384,6 +386,7 @@ export interface GwOrderShipment {
   cod_fee_vnd?: number;
   redelivery_count?: number;
   estimated_delivery_at?: string;
+  exception_kind?: string;
   events: GwShipmentEvent[];
   created_at?: string;
   updated_at?: string;
@@ -484,6 +487,9 @@ export function normalizeSellerShipmentResponse(raw: unknown): SellerShipmentPay
     events,
     ...(typeof rawShipment.estimated_delivery_at === "string"
       ? { estimated_delivery_at: rawShipment.estimated_delivery_at }
+      : {}),
+    ...(typeof rawShipment.exception_kind === "string"
+      ? { exception_kind: rawShipment.exception_kind }
       : {}),
     ...(typeof rawShipment.created_at === "string" ? { created_at: rawShipment.created_at } : {}),
     ...(typeof rawShipment.updated_at === "string" ? { updated_at: rawShipment.updated_at } : {}),

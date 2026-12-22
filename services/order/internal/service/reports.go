@@ -575,7 +575,7 @@ func (s *OrderService) ListOrdersNeedingReview(ctx context.Context, req *orderv1
 
 	orders := make([]*orderv1.Order, 0, len(aggs))
 	for _, agg := range aggs {
-		ordProto := aggregateToProtoForCaller(agg, caller)
+		ordProto := s.aggregateToProtoForCaller(agg, caller)
 		maskOrderRecipientPhone(ordProto)
 		orders = append(orders, ordProto)
 	}
@@ -611,6 +611,6 @@ func (s *OrderService) ResolveOrderReview(ctx context.Context, req *orderv1.Reso
 		return nil, mapStoreError(err)
 	}
 	return &orderv1.ResolveOrderReviewResponse{
-		Order: aggregateToProtoForCaller(*agg, caller),
+		Order: s.aggregateToProtoForCaller(*agg, caller),
 	}, nil
 }

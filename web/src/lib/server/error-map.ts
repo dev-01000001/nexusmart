@@ -422,6 +422,9 @@ function resolveSpecificVietnameseMessage(
   ) {
     return "Đơn vị vận chuyển đã lấy hàng nên không thể hủy đơn hàng. Vui lòng theo dõi vận đơn hoặc liên hệ cửa hàng nếu cần hỗ trợ.";
   }
+  if (lower.includes("thất lạc hoặc hư hỏng")) {
+    return "Kiện hàng bị thất lạc hoặc hư hỏng nên không thể giao lại. Vui lòng liên hệ cửa hàng.";
+  }
   if (
     (lower.includes("redelivery") || lower.includes("giao lại")) &&
     (lower.includes("không hỗ trợ") ||

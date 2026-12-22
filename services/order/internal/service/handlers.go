@@ -1357,8 +1357,46 @@ func (s *OrderService) finalizeRecoveredCheckoutGroup(ctx context.Context, group
 // ScanAutoCancelUnconfirmedOrders cancels CONFIRMED orders past ORDER_SELLER_CONFIRM_HOURS
 // using the standard cancel path with cancel_reason = "seller_confirm_timeout".
 func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int, error) {
-	cutoff := s.nowFn().Add(-s.sellerConfirmTimeout())
-	orderIDs, err := s.store.FindConfirmedOrdersForAutoCancel(ctx, cutoff, 20)
+	return s.autoCancelOverdueOrders(ctx, overdueSweep{
+		find:          s.store.FindConfirmedOrdersForAutoCancel,
+		status:        orderv1.OrderStatus_ORDER_STATUS_CONFIRMED,
+		timeout:       s.sellerConfirmTimeout(),
+		reason:        "seller_confirm_timeout",
+		violationKind: "ORDER_CONFIRM_TIMEOUT",
+		violationNote: "Cửa hàng không xác nhận đơn hàng %s trong %d giờ",
+	})
+}
+
+// ScanAutoCancelUnshippedOrders cancels PREPARING orders that still have no shipment ORDER_SELLER_SHIP_HOURS
+// after confirmation, with cancel_reason = "seller_ship_timeout". It never cancels an existing shipment.
+func (s *OrderService) ScanAutoCancelUnshippedOrders(ctx context.Context) (int, error) {
+	if s.sellerShipTimeout() == 0 {
+		return 0, nil
+	}
+	return s.autoCancelOverdueOrders(ctx, overdueSweep{
+		find:           s.store.FindUnshippedOrdersForAutoCancel,
+		status:         orderv1.OrderStatus_ORDER_STATUS_PREPARING,
+		timeout:        s.sellerShipTimeout(),
+		reason:         "seller_ship_timeout",
+		violationKind:  "ORDER_SHIP_TIMEOUT",
+		violationNote:  "Cửa hàng không bàn giao đơn hàng %s trong %d giờ",
+		keepIfShipping: true,
+	})
+}
+
+type overdueSweep struct {
+	find           func(ctx context.Context, cutoff time.Time, limit int32) ([]string, error)
+	status         orderv1.OrderStatus
+	timeout        time.Duration // counted from the order confirmation
+	reason         string
+	violationKind  string
+	violationNote  string // format: order code, hours
+	keepIfShipping bool
+}
+
+func (s *OrderService) autoCancelOverdueOrders(ctx context.Context, sweep overdueSweep) (int, error) {
+	cutoff := s.nowFn().Add(-sweep.timeout)
+	orderIDs, err := sweep.find(ctx, cutoff, 20)
 	if err != nil {
 		return 0, err
 	}
@@ -1372,25 +1410,22 @@ func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int
 			}
 			continue
 		}
-		if statemachine.StringToStatus(agg.Order.Status) != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED {
+		if statemachine.StringToStatus(agg.Order.Status) != sweep.status {
 			continue
 		}
-		confirmRefTime := agg.Order.UpdatedAt
-		if agg.Order.ConfirmedAt != nil {
-			confirmRefTime = *agg.Order.ConfirmedAt
-		}
-		if confirmRefTime.After(cutoff) {
+		if store.OrderConfirmedAt(agg.Order).After(cutoff) {
 			continue
 		}
-		// F-04/F-05: Action FIRST (cancel order under FOR UPDATE expectedStatus=CONFIRMED),
+		// F-04/F-05: Action FIRST (cancel order under FOR UPDATE expectedStatus),
 		// then record shop violation AFTER cancel commits so TOCTOU races never create false
 		// violations and user-service errors never block auto-cancel or buyer refunds.
-		if _, cErr := s.cancelOrderInternal(ctx, agg, "order-auto-cancel-job", "system", "seller_confirm_timeout", cancelOrderOptions{
-			expectedStatus:         orderv1.OrderStatus_ORDER_STATUS_CONFIRMED,
+		if _, cErr := s.cancelOrderInternal(ctx, agg, "order-auto-cancel-job", "system", sweep.reason, cancelOrderOptions{
+			expectedStatus:         sweep.status,
 			requireConfirmedBefore: &cutoff,
+			keepIfShipping:         sweep.keepIfShipping,
 		}); cErr != nil {
 			if status.Code(cErr) == codes.FailedPrecondition {
-				// Already confirmed/cancelled concurrently or shipment already picked up.
+				// Already confirmed/shipped/cancelled concurrently or shipment already picked up.
 				continue
 			}
 			s.logger.WarnContext(ctx, "auto-cancel order failed, continuing batch", "order_id", orderID, "error", cErr)
@@ -1404,24 +1439,20 @@ func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int
 			if orderRef == "" {
 				orderRef = agg.Order.ID
 			}
-			confirmHours := int(s.sellerConfirmTimeout() / time.Hour)
-			if confirmHours <= 0 {
-				confirmHours = 48
-			}
 			violCtx := clients.WithInternalAdminContext(ctx)
 			if vErr := clients.RetryIdempotent(violCtx, 3, func(c context.Context) error {
 				_, err := s.clients.User.RecordShopViolation(c, &userv1.RecordShopViolationRequest{
 					ShopId:  agg.Order.ShopID,
-					Kind:    "ORDER_CONFIRM_TIMEOUT",
+					Kind:    sweep.violationKind,
 					RefType: "order",
 					RefId:   agg.Order.ID,
-					Note:    fmt.Sprintf("Cửa hàng không xác nhận đơn hàng %s trong %d giờ", orderRef, confirmHours),
+					Note:    fmt.Sprintf(sweep.violationNote, orderRef, int(sweep.timeout/time.Hour)),
 				})
 				return err
 			}); vErr != nil {
 				s.logger.ErrorContext(ctx, "auto-cancel record shop violation failed after order cancel",
 					"order_id", orderID, "shop_id", agg.Order.ShopID, "error", vErr)
-				s.redMetrics.IncShopViolationRecordError("ORDER_CONFIRM_TIMEOUT")
+				s.redMetrics.IncShopViolationRecordError(sweep.violationKind)
 			}
 		}
 	}
@@ -1744,6 +1775,7 @@ func (s *OrderService) RunExpiryWatchdog(ctx context.Context) {
 			runSweep("stale checkout group", s.ScanStaleCheckoutGroups)
 			runSweep("incomplete checkout group", s.ScanIncompleteCheckoutGroups)
 			runSweep("auto-cancel unconfirmed orders", s.ScanAutoCancelUnconfirmedOrders)
+			runSweep("auto-cancel unshipped orders", s.ScanAutoCancelUnshippedOrders)
 			runSweep("auto-complete delivered orders", s.ScanAutoCompleteDeliveredOrders)
 			runSweep("return deadlines", s.ScanReturnDeadlines)
 			runSweep("return pending shipments", s.ScanReturnPendingShipments)

@@ -430,9 +430,11 @@ function timelineText(
         title: ev.actor_role === "buyer" ? "Bạn đã hủy đơn hàng" : "Đơn hàng đã hủy",
         note: reason
           ? `Lý do: ${reason}`
-          : from === "PENDING" && isOnline
-            ? "Đơn hàng tự động hủy do quá hạn thanh toán."
-            : "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.",
+          : /^seller_(confirm|ship)_timeout$/.test(ev.note.trim())
+            ? localizeTimelineNote(ev.note)
+            : from === "PENDING" && isOnline
+              ? "Đơn hàng tự động hủy do quá hạn thanh toán."
+              : "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.",
       };
     }
     case "RETURN_REQUESTED":

@@ -18,7 +18,7 @@ func TestLoad_DefaultsAndEnvOverrides(t *testing.T) {
 	if cfg.CODMaxRejectedCount != 3 || !cfg.CODRequirePhoneVerified || cfg.CODMinOrdersForRate != 3 || cfg.CODMaxRejectRateBPS != 3000 {
 		t.Fatalf("COD defaults unexpected: %+v", cfg)
 	}
-	if cfg.FlashPaymentExpiryMinutes != 5 || cfg.RewardCoinsBPS != 100 || cfg.AutoCompleteDays != 7 || cfg.SellerConfirmHours != 48 {
+	if cfg.FlashPaymentExpiryMinutes != 5 || cfg.RewardCoinsBPS != 100 || cfg.AutoCompleteDays != 7 || cfg.SellerConfirmHours != 48 || cfg.SellerShipHours != 96 {
 		t.Fatalf("numeric defaults unexpected: %+v", cfg)
 	}
 	if cfg.ReturnSellerResponseDays != 3 || cfg.ReturnShipDays != 5 || cfg.ReturnInspectDays != 3 || cfg.BatchShipMaxItems != 50 {
@@ -72,6 +72,14 @@ func TestLoad_DefaultsAndEnvOverrides(t *testing.T) {
 	} {
 		if got := parseLogLevel(in); got != want {
 			t.Fatalf("parseLogLevel(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestValidate_ShipHours(t *testing.T) {
+	for ship, ok := range map[int]bool{0: true, 49: true, 96: true, 48: false, 24: false, -1: false} {
+		if err := (Config{SellerConfirmHours: 48, SellerShipHours: ship}).Validate(); (err == nil) != ok {
+			t.Errorf("SellerShipHours=%d: err=%v, want ok=%v", ship, err, ok)
 		}
 	}
 }

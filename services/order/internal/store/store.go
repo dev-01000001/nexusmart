@@ -126,6 +126,14 @@ func isPendingShipmentCancelFresh(ord db.Order, now time.Time) bool {
 	return now.Sub(markedAt) <= PendingShipmentCancelTTL
 }
 
+// OrderConfirmedAt is the time seller deadlines count from (updated_at on legacy rows without confirmed_at).
+func OrderConfirmedAt(ord db.Order) time.Time {
+	if ord.ConfirmedAt != nil {
+		return *ord.ConfirmedAt
+	}
+	return ord.UpdatedAt
+}
+
 // IsOrderShipmentQueued reports whether an order currently has an async shipment creation job queued.
 func IsOrderShipmentQueued(ord db.Order) bool {
 	return strings.EqualFold(strings.TrimSpace(ord.ShipmentJobStatus), "QUEUED")
@@ -1139,7 +1147,8 @@ type OrderListFilter struct {
 	CarrierCode         string
 	PaymentMethod       string
 	Keyword             string
-	DueCutoff           *time.Time
+	DueCutoff           *time.Time // keeps CONFIRMED orders confirmed at or before this time
+	ShipDueCutoff       *time.Time // with DueCutoff: also keeps PREPARING orders without a shipment confirmed at or before this time
 	SalesChannel        string
 	StorefrontShopID    string
 	AmountVND           int64
@@ -1452,6 +1461,7 @@ type Store interface {
 	FindStaleInProgressCheckoutGroups(ctx context.Context, olderThan time.Duration, limit int32) ([]string, error)
 	FindIncompleteCheckoutGroupsWithOrders(ctx context.Context, olderThan time.Duration, limit int32) ([]string, error)
 	FindConfirmedOrdersForAutoCancel(ctx context.Context, cutoff time.Time, limit int32) ([]string, error)
+	FindUnshippedOrdersForAutoCancel(ctx context.Context, cutoff time.Time, limit int32) ([]string, error)
 	FindDeliveredOrdersForAutoComplete(ctx context.Context, cutoff time.Time, limit int32) ([]string, error)
 	FindExpiredReturnRequests(ctx context.Context, now time.Time, limit int32) ([]string, error)
 	FindAwaitingShipmentReturnsWithoutTracking(ctx context.Context, limit int32) ([]string, error)

@@ -177,7 +177,7 @@ func TestPostgresW3B3_Migration0018_UpgradeAndConstraints(t *testing.T) {
 }
 
 func TestPostgresW3B3_ListOrdersFilters_PickingList_GetOrderByCode(t *testing.T) {
-	st, _ := openTempPostgresStore(t)
+	st, pool := openTempPostgresStore(t)
 	ctx := context.Background()
 	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 
@@ -230,6 +230,36 @@ func TestPostgresW3B3_ListOrdersFilters_PickingList_GetOrderByCode(t *testing.T)
 	})
 	if err != nil || resDue.Total != 1 || resDue.Orders[0].Order.ID != "ord-l1" {
 		t.Fatalf("due cutoff filter mismatch: err=%v total=%d", err, resDue.Total)
+	}
+
+	// ShipDueCutoff adds PREPARING orders confirmed by then, until they have a shipment; so does the ship-deadline sweep.
+	shipCut := c2
+	checkUnshipped := func(step string, wantDue int64, wantSweep int) {
+		t.Helper()
+		res, err := st.ListOrdersWithFilter(ctx, OrderListFilter{ShopID: "shop-1", DueCutoff: &dueCut, ShipDueCutoff: &shipCut, Limit: 10})
+		if err != nil || res.Total != wantDue || int64(len(res.Orders)) != wantDue {
+			t.Fatalf("%s: due orders: err=%v res=%+v, want %d", step, err, res, wantDue)
+		}
+		ids, err := st.FindUnshippedOrdersForAutoCancel(ctx, shipCut, 10)
+		if err != nil || len(ids) != wantSweep {
+			t.Fatalf("%s: FindUnshippedOrdersForAutoCancel = %v err=%v, want %d", step, ids, err, wantSweep)
+		}
+	}
+	checkUnshipped("no shipment", 2, 1)
+	for _, step := range []struct {
+		set       string
+		wantDue   int64
+		wantSweep int
+	}{
+		{"shipment_job_status = 'QUEUED'", 1, 0},
+		{"shipment_job_status = 'FAILED'", 2, 1},
+		{"pending_shipment_cancel = TRUE", 2, 0},
+		{"pending_shipment_cancel = FALSE, tracking_code = 'TRK-1'", 1, 0},
+	} {
+		if _, err := pool.Exec(ctx, "UPDATE orders SET "+step.set+" WHERE id = 'ord-l2'"); err != nil {
+			t.Fatalf("%s: %v", step.set, err)
+		}
+		checkUnshipped(step.set, step.wantDue, step.wantSweep)
 	}
 
 	// GetPickingListByOrderIDs aggregates items across ord-l1 and ord-l2 (seeded with sku-1 qty 1 each).

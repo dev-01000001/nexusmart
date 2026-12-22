@@ -775,7 +775,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 	if len(effectiveWarnings) == 0 {
 		effectiveWarnings = parseWarningsJSON(finalGroup.WarningsJSON)
 	}
-	resp := buildCheckoutResponseFromState(finalGroup, finalAggs, effectiveWarnings, caller)
+	resp := s.buildCheckoutResponseFromState(finalGroup, finalAggs, effectiveWarnings, caller)
 
 	// Saga Step 5 (P1-3): Best-effort ClearCart for ordered SKUs ONLY when checking out from cart
 	// (never on Buy Now / from_cart=false or FAILED), with RetryIdempotent(3) on a detached context.
@@ -1084,14 +1084,14 @@ func (s *OrderService) buildReplayResponse(ctx context.Context, group *db.Checko
 			}
 			orders := make([]*orderv1.Order, 0, len(aggs))
 			for _, agg := range aggs {
-				orders = append(orders, aggregateToProtoForCaller(agg, caller))
+				orders = append(orders, s.aggregateToProtoForCaller(agg, caller))
 			}
 			resp.Orders = orders
 			return &resp, nil
 		}
 	}
 
-	resp := buildCheckoutResponseFromState(*group, aggs, savedWarnings, caller)
+	resp := s.buildCheckoutResponseFromState(*group, aggs, savedWarnings, caller)
 	resp.IdempotentReplay = true
 	return resp, nil
 }
@@ -1246,7 +1246,7 @@ func (s *OrderService) compensateCancelledCheckoutGroup(
 	}
 }
 
-func buildCheckoutResponseFromState(
+func (s *OrderService) buildCheckoutResponseFromState(
 	grp db.CheckoutGroup,
 	aggs []store.OrderAggregate,
 	warnings []string,
@@ -1254,7 +1254,7 @@ func buildCheckoutResponseFromState(
 ) *orderv1.CreateCheckoutResponse {
 	orders := make([]*orderv1.Order, 0, len(aggs))
 	for _, agg := range aggs {
-		orders = append(orders, aggregateToProtoForCaller(agg, caller))
+		orders = append(orders, s.aggregateToProtoForCaller(agg, caller))
 	}
 	resp := &orderv1.CreateCheckoutResponse{
 		CheckoutGroupId:  grp.ID,
@@ -1297,7 +1297,7 @@ func (s *OrderService) makeBuyerCheckoutSnapshotBuilder(
 		if len(effWarnings) == 0 {
 			effWarnings = parseWarningsJSON(grp.WarningsJSON)
 		}
-		buyerResp := buildCheckoutResponseFromState(grp, aggs, effWarnings, callerIdentity{UserID: grp.BuyerID, Role: "buyer"})
+		buyerResp := s.buildCheckoutResponseFromState(grp, aggs, effWarnings, callerIdentity{UserID: grp.BuyerID, Role: "buyer"})
 		raw, err := protojson.Marshal(buyerResp)
 		if err != nil {
 			s.logger.Warn("failed to marshal checkout response snapshot", "checkout_group_id", grp.ID, "error", err)

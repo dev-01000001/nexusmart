@@ -1325,6 +1325,27 @@ func (s *ShippingService) CancelShipment(ctx context.Context, orderID, direction
 	return s.repo.CancelShipmentByID(ctx, sh.ID, reason)
 }
 
+// latestFailedRawStatus returns the raw carrier status of the newest failed event.
+// It compares CreatedAt (matching PGStore ORDER BY created_at DESC) so carrier clock skew cannot invert order.
+func latestFailedRawStatus(events []store.ShipmentEvent) (raw string, found bool) {
+	var latestCreated time.Time
+	for _, ev := range events {
+		if ev.Status == carrier.StatusFailed && (!found || !ev.CreatedAt.Before(latestCreated)) {
+			raw, latestCreated, found = ev.RawStatus, ev.CreatedAt, true
+		}
+	}
+	return raw, found
+}
+
+// ShipmentExceptionKind returns carrier.ExceptionLost or carrier.ExceptionDamaged while the shipment is failed for that reason.
+func ShipmentExceptionKind(sh *store.Shipment, events []store.ShipmentEvent) string {
+	if sh == nil || sh.Status != carrier.StatusFailed {
+		return ""
+	}
+	raw, _ := latestFailedRawStatus(events)
+	return carrier.ExceptionKind(raw)
+}
+
 // RequestRedelivery lets the buyer who owns a failed FORWARD shipment request redelivery up to SHIPPING_MAX_REDELIVERY times (§1.3).
 func (s *ShippingService) RequestRedelivery(ctx context.Context, buyerID, orderID, preferredDate, note string) (*store.Shipment, error) {
 	buyerID = strings.TrimSpace(buyerID)
@@ -1365,22 +1386,10 @@ func (s *ShippingService) RequestRedelivery(ctx context.Context, buyerID, orderI
 	}
 
 	// Pre-check before calling carrier API: only one redelivery request is permitted per failed delivery event.
-	// Compare by CreatedAt (matching PGStore ORDER BY created_at DESC) so carrier clock skew cannot invert order.
 	if evList, evErr := s.repo.ListShipmentEvents(ctx, sh.ID); evErr == nil {
-		var (
-			latestFailedRaw string
-			latestCreated   time.Time
-			foundFailed     bool
-		)
-		for _, ev := range evList {
-			if ev.Status != carrier.StatusFailed {
-				continue
-			}
-			if !foundFailed || !ev.CreatedAt.Before(latestCreated) {
-				latestFailedRaw = ev.RawStatus
-				latestCreated = ev.CreatedAt
-				foundFailed = true
-			}
+		latestFailedRaw, foundFailed := latestFailedRawStatus(evList)
+		if carrier.ExceptionKind(latestFailedRaw) != "" {
+			return nil, fmt.Errorf("%w: Kiện hàng bị thất lạc hoặc hư hỏng nên không thể giao lại. Vui lòng liên hệ cửa hàng.", ErrRedeliveryNotAllowed)
 		}
 		if (foundFailed && latestFailedRaw == "redelivery_requested") || (!foundFailed && sh.RedeliveryCount > 0) {
 			return nil, ErrRedeliveryAlreadyRequested
@@ -1953,6 +1962,10 @@ func (s *ShippingService) HandleWebhook(ctx context.Context, in WebhookInput) (*
 		occurredAt = s.nowFn()
 	}
 	descVI := carrier.ResolveDescriptionVI(internalStatus, in.Description)
+	exceptionKind := carrier.ExceptionKind(in.RawStatus)
+	if exceptionKind != "" && descVI == carrier.StatusDescriptionVI(internalStatus) {
+		descVI = carrier.ExceptionDescriptionVI(exceptionKind)
+	}
 
 	traceHeaders := map[string]string{}
 	telemetry.InjectTraceHeaders(ctx, traceHeaders)
@@ -1991,6 +2004,7 @@ func (s *ShippingService) HandleWebhook(ctx context.Context, in WebhookInput) (*
 				ReturnRequestID: sh.ReturnRequestID,
 				RedeliveryCount: sh.RedeliveryCount,
 				FailedAttempts:  sh.FailedAttempts,
+				ExceptionKind:   exceptionKind,
 			})
 		},
 	}

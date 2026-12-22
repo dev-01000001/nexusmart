@@ -19,6 +19,7 @@ import (
 const (
 	ShopViolationKindProhibitedCategoryProduct = "PROHIBITED_CATEGORY_PRODUCT"
 	ShopViolationKindOrderConfirmTimeout       = "ORDER_CONFIRM_TIMEOUT"
+	ShopViolationKindOrderShipTimeout          = "ORDER_SHIP_TIMEOUT"
 	ShopViolationKindPriceInflation            = "PRICE_INFLATION"
 
 	maxShopViolationRefIDLen = 128
@@ -29,7 +30,7 @@ func expectedShopViolationRefType(kind string) (string, bool) {
 	switch kind {
 	case ShopViolationKindProhibitedCategoryProduct:
 		return "product", true
-	case ShopViolationKindOrderConfirmTimeout:
+	case ShopViolationKindOrderConfirmTimeout, ShopViolationKindOrderShipTimeout:
 		return "order", true
 	case ShopViolationKindPriceInflation:
 		return "shop_discount_program", true
@@ -72,7 +73,7 @@ func allowedServiceForShopViolationKind(kind string) string {
 	switch kind {
 	case ShopViolationKindProhibitedCategoryProduct:
 		return "product-service"
-	case ShopViolationKindOrderConfirmTimeout:
+	case ShopViolationKindOrderConfirmTimeout, ShopViolationKindOrderShipTimeout:
 		return "order-service"
 	case ShopViolationKindPriceInflation:
 		return "promotion-service"

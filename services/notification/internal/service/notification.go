@@ -2111,7 +2111,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				CheckoutGroupID:  p.CheckoutGroupID,
 				StorefrontShopID: p.StorefrontShopID,
 			},
-			deliveries: []recipientDelivery{{
+			deliveries: withSellerOrderNotice([]recipientDelivery{{
 				role:               "buyer",
 				userID:             p.BuyerID,
 				shopID:             p.ShopID,
@@ -2131,7 +2131,9 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					Subject: fmt.Sprintf("Đơn hàng %s đã giao thành công", code),
 					Body:    body + "\n",
 				},
-			}},
+			}}, p.ShopID, p.OrderID, now,
+				fmt.Sprintf("Đơn hàng %s đã giao thành công", code),
+				fmt.Sprintf("Đơn hàng %s đã được giao tới khách hàng.", code)),
 		}, nil
 
 	case "order.completed":
@@ -2185,7 +2187,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				CheckoutGroupID:  p.CheckoutGroupID,
 				StorefrontShopID: p.StorefrontShopID,
 			},
-			deliveries: []recipientDelivery{{
+			deliveries: withSellerOrderNotice([]recipientDelivery{{
 				role:               "buyer",
 				userID:             p.BuyerID,
 				shopID:             p.ShopID,
@@ -2197,7 +2199,9 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				siteStorefrontShop: p.StorefrontShopID,
 				inApp:              inApp,
 				email:              emailMsg,
-			}},
+			}}, p.ShopID, p.OrderID, now,
+				fmt.Sprintf("Đơn hàng %s đã hoàn tất", code),
+				fmt.Sprintf("Đơn hàng %s đã hoàn tất.", code)),
 		}, nil
 
 	case "order.returned":
@@ -3728,6 +3732,18 @@ type shipmentUpdatedPayload struct {
 	ReturnRequestID  string `json:"return_request_id"`
 	RedeliveryCount  int32  `json:"redelivery_count"`
 	FailedAttempts   int32  `json:"failed_attempts"`
+	ExceptionKind    string `json:"exception_kind"` // "LOST" or "DAMAGED" with status "failed"
+}
+
+func parcelExceptionLabel(kind string) string {
+	switch strings.ToUpper(strings.TrimSpace(kind)) {
+	case "LOST":
+		return "Kiện hàng bị thất lạc"
+	case "DAMAGED":
+		return "Kiện hàng bị hư hỏng"
+	default:
+		return ""
+	}
 }
 
 func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, error) {
@@ -3770,6 +3786,9 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 			return buildReturnShipmentDeliveries(p, st, orderRef, statusLabel, descSuffix, needsSeller, now)
 		}
 		statusLabel := shipmentStatusLabel(st)
+		if label := parcelExceptionLabel(p.ExceptionKind); label != "" && st == "failed" {
+			statusLabel = label
+		}
 		descSuffix := formatShipmentDescSuffix(st, statusLabel, p.Description)
 		return buildForwardShipmentDeliveries(p, st, orderRef, statusLabel, descSuffix, skipBuyer, needsSeller, now)
 	}
@@ -3928,6 +3947,12 @@ func buildForwardShipmentDeliveries(
 				Subject: fmt.Sprintf("Giao hàng thất bại đơn hàng %s", orderRef),
 				Body:    buyerBody + "\n",
 			}
+			// A lost or damaged parcel cannot be redelivered, so do not offer it.
+			if exception := parcelExceptionLabel(p.ExceptionKind); exception != "" {
+				buyerBody = fmt.Sprintf("Đơn hàng %s%s: %s. Vui lòng liên hệ cửa hàng để được hỗ trợ.%s", orderRef, parcelClause, exception, descSuffix)
+				buyerEmail.Subject = buyerTitle
+				buyerEmail.Body = buyerBody + "\n"
+			}
 		case "delivering":
 			buyerTitle = fmt.Sprintf("Đơn hàng %s đang được giao lại", orderRef)
 			if p.RedeliveryCount > 0 {
@@ -3971,6 +3996,11 @@ func buildForwardShipmentDeliveries(
 			sellerTitle = fmt.Sprintf("Giao hàng thất bại cho đơn %s", orderRef)
 			sellerBody = fmt.Sprintf("Đơn hàng %s%s giao hàng không thành công.%s", orderRef, parcelClause, descSuffix)
 			sellerSubj = fmt.Sprintf("Giao hàng thất bại đơn %s", orderRef)
+			if exception := parcelExceptionLabel(p.ExceptionKind); exception != "" {
+				sellerTitle = fmt.Sprintf("Đơn hàng %s: %s", orderRef, exception)
+				sellerBody = fmt.Sprintf("Đơn hàng %s%s: %s. Vui lòng liên hệ đơn vị vận chuyển và khách hàng để xử lý.%s", orderRef, parcelClause, exception, descSuffix)
+				sellerSubj = sellerTitle
+			}
 		case "returning":
 			sellerTitle = fmt.Sprintf("Đơn hàng %s đang hoàn về kho", orderRef)
 			sellerBody = fmt.Sprintf("Đơn hàng %s%s đang trên đường hoàn về kho cửa hàng.%s", orderRef, parcelClause, descSuffix)
@@ -4450,6 +4480,26 @@ func isPaymentTimeoutCancelReason(raw string) bool {
 	}
 }
 
+// withSellerOrderNotice adds an in-app notice for the shop, without email: the seller only needs to know.
+func withSellerOrderNotice(deliveries []recipientDelivery, shopID, orderID string, now time.Time, title, body string) []recipientDelivery {
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return deliveries
+	}
+	return append(deliveries, recipientDelivery{
+		role:     "seller",
+		shopID:   shopID,
+		category: store.CategoryOrder,
+		inApp: &store.Notification{
+			Category:  store.CategoryOrder,
+			Title:     title,
+			Body:      body,
+			Link:      sellerOrderLink(orderID),
+			CreatedAt: now,
+		},
+	})
+}
+
 func localizeReason(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -4469,6 +4519,8 @@ func localizeReason(raw string) string {
 		return "Khởi tạo thanh toán không thành công"
 	case "seller_confirm_timeout":
 		return "Cửa hàng quá thời hạn xác nhận đơn hàng"
+	case "seller_ship_timeout":
+		return "Cửa hàng quá thời hạn bàn giao đơn hàng cho đơn vị vận chuyển"
 	case "order_returned":
 		return "Đơn hàng đã hoàn trả"
 	case "order return refund":

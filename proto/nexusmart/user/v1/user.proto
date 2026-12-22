@@ -1153,7 +1153,7 @@ message ShopViolation {
   string id = 1;
   string shop_id = 2;
   // Allowed kinds: "PROHIBITED_CATEGORY_PRODUCT" (product-service), "ORDER_CONFIRM_TIMEOUT" (order-service),
-  // "PRICE_INFLATION" (promotion-service; UC-S18).
+  // "ORDER_SHIP_TIMEOUT" (order-service), "PRICE_INFLATION" (promotion-service; UC-S18).
   string kind = 3;
   string ref_type = 4;
   string ref_id = 5;
@@ -1166,7 +1166,7 @@ message RecordShopViolationRequest {
   string shop_id = 1;
   // Allowed kinds paired strictly to caller service identity:
   // "PROHIBITED_CATEGORY_PRODUCT" (product-service, ref_type="product"),
-  // "ORDER_CONFIRM_TIMEOUT" (order-service, ref_type="order"),
+  // "ORDER_CONFIRM_TIMEOUT" and "ORDER_SHIP_TIMEOUT" (order-service, ref_type="order"),
   // "PRICE_INFLATION" (promotion-service, ref_type="shop_discount_program").
   string kind = 2;
   string ref_type = 3;

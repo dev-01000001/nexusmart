@@ -281,8 +281,10 @@ func (s *Server) GetShipment(ctx context.Context, req *shippingv1.GetShipmentReq
 			OccurredAt:  timestamppb.New(ev.OccurredAt),
 		})
 	}
+	out := toProtoShipment(sh)
+	out.ExceptionKind = service.ShipmentExceptionKind(sh, evList)
 	return &shippingv1.GetShipmentResponse{
-		Shipment: toProtoShipment(sh),
+		Shipment: out,
 		Events:   protoEvents,
 	}, nil
 }

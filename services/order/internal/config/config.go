@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ type Config struct {
 	RewardCoinsBPS            int32
 	AutoCompleteDays          int
 	SellerConfirmHours        int
+	SellerShipHours           int // hours after confirmation to hand the parcel to a carrier; 0 disables the auto-cancel
 	ReturnSellerResponseDays  int
 	ReturnShipDays            int
 	ReturnInspectDays         int
@@ -77,6 +79,7 @@ func Load() Config {
 		RewardCoinsBPS:            int32(env.EnvInt("ORDER_REWARD_COINS_BPS", 100)),
 		AutoCompleteDays:          env.EnvInt("ORDER_AUTO_COMPLETE_DAYS", 7),
 		SellerConfirmHours:        env.EnvInt("ORDER_SELLER_CONFIRM_HOURS", 48),
+		SellerShipHours:           env.EnvInt("ORDER_SELLER_SHIP_HOURS", 96),
 		ReturnSellerResponseDays:  env.EnvInt("ORDER_RETURN_SELLER_RESPONSE_DAYS", 3),
 		ReturnShipDays:            env.EnvInt("ORDER_RETURN_SHIP_DAYS", 5),
 		ReturnInspectDays:         env.EnvInt("ORDER_RETURN_INSPECT_DAYS", 3),
@@ -95,6 +98,14 @@ func Load() Config {
 		OTLPInsecure:         env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:             parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
 	}
+}
+
+// Validate rejects a ship deadline that would already have passed when the confirm deadline does.
+func (c Config) Validate() error {
+	if c.SellerShipHours != 0 && c.SellerShipHours <= c.SellerConfirmHours {
+		return fmt.Errorf("ORDER_SELLER_SHIP_HOURS (%d) must be 0 (off) or greater than ORDER_SELLER_CONFIRM_HOURS (%d): both count from the order confirmation", c.SellerShipHours, c.SellerConfirmHours)
+	}
+	return nil
 }
 
 func parseLogLevel(raw string) slog.Level {

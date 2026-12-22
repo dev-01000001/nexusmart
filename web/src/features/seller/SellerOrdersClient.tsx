@@ -65,6 +65,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { api, apiBlob, getErrorMessage, saveBlob } from "@/lib/api";
 import {
   GATEWAY_ORDER_STATUS_LABELS,
@@ -115,6 +116,7 @@ import {
   summarizeOrderItems,
   type GwSellerOrder,
 } from "./sellerApiTypes";
+import { SellerDeadline } from "./SellerDeadline";
 import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
 import {
   SELLER_ORDERS_FILTER_DESKTOP_MEDIA_QUERY,
@@ -594,6 +596,16 @@ export function SellerOrdersClient({
     }, 3000);
     return () => window.clearTimeout(timer);
   }, [uiState, hasQueuedShipmentJob, pollBatchProgress, pollTickVersion]);
+
+  useVisibleRefresh(
+    () => void loadOrders({ silent: true }),
+    !uiState &&
+      !loading &&
+      !busyOrderId &&
+      !confirmBatchBusy &&
+      !batchShipBusy &&
+      selectedOrderIds.length === 0
+  );
 
   const counts = useMemo(
     () => aggregateSellerOrderTabCounts(statusCounts, total),
@@ -1511,7 +1523,7 @@ export function SellerOrdersClient({
                   </Select>
 
                   <label className="inline-flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:w-auto">
-                    <span className="shrink-0">Hạn giao trước:</span>
+                    <span className="shrink-0">Hạn xử lý trước:</span>
                     <Input
                       type="date"
                       value={dueBeforeDate}
@@ -1519,7 +1531,7 @@ export function SellerOrdersClient({
                         setDueBeforeDate(e.target.value);
                         setPage(1);
                       }}
-                      aria-label="Lọc theo hạn giao trước ngày"
+                      aria-label="Lọc theo hạn xử lý trước ngày"
                       className="h-8 flex-1 bg-card text-sm tabular-nums sm:w-auto"
                     />
                   </label>
@@ -1783,7 +1795,10 @@ export function SellerOrdersClient({
                                   </div>
                                 </TableCell>
                                 <TableCell className="pr-4 whitespace-nowrap">
-                                  <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                                  <div className="flex flex-col items-start gap-1">
+                                    <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                                    <SellerDeadline order={o} />
+                                  </div>
                                 </TableCell>
                                 <TableCell
                                   className="sticky right-0 z-10 border-l border-border bg-card text-right group-hover:bg-[color-mix(in_oklab,var(--ui-accent)_55%,var(--ui-card))] group-data-[state=selected]:bg-[color-mix(in_oklab,var(--ui-accent)_70%,var(--ui-card))]"
@@ -1969,6 +1984,7 @@ export function SellerOrdersClient({
                                   {o.order_code}
                                 </span>
                                 <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                                <SellerDeadline order={o} />
                               </div>
                               <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                                 <span>Thực nhận:</span>

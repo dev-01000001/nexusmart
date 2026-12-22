@@ -247,6 +247,13 @@ func TestB1_ShopViolations_StoreAndServer(t *testing.T) {
 	if err != nil || sellerBResp.GetTotal() != 1 || len(sellerBResp.GetViolations()) != 1 || sellerBResp.GetViolations()[0].GetRefId() != "ord-201" {
 		t.Fatalf("sellerB ListShopViolations: resp=%+v err=%v", sellerBResp, err)
 	}
+	// ORDER_SHIP_TIMEOUT passes the shop_violations_kind_check constraint (migration 0022).
+	if _, err := srv.RecordShopViolation(orderSvcCtx, &userv1.RecordShopViolationRequest{
+		ShopId: shopB, Kind: ShopViolationKindOrderShipTimeout, RefType: "order", RefId: "ord-201",
+	}); err != nil {
+		t.Fatalf("shopB ORDER_SHIP_TIMEOUT: %v", err)
+	}
+
 }
 
 func TestB1_ShopViolations_GRPCInterceptorTrust(t *testing.T) {

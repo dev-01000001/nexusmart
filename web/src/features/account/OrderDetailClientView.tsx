@@ -23,8 +23,11 @@ import type {
   GatewayRefund,
   GatewayReturnRequest,
   GatewayShipment,
+  GatewayShipmentEvent,
+  GatewayShipmentResponse,
 } from "@/lib/gateway-types";
 import { ApiError, api } from "@/lib/api";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { formatDateTimeVi, formatSignedVnd, formatVnd } from "@/lib/format";
 import {
   isAddressPreviewStale,
@@ -270,6 +273,7 @@ export interface OrderDetailClientViewProps {
   initialOrder: OrderView | null;
   suggestedProducts: Product[];
   initialShipment?: GatewayShipment | null;
+  initialShipmentEvents?: GatewayShipmentEvent[];
   pendingRedelivery?: string | null;
   initialReturnShipment?: GatewayShipment | null;
   initialReturnRequest?: GatewayReturnRequest | null;
@@ -288,6 +292,7 @@ function OrderDetailInner({
   initialOrder,
   suggestedProducts,
   initialShipment = null,
+  initialShipmentEvents = [],
   pendingRedelivery = null,
   initialReturnShipment = null,
   initialReturnRequest = null,
@@ -307,6 +312,8 @@ function OrderDetailInner({
 
   const [order, setOrder] = useState<OrderView | null>(initialOrder);
   const [shipment, setShipment] = useState<GatewayShipment | null>(initialShipment);
+  const [shipmentEvents, setShipmentEvents] =
+    useState<GatewayShipmentEvent[]>(initialShipmentEvents);
   const [returnShipment, setReturnShipment] = useState<GatewayShipment | null>(
     initialReturnShipment
   );
@@ -350,17 +357,6 @@ function OrderDetailInner({
     }
   }, [order?.id, orderId, router]);
 
-  // Carriers and the shop update the order while the buyer is away: catch up when the tab is shown again.
-  const isOnItsWay = ["CONFIRMED", "PREPARING", "SHIPPING"].includes(order?.backendStatus ?? "");
-  useEffect(() => {
-    if (!isOnItsWay) return;
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void reloadOrder();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [isOnItsWay, reloadOrder]);
-
   useEffect(() => {
     const orderChanged = prevOrderIdRef.current !== orderId;
     prevOrderIdRef.current = orderId;
@@ -379,6 +375,7 @@ function OrderDetailInner({
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
       prevInitialShipmentRef.current = initialShipment;
       setShipment((prev) => (orderChanged ? initialShipment : (initialShipment ?? prev)));
+      setShipmentEvents((prev) => (orderChanged || initialShipment ? initialShipmentEvents : prev));
       setRedeliverySent(false);
     }
     if (orderChanged || prevInitialReturnShipmentRef.current !== initialReturnShipment) {
@@ -416,6 +413,7 @@ function OrderDetailInner({
     orderId,
     initialOrder,
     initialShipment,
+    initialShipmentEvents,
     initialReturnShipment,
     initialReturnRequest,
     initialRefunds,
@@ -523,6 +521,40 @@ function OrderDetailInner({
     message: string;
   } | null>(null);
 
+  // Carriers and the shop update the order while the buyer watches or is away: keep it fresh.
+  const refreshTracking = async () => {
+    if (!order) return;
+    const seq = ++orderReloadSeqRef.current;
+    const id = encodeURIComponent(order.id);
+    try {
+      const [orderRes, shipRes] = await Promise.all([
+        api<{ order?: OrderView | null }>(`/api/orders/${id}`, { retryOn401: false }),
+        api<GatewayShipmentResponse>(`/api/shipping/shipments/${id}`, { retryOn401: false }).catch(
+          () => null
+        ),
+      ]);
+      if (seq !== orderReloadSeqRef.current || !orderRes.order) return;
+      setOrder(orderRes.order);
+      if (shipRes?.shipment) {
+        setShipment(shipRes.shipment);
+        setShipmentEvents(shipRes.events ?? []);
+      }
+      // A new status unlocks other parts of the page (refunds, reviews, returns).
+      if (orderRes.order.backendStatus !== order.backendStatus) router.refresh();
+    } catch {
+      // Keep what is on screen; the next round tries again.
+    }
+  };
+  useVisibleRefresh(
+    () => void refreshTracking(),
+    ["CONFIRMED", "PREPARING", "SHIPPING"].includes(order?.backendStatus ?? "") &&
+      !cancelOpen &&
+      !cancelling &&
+      !addressEditOpen &&
+      !submittingAddrUpdate &&
+      !submittingRedelivery
+  );
+
   const loadProvincesForAddressForm = useCallback(async () => {
     setLoadingProvinces(true);
     setProvincesError(null);
@@ -591,6 +623,7 @@ function OrderDetailInner({
     if (!order) return;
     setCancelError(null);
     setCancelling(true);
+    orderReloadSeqRef.current++; // drop a background refresh that is still on its way
     try {
       const res = await api<{ order: OrderView }>(
         `/api/orders/${encodeURIComponent(order.id)}/cancel`,
@@ -1514,6 +1547,7 @@ function OrderDetailInner({
       <OrderTrackingCard
         order={order}
         shipment={shipment}
+        shipmentEvents={shipmentEvents}
         statusMeta={statusMeta}
         onCopy={(value, label) => void copyValue(value, label)}
       >

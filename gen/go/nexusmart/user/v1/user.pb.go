@@ -11299,7 +11299,7 @@ type ShopViolation struct {
 	Id     string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ShopId string `protobuf:"bytes,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// Allowed kinds: "PROHIBITED_CATEGORY_PRODUCT" (product-service), "ORDER_CONFIRM_TIMEOUT" (order-service),
-	// "PRICE_INFLATION" (promotion-service; UC-S18).
+	// "ORDER_SHIP_TIMEOUT" (order-service), "PRICE_INFLATION" (promotion-service; UC-S18).
 	Kind             string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	RefType          string                 `protobuf:"bytes,4,opt,name=ref_type,json=refType,proto3" json:"ref_type,omitempty"`
 	RefId            string                 `protobuf:"bytes,5,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
@@ -11404,7 +11404,7 @@ type RecordShopViolationRequest struct {
 	ShopId string `protobuf:"bytes,1,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// Allowed kinds paired strictly to caller service identity:
 	// "PROHIBITED_CATEGORY_PRODUCT" (product-service, ref_type="product"),
-	// "ORDER_CONFIRM_TIMEOUT" (order-service, ref_type="order"),
+	// "ORDER_CONFIRM_TIMEOUT" and "ORDER_SHIP_TIMEOUT" (order-service, ref_type="order"),
 	// "PRICE_INFLATION" (promotion-service, ref_type="shop_discount_program").
 	Kind    string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	RefType string `protobuf:"bytes,3,opt,name=ref_type,json=refType,proto3" json:"ref_type,omitempty"`

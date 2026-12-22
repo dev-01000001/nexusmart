@@ -74,6 +74,7 @@ export default async function SiteOrderDetailPage({ params, searchParams }: Page
         initialOrder={res.order}
         suggestedProducts={res.suggestedProducts}
         initialShipment={res.shipment}
+        initialShipmentEvents={res.shipmentEvents}
         pendingRedelivery={res.pendingRedelivery}
         initialReturnShipment={res.returnShipment}
         initialReturnRequest={res.returnRequest}

@@ -49,7 +49,7 @@ func (s *OrderService) GetOrder(ctx context.Context, req *orderv1.GetOrderReques
 	}
 
 	return &orderv1.GetOrderResponse{
-		Order: aggregateToProtoForCaller(*agg, caller),
+		Order: s.aggregateToProtoForCaller(*agg, caller),
 	}, nil
 }
 
@@ -80,7 +80,7 @@ func (s *OrderService) GetOrderInvoices(ctx context.Context, req *orderv1.GetOrd
 		if !canViewOrder(caller, agg.Order) {
 			return nil, status.Error(codes.PermissionDenied, "access denied to this order")
 		}
-		ord := aggregateToProtoForCaller(*agg, caller)
+		ord := s.aggregateToProtoForCaller(*agg, caller)
 		if ord.GetStatus() == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && agg.Order.RefundedVND == 0 &&
 			!strings.EqualFold(agg.Order.PaymentStatus, "SUCCEEDED") && !strings.EqualFold(agg.Order.PaymentStatus, "REFUNDED") {
 			return nil, status.Errorf(codes.FailedPrecondition, "INVOICE_NOT_AVAILABLE: order %s was cancelled before payment", ord.GetOrderCode())
@@ -232,13 +232,18 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 		}
 	}
 
-	var dueCutoff *time.Time
+	var dueCutoff, shipDueCutoff *time.Time
 	if req.GetDueBefore() != nil {
 		if !req.GetDueBefore().IsValid() {
 			return nil, status.Error(codes.InvalidArgument, "due_before timestamp is invalid")
 		}
-		cutoff := req.GetDueBefore().AsTime().UTC().Add(-s.sellerConfirmTimeout())
+		dueBefore := req.GetDueBefore().AsTime().UTC()
+		cutoff := dueBefore.Add(-s.sellerConfirmTimeout())
 		dueCutoff = &cutoff
+		if shipTimeout := s.sellerShipTimeout(); shipTimeout > 0 {
+			shipCutoff := dueBefore.Add(-shipTimeout)
+			shipDueCutoff = &shipCutoff
+		}
 	}
 	salesChannelFilter, err := normalizeSalesChannelFilter(req.GetSalesChannel())
 	if err != nil {
@@ -303,6 +308,7 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 		PaymentMethod:       paymentMethodFilter,
 		Keyword:             strings.TrimSpace(req.GetKeyword()),
 		DueCutoff:           dueCutoff,
+		ShipDueCutoff:       shipDueCutoff,
 		AmountVND:           amountVNDFilter,
 		BuyerPhoneSuffix:    phoneSuffixFilter,
 		OrderCodePrefix:     orderCodePrefixFilter,
@@ -316,7 +322,7 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 
 	orders := make([]*orderv1.Order, 0, len(listRes.Orders))
 	for _, agg := range listRes.Orders {
-		ordProto := aggregateToProtoForCaller(agg, caller)
+		ordProto := s.aggregateToProtoForCaller(agg, caller)
 		if isAdminListScope || usedAdminReadScope || !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
 			maskOrderRecipientPhone(ordProto)
 		}
@@ -395,14 +401,18 @@ func (s *OrderService) CancelOrder(ctx context.Context, req *orderv1.CancelOrder
 	}
 
 	return &orderv1.CancelOrderResponse{
-		Order: aggregateToProtoForCaller(*cancelledAgg, caller),
+		Order: s.aggregateToProtoForCaller(*cancelledAgg, caller),
 	}, nil
 }
 
 type cancelOrderOptions struct {
 	expectedStatus         orderv1.OrderStatus
 	requireConfirmedBefore *time.Time
+	// keepIfShipping leaves the order and its shipment untouched when a shipment exists, is queued or is being created.
+	keepIfShipping bool
 }
+
+var errOrderAlreadyShipping = status.Error(codes.FailedPrecondition, "order already has a shipment")
 
 func defaultCancelReason(role string) string {
 	switch strings.ToLower(strings.TrimSpace(role)) {
@@ -514,6 +524,9 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 		knownQueuedAt = &t
 	}
 	if knownTracking != "" || agg.Order.PendingShipmentCancel || knownQueued {
+		if opts.keepIfShipping {
+			return nil, errOrderAlreadyShipping
+		}
 		trk, nf, err := s.cancelForwardShipment(ctx, agg.Order.ID, reason)
 		if err != nil {
 			return nil, err
@@ -583,6 +596,9 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 		res, err = runTransition(!hasCalledCancel, cancelledTracking, knownTracking, knownQueued, knownQueuedAt, lastCancelNotFound, hasCalledCancel && cancelledTracking != "")
 		if !errors.Is(err, store.ErrOrderHasTracking) {
 			break
+		}
+		if opts.keepIfShipping {
+			return nil, errOrderAlreadyShipping
 		}
 		if attempt == maxCancelShipmentAttempts-1 {
 			return nil, status.Error(codes.FailedPrecondition, "Vận đơn đang được tạo. Vui lòng thử lại sau.")
@@ -875,7 +891,7 @@ func (s *OrderService) SellerConfirmOrder(ctx context.Context, req *orderv1.Sell
 	s.notifyOutbox()
 
 	return &orderv1.SellerConfirmOrderResponse{
-		Order: aggregateToProtoForCaller(*res.Order, caller),
+		Order: s.aggregateToProtoForCaller(*res.Order, caller),
 	}, nil
 }
 
@@ -1026,14 +1042,14 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		}
 		if qOut.AlreadyAttached {
 			return &orderv1.SellerShipOrderResponse{
-				Order:        aggregateToProtoForCaller(*qOut.Order, caller),
+				Order:        s.aggregateToProtoForCaller(*qOut.Order, caller),
 				TrackingCode: qOut.Order.Order.TrackingCode,
 				LabelUrl:     qOut.Order.Order.LabelURL,
 				Queued:       false,
 			}, nil
 		}
 		return &orderv1.SellerShipOrderResponse{
-			Order:         aggregateToProtoForCaller(*qOut.Order, caller),
+			Order:         s.aggregateToProtoForCaller(*qOut.Order, caller),
 			Queued:        true,
 			ShipmentJobId: jobID,
 		}, nil
@@ -1069,7 +1085,7 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 	}
 
 	return &orderv1.SellerShipOrderResponse{
-		Order:        aggregateToProtoForCaller(*updatedAgg, caller),
+		Order:        s.aggregateToProtoForCaller(*updatedAgg, caller),
 		TrackingCode: updatedAgg.Order.TrackingCode,
 		LabelUrl:     updatedAgg.Order.LabelURL,
 	}, nil
@@ -1261,7 +1277,7 @@ func (s *OrderService) BuyerConfirmReceived(ctx context.Context, req *orderv1.Bu
 	}
 
 	return &orderv1.BuyerConfirmReceivedResponse{
-		Order: aggregateToProtoForCaller(*updatedAgg, caller),
+		Order: s.aggregateToProtoForCaller(*updatedAgg, caller),
 	}, nil
 }
 
@@ -1333,7 +1349,7 @@ func (s *OrderService) RetryPayment(ctx context.Context, req *orderv1.RetryPayme
 
 	orders := make([]*orderv1.Order, 0, len(out.Orders))
 	for _, agg := range out.Orders {
-		orders = append(orders, aggregateToProtoForCaller(agg, caller))
+		orders = append(orders, s.aggregateToProtoForCaller(agg, caller))
 	}
 	resp := &orderv1.RetryPaymentResponse{
 		CheckoutGroupId: out.CheckoutGroupID,

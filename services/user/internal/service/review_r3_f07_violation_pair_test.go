@@ -79,4 +79,14 @@ func TestReviewR3_F07_RecordShopViolationBindsServiceToKind(t *testing.T) {
 	}); err != nil || resp.GetViolation().GetKind() != ShopViolationKindOrderConfirmTimeout {
 		t.Fatalf("order-service valid violation: resp=%+v err=%v", resp, err)
 	}
+
+	shipTimeout := &userv1.RecordShopViolationRequest{
+		ShopId: shopID, Kind: ShopViolationKindOrderShipTimeout, RefType: "order", RefId: "ord-legit-1",
+	}
+	if resp, err := srv.RecordShopViolation(svcCtx("order-service"), shipTimeout); err != nil || resp.GetAlreadyExisted() {
+		t.Fatalf("order-service ship timeout violation: resp=%+v err=%v", resp, err)
+	}
+	if _, err := srv.RecordShopViolation(svcCtx("product-service"), shipTimeout); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("product-service recording ORDER_SHIP_TIMEOUT = %v, want PermissionDenied", err)
+	}
 }

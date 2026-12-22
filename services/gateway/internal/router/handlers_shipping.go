@@ -72,6 +72,7 @@ type shipmentDTO struct {
 	CreatedAt           string `json:"created_at,omitempty"`
 	UpdatedAt           string `json:"updated_at,omitempty"`
 	EstimatedDeliveryAt string `json:"estimated_delivery_at,omitempty"`
+	ExceptionKind       string `json:"exception_kind,omitempty"`
 }
 
 type shopShippingSettingsDTO struct {
@@ -206,6 +207,7 @@ func mapShipment(s *shippingv1.Shipment) *shipmentDTO {
 		CreatedAt:           httpx.FormatTimestamp(s.GetCreatedAt()),
 		UpdatedAt:           httpx.FormatTimestamp(s.GetUpdatedAt()),
 		EstimatedDeliveryAt: httpx.FormatTimestamp(s.GetEstimatedDeliveryAt()),
+		ExceptionKind:       s.GetExceptionKind(),
 	}
 }
 

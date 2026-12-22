@@ -281,7 +281,11 @@ WHERE (sqlc.arg(buyer_id)::text = '' OR buyer_id = sqlc.arg(buyer_id)::text)
   )
   AND (
       sqlc.narg(due_cutoff)::timestamptz IS NULL
-      OR COALESCE(confirmed_at, created_at) <= sqlc.narg(due_cutoff)::timestamptz
+      OR (status = 'CONFIRMED' AND COALESCE(confirmed_at, updated_at) <= sqlc.narg(due_cutoff)::timestamptz)
+      OR (
+          status = 'PREPARING' AND tracking_code = '' AND shipment_job_status <> 'QUEUED'
+          AND COALESCE(confirmed_at, updated_at) <= sqlc.narg(ship_due_cutoff)::timestamptz
+      )
   )
   AND (sqlc.arg(sales_channel)::text = '' OR sales_channel = sqlc.arg(sales_channel)::text)
   AND (sqlc.arg(storefront_shop_id)::text = '' OR storefront_shop_id = sqlc.arg(storefront_shop_id)::text)
@@ -316,7 +320,11 @@ WHERE (sqlc.arg(buyer_id)::text = '' OR buyer_id = sqlc.arg(buyer_id)::text)
   )
   AND (
       sqlc.narg(due_cutoff)::timestamptz IS NULL
-      OR COALESCE(confirmed_at, created_at) <= sqlc.narg(due_cutoff)::timestamptz
+      OR (status = 'CONFIRMED' AND COALESCE(confirmed_at, updated_at) <= sqlc.narg(due_cutoff)::timestamptz)
+      OR (
+          status = 'PREPARING' AND tracking_code = '' AND shipment_job_status <> 'QUEUED'
+          AND COALESCE(confirmed_at, updated_at) <= sqlc.narg(ship_due_cutoff)::timestamptz
+      )
   )
   AND (sqlc.arg(sales_channel)::text = '' OR sales_channel = sqlc.arg(sales_channel)::text)
   AND (sqlc.arg(storefront_shop_id)::text = '' OR storefront_shop_id = sqlc.arg(storefront_shop_id)::text)
@@ -913,6 +921,17 @@ LIMIT sqlc.arg(batch_limit)::int;
 SELECT id
 FROM orders
 WHERE status = 'CONFIRMED'
+  AND COALESCE(confirmed_at, updated_at) <= sqlc.arg(cutoff)::timestamptz
+ORDER BY random()
+LIMIT sqlc.arg(batch_limit)::int;
+
+-- name: FindUnshippedOrdersPastTimeout :many
+SELECT id
+FROM orders
+WHERE status = 'PREPARING'
+  AND tracking_code = ''
+  AND shipment_job_status <> 'QUEUED'
+  AND pending_shipment_cancel = FALSE
   AND COALESCE(confirmed_at, updated_at) <= sqlc.arg(cutoff)::timestamptz
 ORDER BY random()
 LIMIT sqlc.arg(batch_limit)::int;

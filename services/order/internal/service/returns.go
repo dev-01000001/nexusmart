@@ -359,7 +359,7 @@ func (s *OrderService) RequestReturn(ctx context.Context, req *orderv1.RequestRe
 
 	s.notifyOutbox()
 	return &orderv1.RequestReturnResponse{
-		Order:           aggregateToProtoForCaller(*updatedAgg, caller),
+		Order:           s.aggregateToProtoForCaller(*updatedAgg, caller),
 		ReturnRequestId: returnID,
 	}, nil
 }

@@ -83,6 +83,9 @@ message Shipment {
   // created_at plus the delivery days quoted at checkout for this service and route.
   // Set only while the first delivery attempt is still ahead (created, picking, delivering).
   google.protobuf.Timestamp estimated_delivery_at = 16;
+  // "LOST" or "DAMAGED" while status is FAILED because the carrier lost or broke the parcel; empty otherwise.
+  // Such a parcel cannot be redelivered.
+  string exception_kind = 17;
 }
 
 message FallbackRate {

@@ -18,6 +18,7 @@ import {
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import { getSalesChannelMeta } from "@/lib/salesChannel";
 import { buildShippingLabelHref } from "@/features/account/orderMeta";
+import { SellerDeadline } from "./SellerDeadline";
 import { resolveSellerOrderTone } from "./ops/sellerTone";
 import {
   computeSellerNetReceivable,
@@ -75,6 +76,7 @@ export function SellerOrderQuickDrawer({
                   {order.order_code}
                 </SheetTitle>
                 {statusMeta ? <StatusBadge tone={orderTone}>{statusMeta.label}</StatusBadge> : null}
+                <SellerDeadline order={order} />
                 {channelMeta ? (
                   <Badge
                     variant={channelMeta.isStorefront ? "info" : "secondary"}

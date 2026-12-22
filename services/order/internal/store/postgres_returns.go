@@ -1291,6 +1291,13 @@ func (s *PostgresStore) FindConfirmedOrdersForAutoCancel(ctx context.Context, cu
 	})
 }
 
+func (s *PostgresStore) FindUnshippedOrdersForAutoCancel(ctx context.Context, cutoff time.Time, limit int32) ([]string, error) {
+	return s.queries.FindUnshippedOrdersPastTimeout(ctx, db.FindUnshippedOrdersPastTimeoutParams{
+		Cutoff:     cutoff.UTC(),
+		BatchLimit: limit,
+	})
+}
+
 func (s *PostgresStore) FindDeliveredOrdersForAutoComplete(ctx context.Context, cutoff time.Time, limit int32) ([]string, error) {
 	return s.queries.FindDeliveredOrdersForAutoComplete(ctx, db.FindDeliveredOrdersForAutoCompleteParams{
 		Cutoff:     cutoff.UTC(),

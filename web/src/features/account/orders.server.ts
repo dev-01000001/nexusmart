@@ -7,6 +7,7 @@ import type {
   GatewayRefund,
   GatewayReturnRequest,
   GatewayShipment,
+  GatewayShipmentEvent,
   GatewayShipmentResponse,
 } from "@/lib/gateway-types";
 import type { GwProduct } from "@/lib/catalog-map";
@@ -127,6 +128,7 @@ export interface BuyerOrderDetailResult {
   suggestedProducts: Product[];
   shop?: Shop;
   shipment: GatewayShipment | null;
+  shipmentEvents: GatewayShipmentEvent[];
   /** What the buyer asked for, while the carrier has not tried again yet. */
   pendingRedelivery: string | null;
   returnShipment: GatewayShipment | null;
@@ -199,6 +201,7 @@ export async function fetchBuyerOrder(
     suggestedProducts,
     shop: opts.siteShop ?? undefined,
     shipment: shipRes.status === "fulfilled" ? (shipRes.value.shipment ?? null) : null,
+    shipmentEvents: shipRes.status === "fulfilled" ? (shipRes.value.events ?? []) : [],
     pendingRedelivery:
       lastFailure?.raw_status === "redelivery_requested" ? lastFailure.description : null,
     returnShipment: retShipRes.status === "fulfilled" ? (retShipRes.value.shipment ?? null) : null,
