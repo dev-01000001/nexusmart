@@ -98,6 +98,12 @@ func TestE2E_SitePublishReview(t *testing.T) {
 	adminTok := env.adminLogin(t)
 	seller := env.createApprovedSeller(t, "sitereview")
 	other := env.createApprovedSeller(t, "sitereview-other")
+	// Leave no published test site behind: it would show in the public shop directory.
+	t.Cleanup(func() {
+		siteID := env.latestSiteReview(t, seller.AccessToken).Site.ID
+		env.mustDoJSON(t, http.MethodPost, "/api/v1/admin/sites/"+url.PathEscape(siteID)+"/suspend", env.adminLogin(t), nil,
+			map[string]any{"suspend": true, "reason": "e2e cleanup"}, http.StatusOK)
+	})
 
 	// Created first: user-service refreshes its keyword list within a minute, and the last step needs it.
 	blockTerm := "e2echan" + env.runID
