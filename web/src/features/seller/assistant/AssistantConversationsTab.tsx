@@ -489,8 +489,8 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
           </Card>
 
           {/* Desktop detail side panel */}
-          <div className="hidden min-w-0 lg:block">
-            <Card className="sticky top-20">
+          <div className="sticky top-20 hidden min-w-0 lg:block">
+            <Card className="max-h-[calc(100svh-6rem)] overflow-y-auto">
               <CardHeader>
                 <CardTitle>Chi tiết hội thoại</CardTitle>
                 <CardDescription>
