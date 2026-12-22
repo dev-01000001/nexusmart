@@ -1435,7 +1435,9 @@ function isOwnedDiscontinuedStub(
 }
 
 export type SiteIdLookupResult =
-  { status: "ok"; product: GwProduct | null } | { status: "not_found" } | { status: "error" };
+  | { status: "ok"; product: GwProduct | null }
+  | { status: "not_found" }
+  | { status: "error"; error: unknown };
 
 export type ResolvedSiteProductEntry =
   { kind: "discontinued"; discontinuedName: string } | { kind: "product"; product: Product };
@@ -1444,6 +1446,7 @@ export type ResolvedSiteProductEntry =
  * Resolves a single product for a shop site from cached bundle products with live fallback to
  * `/api/v1/products/slug/{slug}` and `/api/v1/products/{id}` so newly approved or off-page
  * products render immediately while strictly enforcing shop isolation and sellable status.
+ * Null means the product does not exist; a lookup the gateway could not answer throws instead.
  */
 export async function resolveSiteProductEntry(opts: {
   bundleProducts: Product[];
@@ -1529,6 +1532,7 @@ export async function resolveSiteProductEntry(opts: {
 
   if (!rawProduct) {
     const idRes = await opts.fetchById(rawParam);
+    if (idRes.status === "error") throw idRes.error;
     if (idRes.status === "ok" && idRes.product) {
       rawProduct = idRes.product;
     }

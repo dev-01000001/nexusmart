@@ -654,6 +654,11 @@ export type PublicSiteProductResult =
       provinces: GatewayProvince[];
     };
 
+/** Whether a failed lookup means "no such product" (404). A busy gateway does not say that. */
+function isProductMiss(err: unknown): boolean {
+  return err instanceof GatewayError && err.kind !== "rate_limited" && err.kind !== "unavailable";
+}
+
 /**
  * Load a single product on a subdomain site with live SKU stock, reviews, active shop discounts,
  * shipping provinces, and discontinued-slug stub support, enforcing strict shop ownership.
@@ -685,8 +690,9 @@ export async function loadPublicSiteProduct(
           `/api/v1/products/slug/${encodeURIComponent(slug)}`,
           { auth: "none" }
         );
-      } catch {
-        return null;
+      } catch (err) {
+        if (isProductMiss(err)) return null;
+        throw err;
       }
     },
     fetchById: async (id) => {
@@ -697,10 +703,7 @@ export async function loadPublicSiteProduct(
         );
         return { status: "ok", product: res.product ?? null };
       } catch (err) {
-        if (err instanceof GatewayError && err.kind === "not_found") {
-          return { status: "not_found" };
-        }
-        return { status: "error" };
+        return isProductMiss(err) ? { status: "not_found" } : { status: "error", error: err };
       }
     },
     fetchCategories: async () => {

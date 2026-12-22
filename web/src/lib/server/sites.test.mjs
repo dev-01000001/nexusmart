@@ -585,6 +585,57 @@ test("fetchPublishedSiteByHost and fetchPublishedSiteTemplateByHost return null 
   }
 });
 
+test("loadPublicSiteProduct never takes a busy gateway for a missing product", async () => {
+  const origFetch = globalThis.fetch;
+  const answer = (status) => jsonRes({ error: { code: `HTTP_${status}`, message: "" } }, status);
+  // The product list fails too, as it did on production, so the page has to look the product up.
+  const asked = [];
+  const lookup = (slugStatus, idStatus, address = "ao-thun-a") => {
+    globalThis.fetch = async (rawUrl) => {
+      const { pathname } = new URL(String(rawUrl));
+      asked.push(pathname);
+      if (pathname === "/api/v1/sites/by-host") {
+        return jsonRes({
+          site: {
+            id: "site-a",
+            shop_id: SHOP_A,
+            primary_host: SITE_HOST,
+            status: "PUBLISHED",
+            config: { schema_version: 2, template_id: "atelier", theme: { brand_name: "Shop A" } },
+          },
+          shop: { id: SHOP_A, name: "Shop A", description: "", status: "ACTIVE" },
+        });
+      }
+      if (pathname.startsWith("/api/v1/products/slug/")) return answer(slugStatus);
+      if (pathname.startsWith("/api/v1/products/")) return answer(idStatus);
+      return answer(429);
+    };
+    return loadPublicSiteProduct(SITE_HOST, address);
+  };
+
+  try {
+    assert.equal(await lookup(404, 404), null);
+    assert.ok(asked.includes("/api/v1/products/slug/ao-thun-a"));
+    assert.ok(asked.includes("/api/v1/products/ao-thun-a"));
+    // An address no product can have is a miss too, not a busy server.
+    assert.equal(await lookup(400, 400), null);
+    assert.equal(await lookup(429, 429, "../a"), null);
+    for (const [slugStatus, idStatus, kind] of [
+      [429, 429, "rate_limited"],
+      [503, 404, "unavailable"],
+      [404, 429, "rate_limited"],
+    ]) {
+      await assert.rejects(
+        () => lookup(slugStatus, idStatus),
+        (err) => err instanceof GatewayError && err.kind === kind,
+        `slug ${slugStatus}, id ${idStatus}`
+      );
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 test("resolveSiteFromRequest with fresh: true never uses cached or stale entries (checkout safety)", async () => {
   const origFetch = globalThis.fetch;
   const host = "checkout-fresh.nexusmart.localhost";
