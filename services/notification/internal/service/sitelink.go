@@ -179,6 +179,9 @@ func (s *NotificationService) resolveOrderURL(ctx context.Context, orderID, orde
 	if s.siteResolver == nil || (orderID == "" && orderGroupID == "" && shopID == "") {
 		return ""
 	}
+	if isAddressSurchargeRef(orderID, "") {
+		orderID = "" // the reference of a surcharge payment has no order page
+	}
 
 	targetOrderID := ""
 	listOnly := false
