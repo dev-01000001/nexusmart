@@ -3010,16 +3010,14 @@ function OrderDetailInner({
                 </dd>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">Mã giảm giá</dt>
-              <dd
-                className={
-                  order.shopVoucherDiscount > 0 ? "text-badge-success-ink" : "text-muted-foreground"
-                }
-              >
-                {order.shopVoucherDiscount > 0 ? formatSignedVnd(-order.shopVoucherDiscount) : "0₫"}
-              </dd>
-            </div>
+            {order.shopVoucherDiscount > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Mã giảm giá</dt>
+                <dd className="text-badge-success-ink">
+                  {formatSignedVnd(-order.shopVoucherDiscount)}
+                </dd>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Phí vận chuyển</dt>
               <dd className="text-foreground">{formatVnd(order.shippingFee)}</dd>
