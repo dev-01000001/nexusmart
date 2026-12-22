@@ -64,6 +64,8 @@ func TestCapabilityMatrixExhaustive(t *testing.T) {
 		CapSitesRead:              {RoleSuperAdmin, RoleAdmin, RoleModerator, RoleCSKH, RoleOps},
 		CapSitesSuspend:           {RoleSuperAdmin, RoleAdmin, RoleModerator, RoleOps},
 		CapSitesDomainsWrite:      {RoleSuperAdmin, RoleAdmin, RoleOps},
+		CapSitesReview:            {RoleSuperAdmin, RoleAdmin, RoleModerator},
+		CapSitesPublishRulesWrite: {RoleSuperAdmin, RoleAdmin},
 		CapSupportTicketsRead:     {RoleSuperAdmin, RoleAdmin, RoleCSKH, RoleOps},
 		CapSupportTicketsWrite:    {RoleSuperAdmin, RoleAdmin, RoleCSKH},
 		CapAssistantPoliciesRead:  {RoleSuperAdmin, RoleAdmin, RoleModerator, RoleCSKH, RoleOps},

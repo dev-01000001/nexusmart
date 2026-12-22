@@ -89,6 +89,8 @@ export const CAPABILITY_MATRIX = {
   "sites.read": ["super_admin", "admin", "moderator", "cskh", "ops"],
   "sites.suspend": ["super_admin", "admin", "moderator", "ops"],
   "sites.domains.write": ["super_admin", "admin", "ops"],
+  "sites.review": ["super_admin", "admin", "moderator"],
+  "sites.publish_rules.write": ["super_admin", "admin"],
   "audit_logs.read": ["super_admin", "admin", "moderator", "cskh", "accountant", "ops"],
   "categories.read": ["super_admin", "admin", "moderator", "accountant", "ops"],
   "categories.write": ["super_admin", "admin", "moderator", "ops"],

@@ -68,7 +68,7 @@ func TestReviewR3_UCA15_ListBannedKeywordsAllowsChatServiceOnly(t *testing.T) {
 	}
 }
 
-func TestD11_ListBannedKeywordsAllowsChatAndAssistantServicesOnly(t *testing.T) {
+func TestD11_ListBannedKeywordsAllowsChatAssistantAndUserServicesOnly(t *testing.T) {
 	st := store.NewMemoryStore()
 	srv := New(st, nil)
 
@@ -91,7 +91,7 @@ func TestD11_ListBannedKeywordsAllowsChatAndAssistantServicesOnly(t *testing.T) 
 		})
 	}
 
-	for _, allowed := range []string{"chat-service", "assistant-service"} {
+	for _, allowed := range []string{"chat-service", "assistant-service", "user-service"} {
 		resp, err := srv.ListBannedKeywords(svcCtx(allowed), &productv1.ListBannedKeywordsRequest{})
 		if err != nil {
 			t.Fatalf("D11: %s ListBannedKeywords must succeed, got %v", allowed, err)
@@ -101,7 +101,7 @@ func TestD11_ListBannedKeywordsAllowsChatAndAssistantServicesOnly(t *testing.T) 
 		}
 	}
 
-	for _, denied := range []string{"order-service", "search-service", "payment-service", "notification-service", "user-service"} {
+	for _, denied := range []string{"order-service", "search-service", "payment-service", "notification-service"} {
 		if _, err := srv.ListBannedKeywords(svcCtx(denied), &productv1.ListBannedKeywordsRequest{}); status.Code(err) != codes.PermissionDenied {
 			t.Fatalf("D11: %s ListBannedKeywords = %v, want PermissionDenied", denied, err)
 		}

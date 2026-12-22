@@ -75,6 +75,8 @@ const (
 	CapSitesRead              = "sites.read"
 	CapSitesSuspend           = "sites.suspend"
 	CapSitesDomainsWrite      = "sites.domains.write"
+	CapSitesReview            = "sites.review"
+	CapSitesPublishRulesWrite = "sites.publish_rules.write"
 	CapSupportTicketsRead     = "support_tickets.read"
 	CapSupportTicketsWrite    = "support_tickets.write"
 	CapAssistantPoliciesRead  = "assistant_policies.read"

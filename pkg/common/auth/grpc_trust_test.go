@@ -235,7 +235,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 			"promotion-service",
 		},
 		"/nexusmart.product.v1.ProductService/ListProductsForIndex": {"search-service"},
-		"/nexusmart.product.v1.ProductService/ListBannedKeywords":   {"chat-service", "assistant-service"},
+		"/nexusmart.product.v1.ProductService/ListBannedKeywords":   {"chat-service", "assistant-service", "user-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReservePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop": {
