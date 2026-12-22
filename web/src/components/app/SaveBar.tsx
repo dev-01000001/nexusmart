@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { DiscardDialog } from "./DiscardDialog";
 
 export interface SaveBarProps {
   visible: boolean;
@@ -22,6 +23,7 @@ export function SaveBar({
   message = "Thay đổi chưa lưu",
   className,
 }: SaveBarProps) {
+  const [confirmingDiscard, setConfirmingDiscard] = React.useState(false);
   if (!visible) return null;
 
   return (
@@ -43,7 +45,7 @@ export function SaveBar({
           size="sm"
           variant="ghost"
           disabled={saving}
-          onClick={onDiscard}
+          onClick={() => setConfirmingDiscard(true)}
           className="text-topbar-foreground hover:bg-white/10 hover:text-white"
         >
           Hủy
@@ -58,6 +60,12 @@ export function SaveBar({
           {saving ? "Đang lưu..." : "Lưu"}
         </Button>
       </div>
+      <DiscardDialog
+        open={confirmingDiscard}
+        onOpenChange={setConfirmingDiscard}
+        description="Các thay đổi chưa được lưu trong biểu mẫu này sẽ bị mất."
+        onDiscard={onDiscard}
+      />
     </div>
   );
 }

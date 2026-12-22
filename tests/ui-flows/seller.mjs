@@ -252,12 +252,20 @@ export async function buildSellerFlows({ browser, port }) {
           "/seller/site/pages",
         ]) {
           await gotoPage(page, `${origin}${list}/new`);
-          await page.locator("main input[type=text]").first().fill("QA-S9 nháp");
-          await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+          const title = page.locator("main input[type=text]").first();
+          const ask = page.getByRole("alertdialog", { name: "Bỏ thay đổi?" });
+          await title.fill("QA-S9 nháp");
           await page
-            .getByRole("alertdialog", { name: "Bỏ thay đổi?" })
-            .getByRole("button", { name: "Bỏ thay đổi" })
+            .getByRole("region", { name: "Thanh lưu thay đổi" })
+            .getByRole("button", { name: "Hủy" })
             .click();
+          await ask.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+          assert(
+            (await title.inputValue()) === "QA-S9 nháp",
+            `«Hủy» trên thanh lưu làm mất dữ liệu ở ${list}/new`,
+          );
+          await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+          await ask.getByRole("button", { name: "Bỏ thay đổi" }).click();
           await page.waitForURL(`${origin}${list}`);
         }
         return "3 biểu mẫu đều hỏi trước khi bỏ dữ liệu";

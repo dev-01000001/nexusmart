@@ -47,6 +47,7 @@ const VIRTUAL_MODULES = {
     export const PageContainer = Stub;
     export const PageHeader = Stub;
     export const SaveBar = Stub;
+    export const DiscardDialog = Stub;
     export const StatusBadge = Stub;
   `,
   "virtual:ui-stub": `

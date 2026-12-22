@@ -263,6 +263,10 @@ export async function buildAdminFlows({ browser, port }) {
           .first();
         await cancelBtn.waitFor({ state: "visible", timeout: 5_000 });
         await cancelBtn.click();
+        await page
+          .getByRole("alertdialog", { name: "Bỏ thay đổi?" })
+          .getByRole("button", { name: "Bỏ thay đổi" })
+          .click();
         await page.waitForTimeout(300);
         assert(
           !(await nameInput.isVisible().catch(() => false)),

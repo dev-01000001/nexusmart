@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Info, Plus, RefreshCw, Search, Ticket, Zap } from "lucide-react";
 import {
   DetailLayout,
+  DiscardDialog,
   EmptyState,
   ErrorState,
   IndexRowCard,
@@ -336,6 +337,7 @@ function FlashSaleWorkspace({
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [queueEnabled, setQueueEnabled] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
+  const [confirmingClose, setConfirmingClose] = useState(false);
   const [creating, setCreating] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<CreateFieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -447,6 +449,11 @@ function FlashSaleWorkspace({
   const closeCreateView = () => {
     resetCreateForm();
     setMode("list");
+  };
+
+  const requestCloseCreateView = () => {
+    if (createDirty) setConfirmingClose(true);
+    else closeCreateView();
   };
 
   const reloadFlashSales = useCallback(
@@ -996,6 +1003,12 @@ function FlashSaleWorkspace({
           onDiscard={closeCreateView}
           onSave={() => void submitCreateForm()}
         />
+        <DiscardDialog
+          open={confirmingClose}
+          onOpenChange={setConfirmingClose}
+          description="Các thay đổi chưa được lưu trong khung giờ Flash Sale này sẽ bị mất."
+          onDiscard={closeCreateView}
+        />
 
         <PageHeader
           title="Mở khung giờ Flash Sale"
@@ -1006,7 +1019,7 @@ function FlashSaleWorkspace({
               variant="outline"
               size="sm"
               disabled={creating}
-              onClick={closeCreateView}
+              onClick={requestCloseCreateView}
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span>Quay lại danh sách</span>
@@ -1272,7 +1285,7 @@ function FlashSaleWorkspace({
                       type="button"
                       variant="outline"
                       disabled={creating}
-                      onClick={closeCreateView}
+                      onClick={requestCloseCreateView}
                       className="w-full"
                     >
                       Hủy

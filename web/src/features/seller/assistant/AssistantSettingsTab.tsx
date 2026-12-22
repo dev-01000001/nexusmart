@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Info, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
-import { ErrorState, StatusBadge } from "@/components/app";
+import { DiscardDialog, ErrorState, StatusBadge } from "@/components/app";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,7 @@ export function AssistantSettingsTab({
 
   // Save state & errors
   const [saving, setSaving] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [formError, setFormError] = useState("");
   const [previewKey, setPreviewKey] = useState(0);
@@ -1532,7 +1533,7 @@ export function AssistantSettingsTab({
               size="sm"
               variant="ghost"
               disabled={saving}
-              onClick={handleDiscard}
+              onClick={() => setConfirmingDiscard(true)}
               className="min-h-10 text-topbar-foreground hover:bg-white/10 hover:text-white md:min-h-8"
             >
               Hủy
@@ -1547,6 +1548,12 @@ export function AssistantSettingsTab({
               {saving ? "Đang lưu..." : "Lưu thay đổi"}
             </Button>
           </div>
+          <DiscardDialog
+            open={confirmingDiscard}
+            onOpenChange={setConfirmingDiscard}
+            description="Các thay đổi chưa được lưu trong cài đặt Trợ lý AI sẽ bị mất."
+            onDiscard={handleDiscard}
+          />
         </div>
       ) : null}
     </div>
