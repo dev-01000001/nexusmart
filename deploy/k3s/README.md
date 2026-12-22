@@ -46,7 +46,7 @@ Lens finds Prometheus by itself. If it shows no metrics, set the cluster's Metri
 - aiops follows `.env`: `LLM_MODE` (real analyses), `AIOPS_DRY_RUN` and `AIOPS_AUTO_REMEDIATE` (acts on its own). It can only restart a stateless Deployment or scale it to 2-10 pods, at most `AIOPS_MAX_ACTIONS_PER_HOUR` times per service. To stop it: `AIOPS_AUTO_REMEDIATE=false`, then `up.sh secrets monitoring`.
 - A rollout opens a 6-minute maintenance window in aiops: no incidents, actions or Telegram alerts for the shop services in that time.
 - Telegram alerts stay in mock mode until `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in `.env`.
-- `https://prometheus.<domain>` is public behind a password: user `nexusmart`, password in `~/nexusmart-prod/k3s/prometheus-password`. The route is in the tunnel's `config.yml`, above the wildcard: `service: http://prometheus-public.monitoring:8080`.
+- `https://prometheus.<domain>` and `https://grafana.<domain>` are public behind one password: user `nexusmart`, password in `~/nexusmart-prod/k3s/prometheus-password`. The routes are in the tunnel's `config.yml`, above the wildcard: `service: http://prometheus-public.monitoring:8080`. Behind that password every visitor of Grafana is a Viewer; editing needs the Grafana admin login.
 - Secrets are piped into `kubectl`; nothing is written to disk except the random aiops token and the Prometheus password.
 - One Postgres instance per database group, no point-in-time recovery: a restore goes back to the last backup.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Acceptance check of the k3s deployment through its 127.0.0.1 ports; only the public Prometheus check uses the domain. Exits non-zero on any failure.
+# Acceptance check of the k3s deployment through its 127.0.0.1 ports; only the public Prometheus and Grafana checks use the domain. Exits non-zero on any failure.
 #   verify.sh        everything
 #   verify.sh app    only the shop itself (deploy.sh rolls back when this fails)
 #   SITE  root domain (default nexusmartai.store)      SHOP  a published shop slug (default saigon-basics)
@@ -24,8 +24,10 @@ if kubectl -n nexusmart-production exec deploy/assistant -- sh -c 'for i in 1 2 
 check "users" "$(rows user_db users)" 1
 check "products" "$(rows product_db products)" 1
 if [ "${1:-}" = app ]; then exit $fail; fi
-c=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "https://prometheus.$SITE/api/v1/query?query=up")
-if [ "$c" = 401 ]; then echo "ok    public Prometheus asks for a password"; else echo "FAIL  public Prometheus without a password: HTTP $c, need 401"; fail=1; fi
+for u in prometheus.$SITE/api/v1/query?query=up grafana.$SITE/api/health; do
+  c=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "https://$u")
+  if [ "$c" = 401 ]; then echo "ok    public ${u%%.*} asks for a password"; else echo "FAIL  public ${u%%.*} without a password: HTTP $c, need 401"; fail=1; fi
+done
 check "services up in Prometheus" "$(prom 'count(up{job="nexusmart-services"}==1)')" 14
 check "containers with CPU/memory metrics" "$(prom 'count(count by (service)(container_memory_working_set_bytes{service!=""}))')" 20
 check "containers with limits in kube-state-metrics" "$(prom 'count(kube_pod_container_resource_limits{resource="memory"})')" 20

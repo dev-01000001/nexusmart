@@ -91,7 +91,7 @@ monitoring)
   cm monitoring grafana-datasources --from-file="$O/grafana/provisioning/datasources/datasources.yml"
   cm monitoring grafana-providers --from-file="$O/grafana/provisioning/dashboards/dashboards.yml"
   cm monitoring grafana-dashboards --from-file="$O/grafana/dashboards"
-  # Public Prometheus page: user nexusmart, password in this file. The salt is fixed so that a deploy does not restart the pod.
+  # Public Prometheus and Grafana pages: user nexusmart, password in this file. The salt is fixed so that a deploy does not restart the pod.
   [ -s "$K/prometheus-password" ] || (umask 077; openssl rand -hex 16 > "$K/prometheus-password")
   printf 'nexusmart:%s\n' "$(openssl passwd -6 -salt nexusmart -stdin < "$K/prometheus-password")" \
     | kubectl -n monitoring create secret generic prometheus-public --from-file=htpasswd=/dev/stdin --dry-run=client -o yaml | apply

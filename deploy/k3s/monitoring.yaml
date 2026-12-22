@@ -274,6 +274,10 @@ spec:
           image: grafana/grafana:11.2.0
           imagePullPolicy: IfNotPresent
           envFrom: [{secretRef: {name: nexusmart-grafana-secret}}]
+          env:  # reachable only from this machine and through the password of prometheus-public
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_SERVER_ROOT_URL, value: "https://grafana.nexusmartai.store/"}
           readinessProbe: {httpGet: {path: /api/health, port: 3000}, periodSeconds: 10, timeoutSeconds: 5}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
@@ -414,7 +418,7 @@ data:
     server {
       listen 8080;
       server_tokens off;
-      auth_basic "NexusMart Prometheus";
+      auth_basic "NexusMart monitoring";
       auth_basic_user_file /etc/nginx/auth/htpasswd;
       location / {
         proxy_pass http://prometheus:9090;
@@ -424,6 +428,21 @@ data:
       location /api/v1/admin/ { return 404; }
       location = /healthz { auth_basic off; return 200; }
     }
+    # Grafana: visitors who pass the password are Viewers. An admin still has to log in to Grafana itself.
+    server {
+      listen 8080;
+      server_name grafana.*;
+      server_tokens off;
+      auth_basic "NexusMart monitoring";
+      auth_basic_user_file /etc/nginx/auth/htpasswd;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;             # Grafana compares it with the Origin of each POST
+      proxy_set_header Authorization "";       # or Grafana takes the password of this page for one of its own
+      proxy_set_header Upgrade $http_upgrade;  # live panels use a WebSocket
+      proxy_set_header Connection $connection_upgrade;
+      location / { proxy_pass http://grafana; }
+    }
+    map $http_upgrade $connection_upgrade { default upgrade; "" ""; }
 ---
 apiVersion: v1
 kind: Service
