@@ -26,6 +26,7 @@ const (
 	maxAssistantMessages                 = 15
 	maxAssistantMsgRunes                 = 2000
 	maxToolRounds                        = 5
+	maxRemarkSentences                   = 2 // Claude Sonnet and Opus 5.5 and later return a longer remark before a tool call as thinking, not text
 	maxCachedToolResultsBytes            = 64 * 1024
 	maxAnonymousConversationUserMessages = 50
 	keywordFallbackModel                 = "keyword-fallback"
@@ -505,10 +506,12 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	userTurnGroundingAmounts := guardrail.ExtractUserAmountsVND(latestUserText)
 
 	// 6. Execute streaming LLM + tool calling loop (up to maxToolRounds).
-	// Sentences within each round are buffered (after redaction & per-sentence grounding) and
-	// emitted to SSE + fullText ONLY when the round produces no tool calls (F1), while the raw
-	// roundText is preserved verbatim in llmMsgs so prompt cache & thinking history stay intact.
+	// A round's first maxRemarkSentences sentences (after redaction & per-sentence grounding) are held
+	// back and dropped when the round ends in a tool call (F1). One sentence more and the round is the
+	// answer, so its text goes to SSE + fullText as it is written. The raw round is preserved verbatim
+	// in llmMsgs so prompt cache & thinking history stay intact.
 	var turnHandoffResult *tools.Result
+	shownRound := -1 // the last round whose text the buyer has seen
 	for round := 0; round < maxToolRounds; round++ {
 		var pendingCalls []llm.ToolCall
 		var roundThinkingBlocks []llm.ThinkingBlock
@@ -517,8 +520,27 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		var roundEmittedToken bool
 		var rawRoundText strings.Builder
 		var bufferedSentences []string
+		var roundSentences int
 		redactor := newStreamingOutputRedactor(s.guardrail)
 		sentenceBuf := &streamSentenceBuffer{}
+
+		showSentences := func() error {
+			for _, sentence := range bufferedSentences {
+				if ttftMs < 0 {
+					ttftMs = time.Since(start).Milliseconds()
+				}
+				if shownRound != round && fullText.Len() > 0 {
+					sentence = "\n\n" + sentence
+				}
+				shownRound = round
+				fullText.WriteString(sentence)
+				if err := emit(SSEEvent{Type: "token", Data: TokenEventData{Text: sentence}}); err != nil {
+					return err
+				}
+			}
+			bufferedSentences = nil
+			return nil
+		}
 
 		bufferGroundedSentence := func(sentence string) error {
 			if sentence == "" {
@@ -550,6 +572,12 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 			}
 			bufferedSentences = append(bufferedSentences, sentence)
+			if strings.TrimSpace(sentence) != "" {
+				roundSentences++
+			}
+			if roundSentences > maxRemarkSentences {
+				return showSentences()
+			}
 			return nil
 		}
 
@@ -683,14 +711,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		}
 
 		if len(pendingCalls) == 0 {
-			for _, sentence := range bufferedSentences {
-				if ttftMs < 0 {
-					ttftMs = time.Since(start).Milliseconds()
-				}
-				fullText.WriteString(sentence)
-				if err := emit(SSEEvent{Type: "token", Data: TokenEventData{Text: sentence}}); err != nil {
-					return err
-				}
+			if err := showSentences(); err != nil {
+				return err
 			}
 			break
 		}
