@@ -470,6 +470,14 @@ export function extractUnreadConversationsCount(raw: unknown): number | undefine
 }
 
 /**
+ * How many of the conversations in the server's `total` are not on the loaded page. Added to the page's own
+ * length it gives the shop-wide number, and the sum steps down as soon as an answered one leaves the page.
+ */
+export function countConversationsNotLoaded(total: unknown, loaded: number): number {
+  return Math.max(0, (parseUnreadConversationsCount(total) ?? loaded) - loaded);
+}
+
+/**
  * Counts how many loaded conversations currently have at least one unread message.
  */
 export function countLoadedUnreadConversations(

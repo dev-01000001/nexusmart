@@ -87,6 +87,7 @@ import {
 import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
 import {
   buildVoucherMessagePayload,
+  countConversationsNotLoaded,
   countLoadedUnreadConversations,
   filterActiveShopVouchers,
   formatAvgResponseTimeVi,
@@ -202,6 +203,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const linkedId = useSearchParams().get("conversation_id")?.trim() ?? "";
 
   const [conversations, setConversations] = useState<ChatConversationDTO[]>([]);
+  const [conversationsTotal, setConversationsTotal] = useState(0);
   const [unreadSnapshot, setUnreadSnapshot] = useState<{
     serverUnreadConversations: number | null;
     baselineLoadedUnread: number;
@@ -210,6 +212,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     baselineLoadedUnread: 0,
   });
   const [unrepliedConversations, setUnrepliedConversations] = useState<ChatConversationDTO[]>([]);
+  const [unrepliedNotLoaded, setUnrepliedNotLoaded] = useState(0);
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
 
@@ -296,8 +299,11 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     }
     try {
       const [allSettled, unrepliedSettled] = await Promise.allSettled([
-        api<ConversationsApiResponse>("/api/seller/chat/conversations"),
-        api<ConversationsApiResponse>("/api/seller/chat/conversations?unreplied_only=true"),
+        // ponytail: each list is one page of 100 (the server's limit), add paging when shops need more rows.
+        api<ConversationsApiResponse>("/api/seller/chat/conversations?page_size=100"),
+        api<ConversationsApiResponse>(
+          "/api/seller/chat/conversations?unreplied_only=true&page_size=100"
+        ),
       ]);
       if (allSettled.status !== "fulfilled") {
         throw allSettled.reason;
@@ -320,6 +326,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       const baselineLoadedUnread = countLoadedUnreadConversations(list);
       conversationsRef.current = list;
       setConversations(list);
+      setConversationsTotal(allSettled.value.total ?? 0);
       setUnreadSnapshot({
         serverUnreadConversations: serverUnread ?? null,
         baselineLoadedUnread,
@@ -334,7 +341,11 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         }
       }
       if (unrepliedSettled.status === "fulfilled") {
-        setUnrepliedConversations(normalizeList(unrepliedSettled.value.conversations));
+        const unreplied = normalizeList(unrepliedSettled.value.conversations);
+        setUnrepliedConversations(unreplied);
+        setUnrepliedNotLoaded(
+          countConversationsNotLoaded(unrepliedSettled.value.total, unreplied.length)
+        );
       }
       setConversationsError(null);
       setSelectedId((prev) => prev || linkedIdRef.current || (list[0]?.id ?? ""));
@@ -638,7 +649,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         if (actor === "seller_human") {
           setUnrepliedConversations((prev) => prev.filter((c) => c.id !== convId));
         } else if (actor === "buyer") {
-          void api<ConversationsApiResponse>("/api/seller/chat/conversations?unreplied_only=true")
+          void api<ConversationsApiResponse>(
+            "/api/seller/chat/conversations?unreplied_only=true&page_size=100"
+          )
             .then((res) => {
               const nextUnreplied = (res.conversations ?? [])
                 .map((item) => normalizeConversation(item))
@@ -651,6 +664,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               setUnrepliedConversations(
                 clearConversationUnreadInList(nextUnreplied, selectedIdRef.current)
               );
+              setUnrepliedNotLoaded(countConversationsNotLoaded(res.total, nextUnreplied.length));
             })
             .catch(() => null);
         }
@@ -1650,7 +1664,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   onClick={() => setThreadFilter("all")}
                   className="tabular-nums"
                 >
-                  Tất cả ({formatInt(conversations.length)})
+                  Tất cả ({formatInt(Math.max(conversationsTotal, conversations.length))})
                 </Button>
                 <Button
                   type="button"
@@ -1675,7 +1689,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   }}
                   className="tabular-nums"
                 >
-                  Chưa trả lời ({formatInt(unrepliedConversations.length)})
+                  Chưa trả lời ({formatInt(unrepliedConversations.length + unrepliedNotLoaded)})
                 </Button>
               </div>
             </div>

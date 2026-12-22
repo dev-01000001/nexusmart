@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  countConversationsNotLoaded,
   countLoadedUnreadConversations,
   extractUnreadConversationsCount,
   parseUnreadConversationsCount,
@@ -148,4 +149,17 @@ test("seller chat unread sync follows resolveSellerUnreadConversationLabelCount 
   });
   assert.equal(afterBuyerMsgTotal, 2);
   assert.equal(extractSellerChatUnreadSync({ unreadConversations: afterBuyerMsgTotal }), 2);
+});
+
+test("unanswered conversations beyond the loaded page stay in the tab's number", () => {
+  const beyond = countConversationsNotLoaded(135, 100);
+  assert.equal(100 + beyond, 135);
+  // One answered and gone from the page: the number steps down at once.
+  assert.equal(99 + beyond, 134);
+});
+
+test("unanswered number is the loaded page when the server total is missing, invalid or smaller", () => {
+  for (const total of [undefined, null, "35", -1, 2.5, 7]) {
+    assert.equal(countConversationsNotLoaded(total, 20), 0);
+  }
 });
