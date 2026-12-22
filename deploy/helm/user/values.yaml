@@ -110,6 +110,7 @@ config:
   REFRESH_TOKEN_TTL: "168h"
   ADMIN_BOOTSTRAP_EMAIL: "admin@nexusmart.local"
   SHIPPING_GRPC_ADDR: "shipping:50057"
+  PRODUCT_GRPC_ADDR: "product:50052"
   SITE_ROOT_DOMAIN: "nexusmart.local"
   CF_MODE: "mock"
   CF_ORIGIN_HOST: "origin.nexusmart.local"

@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
+	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -28,6 +29,7 @@ import (
 	"github.com/nexusmart/core/services/user/internal/config"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/events"
+	"github.com/nexusmart/core/services/user/internal/keywords"
 	"github.com/nexusmart/core/services/user/internal/password"
 	"github.com/nexusmart/core/services/user/internal/security"
 	"github.com/nexusmart/core/services/user/internal/service"
@@ -141,9 +143,9 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("init user JWT signer: %w", err)
 	}
 
-	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
+	svcMgr, err := auth.NewServiceManager("user-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init service JWT verifier: %w", err)
+		return fmt.Errorf("init service JWT manager: %w", err)
 	}
 	if err := auth.CheckDisjointKids(authMgr, svcMgr); err != nil {
 		return fmt.Errorf("validate JWT key separation: %w", err)
@@ -174,6 +176,17 @@ func run(cfg config.Config, log *slog.Logger) error {
 		defer func() { _ = shippingConn.Close() }()
 		addrCatalog = shippingv1.NewShippingServiceClient(shippingConn)
 	}
+
+	productConn, err := grpc.NewClient(
+		cfg.ProductGRPCAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithUnaryInterceptor(telemetry.GRPCUnaryClientInterceptor(cfg.ServiceName)),
+		grpc.WithDefaultServiceConfig(keywords.ServiceConfig),
+	)
+	if err != nil {
+		return fmt.Errorf("init product grpc client (%s): %w", cfg.ProductGRPCAddr, err)
+	}
+	defer func() { _ = productConn.Close() }()
 
 	var cfClient cloudflare.Client
 	switch cfg.CFMode {
@@ -238,6 +251,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		CFPollInterval:         cfg.CFPollInterval,
 		GoogleOAuth:            googleOAuthClient,
 		FacebookOAuth:          facebookOAuthClient,
+		Keywords:               keywords.NewCache(productv1.NewProductServiceClient(productConn), svcMgr),
 	})
 	userv1.RegisterUserServiceServer(grpcSrv, userSrv)
 	reflection.Register(grpcSrv)

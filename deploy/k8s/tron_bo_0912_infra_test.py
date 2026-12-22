@@ -31,6 +31,7 @@ PROD_ENV = {
     "USER_JWT_PRIVATE_KEY": "prod-user-ed25519-seed-material-abc",
     "USER_JWT_PUBLIC_JWKS": '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"prod-ed25519-2026-01","x":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}]}',
     "SERVICE_PUBLIC_JWKS": '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"svc-prod-1","x":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}]}',
+    "USER_SERVICE_JWT_PRIVATE_KEY": "prod-user-svc-seed-material-10",
     "ORDER_SERVICE_JWT_PRIVATE_KEY": "prod-order-svc-seed-material-01",
     "PRODUCT_SERVICE_JWT_PRIVATE_KEY": "prod-product-svc-seed-material-07",
     "PROMOTION_SERVICE_JWT_PRIVATE_KEY": "prod-promotion-svc-seed-material-02",

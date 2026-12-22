@@ -176,6 +176,7 @@ services:
       USER_JWT_PRIVATE_KEY: ${USER_JWT_PRIVATE_KEY:?USER_JWT_PRIVATE_KEY is required}
       USER_JWT_KID: ${USER_JWT_KID:?USER_JWT_KID is required}
       USER_JWT_PUBLIC_JWKS: ${USER_JWT_PUBLIC_JWKS:?USER_JWT_PUBLIC_JWKS is required}
+      SERVICE_JWT_PRIVATE_KEY: ${USER_SERVICE_JWT_PRIVATE_KEY:?USER_SERVICE_JWT_PRIVATE_KEY is required}
       SERVICE_PUBLIC_JWKS: ${SERVICE_PUBLIC_JWKS:?SERVICE_PUBLIC_JWKS is required}
       ALLOW_DEV_KEYS: ${ALLOW_DEV_KEYS:-false}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
@@ -189,6 +190,7 @@ services:
       # Dev-only 32-byte base64 key for encrypting shop bank account numbers; replace in production.
       BANK_ACCOUNT_KEY: ${BANK_ACCOUNT_KEY:-ZGV2LW9ubHktYmFuay1hY2NvdW50LWtleS0zMmJ5dGU=}
       SHIPPING_GRPC_ADDR: shipping:50057
+      PRODUCT_GRPC_ADDR: product:50052
       SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-nexusmart.localhost}
       CF_MODE: ${CF_MODE:-mock}
       CF_API_TOKEN: ${CF_API_TOKEN:-}

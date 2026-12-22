@@ -27,6 +27,7 @@ type Config struct {
 	UserJWTKID              string
 	UserJWTPublicJWKS       string
 	ServicePublicJWKS       string
+	ServiceJWTPrivateKey    string
 	AllowDevKeys            bool
 	JWTAccessTTL            time.Duration
 	RefreshTokenTTL         time.Duration
@@ -42,6 +43,7 @@ type Config struct {
 	AdminBootstrapEmail     string
 	AdminBootstrapPassword  string
 	ShippingGRPCAddr        string
+	ProductGRPCAddr         string
 	SiteRootDomain          string
 	CFMode                  string
 	CFAPIToken              string
@@ -101,6 +103,7 @@ func Load() Config {
 		UserJWTKID:              env.EnvString("USER_JWT_KID", ""),
 		UserJWTPublicJWKS:       env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
 		ServicePublicJWKS:       env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey:    env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
 		AllowDevKeys:            allowDevKeys,
 		JWTAccessTTL:            env.EnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
 		RefreshTokenTTL:         env.EnvDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
@@ -116,6 +119,7 @@ func Load() Config {
 		AdminBootstrapEmail:     env.EnvString("ADMIN_BOOTSTRAP_EMAIL", defaultBootstrapEmail),
 		AdminBootstrapPassword:  env.EnvString("ADMIN_BOOTSTRAP_PASSWORD", defaultBootstrapPassword),
 		ShippingGRPCAddr:        env.EnvString("SHIPPING_GRPC_ADDR", "localhost:50057"),
+		ProductGRPCAddr:         env.EnvString("PRODUCT_GRPC_ADDR", "localhost:50052"),
 		SiteRootDomain:          rootDomain,
 		CFMode:                  cfMode,
 		CFAPIToken:              env.EnvString("CF_API_TOKEN", ""),
