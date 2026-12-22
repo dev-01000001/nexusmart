@@ -244,6 +244,26 @@ export async function buildSellerFlows({ browser, port }) {
       },
     },
     {
+      name: "seller:forms-ask-before-leaving",
+      fn: async () => {
+        for (const list of [
+          "/seller/products",
+          "/seller/products/collections",
+          "/seller/site/pages",
+        ]) {
+          await gotoPage(page, `${origin}${list}/new`);
+          await page.locator("main input[type=text]").first().fill("QA-S9 nháp");
+          await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+          await page
+            .getByRole("alertdialog", { name: "Bỏ thay đổi?" })
+            .getByRole("button", { name: "Bỏ thay đổi" })
+            .click();
+          await page.waitForURL(`${origin}${list}`);
+        }
+        return "3 biểu mẫu đều hỏi trước khi bỏ dữ liệu";
+      },
+    },
+    {
       name: "seller:products-create-draft",
       fn: async () => {
         await cleanupQaProducts(page, origin);

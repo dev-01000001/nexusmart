@@ -41,6 +41,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewaySitePage } from "@/lib/gateway-types";
 import { buildSitePageMetadata, collectText, shownTitle } from "@/lib/site/seo";
+import { LeaveGuard } from "@/features/seller/LeaveGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { SeoSuggestPanel } from "../SeoSuggestPanel";
 import type { GwSite } from "../siteEditorTypes";
@@ -376,6 +377,10 @@ export function SellerSitePageEditorClient({
         message="Có thay đổi chưa lưu trong bản nháp trang"
         onDiscard={handleDiscard}
         onSave={() => void handleSaveDraftClick()}
+      />
+      <LeaveGuard
+        dirty={dirty && !isSuspended}
+        description="Các thay đổi chưa được lưu của trang nội dung sẽ bị mất khi bạn rời trang."
       />
 
       <PageHeader

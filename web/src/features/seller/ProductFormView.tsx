@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import {
   DetailLayout,
-  DiscardDialog,
   EmptyState,
   ErrorState,
   MediaUploader,
@@ -87,6 +86,7 @@ import {
   normalizeDescribeProduct,
   type DescribeProductResult,
 } from "@/features/assistant/assistantTypes";
+import { LeaveGuard } from "./LeaveGuard";
 import { useSellerContext } from "./SellerShell";
 import { endsWithSentencePunctuation } from "./sellerHelpers";
 import {
@@ -264,7 +264,6 @@ export function ProductFormView({
   const [saving, setSaving] = useState(false);
   const [busyStockId, setBusyStockId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1816,15 +1815,8 @@ export function ProductFormView({
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        isDirty ? setConfirmLeave(true) : router.push("/seller/products")
-                      }
-                    >
-                      Hủy
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/seller/products">Hủy</Link>
                     </Button>
                     <Button type="submit" size="sm" disabled={saving}>
                       <Check className="size-4" aria-hidden="true" />
@@ -2136,15 +2128,13 @@ export function ProductFormView({
           }
         />
 
-        <DiscardDialog
-          open={confirmLeave}
-          onOpenChange={setConfirmLeave}
+        <LeaveGuard
+          dirty={isDirty}
           description={
             mode === "create"
               ? "Sản phẩm chưa được lưu. Thông tin đã nhập sẽ bị mất khi bạn rời trang."
               : "Các thay đổi chưa được lưu của sản phẩm sẽ bị mất khi bạn rời trang."
           }
-          onDiscard={() => router.push("/seller/products")}
         />
 
         {/* Delete Product Confirmation Dialog */}

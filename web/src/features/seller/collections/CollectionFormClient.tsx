@@ -72,6 +72,7 @@ import type {
 } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
 import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
+import { LeaveGuard } from "../LeaveGuard";
 import { useSellerContext } from "../SellerShell";
 import {
   getSellerProductStatusMeta,
@@ -540,6 +541,10 @@ export function CollectionFormClient({
         onDiscard={handleDiscard}
         onSave={() => void handleSave()}
         message={mode === "create" ? "Bộ sưu tập mới chưa được lưu" : "Thay đổi chưa lưu"}
+      />
+      <LeaveGuard
+        dirty={isDirty}
+        description="Các thay đổi chưa được lưu của bộ sưu tập sẽ bị mất khi bạn rời trang."
       />
 
       <PageHeader
