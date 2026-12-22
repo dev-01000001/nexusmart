@@ -34,7 +34,10 @@ interface RuleForm {
 }
 
 function toForm(rules: SitePublishRule[]): RuleForm[] {
-  return rules.map((r) => ({
+  // Shown in the order of the copy: the text of ALL refers to the rules above it.
+  const order = Object.keys(SITE_PUBLISH_RULE_COPY);
+  const sorted = [...rules].sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule));
+  return sorted.map((r) => ({
     rule: r.rule,
     enabled: r.enabled,
     approvals: r.required_approvals,
@@ -130,7 +133,7 @@ export function AdminSitePublishRules({
 
               {r.enabled ? (
                 <div className="flex flex-wrap items-end gap-4">
-                  <div className="space-y-1.5">
+                  <div className="flex flex-col gap-1.5">
                     <label htmlFor={`${id}-approvals`} className="block text-sm text-foreground">
                       Số người duyệt
                     </label>
@@ -149,7 +152,7 @@ export function AdminSitePublishRules({
                     </Select>
                   </div>
                   {r.rule === "PAST_VIOLATION" ? (
-                    <div className="space-y-1.5">
+                    <div className="flex flex-col gap-1.5">
                       <label htmlFor={`${id}-days`} className="block text-sm text-foreground">
                         Xét vi phạm trong (ngày)
                       </label>

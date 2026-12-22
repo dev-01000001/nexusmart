@@ -114,7 +114,7 @@ export function PreviewToolbar({
               aria-label={opt.ariaLabel}
               onClick={() => onDeviceChange(opt.value)}
               className={cn(
-                "min-h-9 gap-1 px-2 text-xs tabular-nums md:min-h-7",
+                "min-h-10 gap-1 px-2 text-xs tabular-nums md:min-h-7",
                 isActive ? "font-semibold text-foreground" : "text-muted-foreground"
               )}
             >
