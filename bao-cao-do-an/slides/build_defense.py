@@ -2,9 +2,9 @@
 Dựng slide bảo vệ đồ án (20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (32 slide: 23 chính, ~20 phút + 9 phụ lục)
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (34 slide: 23 chính, ~20 phút + 11 phụ lục)
 Tái sử dụng class Deck và tiện ích của build_slides.py.
-Ảnh trợ lý AI (slides/img/) cắt từ video dự phòng quay trên prod ngày 21/12 (Claude thật).
+Ảnh trong slides/img/ chụp trên prod ngày 23/12 (trợ lý AI là Claude Sonnet 5.6 thật).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 from build_slides import (
-    DIAG, HERE, PINK, SHOTS, W0, X0, Y_END, Deck, set_para, set_text, style_run,
+    DIAG, HERE, PINK, W0, X0, Y_END, Deck, set_para, set_text, style_run,
 )
 
 OUT = HERE / "Slide_BaoVe_NexusMart.pptx"
@@ -85,7 +85,7 @@ class DefenseDeck(Deck):
 
     def shot(self, s, name, x, y, w, caption):
         h = w * 904 / 1444
-        _, (ix, iy, iw, ih) = self.image(s, SHOTS / name, x, y, w, h, border=True)
+        _, (ix, iy, iw, ih) = self.image(s, IMG / name, x, y, w, h, border=True)
         self.caption(s, x, iy + ih + 0.03, w, caption)
         return iy + ih + 0.33
 
@@ -213,7 +213,7 @@ def build():
     # 6. Mục tiêu và phạm vi
     s = d.slide("Mục tiêu và phạm vi", notes=(
         f"[{TIEP} · 0,5 phút]\nCột trái là những gì nhóm xây dựng. Nhấn vào cột phải: không có sàn chung, "
-        "thanh toán và vận chuyển chạy giả lập, chưa có app di động, Kubernetes mới kiểm trên cụm cục bộ. "
+        "thanh toán chạy giả lập, vận chuyển GHN mới nối môi trường thử (sandbox), chưa có app di động, Kubernetes chạy k3s trên một máy chủ. "
         "Chuyển lời cho Tân trình bày kiến trúc."))
     half = (W0 - 0.3) / 2
     d.banner(s, X0, 1.15, half, "Xây dựng", [
@@ -225,9 +225,9 @@ def build():
     ], size=16, body_h=4.6)
     d.banner(s, X0 + half + 0.3, 1.15, half, "Giới hạn", [
         "Không có sàn chung gộp sản phẩm các cửa hàng",
-        "Thanh toán, vận chuyển, chi hộ dùng bản giả lập, chưa nối tiền thật",
+        "Thanh toán, chi hộ dùng bản giả lập; GHN nối môi trường thử (sandbox)",
         "Chưa có ứng dụng di động",
-        "Bản chạy thật dùng Docker Compose trên 1 máy chủ, Kubernetes mới thử ở máy cục bộ",
+        "Bản chạy thật dùng Kubernetes (k3s) trên 1 máy chủ, chưa có máy dự phòng",
     ], size=16, body_h=4.6)
     d.text(s, X0, 6.35, W0, 0.4, "Đặc tả gồm 100 Use Case (36 mức Cao, 45 Trung bình, 19 Thấp)",
            size=16, bold=True, color=RGBColor(0xC0, 0x00, 0x00), align=PP_ALIGN.CENTER)
@@ -237,7 +237,7 @@ def build():
         f"[{TAN} · 1 phút]\nTrình duyệt chỉ nói chuyện với Next.js BFF. BFF gọi API Gateway qua mạng nội bộ. "
         "Gateway gọi 11 service nghiệp vụ bằng gRPC; các sự kiện như đơn đã tạo, thanh toán thành công "
         "đi qua NATS JetStream. Riêng aiops (Rust) không nằm trên đường gọi của người dùng: nó đọc số liệu "
-        "từ Prometheus và Loki qua HTTP. Nếu được hỏi: sơ đồ ghi 130 migration là lúc vẽ, quyển và code hiện có 137."))
+        "từ Prometheus và Loki qua HTTP. Nếu được hỏi: sơ đồ ghi 130 migration là lúc vẽ, quyển ghi 137, code hiện có 141."))
     b = d.figure(s, "fig_3_1_arch_overview.png", 1.0, 5.2)
     d.bullets(s, X0, b + 0.05, W0, Y_END - b - 0.1, [
         "Trình duyệt gọi Next.js BFF, BFF gọi API Gateway",
@@ -276,7 +276,7 @@ def build():
 
     s = d.slide("Công nghệ và triển khai", notes=(
         f"[{TAN} · 0,75 phút]\nĐiểm nhấn triển khai: mỗi lần cập nhật nhánh main, máy chủ tự build, chụp CSDL, "
-        "đổi bản và kiểm tra sức khoẻ; lỗi thì tự quay về bản cũ. Helm chart đã kiểm trên cụm kind. "
+        "đổi bản và kiểm tra sức khoẻ; lỗi thì tự quay về bản cũ. Từ 22/12 bản chạy thật dùng Kubernetes (k3s) trên một máy chủ, cài bằng Helm chart của nhóm; quyển in trước đó nên còn ghi Docker Compose. "
         "Chuyển lời cho Thái về đa cửa hàng."))
     d.table(s, X0, 1.1, W0, [
         ["Lớp", "Công nghệ"],
@@ -284,7 +284,7 @@ def build():
         ["Dịch vụ", "Go (11 service), Rust (payment, aiops), gRPC/Protobuf"],
         ["Dữ liệu", "PostgreSQL 16, pgvector, Redis, Meilisearch, SeaweedFS"],
         ["Bất đồng bộ", "NATS JetStream, Transactional Outbox, DLQ"],
-        ["Triển khai", "Docker Compose, Cloudflare Tunnel, Helm (thử trên kind); push main là tự deploy, lỗi thì tự quay lại bản cũ"],
+        ["Triển khai", "Kubernetes (k3s) trên 1 máy chủ, Helm, Cloudflare Tunnel; push main là tự deploy, lỗi thì tự quay lại bản cũ"],
         ["Giám sát", "OpenTelemetry, Prometheus, Loki, Tempo, Grafana (5 dashboard), k6"],
     ], [2.0, 7.4], size=15, row_h=0.75)
 
@@ -327,6 +327,7 @@ def build():
         f"[{THAI} · 1 phút]\nXác thực: mật khẩu băm Argon2id, access token 15 phút, refresh token xoay vòng. "
         "Giữa các service cũng phải có token riêng của service gọi, và chỉ những service được liệt kê mới gọi được từng RPC. "
         "Phân quyền kiểm ở cả gateway và từng service, có kiểm quyền theo đối tượng để chống xem đơn của người khác. "
+        "Quyển ghi 56 quyền là lúc in, code hiện có 58. "
         "Chuyển lời cho Tuấn."))
     d.banner(s, X0, 1.15, half, "Xác thực", [
         "Mật khẩu băm Argon2id",
@@ -336,7 +337,7 @@ def build():
     ], size=18, body_h=4.1)
     d.banner(s, X0 + half + 0.3, 1.15, half, "Phân quyền và cô lập", [
         "RBAC ở gateway và từng service",
-        "Quản trị chia 6 vai trò, 56 quyền; khoá shop cần 2 người duyệt",
+        "Quản trị chia 6 vai trò, 58 quyền; khoá shop cần 2 người duyệt",
         "Không xem được đơn hay dữ liệu của người khác",
         "Trợ lý AI chỉ làm được những gì người dùng được làm",
     ], size=18, body_h=4.1)
@@ -368,29 +369,28 @@ def build():
     ], size=16, spacing=1.0)
 
     s = d.slide("Trợ lý AI và chat theo từng cửa hàng", notes=(
-        f"[{TAI} · 1,5 phút]\nTrợ lý dùng RAG: chỉ lấy sản phẩm và chính sách của đúng cửa hàng đang xem (lọc shop_id). "
-        "Khi cần làm việc như tra đơn hay thêm giỏ, trợ lý gọi 1 trong 7 công cụ bằng chính JWT của người dùng nên "
-        "không làm được gì vượt quyền người dùng. Hai ảnh là Claude thật trên prod: gợi ý quà trong shop, và từ chối "
-        "yêu cầu lấy dữ liệu khách khác. Kết quả chấm: bộ chấm tự động chạy LLM giả lập (số trong quyển); nhóm chấm thêm "
-        "trên Claude Sonnet 5.5 thật ngày 13/12: 109/109 lần đầu, 108/109 lần sau (1 ca do model trả lời khác), "
-        "45/45 ca injection (bộ injection lúc đó có 45 ca, nay 51). Nếu Hội đồng hỏi vì sao quyển ghi 'chưa chấm mô hình "
-        "thật': quyển ghi theo bộ chấm tự động, phần chấm trên Claude thật làm thêm. Hạn chế: độ trễ ra chữ đầu "
-        "trên Claude thật p95 khoảng 5 s."))
+        f"[{TAI} · 1,5 phút]\nHai nguyên tắc: đúng shop và không vượt quyền. Đúng shop: RAG chỉ lấy sản phẩm, chính sách, câu hỏi "
+        "thường gặp của cửa hàng đang xem (lọc shop_id lấy từ tên miền). Không vượt quyền: 7 công cụ chạy bằng JWT của chính "
+        "người dùng. Hai ảnh chụp trên prod ngày 23/12, Claude Sonnet 5.6 thật: gợi ý quà tân gia bằng hàng của shop gốm, "
+        "và chặn yêu cầu lấy đơn của khách khác (lớp lọc đầu vào chặn trước khi gọi Claude, dưới 1 giây).\n"
+        "Kết quả chấm: bộ chấm tự động chạy LLM giả lập (số trong quyển); nhóm chấm thêm trên Claude Sonnet 5.5 thật ngày 13/12: "
+        "109/109 lần đầu, 108/109 lần sau, 45/45 ca injection (lúc đó bộ injection có 45 ca, nay 51). Từ 23/12 prod đổi sang "
+        "Sonnet 5.6, CHƯA chấm lại cả bộ trên bản này: nếu được hỏi thì nói thẳng. Hạn chế: chữ đầu tiên ra sau khoảng 5 s."))
     pw = 2.47
-    for i, (img, cap) in enumerate([("ai_goi_y.png", "Gợi ý quà trong shop"),
+    for i, (img, cap) in enumerate([("ai_goi_y.png", "Gợi ý bằng hàng của shop"),
                                      ("ai_chan_injection.png", "Từ chối prompt injection")]):
         x = 4.62 + i * (pw + 0.12)
         _, (ix, iy, iw, ih) = d.image(s, IMG / img, x, 1.1, pw, 3.55, border=True)
         d.caption(s, x, iy + ih + 0.03, pw, cap)
     d.bullets(s, X0, 1.05, 4.2, 3.95, [
-        "RAG chỉ lấy sản phẩm, chính sách của đúng shop đang xem",
-        "7 công cụ (tìm sản phẩm, tra đơn, thêm giỏ, chuyển nhân viên…) chạy bằng JWT người dùng",
-        "4 lớp guardrail chặn prompt injection, che PII trong log",
-        "Chat WebSocket với shop; thông báo email và Web Push",
+        ("Đúng shop: ", "RAG chỉ lấy sản phẩm, chính sách, hỏi đáp của shop đang xem"),
+        ("Không vượt quyền: ", "7 công cụ chạy bằng JWT của người dùng"),
+        ("4 lớp guardrail: ", "chặn prompt injection, che PII trong log"),
+        ("Chat và thông báo: ", "WebSocket với shop, email, Web Push"),
     ], size=16, spacing=1.05)
     d.banner(s, X0, 5.2, W0, "Kết quả chấm trợ lý AI", [
         "LLM giả lập: 109/109 câu đạt, chặn 51/51 ca prompt injection",
-        "Claude Sonnet 5.5 thật: 108–109/109 câu đạt, chặn 45/45 ca injection",
+        "Claude Sonnet 5.5 thật (13/12): 108–109/109 câu đạt, chặn 45/45 ca injection",
     ], size=16, body_h=0.95)
 
     # ============================================ PHẦN 5 – SẢN PHẨM VÀ DEMO (Tiệp)
@@ -399,8 +399,8 @@ def build():
         "vì giao diện sinh từ cấu hình JSON của từng shop."))
     gap = 0.3
     w = (W0 - gap) / 2
-    b1 = d.shot(s, "s_home.jpg", X0, 1.2, w, "Mẫu nền sáng")
-    d.shot(s, "s_home_dark.jpg", X0 + w + gap, 1.2, w, "Mẫu nền tối")
+    b1 = d.shot(s, "s_home.jpg", X0, 1.2, w, "Gốm Men Lam Bát Tràng – nền sáng")
+    d.shot(s, "s_home3.jpg", X0 + w + gap, 1.2, w, "Dã Ngoại Fansipan – nền tối")
     d.bullets(s, X0, b1 + 0.35, W0, Y_END - b1 - 0.45, [
         "Mỗi shop tự chọn logo, màu, phông chữ, bố cục",
         "Người mua tìm kiếm, đặt hàng, theo dõi đơn ngay trên website của shop",
@@ -412,7 +412,7 @@ def build():
         "2 phút. Đăng nhập sẵn các tab: người bán, người mua; dùng cửa hàng đã duyệt sẵn. "
         "Đăng ký cửa hàng, quản trị duyệt, nhập CSV không demo trực tiếp; nếu Hội đồng muốn xem: video 05 có màn "
         "duyệt cửa hàng, phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
-        "(.runs/walkthrough-2112/video, 6 luồng)."))
+        "(.runs/walkthrough-2312b, 6 luồng, quay ngày 23/12)."))
     demo = [
         "Người bán chỉnh giao diện, xuất bản website; xem tên miền riêng",
         "Người mua tìm kiếm không dấu, đặt hàng, thanh toán VietQR (giả lập)",
@@ -444,21 +444,22 @@ def build():
 
     s = d.slide("Kết quả đạt được và hạn chế", notes=(
         f"[{TIEP} · 0,75 phút]\nĐối chiếu với mục tiêu ban đầu: 65 Use Case đủ, 27 một phần, 8 chưa có và cả 8 đều mức Thấp. "
-        "Nói thẳng hạn chế: thanh toán, vận chuyển, DNS và embedding còn giả lập; trợ lý AI trên Claude thật trả lời đúng "
-        "nhưng ra chữ đầu còn chậm (p95 khoảng 5 s); kịch bản tải 200 VU khi tắt rate limit trên 1 bản sao chưa đạt "
+        "Đơn, khách và đánh giá trên prod là dữ liệu mẫu nhóm nạp để trình diễn, không phải doanh số thật. "
+        "Nói thẳng hạn chế: thanh toán, DNS và embedding còn giả lập, GHN chạy môi trường thử; trợ lý AI trên Claude thật trả lời đúng "
+        "nhưng ra chữ đầu còn chậm (khoảng 5 s); kịch bản tải 200 VU khi tắt rate limit trên 1 bản sao chưa đạt "
         "do tranh chấp khoá trên SKU nóng."))
     d.banner(s, X0, 1.1, half, "Đã đạt", [
         "65/100 Use Case đủ, 27 một phần; 8 chưa làm đều mức Thấp",
-        "Chạy thật: nexusmartai.store, 24 cửa hàng mẫu",
+        "nexusmartai.store: 24 cửa hàng, hơn 900 sản phẩm, hơn 600 đơn (dữ liệu mẫu)",
         "Đo được: tìm kiếm p95 42,97 ms, đặt hàng p95 204,95 ms",
         "Đúng hàng, đúng tiền: Flash Sale 100/100, Nợ = Có",
         "An toàn: 0 lỗi P0/P1, AI chặn 45/45 ca injection",
         "Trợ lý AI đạt 108–109/109 câu trên Claude thật",
     ], size=17, body_h=4.75)
     d.banner(s, X0 + half + 0.3, 1.1, half, "Hạn chế", [
-        "Thanh toán, vận chuyển, DNS, embedding còn giả lập",
-        "Trợ lý AI trên Claude thật ra chữ đầu chậm (p95 ~5 s)",
-        "Mới chạy trên 1 máy chủ, chưa lên Kubernetes",
+        "Thanh toán, DNS, embedding còn giả lập; GHN chạy môi trường thử",
+        "Trợ lý AI trên Claude thật ra chữ đầu chậm (khoảng 5 s)",
+        "Kubernetes (k3s) mới chạy trên 1 máy chủ, chưa có dự phòng",
         "Tắt giới hạn tần suất, 200 người đặt cùng lúc thì chậm (p95 7,9 s)",
     ], size=17, body_h=4.75)
     d.text(s, X0, 6.35, W0, 0.45, "Không chỉ chạy được, mà đo được.",
@@ -482,8 +483,8 @@ def build():
            "Website riêng – Hạ tầng chung – Dữ liệu tách theo shop – AI đúng shop",
            size=17, bold=True, color=RGBColor(0xC0, 0x00, 0x00), align=PP_ALIGN.CENTER)
     rows = [
-        ("Ngắn hạn", "Nối thanh toán, vận chuyển thật; giảm độ trễ trợ lý AI; tối ưu tải đặt hàng"),
-        ("Trung hạn", "Chuyển lên Kubernetes trên cloud để chạy nhiều máy"),
+        ("Ngắn hạn", "Nối thanh toán thật, đưa GHN lên chạy thật; giảm độ trễ trợ lý AI; tối ưu tải đặt hàng"),
+        ("Trung hạn", "Mở rộng cụm Kubernetes từ 1 máy lên nhiều máy trên cloud"),
         ("Dài hạn", "Làm nốt các Use Case còn thiếu, thêm gợi ý sản phẩm theo từng người mua"),
     ]
     y = 2.6
@@ -505,19 +506,50 @@ def build():
 
     # ============================================ PHỤ LỤC (chỉ mở khi Hội đồng hỏi)
     ask = "[Phụ lục · chỉ mở khi được hỏi]\n"
-    d.slide("Phụ lục", layout="Section", subtitle="Tài liệu dự phòng khi Hội đồng hỏi sâu",
-            notes=ask + "Không trình bày trong 20 phút. Nhảy thẳng tới slide cần thiết khi được hỏi.")
+    s = d.slide("Phụ lục – Một câu hỏi đi qua trợ lý AI", notes=ask + (
+        f"{TAI}: lọc câu hỏi, tra đệm, kiểm hạn mức, rồi mới gọi Claude (tối đa 5 vòng công cụ). Mỗi câu Claude viết đều được "
+        "che dữ liệu nhạy cảm và kiểm có căn cứ (giá, tên, mã phải có trong dữ liệu vừa tra) trước khi gửi xuống trình duyệt. "
+        "Code: services/assistant/internal/service/chat.go, hàm StreamChat."))
+    b = d.figure(s, "fig_2_11_seq_ai_rag.png", 1.0, 4.35)
+    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
+        "Lọc đầu vào và kiểm hạn mức trước khi gọi Claude",
+        "Giá, tên, mã sản phẩm phải có trong dữ liệu của đúng shop, không thì câu đó bị chặn",
+        "Claude lỗi: chuyển mô hình dự phòng, rồi trả lời theo từ khoá",
+    ], size=16, spacing=1.0)
+
+    s = d.slide("Phụ lục – Chat và thông báo khi người nhận offline", notes=ask + (
+        f"{TAI}: tin lưu cùng transaction với sự kiện outbox nên không mất thông báo. Nhiều bản sao chat nối với nhau bằng Redis Pub/Sub. "
+        "Notification chống gửi trùng bằng dedup_key UNIQUE, lỗi quá 5 lần thì vào DLQ. "
+        "Code: services/chat/internal/service/chat.go (SendMessage), services/notification/internal/consumer/consumer.go."))
+    b = d.figure(s, "fig_2_12_seq_chat_offline.png", 1.0, 4.35)
+    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
+        "Tin đẩy qua Redis Pub/Sub, chạy nhiều bản sao vẫn tới đúng người",
+        "Người nhận offline: outbox → NATS → thông báo trong ứng dụng và Web Push",
+        "1.000 kết nối WebSocket trên một bản sao: 0 lỗi",
+    ], size=16, spacing=1.0)
+
+    s = d.slide("Phụ lục – Trợ lý AI ngoài khung hỏi đáp", notes=ask + (
+        f"{TAI}: ảnh trái là tóm tắt đánh giá do AI viết, chỉ hiện khi sản phẩm có từ 10 đánh giá. Ảnh phải là phiếu khách nhờ gặp "
+        "nhân viên, kèm tóm tắt hội thoại, CSKH tiếp nhận ở Trang quản trị. Dữ liệu trong ảnh là dữ liệu mẫu."))
+    w = (W0 - 0.3) / 2
+    b1 = d.shot(s, "review_summary.jpg", X0, 1.2, w, "Tóm tắt đánh giá trên trang sản phẩm")
+    d.shot(s, "a_support.jpg", X0 + w + 0.3, 1.2, w, "Phiếu chuyển nhân viên ở Trang quản trị")
+    d.bullets(s, X0, b1 + 0.35, W0, Y_END - b1 - 0.45, [
+        "Tóm tắt điểm khen, điểm cần lưu ý khi sản phẩm có từ 10 đánh giá",
+        "Khách bấm Chuyển cho nhân viên thì tạo phiếu kèm tóm tắt hội thoại",
+        "Người bán: gợi ý trả lời tin nhắn, viết mô tả sản phẩm, báo cáo doanh thu",
+    ], size=16, spacing=1.15)
 
     s = d.slide("Phụ lục – Đối tượng sử dụng và nghiệp vụ chính", notes=ask + (
         f"{TIEP}: ba nhóm người dùng chính và các hệ thống bên ngoài. "
-        "Nhấn mạnh quản trị nền tảng được chia 6 vai trò với 56 quyền, không phải một tài khoản admin chung."))
+        "Nhấn mạnh quản trị nền tảng được chia 6 vai trò với 58 quyền, không phải một tài khoản admin chung."))
     d.table(s, X0, 1.15, W0, [
         ["Tác nhân", "Nghiệp vụ chính"],
         ["Người mua", "Tìm kiếm có/không dấu, giỏ hàng, đặt hàng và thanh toán, theo dõi đơn, đổi trả, "
                       "chat với cửa hàng, hỏi trợ lý AI"],
         ["Người bán", "Đăng ký cửa hàng (KYC), sản phẩm/SKU, nhập CSV, xử lý đơn, thiết kế website, "
                       "gắn tên miền, voucher, Flash Sale, rút tiền"],
-        ["Quản trị nền tảng\n(6 vai trò, 56 quyền)", "Duyệt cửa hàng, kiểm duyệt sản phẩm, khiếu nại, "
+        ["Quản trị nền tảng\n(6 vai trò, 58 quyền)", "Duyệt cửa hàng, kiểm duyệt sản phẩm, khiếu nại, "
                       "đối soát và chi trả, chăm sóc khách hàng, nhật ký kiểm toán"],
         ["Hệ thống ngoài", "Cổng thanh toán, hãng vận chuyển, LLM, Cloudflare (DNS, tên miền)"],
     ], [2.5, 6.9], size=15, row_h=1.05)
@@ -546,12 +578,12 @@ def build():
     ], size=16, spacing=1.1)
 
     s = d.slide("Phụ lục – Sơ đồ triển khai", notes=ask + (
-        f"{TAN}: prod chạy Docker Compose trên 1 máy chủ, ra Internet qua Cloudflare Tunnel. "
-        "14 Helm chart đã chạy trên cụm kind cục bộ, chưa chạy prod. Diễn tập sao lưu và khôi phục đạt."))
+        f"{TAN}: từ 22/12 prod chạy k3s (Kubernetes) trên 1 máy chủ, cài bằng Helm, ra Internet qua Cloudflare Tunnel. "
+        "Trước đó prod chạy Docker Compose và Helm chart mới thử trên cụm kind, nên quyển còn ghi như vậy. Diễn tập sao lưu và khôi phục đạt."))
     b = d.figure(s, "fig_3_7_deployment_k8s.png", 1.0, 4.4)
     d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
-        "Prod: Docker Compose trên 1 máy chủ, sau Cloudflare Tunnel",
-        "14 Helm chart chạy trên kind: rolling update, HPA, rollback không rớt yêu cầu",
+        "Prod: k3s trên 1 máy chủ, sau Cloudflare Tunnel (từ 22/12)",
+        "Helm chart đã thử trên kind: rolling update, HPA, rollback không rớt yêu cầu",
         "Khôi phục vào PostgreSQL mới trong 2,45 s, dữ liệu khớp 100%",
     ], size=16, spacing=1.0)
 
