@@ -1,6 +1,6 @@
 # Single-node k3s deployment (production)
 
-Runs all 14 services, their datastores, the full monitoring stack (Prometheus, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
+Runs all 14 services, their datastores, the full monitoring stack (Prometheus with node-exporter and kube-state-metrics, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
 
 nexusmartai.store runs on this since 2026-12-22. Docker Compose is only used for building there, and for local development.
 
@@ -31,6 +31,15 @@ flock ~/nexusmart-prod/.deploy.lock ~/nexusmart-prod/deploy.sh <commit>   # depl
 | 8092 | aiops |
 
 Public traffic only enters through the `cloudflared` pod (`tunnel.yaml`).
+
+## Lens from another computer
+
+```bash
+scp <user>@<server>:nexusmart-prod/k3s/kubeconfig ~/.kube/nexusmart.yaml && chmod 600 ~/.kube/nexusmart.yaml
+ssh -N -L 6550:127.0.0.1:6550 <user>@<server>        # keep it open while using Lens
+```
+
+Lens finds Prometheus by itself. If it shows no metrics, set the cluster's Metrics settings to `Helm` and `monitoring/prometheus:9090`. The kubeconfig is cluster admin on production.
 
 ## Safety
 

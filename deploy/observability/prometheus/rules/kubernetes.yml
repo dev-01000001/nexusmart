@@ -1,0 +1,51 @@
+# Alerts for what the service rules in slo.yml cannot see: datastores, restarts and the machine itself.
+# They need kube-state-metrics and node-exporter (deploy/k3s/monitoring.yaml); without those they never fire.
+groups:
+  - name: nexusmart_kubernetes_alerts
+    interval: 30s
+    rules:
+      - alert: NexusMartWorkloadNotReady
+        expr: >-
+          max by (namespace, service) (label_replace(
+          kube_pod_container_status_ready{namespace=~"nexusmart-production|monitoring"}, "service", "$1", "container", "(.+)")) == 0
+        for: 3m
+        labels:
+          severity: critical
+          component: kubernetes
+        annotations:
+          summary: "No ready pod for {{ $labels.service }}"
+          description: "{{ $labels.namespace }}/{{ $labels.service }} has had no ready container for 3 minutes. See kubectl -n {{ $labels.namespace }} get pods."
+
+      - alert: NexusMartContainerRestarting
+        expr: >-
+          max by (namespace, service) (label_replace(
+          increase(kube_pod_container_status_restarts_total{namespace=~"nexusmart-production|monitoring"}[15m]), "service", "$1", "container", "(.+)")) > 2
+        labels:
+          severity: warning
+          component: kubernetes
+        annotations:
+          summary: "{{ $labels.service }} keeps restarting"
+          description: "{{ $labels.namespace }}/{{ $labels.service }} restarted more than twice in 15 minutes. See kubectl -n {{ $labels.namespace }} describe pod."
+
+      # The disk is shared with other work on the machine. deploy.sh stops below 8 GiB, kubelet evicts pods below 1 GiB.
+      - alert: NexusMartNodeDiskLow
+        expr: min by (node) (node_filesystem_avail_bytes{mountpoint="/"}) < 10 * 1024 ^ 3
+        for: 5m
+        labels:
+          severity: critical
+          service: node
+          component: kubernetes
+        annotations:
+          summary: "Less than 10 GiB free on {{ $labels.node }}"
+          description: "{{ $value | humanize1024 }}B free on the disk that holds the databases. The site stops when it is full."
+
+      - alert: NexusMartNodeMemoryLow
+        expr: min by (node) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: node
+          component: kubernetes
+        annotations:
+          summary: "Memory is almost used up on {{ $labels.node }}"
+          description: "{{ $value | humanizePercentage }} of the memory of the machine is available."

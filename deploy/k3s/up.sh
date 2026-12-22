@@ -62,9 +62,17 @@ infra)
 apps)
   # A deploy that was killed leaves its release "pending", and helm refuses to upgrade that.
   for r in $(helm -n $APP list --pending -q); do helm -n $APP rollback "$r" >/dev/null || helm -n $APP uninstall "$r"; done
+  before=$(kubectl -n $APP get deploy -o jsonpath='{range .items[*]}{.spec.template.spec.containers[0].image}{"\n"}{end}')
   for s in $APPS; do if [ -f "$C/values-$s.yaml" ]; then helm_up "$s" $APP -f "$C/values-$s.yaml"; else helm_up "$s" $APP; fi; done
   # provision-prod.sh points these at Mailpit for a moment; when it was killed they are still there.
   kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- >/dev/null
+  # aiops relates an incident to the releases just before it. It may be down or not installed yet: that never stops a deploy.
+  for s in $APPS; do
+    i="docker.io/library/nexusmart-prod-$s:$sha"; if grep -qxF "$i" <<<"$before"; then continue; fi
+    printf 'header = "Authorization: Bearer %s"\n' "$(cat "$K/aiops-token")" | curl -sf -o /dev/null -m 5 -K - -H 'Content-Type: application/json' \
+      -d "{\"service\":\"$s\",\"version\":\"$sha\",\"image\":\"$i\",\"commit\":\"$sha\"}" http://127.0.0.1:8092/api/v1/deploys \
+      || { echo "aiops did not record this deploy ($s)" >&2; break; }
+  done
   for s in $APPS; do ready $APP "deploy/$s" 300s; done ;;
 monitoring)
   O="$REPO/deploy/observability"
@@ -88,8 +96,8 @@ monitoring)
   stamp monitoring deploy/grafana cm/grafana-datasources cm/grafana-providers cm/grafana-dashboards secret/nexusmart-grafana-secret
   stamp monitoring ds/promtail cm/promtail-config
   helm_up aiops monitoring -f "$C/values-aiops.yaml"
-  for s in prometheus alertmanager telegram-relay loki tempo grafana aiops; do ready monitoring "deploy/$s" 600s; done
-  ready monitoring ds/promtail 120s ;;
+  for s in prometheus alertmanager telegram-relay loki tempo grafana kube-state-metrics aiops; do ready monitoring "deploy/$s" 600s; done
+  for s in promtail node-exporter; do ready monitoring "ds/$s" 120s; done ;;
 tunnel)
   if [ -n "$flag" ]; then echo "the tunnel carries public traffic: not available in a rehearsal" >&2; exit 2; fi
   # The directory belongs to uid 1001 (mode 700), so a container reads it. The files go straight into the Secret.
