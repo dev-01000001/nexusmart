@@ -720,6 +720,69 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
   }
 });
 
+test("middleware sends visitors on plain HTTP to HTTPS and leaves probes and in-cluster calls alone", async () => {
+  const names = ["SITE_ROOT_DOMAIN", "APP_ORIGIN", "TRUST_PROXY_HEADERS"];
+  const saved = names.map((name) => process.env[name]);
+  const origFetch = globalThis.fetch;
+  const site = { id: "site-bd", shop_id: "shop-bd", status: "PUBLISHED" };
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ site, shop: { status: "ACTIVE" } }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  process.env.SITE_ROOT_DOMAIN = "nexusmartai.store";
+  process.env.APP_ORIGIN = "https://nexusmartai.store";
+  process.env.TRUST_PROXY_HEADERS = "true";
+
+  const visit = (host, path, headers, method = "GET") =>
+    middleware(makeNextRequest(`http://web:3000${path}`, host, method, {}, headers));
+  const visitor = (proto) => ({ "x-forwarded-proto": proto, "cf-connecting-ip": "203.0.113.7" });
+
+  try {
+    // 1. Root, shop and custom hosts, pages and APIs: same URL on HTTPS, never cached by the browser.
+    for (const [host, path, method, want] of [
+      [
+        "nexusmartai.store",
+        "/login?next=%2Fseller",
+        "GET",
+        "https://nexusmartai.store/login?next=%2Fseller",
+      ],
+      ["nexusmartai.store:80", "/", "GET", "https://nexusmartai.store/"],
+      ["nexusmartai.store", "/api/auth/login", "POST", "https://nexusmartai.store/api/auth/login"],
+      ["bach-dang.nexusmartai.store", "/cart", "GET", "https://bach-dang.nexusmartai.store/cart"],
+      ["shop.example.vn", "/products?page=2", "GET", "https://shop.example.vn/products?page=2"],
+      ["nexusmartai.store", "//evil.com/x", "GET", "https://nexusmartai.store//evil.com/x"],
+    ]) {
+      const res = await visit(host, path, visitor("http"), method);
+      assert.equal(res.status, 308, `${host}${path}`);
+      assert.equal(res.headers.get("location"), want);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+    }
+
+    // 2. Already on HTTPS: served, no redirect loop.
+    assert.equal((await visit("nexusmartai.store", "/login", visitor("https"))).status, 200);
+
+    // 3. Kubernetes probes and verify.sh come without Cloudflare's header; Next fills in proto "http" for them.
+    for (const headers of [{}, { "x-forwarded-proto": "http" }]) {
+      assert.equal((await visit("nexusmartai.store", "/", headers)).status, 200);
+      assert.equal((await visit("bach-dang.nexusmartai.store", "/", headers)).status, 200);
+    }
+
+    // 4. Unknown hosts stay 404, so the redirect never echoes an arbitrary Host.
+    assert.equal((await visit("a.b.nexusmartai.store", "/", visitor("http"))).status, 404);
+
+    // 5. Without a trusted proxy the header proves nothing: redirecting could loop.
+    process.env.TRUST_PROXY_HEADERS = "false";
+    assert.equal((await visit("nexusmartai.store", "/login", visitor("http"))).status, 200);
+  } finally {
+    names.forEach((name, i) => {
+      if (saved[i] === undefined) delete process.env[name];
+      else process.env[name] = saved[i];
+    });
+    globalThis.fetch = origFetch;
+  }
+});
+
 test("middleware does NOT www-redirect root host, shop subdomain, wwww., www.evil.com, or spoofed X-Forwarded-Host", async () => {
   const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
   publishedSiteHostCache.clear();
