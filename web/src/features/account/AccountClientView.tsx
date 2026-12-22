@@ -1197,6 +1197,76 @@ function AccountClientInner({
           {/* Tab 1: Hồ sơ (A5 grouped rows) */}
           <TabsContent value="overview" className="space-y-6">
             <AccountSettingsRow
+              id="recent-orders"
+              title="Đơn hàng gần đây"
+              description={`Tổng cộng ${totalOrders} đơn hàng đã đặt tại ${brandName}.`}
+              action={
+                <Link
+                  href="/orders"
+                  className="text-xs font-medium text-brand hover:underline tabular-nums"
+                >
+                  Xem tất cả ({totalOrders})
+                </Link>
+              }
+            >
+              {recentOrders.length === 0 ? (
+                <EmptyState
+                  icon={Package}
+                  title="Chưa có đơn hàng nào"
+                  description="Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây."
+                  action={
+                    <Button asChild size="sm" className="min-h-10 sm:min-h-9">
+                      <Link href="/products">Xem sản phẩm</Link>
+                    </Button>
+                  }
+                  className="border border-border"
+                />
+              ) : (
+                <Card className="border border-border py-2">
+                  <CardContent className="divide-y divide-border px-4 md:px-5">
+                    {recentOrders.map((order) => {
+                      const meta = getOrderStatusInfo(order.backendStatus);
+                      const firstItem = order.items[0];
+                      return (
+                        <Link
+                          key={order.id}
+                          href={`/orders/${order.id}`}
+                          className="flex items-center gap-3 py-3 transition-colors hover:opacity-85"
+                        >
+                          <img
+                            src={firstItem?.image || "/products/ao-thun-cotton-trang.png"}
+                            alt={firstItem?.productName ?? order.orderCode}
+                            width={896}
+                            height={1200}
+                            loading="lazy"
+                            className="h-14 w-11 shrink-0 rounded-md border border-border bg-muted object-cover"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="truncate text-sm font-semibold text-foreground tabular-nums">
+                              {order.orderCode}
+                            </p>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {order.items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm
+                              {order.createdAt ? ` · ${formatDateVi(order.createdAt)}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <Money vnd={order.total} size="sm" />
+                            <StatusBadge tone={orderStatusTone(order.backendStatus)}>
+                              {meta.label}
+                            </StatusBadge>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              )}
+            </AccountSettingsRow>
+
+            <Separator />
+
+            <AccountSettingsRow
               id="profile-info"
               title="Hồ sơ"
               description="Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao hàng."
@@ -1850,76 +1920,6 @@ function AccountClientInner({
                   </form>
                 </CardContent>
               </Card>
-            </AccountSettingsRow>
-
-            <Separator />
-
-            <AccountSettingsRow
-              id="recent-orders"
-              title="Đơn hàng gần đây"
-              description={`Tổng cộng ${totalOrders} đơn hàng đã đặt tại ${brandName}.`}
-              action={
-                <Link
-                  href="/orders"
-                  className="text-xs font-medium text-brand hover:underline tabular-nums"
-                >
-                  Xem tất cả ({totalOrders})
-                </Link>
-              }
-            >
-              {recentOrders.length === 0 ? (
-                <EmptyState
-                  icon={Package}
-                  title="Chưa có đơn hàng nào"
-                  description="Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây."
-                  action={
-                    <Button asChild size="sm" className="min-h-10 sm:min-h-9">
-                      <Link href="/products">Xem sản phẩm</Link>
-                    </Button>
-                  }
-                  className="border border-border"
-                />
-              ) : (
-                <Card className="border border-border py-2">
-                  <CardContent className="divide-y divide-border px-4 md:px-5">
-                    {recentOrders.map((order) => {
-                      const meta = getOrderStatusInfo(order.backendStatus);
-                      const firstItem = order.items[0];
-                      return (
-                        <Link
-                          key={order.id}
-                          href={`/orders/${order.id}`}
-                          className="flex items-center gap-3 py-3 transition-colors hover:opacity-85"
-                        >
-                          <img
-                            src={firstItem?.image || "/products/ao-thun-cotton-trang.png"}
-                            alt={firstItem?.productName ?? order.orderCode}
-                            width={896}
-                            height={1200}
-                            loading="lazy"
-                            className="h-14 w-11 shrink-0 rounded-md border border-border bg-muted object-cover"
-                          />
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <p className="truncate text-sm font-semibold text-foreground tabular-nums">
-                              {order.orderCode}
-                            </p>
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                              {order.items.length} sản phẩm
-                              {order.createdAt ? ` · ${formatDateVi(order.createdAt)}` : ""}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <Money vnd={order.total} size="sm" />
-                            <StatusBadge tone={orderStatusTone(order.backendStatus)}>
-                              {meta.label}
-                            </StatusBadge>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              )}
             </AccountSettingsRow>
           </TabsContent>
 

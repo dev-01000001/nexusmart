@@ -1940,12 +1940,14 @@ export function CheckoutClient({
             </dd>
           </div>
         )}
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">Mã giảm giá</dt>
-          <dd className="font-semibold text-badge-success-ink tabular-nums">
-            {shopVoucherTotal > 0 ? formatSignedVnd(-shopVoucherTotal) : "0₫"}
-          </dd>
-        </div>
+        {shopVoucherTotal > 0 && (
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">Mã giảm giá</dt>
+            <dd className="font-semibold text-badge-success-ink tabular-nums">
+              {formatSignedVnd(-shopVoucherTotal)}
+            </dd>
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-3">
           <dt className="min-w-0 text-muted-foreground">
             <span>Phí vận chuyển{quotesIsEstimated ? " (tạm tính)" : ""}</span>

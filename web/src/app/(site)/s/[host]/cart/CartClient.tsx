@@ -1383,11 +1383,11 @@ export function CartClient({
                     </div>
                   )}
 
-                  {showVouchers && (
+                  {showVouchers && shopVoucherDiscount > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
                       <dt className="text-muted-foreground">Mã giảm giá</dt>
                       <dd className="font-semibold text-badge-success-ink tabular-nums">
-                        {shopVoucherDiscount > 0 ? formatSignedVnd(-shopVoucherDiscount) : "0₫"}
+                        {formatSignedVnd(-shopVoucherDiscount)}
                       </dd>
                     </div>
                   )}
