@@ -9,7 +9,6 @@ import {
   buildSearchFilterUrl,
   clearRecentSearchStorage,
   filterDistinctTrending,
-  foldSearchTerm,
   mergeRecentSearches,
   normalizeSearchHistoryResponse,
   normalizeSearchResponse,
@@ -1388,9 +1387,6 @@ test("buildSearchCategoryFacetTree orders scrambled 2-level and 3-level facets p
 });
 
 test("round3 #1: normalizeSuggestResponse folds Vietnamese accents for dedup and restores accented keyword/trending labels", () => {
-  assert.equal(foldSearchTerm("  Áo Thun  ĐEN  "), "ao thun den");
-  assert.equal(foldSearchTerm("Đồ lót"), "do lot");
-
   // Real gateway suggest payload for q="áo thun" on shop bach-dang
   const bachDangSuggest = {
     categories: [{ id: "cat-1", name: "Áo thun", slug: "ao-thun" }],

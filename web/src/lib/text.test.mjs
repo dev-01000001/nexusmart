@@ -4,6 +4,8 @@ import { foldVietnamese, slugifyVietnamese } from "./text.ts";
 
 test("foldVietnamese drops accents, case and extra spaces", () => {
   assert.equal(foldVietnamese("  Áo Thun  ĐỎ đậm "), "ao thun do dam");
+  assert.equal(foldVietnamese("ĐỐI SOÁT\tVietQR"), "doi soat vietqr");
+  assert.equal(foldVietnamese("   "), "");
   assert.equal(foldVietnamese(null), "");
 });
 

@@ -25,21 +25,12 @@ import {
 } from "@/components/ui/table";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatInt } from "@/lib/format";
+import { slugifyVietnamese } from "@/lib/text";
 import type { GatewayCategory } from "@/lib/gateway-types";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { formatCommissionBps } from "./types";
 import { ConfirmActionDialog, FilterSelect, TableLoadingSkeleton } from "./config/adminUiHelpers";
-
-function slugify(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-}
 
 export interface AdminCategoriesPanelProps {
   initialCategories?: GatewayCategory[];
@@ -105,7 +96,7 @@ export function AdminCategoriesPanel({
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newName.trim();
-    const cleanSlug = (newSlug.trim() || slugify(cleanName)).trim();
+    const cleanSlug = (newSlug.trim() || slugifyVietnamese(cleanName)).trim();
     const bps = Math.max(0, Math.min(5000, Math.trunc(Number(newBps) || 0)));
     const sortOrder = Math.max(0, Math.trunc(Number(newSortOrder) || 0));
     if (!cleanName || !cleanSlug) {
@@ -261,7 +252,7 @@ export function AdminCategoriesPanel({
                       type="text"
                       value={newSlug}
                       onChange={(e) => setNewSlug(e.target.value)}
-                      placeholder={newName ? slugify(newName) : "ao-khoac-the-thao"}
+                      placeholder={newName ? slugifyVietnamese(newName) : "ao-khoac-the-thao"}
                       className="bg-card"
                     />
                   </Field>

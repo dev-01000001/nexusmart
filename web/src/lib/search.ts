@@ -1,16 +1,13 @@
 import { PRODUCTS, type Product } from "../data/products";
 import { SHOPS } from "../data/shops";
 import { stripSeedImageTokens } from "./product-image.ts";
+import { foldVietnamese } from "./text.ts";
 
 /**
  * Strips Vietnamese diacritics, maps đ/Đ -> d, lowercases and collapses whitespace.
  */
 export function normalizeVietnamese(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
+  return foldVietnamese(input)
     .replace(/[^a-z0-9\s-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

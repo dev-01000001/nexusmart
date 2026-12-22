@@ -5,6 +5,7 @@ import type { CategoryInfo, Product } from "../../../data/products";
 import { collectCategoryBranchSlugs } from "../../../lib/catalog-map.ts";
 import { formatVnd } from "../../../lib/format.ts";
 import { STOREFRONT_PRICE_PRESETS } from "../../../lib/site/pricePresets.ts";
+import { foldVietnamese } from "../../../lib/text.ts";
 
 export const VALID_CATALOG_SORTS = ["newest", "price_asc", "price_desc", "rating_desc"] as const;
 export type CatalogSortKey = (typeof VALID_CATALOG_SORTS)[number];
@@ -98,15 +99,7 @@ export function buildGatewayCatalogProductsQuery(
 }
 
 export function foldVietnameseCatalog(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return foldVietnamese(input.replace(/[\u0000-\u001F\u007F]/g, " "));
 }
 
 export function normalizeCatalogSort(raw: string | null | undefined): CatalogSortKey {

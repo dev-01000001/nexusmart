@@ -56,7 +56,7 @@ import {
   type GiftProgramForm,
 } from "./giftProgramForm";
 import { programStatusTone } from "./PromotionsDiscountProgramsTab";
-import { normalizeVietnameseSearchText } from "./promotionsHelpers";
+import { foldVietnamese } from "@/lib/text";
 import type { GwSellerProduct } from "./sellerApiTypes";
 import { getDiscountProgramStatusMeta } from "./types";
 
@@ -638,13 +638,9 @@ function GiftSkuPicker({
   const known = new Set(products.flatMap((p) => p.skus.map((s) => s.id)));
   // Paused, deleted or not loaded: still part of the program, so the seller decides, not this list.
   const hiddenCount = selected.filter((id) => !known.has(id)).length;
-  const q = normalizeVietnameseSearchText(query);
+  const q = foldVietnamese(query);
   const visible = products.filter(
-    (p) =>
-      !q ||
-      normalizeVietnameseSearchText(
-        `${p.name} ${p.skus.map((s) => s.sku_code).join(" ")}`
-      ).includes(q)
+    (p) => !q || foldVietnamese(`${p.name} ${p.skus.map((s) => s.sku_code).join(" ")}`).includes(q)
   );
   const toggle = (ids: string[], on: boolean) => {
     const rest = selected.filter((id) => !ids.includes(id));

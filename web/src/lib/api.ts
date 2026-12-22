@@ -2,6 +2,7 @@
 // Same-origin fetch: cookies ride along automatically and the browser sets `Origin` on writes.
 import type { GatewayErrorEnvelope, GatewaySKU } from "@/lib/gateway-types";
 import { type AddressFeeChangedQuote, extractSafeAddressFeeQuote } from "./a8-types.ts";
+import { foldVietnamese } from "./text.ts";
 
 export const SESSION_EXPIRED_EVENT = "nexusmart:session-expired";
 
@@ -281,18 +282,8 @@ export function getErrorMessage(
   return fallback;
 }
 
-function normalizeSkuAttrText(input?: string | null): string {
-  return (input ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function normalizeSkuAttrSlug(input?: string | null): string {
-  return normalizeSkuAttrText(input).replace(/[^a-z0-9]+/g, "");
+  return foldVietnamese(input).replace(/[^a-z0-9]+/g, "");
 }
 
 export type GatewaySkuMatchCandidate = Pick<
@@ -331,13 +322,11 @@ export function matchGatewaySku(
   const rawColorName = (match.colorName ?? "").trim();
   const reqColorCode =
     rawColorCode && normalizeSkuAttrSlug(rawColorCode) !== "macdinh"
-      ? normalizeSkuAttrText(rawColorCode)
+      ? foldVietnamese(rawColorCode)
       : "";
   const reqColorCodeSlug = reqColorCode ? normalizeSkuAttrSlug(reqColorCode) : "";
   const reqColorName =
-    rawColorName && normalizeSkuAttrText(rawColorName) !== "mac dinh"
-      ? normalizeSkuAttrText(rawColorName)
-      : "";
+    rawColorName && foldVietnamese(rawColorName) !== "mac dinh" ? foldVietnamese(rawColorName) : "";
   const reqColorNameSlug = reqColorName ? normalizeSkuAttrSlug(reqColorName) : "";
   const hasColor = Boolean(reqColorCode || reqColorName);
 
@@ -345,9 +334,9 @@ export function matchGatewaySku(
   const hasSize = Boolean(reqSizeLower);
 
   const matchesColor = (s: GatewaySkuMatchCandidate): boolean => {
-    const skuColorCode = normalizeSkuAttrText(s.attributes?.color_code);
+    const skuColorCode = foldVietnamese(s.attributes?.color_code);
     const skuColorCodeSlug = normalizeSkuAttrSlug(s.attributes?.color_code);
-    const skuColorName = normalizeSkuAttrText(s.attributes?.color);
+    const skuColorName = foldVietnamese(s.attributes?.color);
     const skuColorNameSlug = normalizeSkuAttrSlug(s.attributes?.color);
 
     if (

@@ -80,6 +80,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, getErrorMessage } from "@/lib/api";
 import { formatBpsPercent, formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel, normalizeVariantEntries } from "@/lib/formatVariant";
+import { slugifyVietnamese } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import {
   normalizeDescribeProduct,
@@ -145,16 +146,6 @@ function buildDraftCopy(draft: DescribeProductResult): string {
     parts.push(`Điểm nổi bật:\n${bulletBlock}`);
   }
   return parts.join("\n\n");
-}
-
-function slugifyUrl(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
 }
 
 const SKU_IMAGE_PRIMARY_VALUE = "__primary__";
@@ -2030,7 +2021,7 @@ export function ProductFormView({
                         type="text"
                         value={slug}
                         onChange={(e) => setSlug(e.target.value)}
-                        placeholder={name ? slugifyUrl(name) : "tu-dong-tao-tu-ten-san-pham"}
+                        placeholder={name ? slugifyVietnamese(name) : "tu-dong-tao-tu-ten-san-pham"}
                       />
                     </Field>
                   </FieldGroup>

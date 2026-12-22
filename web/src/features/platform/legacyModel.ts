@@ -1,16 +1,7 @@
 // Pure rules for redirecting legacy marketplace URLs on the root host to the matching shop site.
 // Client-safe, unit tested.
+import { foldVietnamese } from "../../lib/text.ts";
 import type { DirectorySite } from "./directoryModel";
-
-function foldName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /**
  * True when an old shop slug points at this site: the backend shop id, the site's subdomain,
@@ -25,7 +16,7 @@ export function shopMatchesLegacySlug(
   if (!clean) return false;
   if (site.shopId.toLowerCase() === clean) return true;
   if (site.host.split(".")[0] === clean) return true;
-  return Boolean(profileName) && foldName(site.name) === foldName(profileName ?? "");
+  return Boolean(profileName) && foldVietnamese(site.name) === foldVietnamese(profileName ?? "");
 }
 
 /** Absolute URL on the shop site: its home page, or a product page when `productSlug` is set. */

@@ -1,3 +1,5 @@
+import { foldVietnamese } from "../../lib/text.ts";
+
 export type HelpTopic =
   "all" | "mo-gian-hang" | "giao-dien" | "thanh-toan" | "mua-hang" | "bao-mat";
 
@@ -7,20 +9,6 @@ export interface HelpFaqItem {
   topic: Exclude<HelpTopic, "all">;
   question: string;
   answer: string;
-}
-
-/**
- * Strip Vietnamese diacritics via Unicode NFD decomposition, normalize đ/Đ,
- * fold to lowercase, and collapse repeated whitespace for client-side FAQ search.
- */
-export function foldVietnamese(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**

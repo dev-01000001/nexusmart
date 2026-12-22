@@ -9,6 +9,7 @@ import type {
   GwSellerSku,
   GwSellerVoucher,
 } from "./sellerApiTypes";
+import { foldVietnamese } from "../../lib/text.ts";
 
 export type FlashWindowStatus = "live" | "upcoming" | "ended";
 
@@ -338,17 +339,6 @@ export function buildVoucherFilterSearchParams(
   return sp.toString();
 }
 
-/** Normalizes Vietnamese text for case-insensitive and accent-insensitive substring search. */
-export function normalizeVietnameseSearchText(input: string): string {
-  return (input ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 export function getRawVoucherStatusKey(
   voucher: Pick<GwSellerVoucher, "status" | "is_active">
 ): string {
@@ -420,14 +410,14 @@ export function filterSellerVouchers<
     "code" | "name" | "status" | "is_active" | "starts_at" | "ends_at"
   >,
 >(vouchers: readonly T[], options: FilterSellerVouchersOptions): T[] {
-  const normalizedQuery = normalizeVietnameseSearchText(options.query);
+  const normalizedQuery = foldVietnamese(options.query);
   return vouchers.filter((voucher) => {
     if (options.status !== "all") {
       const bucket = resolveVoucherLifecycleStatus(voucher, options.nowMs);
       if (bucket !== options.status) return false;
     }
     if (normalizedQuery) {
-      const haystack = `${normalizeVietnameseSearchText(voucher.code ?? "")} ${normalizeVietnameseSearchText(voucher.name ?? "")}`;
+      const haystack = `${foldVietnamese(voucher.code ?? "")} ${foldVietnamese(voucher.name ?? "")}`;
       if (!haystack.includes(normalizedQuery)) return false;
     }
     return true;
