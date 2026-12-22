@@ -135,7 +135,9 @@ export function AdminNotificationBell() {
             <SheetDescription className="text-xs">
               {unread > 0
                 ? `Có ${formatInt(unread)} thông báo chưa đọc`
-                : "Bạn đã xem hết thông báo mới."}
+                : list
+                  ? "Bạn đã xem hết thông báo mới."
+                  : "Phiếu hỗ trợ và khiếu nại"}
             </SheetDescription>
           </div>
           <Button
