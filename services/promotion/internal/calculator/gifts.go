@@ -87,8 +87,8 @@ func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, g
 				if p.GiftSKUID == "" { // The units still to buy come out of the same stock as the gift.
 					giveable = min(giveable, stockLeft[giftSKU]-missing)
 				}
-				if giveable <= 0 {
-					continue // Nothing left to promise, so no "buy more" hint either.
+				if giveable < int64(p.GiftQuantity) {
+					continue // Too few left to promise, so no "buy more" hint either.
 				}
 				item.MissingQuantity = int32(missing)
 				item.MissingOrderVnd = max(p.MinOrderVND-goodsVND, 0)
@@ -112,17 +112,21 @@ func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, g
 			items = append(items, item)
 		}
 
-		// An order that got all the gifts one order can get lost nothing, whichever SKU ran out, and buying
-		// more earns nothing once any limit is used up.
+		// An order that got all the gifts one order can get lost nothing, whichever SKU ran out. The hints
+		// share what the limits still allow, so together they promise no more than can be given.
 		orderFull := orderLeft == 0
-		limitUsedUp := min(orderLeft, userLeft, totalLeft) == 0
+		left := min(orderLeft, userLeft, totalLeft)
 		for _, item := range items {
 			if orderFull {
 				item.EntitledQuantity, item.ShortageReason = item.Quantity, ""
 			}
-			if item.EntitledQuantity > 0 || !limitUsedUp {
-				out = append(out, item)
+			if item.EntitledQuantity == 0 {
+				if left < int64(p.GiftQuantity) {
+					continue
+				}
+				left -= int64(p.GiftQuantity)
 			}
+			out = append(out, item)
 		}
 	}
 	return out

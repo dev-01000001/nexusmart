@@ -151,6 +151,31 @@ func TestGrantGifts(t *testing.T) {
 			want:      []want{{sku: "b", missingQty: 1}},
 		},
 		{
+			name: "hints together promise no more than the per-order cap",
+			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) {
+				p.MinOrderVND, p.MaxGiftsPerOrder = 1_000_000, 1
+			})},
+			lines: []LineItemInput{line("a", 2), line("b", 2)},
+			want:  []want{{sku: "a", missingOrderValue: 600_000}},
+		},
+		{
+			name: "a hint counts only on what the earned gifts leave",
+			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) {
+				p.BuyQuantity, p.PerUserLimit = 2, 2
+				p.SKUs = append(p.SKUs, domain.GiftProgramSKU{SKUID: "c"})
+			})},
+			lines:     []LineItemInput{line("a", 1), line("b", 1), line("c", 2)},
+			available: map[string]int32{"a": 9, "b": 9, "c": 9},
+			want:      []want{{sku: "a", missingQty: 1}, {sku: "c", qty: 1, entitled: 1}},
+		},
+		{
+			name: "no hint when less than what it promises is left",
+			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) {
+				p.BuyQuantity, p.GiftQuantity, p.TotalLimit, p.GiftedCount = 2, 2, 10, 9
+			})},
+			lines: []LineItemInput{line("a", 1)},
+		},
+		{
 			name:     "programs of other shops are ignored",
 			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.ShopID = "s2" })},
 			lines:    []LineItemInput{line("a", 1)},
