@@ -742,10 +742,26 @@ func (h *handler) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 // handleGetOrderInvoice returns the A4 invoice PDF (UC-PAY08). The order service authorises the
 // buyer, the owning seller, and staff holding orders.read, so one route serves every order page.
 func (h *handler) handleGetOrderInvoice(w http.ResponseWriter, r *http.Request) {
+	h.writeOrderInvoices(w, r, []string{chi.URLParam(r, "id")})
+}
+
+// handleSellerOrderInvoices puts the invoices of the selected orders into one PDF to print at once.
+func (h *handler) handleSellerOrderInvoices(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		OrderIDs []string `json:"order_ids"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	h.writeOrderInvoices(w, r, body.OrderIDs)
+}
+
+func (h *handler) writeOrderInvoices(w http.ResponseWriter, r *http.Request, orderIDs []string) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
-	resp, err := h.clients.Order.GetOrderInvoice(ctx, &orderv1.GetOrderInvoiceRequest{OrderId: chi.URLParam(r, "id")})
+	resp, err := h.clients.Order.GetOrderInvoices(ctx, &orderv1.GetOrderInvoicesRequest{OrderIds: orderIDs})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
 		return

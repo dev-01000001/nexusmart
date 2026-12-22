@@ -282,14 +282,15 @@ message GetOrderResponse {
   Order order = 1;
 }
 
-message GetOrderInvoiceRequest {
-  string order_id = 1;
+message GetOrderInvoicesRequest {
+  // Up to 50 orders. Several orders share one PDF, each starting on its own page.
+  repeated string order_ids = 1;
 }
 
-message GetOrderInvoiceResponse {
-  // A4 PDF rendered on demand from the stored order (UC-PAY08). Not a tax e-invoice.
+message GetOrderInvoicesResponse {
+  // A4 PDF rendered on demand from the stored orders (UC-PAY08). Not a tax e-invoice.
   bytes pdf = 1;
-  // ASCII download name, e.g. "hoa-don-NM-20261221-22A252A2.pdf".
+  // ASCII download name, e.g. "hoa-don-NM-20261221-22A252A2.pdf" or "hoa-don-12-don.pdf".
   string filename = 2;
 }
 
@@ -906,7 +907,7 @@ message HasBuyerOrdersResponse {
 service OrderService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
-  rpc GetOrderInvoice(GetOrderInvoiceRequest) returns (GetOrderInvoiceResponse);
+  rpc GetOrderInvoices(GetOrderInvoicesRequest) returns (GetOrderInvoicesResponse);
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
   rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
   rpc SellerConfirmOrder(SellerConfirmOrderRequest) returns (SellerConfirmOrderResponse);

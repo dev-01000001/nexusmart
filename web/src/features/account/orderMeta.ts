@@ -206,7 +206,7 @@ export function getBuyerOrderDetailStatusMeta(
   return base;
 }
 
-/** Orders cancelled before any payment have no invoice (mirrors `OrderService.GetOrderInvoice`). */
+/** Orders cancelled before any payment have no invoice (mirrors `OrderService.GetOrderInvoices`). */
 export function hasOrderInvoice(orderStatus: string, paymentStatus?: string): boolean {
   return orderStatus !== "CANCELLED" || ["SUCCEEDED", "REFUNDED"].includes(paymentStatus ?? "");
 }

@@ -53,50 +53,62 @@ func (s *OrderService) GetOrder(ctx context.Context, req *orderv1.GetOrderReques
 	}, nil
 }
 
-// GetOrderInvoice renders the order's A4 invoice for its buyer, the owning seller, or order staff
-// (UC-PAY08). Cancelled orders that were never paid have nothing to invoice.
+// GetOrderInvoices renders the A4 invoices of one or several orders into one PDF for their buyer, the
+// owning seller, or order staff (UC-PAY08). Cancelled orders that were never paid have nothing to
+// invoice, and one such order refuses the whole file.
 // ponytail: rendered on every request (about 40 KB, no storage); add a cache if downloads get heavy.
-func (s *OrderService) GetOrderInvoice(ctx context.Context, req *orderv1.GetOrderInvoiceRequest) (*orderv1.GetOrderInvoiceResponse, error) {
+func (s *OrderService) GetOrderInvoices(ctx context.Context, req *orderv1.GetOrderInvoicesRequest) (*orderv1.GetOrderInvoicesResponse, error) {
 	caller, err := requireAuthenticatedCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	orderID := strings.TrimSpace(req.GetOrderId())
-	if orderID == "" {
-		return nil, status.Error(codes.InvalidArgument, "order_id is required")
-	}
-	agg, err := s.store.GetOrderWithDetails(ctx, orderID)
-	if err != nil {
-		return nil, mapStoreError(err)
-	}
-	if !canViewOrder(caller, agg.Order) {
-		return nil, status.Error(codes.PermissionDenied, "access denied to this order")
-	}
-	ord := aggregateToProtoForCaller(*agg, caller)
-	if ord.GetStatus() == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && agg.Order.RefundedVND == 0 &&
-		!strings.EqualFold(agg.Order.PaymentStatus, "SUCCEEDED") && !strings.EqualFold(agg.Order.PaymentStatus, "REFUNDED") {
-		return nil, status.Error(codes.FailedPrecondition, "INVOICE_NOT_AVAILABLE: order was cancelled before payment")
-	}
-	if !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
-		maskOrderRecipientPhone(ord)
-	}
-
-	if s.clients == nil || s.clients.User == nil {
-		return nil, status.Error(codes.Unavailable, "user service unavailable")
-	}
-	shop, err := s.clients.User.GetShopInternal(clients.WithInternalAdminContext(ctx), &userv1.GetShopInternalRequest{ShopId: agg.Order.ShopID})
-	if err != nil {
-		return nil, fmt.Errorf("load shop %s for invoice: %w", agg.Order.ShopID, err)
-	}
-	pdf, err := invoicepdf.Render(invoicepdf.Invoice{
-		Order:       ord,
-		ShopName:    shop.GetShop().GetName(),
-		RefundedVND: agg.Order.RefundedVND,
-	})
+	orderIDs, err := validateBatchOrderIDs(req.GetOrderIds(), s.batchShipMaxItems())
 	if err != nil {
 		return nil, err
 	}
-	return &orderv1.GetOrderInvoiceResponse{Pdf: pdf, Filename: "hoa-don-" + ord.GetOrderCode() + ".pdf"}, nil
+	if s.clients == nil || s.clients.User == nil {
+		return nil, status.Error(codes.Unavailable, "user service unavailable")
+	}
+
+	shopNames := map[string]string{}
+	invoices := make([]invoicepdf.Invoice, 0, len(orderIDs))
+	for _, orderID := range orderIDs {
+		agg, err := s.store.GetOrderWithDetails(ctx, orderID)
+		if err != nil {
+			return nil, mapStoreError(err)
+		}
+		if !canViewOrder(caller, agg.Order) {
+			return nil, status.Error(codes.PermissionDenied, "access denied to this order")
+		}
+		ord := aggregateToProtoForCaller(*agg, caller)
+		if ord.GetStatus() == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && agg.Order.RefundedVND == 0 &&
+			!strings.EqualFold(agg.Order.PaymentStatus, "SUCCEEDED") && !strings.EqualFold(agg.Order.PaymentStatus, "REFUNDED") {
+			return nil, status.Errorf(codes.FailedPrecondition, "INVOICE_NOT_AVAILABLE: order %s was cancelled before payment", ord.GetOrderCode())
+		}
+		if !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
+			maskOrderRecipientPhone(ord)
+		}
+		shopName, known := shopNames[agg.Order.ShopID]
+		if !known {
+			shop, err := s.clients.User.GetShopInternal(clients.WithInternalAdminContext(ctx), &userv1.GetShopInternalRequest{ShopId: agg.Order.ShopID})
+			if err != nil {
+				return nil, fmt.Errorf("load shop %s for invoice: %w", agg.Order.ShopID, err)
+			}
+			shopName = shop.GetShop().GetName()
+			shopNames[agg.Order.ShopID] = shopName
+		}
+		invoices = append(invoices, invoicepdf.Invoice{Order: ord, ShopName: shopName, RefundedVND: agg.Order.RefundedVND})
+	}
+
+	pdf, err := invoicepdf.Render(invoices...)
+	if err != nil {
+		return nil, err
+	}
+	filename := "hoa-don-" + invoices[0].Order.GetOrderCode() + ".pdf"
+	if len(invoices) > 1 {
+		filename = fmt.Sprintf("hoa-don-%d-don.pdf", len(invoices))
+	}
+	return &orderv1.GetOrderInvoicesResponse{Pdf: pdf, Filename: filename}, nil
 }
 
 // GetOrderTimeline fetches an order's timeline events with object-level RBAC.

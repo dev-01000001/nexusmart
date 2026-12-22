@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
+  Download,
   ExternalLink,
   Printer,
   RefreshCw,
@@ -93,7 +94,7 @@ import {
   parseSalesChannelFilter,
   type SalesChannelFilter,
 } from "@/lib/salesChannel";
-import { buildShippingLabelHref } from "@/features/account/orderMeta";
+import { buildShippingLabelHref, hasOrderInvoice } from "@/features/account/orderMeta";
 import { cn } from "@/lib/utils";
 import { resolveSellerOrderTone } from "./ops/sellerTone";
 import {
@@ -145,7 +146,18 @@ interface SelectedOrderMeta {
   order_code: string;
   tracking_code: string;
   status: string;
+  payment_status?: string;
   shipment_job_status?: string;
+}
+
+function toSelectedOrderMeta(order: GwSellerOrder): SelectedOrderMeta {
+  return {
+    order_code: order.order_code,
+    tracking_code: order.tracking_code ?? "",
+    status: order.status,
+    payment_status: order.payment_status,
+    shipment_job_status: order.shipment_job_status,
+  };
 }
 
 export interface SellerOrdersClientProps {
@@ -246,6 +258,7 @@ export function SellerOrdersClient({
   const [pickingBusy, setPickingBusy] = useState(false);
   const [pickingList, setPickingList] = useState<PickingListResponse | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [invoicesBusy, setInvoicesBusy] = useState(false);
 
   const loadSeqRef = useRef(0);
   const pollCountRef = useRef(0);
@@ -609,6 +622,15 @@ export function SellerOrdersClient({
     return collectPrintableBatchTrackingCodes(entries, MAX_BATCH_SHIP_ORDERS);
   }, [selectedOrderIds, ordersById, batchTrackedById, selectedMetaById]);
 
+  const invoiceOrderIds = useMemo(
+    () =>
+      selectedOrderIds.filter((id) => {
+        const order = ordersById.get(id) ?? selectedMetaById[id];
+        return order && hasOrderInvoice(order.status, order.payment_status);
+      }),
+    [selectedOrderIds, ordersById, selectedMetaById]
+  );
+
   const handleToggleSelectOrder = (order: GwSellerOrder) => {
     const { next, capped } = toggleBatchSelection(
       selectedOrderIds,
@@ -623,12 +645,7 @@ export function SellerOrdersClient({
     setSelectedMetaById((prev) => {
       const copy = { ...prev };
       if (next.includes(order.id)) {
-        copy[order.id] = {
-          order_code: order.order_code,
-          tracking_code: order.tracking_code ?? "",
-          status: order.status,
-          shipment_job_status: order.shipment_job_status,
-        };
+        copy[order.id] = toSelectedOrderMeta(order);
       } else {
         delete copy[order.id];
       }
@@ -658,12 +675,7 @@ export function SellerOrdersClient({
         break;
       }
       nextIds.push(ord.id);
-      nextMeta[ord.id] = {
-        order_code: ord.order_code,
-        tracking_code: ord.tracking_code ?? "",
-        status: ord.status,
-        shipment_job_status: ord.shipment_job_status,
-      };
+      nextMeta[ord.id] = toSelectedOrderMeta(ord);
     }
     setSelectedOrderIds(nextIds);
     setSelectedMetaById(nextMeta);
@@ -918,6 +930,24 @@ export function SellerOrdersClient({
       showToast(getErrorMessage(err, "Không thể tải phiếu vận đơn gộp PDF. Vui lòng thử lại."));
     } finally {
       setPdfBusy(false);
+    }
+  };
+
+  const handleInvoicesPdf = async () => {
+    if (invoicesBusy) return;
+    setInvoicesBusy(true);
+    try {
+      const blob = await apiBlob("/api/seller/orders/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/pdf" },
+        body: JSON.stringify({ order_ids: invoiceOrderIds }),
+      });
+      saveBlob(blob, `hoa-don-${invoiceOrderIds.length}-don.pdf`);
+      showToast(`Đã tải hóa đơn của ${formatInt(invoiceOrderIds.length)} đơn hàng.`);
+    } catch (err) {
+      showToast(getErrorMessage(err, "Không thể tải hóa đơn. Vui lòng thử lại."));
+    } finally {
+      setInvoicesBusy(false);
     }
   };
 
@@ -1287,6 +1317,20 @@ export function SellerOrdersClient({
                               {pdfBusy
                                 ? "Đang xuất PDF..."
                                 : `In vận đơn gộp PDF (${formatInt(selectedTrackingCodes.length)})`}
+                            </span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={invoicesBusy || invoiceOrderIds.length === 0}
+                            onClick={() => void handleInvoicesPdf()}
+                          >
+                            <Download className="size-3.5" aria-hidden="true" />
+                            <span>
+                              {invoicesBusy
+                                ? "Đang tải hóa đơn..."
+                                : `Tải hóa đơn (${formatInt(invoiceOrderIds.length)})`}
                             </span>
                           </Button>
                         </>
@@ -1742,7 +1786,7 @@ export function SellerOrdersClient({
                                   <StatusBadge tone={tone}>{meta.label}</StatusBadge>
                                 </TableCell>
                                 <TableCell
-                                  className="sticky right-0 z-10 border-l border-border bg-card text-right group-hover:bg-accent/65"
+                                  className="sticky right-0 z-10 border-l border-border bg-card text-right group-hover:bg-[color-mix(in_oklab,var(--ui-accent)_55%,var(--ui-card))] group-data-[state=selected]:bg-[color-mix(in_oklab,var(--ui-accent)_70%,var(--ui-card))]"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <div className="inline-flex flex-wrap items-center justify-end gap-1.5">

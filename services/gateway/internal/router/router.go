@@ -506,6 +506,7 @@ func New(deps Dependencies) http.Handler {
 					seller.Get("/orders", h.handleSellerListOrders)
 					seller.Post("/orders/batch-ship", h.handleSellerBatchShipOrders)
 					seller.Post("/orders/picking-list", h.handleSellerPickingList)
+					seller.Post("/orders/invoices", h.handleSellerOrderInvoices)
 					seller.Get("/orders/{id}", h.handleSellerGetOrder)
 					seller.Post("/orders/{id}/confirm", h.handleSellerConfirmOrder)
 					seller.Post("/orders/{id}/ship", h.handleSellerShipOrder)

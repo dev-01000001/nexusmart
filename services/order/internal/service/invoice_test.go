@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func TestGetOrderInvoice_AccessAndCancelledOrders(t *testing.T) {
+func TestGetOrderInvoices_AccessBatchAndCancelledOrders(t *testing.T) {
 	h := newTestHarness()
 	buyer := ctxWithUser("buyer-1", "buyer", "")
 	created, err := h.svc.CreateCheckout(buyer, &orderv1.CreateCheckoutRequest{
@@ -20,13 +20,15 @@ func TestGetOrderInvoice_AccessAndCancelledOrders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var orderID, orderCode string
+	var orderID, orderCode, otherShopOrderID string
 	for _, o := range created.GetOrders() {
 		if o.GetShopId() == "shop-1" {
 			orderID, orderCode = o.GetId(), o.GetOrderCode()
+		} else {
+			otherShopOrderID = o.GetId()
 		}
 	}
-	req := &orderv1.GetOrderInvoiceRequest{OrderId: orderID}
+	req := &orderv1.GetOrderInvoicesRequest{OrderIds: []string{orderID}}
 
 	for name, ctx := range map[string]struct {
 		userID, role, shopID string
@@ -38,7 +40,7 @@ func TestGetOrderInvoice_AccessAndCancelledOrders(t *testing.T) {
 		"other buyer":  {"buyer-2", "buyer", "", codes.PermissionDenied},
 		"other seller": {"seller-2", auth.RoleSeller, "shop-2", codes.PermissionDenied},
 	} {
-		resp, err := h.svc.GetOrderInvoice(ctxWithUser(ctx.userID, ctx.role, ctx.shopID), req)
+		resp, err := h.svc.GetOrderInvoices(ctxWithUser(ctx.userID, ctx.role, ctx.shopID), req)
 		if status.Code(err) != ctx.want {
 			t.Errorf("%s: got %v, want %v", name, err, ctx.want)
 			continue
@@ -48,10 +50,19 @@ func TestGetOrderInvoice_AccessAndCancelledOrders(t *testing.T) {
 		}
 	}
 
+	both := &orderv1.GetOrderInvoicesRequest{OrderIds: []string{orderID, otherShopOrderID, orderID}}
+	resp, err := h.svc.GetOrderInvoices(buyer, both)
+	if err != nil || resp.GetFilename() != "hoa-don-2-don.pdf" {
+		t.Errorf("both orders of the buyer: got %q, %v", resp.GetFilename(), err)
+	}
+	if _, err := h.svc.GetOrderInvoices(ctxWithUser("seller-1", auth.RoleSeller, "shop-1"), both); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("seller asking for another shop's order as well: got %v, want PermissionDenied", err)
+	}
+
 	if _, err := h.svc.CancelOrder(buyer, &orderv1.CancelOrderRequest{OrderId: orderID, Reason: "Đổi ý"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.svc.GetOrderInvoice(buyer, req); status.Code(err) != codes.FailedPrecondition {
+	if _, err := h.svc.GetOrderInvoices(buyer, req); status.Code(err) != codes.FailedPrecondition {
 		t.Errorf("order cancelled before payment: got %v, want FailedPrecondition", err)
 	}
 }

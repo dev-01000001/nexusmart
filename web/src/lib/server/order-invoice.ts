@@ -7,9 +7,10 @@ export const ORDER_INVOICE_MESSAGES = {
   INVOICE_NOT_AVAILABLE: "Đơn hàng đã hủy trước khi thanh toán nên không có hóa đơn.",
 };
 
-/** Streams the invoice PDF from the gateway, which authorises the buyer or the owning seller. */
-export async function proxyOrderInvoice(orderId: string): Promise<Response> {
-  const upstream = await gwRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/invoice`, {
+async function proxyPdf(path: string, body?: unknown): Promise<Response> {
+  const upstream = await gwRaw(path, {
+    method: body === undefined ? "GET" : "POST",
+    body,
     accept: "application/pdf, application/json",
   });
   const contentType = "application/pdf";
@@ -20,4 +21,14 @@ export async function proxyOrderInvoice(orderId: string): Promise<Response> {
   });
   applyProxySecurityHeaders(headers, upstream.headers, contentType);
   return new Response(upstream.body, { headers });
+}
+
+/** Streams the invoice PDF from the gateway, which authorises the buyer or the owning seller. */
+export function proxyOrderInvoice(orderId: string): Promise<Response> {
+  return proxyPdf(`/api/v1/orders/${encodeURIComponent(orderId)}/invoice`);
+}
+
+/** One PDF with the invoices of several orders of the caller's shop. */
+export function proxySellerOrderInvoices(orderIds: string[]): Promise<Response> {
+  return proxyPdf("/api/v1/seller/orders/invoices", { order_ids: orderIds });
 }

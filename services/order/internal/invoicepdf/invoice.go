@@ -65,12 +65,15 @@ type amountLine struct {
 	vnd   int64
 }
 
-// Render returns the PDF bytes.
-func Render(inv Invoice) ([]byte, error) {
-	o := inv.Order
+// Render returns one PDF with every invoice, each on its own pages with its own page numbers.
+func Render(invoices ...Invoice) ([]byte, error) {
+	title := fmt.Sprintf("Hóa đơn đặt hàng (%d đơn)", len(invoices))
+	if len(invoices) == 1 {
+		title = "Hóa đơn đặt hàng " + invoices[0].Order.GetOrderCode()
+	}
 	pdf := &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{Unit: gopdf.UnitMM, PageSize: gopdf.Rect{W: pageW, H: pageH}})
-	pdf.SetInfo(gopdf.PdfInfo{Title: "Hóa đơn đặt hàng " + o.GetOrderCode(), Producer: "NexusMart"})
+	pdf.SetInfo(gopdf.PdfInfo{Title: title, Producer: "NexusMart"})
 	if err := pdf.AddTTFFontData(regular, regularTTF); err != nil {
 		return nil, fmt.Errorf("load regular font: %w", err)
 	}
@@ -79,14 +82,17 @@ func Render(inv Invoice) ([]byte, error) {
 	}
 
 	w := &writer{pdf: pdf}
-	w.newPage()
-	w.header(inv)
-	w.parties(inv)
-	w.items(o.GetItems())
-	w.totals(inv)
-	w.footers(o.GetOrderCode())
-	if w.err != nil {
-		return nil, fmt.Errorf("render invoice %s: %w", o.GetOrderCode(), w.err)
+	for _, inv := range invoices {
+		first := pdf.GetNumberOfPages() + 1
+		w.newPage()
+		w.header(inv)
+		w.parties(inv)
+		w.items(inv.Order.GetItems())
+		w.totals(inv)
+		w.footers(inv.Order.GetOrderCode(), first)
+		if w.err != nil {
+			return nil, fmt.Errorf("render invoice %s: %w", inv.Order.GetOrderCode(), w.err)
+		}
 	}
 	return pdf.GetBytesPdfReturnErr()
 }
@@ -222,9 +228,10 @@ func (w *writer) totals(inv Invoice) {
 	}
 }
 
-func (w *writer) footers(orderCode string) {
-	total := w.pdf.GetNumberOfPages()
-	for page := 1; page <= total && w.err == nil; page++ {
+// footers closes the invoice whose first page is `first`; it must be the last one drawn so far.
+func (w *writer) footers(orderCode string, first int) {
+	last := w.pdf.GetNumberOfPages()
+	for page := first; page <= last && w.err == nil; page++ {
 		if w.err = w.pdf.SetPage(page); w.err != nil {
 			return
 		}
@@ -234,7 +241,7 @@ func (w *writer) footers(orderCode string) {
 		w.font(regular, 8, muted)
 		w.textAt(margin, w.y, contentW-32, gopdf.Left,
 			"Hóa đơn này xác nhận đơn hàng "+orderCode+" trên NexusMart, không thay thế hóa đơn điện tử theo quy định về thuế.")
-		w.textAt(pageW-margin-30, w.y, 30, gopdf.Right, fmt.Sprintf("Trang %d/%d", page, total))
+		w.textAt(pageW-margin-30, w.y, 30, gopdf.Right, fmt.Sprintf("Trang %d/%d", page-first+1, last-first+1))
 	}
 }
 

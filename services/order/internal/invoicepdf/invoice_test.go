@@ -79,6 +79,19 @@ func TestRender(t *testing.T) {
 			}
 		}
 	}
+	// Several orders in one file: every invoice starts on its own page.
+	long, short := Invoice{Order: sampleOrder(60), ShopName: "Bạch Đằng Cotton"}, Invoice{Order: sampleOrder(1), ShopName: "Bạch Đằng Cotton"}
+	count := func(invoices ...Invoice) int {
+		pdf, err := Render(invoices...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(pages.FindAll(pdf, -1))
+	}
+	if got, want := count(short, long, short), 2*count(short)+count(long); got != want {
+		t.Errorf("three orders in one file: %d pages, want %d", got, want)
+	}
+
 	if _, err := Render(Invoice{Order: &orderv1.Order{}}); err != nil {
 		t.Fatalf("empty order must still render: %v", err)
 	}

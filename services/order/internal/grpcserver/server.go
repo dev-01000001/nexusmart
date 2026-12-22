@@ -26,8 +26,8 @@ func (s *Server) GetOrder(ctx context.Context, req *orderv1.GetOrderRequest) (*o
 	return s.svc.GetOrder(ctx, req)
 }
 
-func (s *Server) GetOrderInvoice(ctx context.Context, req *orderv1.GetOrderInvoiceRequest) (*orderv1.GetOrderInvoiceResponse, error) {
-	return s.svc.GetOrderInvoice(ctx, req)
+func (s *Server) GetOrderInvoices(ctx context.Context, req *orderv1.GetOrderInvoicesRequest) (*orderv1.GetOrderInvoicesResponse, error) {
+	return s.svc.GetOrderInvoices(ctx, req)
 }
 
 func (s *Server) ListOrders(ctx context.Context, req *orderv1.ListOrdersRequest) (*orderv1.ListOrdersResponse, error) {
