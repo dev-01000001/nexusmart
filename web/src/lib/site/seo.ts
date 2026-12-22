@@ -1,31 +1,44 @@
-// Pure SEO helpers for multi-tenant subdomain sites (noindex thin-content rule,
+// Pure SEO helpers for multi-tenant subdomain sites (which pages search engines may list,
 // site-own canonical URL on site PDPs/pages, homepage & page SEO overrides, OpenGraph + Twitter).
 import type { Metadata } from "next";
+import { clipAtWord } from "../text.ts";
 import { sanitizeSafeUrl } from "./theme.ts";
-import type { SiteConfig, SiteSection } from "./types.ts";
+import type { PolicyItem, SiteSeoConfig } from "./types.ts";
 
-function sectionHasSubstantiveContent(section: SiteSection): boolean {
-  if (!section.visible) return false;
-  switch (section.type) {
-    case "hero":
-      return section.props.title.trim().length > 0;
-    case "featured_products":
-      return section.props.title.trim().length > 0;
-    case "collection":
-      return section.props.title.trim().length > 0;
-    case "text":
-      return section.props.title.trim().length > 0 || section.props.body.trim().length > 0;
-    case "banner":
-      return section.props.title.trim().length > 0;
-    case "voucher_strip":
-      return section.props.title.trim().length > 0;
-    case "policies":
-      return (
-        section.props.items.some(
-          (item) => item.heading.trim().length > 0 || item.detail.trim().length > 0
-        ) || section.props.title.trim().length > 0
-      );
-  }
+/** The parts of a site config that SEO reads; the full `SiteTemplateConfig` fits. */
+export interface SeoSiteConfig {
+  theme: { brand_name: string; tagline?: string };
+  sections: ReadonlyArray<{ visible: boolean; props: object; blocks?: readonly unknown[] }>;
+  seo?: SiteSeoConfig;
+}
+
+/** Search engines show about this much of a description. */
+export const SEO_DESCRIPTION_LENGTH = 160;
+
+/** Forms, private pages and result lists: useful to a visitor, not as a search result. */
+const UNLISTED_PATHS = [
+  "/search",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/cart",
+  "/checkout",
+  "/account",
+  "/orders",
+  "/track-order",
+];
+
+function isUnlistedPath(pathname: string): boolean {
+  return UNLISTED_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+function sectionHasSubstantiveContent(section: SeoSiteConfig["sections"][number]): boolean {
+  const props = section.props as { title?: string; body?: string; items?: PolicyItem[] };
+  const texts = [props.title, props.body].concat(
+    (props.items ?? []).flatMap((item) => [item.heading, item.detail])
+  );
+  return section.visible && (texts.some((text) => text?.trim()) || Boolean(section.blocks?.length));
 }
 
 function isSvgImageUrl(raw: string): boolean {
@@ -42,7 +55,8 @@ function isSvgImageUrl(raw: string): boolean {
   return pathOnly.endsWith(".svg") || pathOnly.endsWith(".svgz");
 }
 
-function sanitizeOgImageUrl(raw: string | undefined | null, cleanOrigin: string): string {
+/** Absolute https URL of an image that link previews can show, or "". */
+export function absoluteShareImageUrl(raw: string | undefined | null, cleanOrigin: string): string {
   const safe = sanitizeSafeUrl(raw);
   if (!safe || isSvgImageUrl(safe)) return "";
   if (safe.startsWith("/")) {
@@ -62,12 +76,11 @@ function sanitizeOgImageUrl(raw: string | undefined | null, cleanOrigin: string)
  * A site with zero visible content sections must emit `noindex` so search engines do not
  * index empty/boilerplate storefronts.
  */
-export function hasSubstantiveSiteContent(config: SiteConfig | null | undefined): boolean {
-  if (!config || !Array.isArray(config.sections)) return false;
-  return config.sections.some(sectionHasSubstantiveContent);
+export function hasSubstantiveSiteContent(config: SeoSiteConfig | null | undefined): boolean {
+  return config?.sections.some(sectionHasSubstantiveContent) ?? false;
 }
 
-export function buildSiteRobotsMeta(config: SiteConfig | null | undefined): {
+export function buildSiteRobotsMeta(config: SeoSiteConfig | null | undefined): {
   index: boolean;
   follow: boolean;
 } {
@@ -76,8 +89,47 @@ export function buildSiteRobotsMeta(config: SiteConfig | null | undefined): {
     : { index: false, follow: true };
 }
 
+const TEXT_KEYS = [
+  "title",
+  "subtitle",
+  "heading",
+  "text",
+  "body",
+  "detail",
+  "question",
+  "answer",
+  "items",
+  "props",
+  "blocks",
+];
+
+/** The words of home sections or page blocks, in reading order. */
+export function collectText(node: unknown): string {
+  if (typeof node === "string") return node.trim();
+  if (!node || typeof node !== "object") return "";
+  const parts = Array.isArray(node)
+    ? node
+    : TEXT_KEYS.map((key) => (node as Record<string, unknown>)[key]);
+  return parts.map(collectText).filter(Boolean).join("\n");
+}
+
+/** Image for link previews when a page has none of its own: the seller's pick, then the first picture on the home page. */
+export function siteShareImage(config: SeoSiteConfig): string {
+  const sectionImages = config.sections
+    .filter((section) => section.visible)
+    .map((section) => (section.props as { image_url?: string }).image_url);
+  return [config.seo?.og_image_url, ...sectionImages].find((url) => url?.trim())?.trim() ?? "";
+}
+
+/** The title as search results show it: the root layout adds "· NexusMart" to titles the seller did not write. */
+export function shownTitle({ title }: Metadata): string {
+  return typeof title === "string"
+    ? `${title} · NexusMart`
+    : (title as { absolute: string }).absolute;
+}
+
 export function buildSiteMetadata(opts: {
-  config: SiteConfig;
+  config: SeoSiteConfig;
   pageTitle?: string;
   metaTitle?: string;
   description?: string;
@@ -94,25 +146,30 @@ export function buildSiteMetadata(opts: {
     explicitMetaTitle ||
     (opts.pageTitle ? `${opts.pageTitle} · ${brandName}` : homeSeoTitle || brandName);
 
-  const description =
+  const description = clipAtWord(
     opts.description?.trim() ||
-    siteSeo?.meta_description?.trim() ||
-    opts.config.theme.tagline?.trim() ||
-    `${brandName} — Cửa hàng chính hãng vận hành trên NexusMart.`;
+      siteSeo?.meta_description?.trim() ||
+      opts.config.theme.tagline?.trim() ||
+      `${brandName} — Cửa hàng chính hãng vận hành trên NexusMart.`,
+    SEO_DESCRIPTION_LENGTH
+  );
 
-  const robots = buildSiteRobotsMeta(opts.config);
+  const robots = isUnlistedPath(opts.pathname ?? "")
+    ? { index: false, follow: true }
+    : buildSiteRobotsMeta(opts.config);
   const cleanOrigin = opts.siteOrigin?.trim().replace(/\/+$/, "") || "";
   const ogUrl =
     cleanOrigin && opts.pathname ? `${cleanOrigin}${opts.pathname}` : cleanOrigin || undefined;
   const canonicalUrl = opts.canonicalUrl?.trim() || ogUrl;
 
-  const resolvedOgImage = sanitizeOgImageUrl(
-    opts.ogImageUrl?.trim() || siteSeo?.og_image_url?.trim() || "",
+  const resolvedOgImage = absoluteShareImageUrl(
+    opts.ogImageUrl?.trim() || siteShareImage(opts.config),
     cleanOrigin
   );
 
   const metadata: Metadata = {
-    title: fullTitle,
+    // A title the seller wrote is shown as written; others get the "· NexusMart" of the root layout.
+    title: explicitMetaTitle || homeSeoTitle ? { absolute: fullTitle } : fullTitle,
     description,
     robots,
     openGraph: {
@@ -140,16 +197,17 @@ export function buildSiteMetadata(opts: {
 
 /**
  * Metadata for published storefront content pages (`/pages/[slug]`, `/about`, `/policies`).
- * Prefers page-level SEO fields (`meta_title`, `meta_description`, `og_image_url`) and falls back
- * to the page title and site-level SEO/brand metadata.
+ * Prefers page-level SEO fields (`meta_title`, `meta_description`, `og_image_url`), then the page's
+ * own title and text, then site-level SEO/brand metadata.
  */
 export function buildSitePageMetadata(opts: {
-  config: SiteConfig;
+  config: SeoSiteConfig;
   page: {
     title: string;
     meta_title?: string;
     meta_description?: string;
     og_image_url?: string;
+    blocks?: readonly unknown[];
   };
   siteOrigin?: string;
   pathname: string;
@@ -158,7 +216,7 @@ export function buildSitePageMetadata(opts: {
     config: opts.config,
     pageTitle: opts.page.title.trim() || undefined,
     metaTitle: opts.page.meta_title?.trim() || undefined,
-    description: opts.page.meta_description?.trim() || undefined,
+    description: opts.page.meta_description?.trim() || collectText(opts.page.blocks) || undefined,
     ogImageUrl: opts.page.og_image_url?.trim() || undefined,
     siteOrigin: opts.siteOrigin,
     pathname: opts.pathname,
@@ -170,10 +228,11 @@ export function buildSitePageMetadata(opts: {
  * (`<siteOrigin>/products/<slug>`), since there is no marketplace PDP.
  */
 export function buildSiteProductMetadata(opts: {
-  config: SiteConfig;
+  config: SeoSiteConfig;
   productName: string;
   productSlug: string;
   productDescription?: string;
+  productImage?: string;
   siteOrigin: string;
 }): Metadata {
   const pathname = `/products/${encodeURIComponent(opts.productSlug)}`;
@@ -184,6 +243,7 @@ export function buildSiteProductMetadata(opts: {
     config: opts.config,
     pageTitle: opts.productName,
     description: opts.productDescription,
+    ogImageUrl: opts.productImage,
     canonicalUrl,
     siteOrigin: cleanOrigin || undefined,
     pathname,

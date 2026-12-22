@@ -182,7 +182,7 @@ func (a *Aggregator) CalculateFeeForCarriers(
 
 // FallbackQuotesWithRates calculates integer-VND fallback quotes using DB-configured rates (defaulting to DefaultFallbackRates).
 func FallbackQuotesWithRates(req FeeRequest, rates []FallbackRate) []Quote {
-	region, days := routeRegionAndDays(req.FromProvinceCode, req.ToProvinceCode)
+	region, _ := routeRegionAndDays(req.FromProvinceCode, req.ToProvinceCode)
 
 	chosen := defaultRateForRegion(region)
 	for _, r := range rates {
@@ -210,12 +210,29 @@ func FallbackQuotesWithRates(req FeeRequest, rates []FallbackRate) []Quote {
 		{
 			CarrierCode:   CodeFallback,
 			CarrierName:   NameFallback,
-			ServiceCode:   "FALLBACK_STD",
+			ServiceCode:   fallbackServiceStd,
 			ServiceName:   "Giao hàng tiêu chuẩn (tạm tính)",
 			FeeVND:        totalFee,
-			EstimatedDays: days + 1,
+			EstimatedDays: EstimatedDeliveryDays(fallbackServiceStd, req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    true,
 		},
+	}
+}
+
+const fallbackServiceStd = "FALLBACK_STD"
+
+// EstimatedDeliveryDays is the delivery time quoted at checkout for one service on one route. A shipment's
+// expected date is derived from it when read, so checkout and tracking always agree.
+// ponytail: route table only; store the carrier's own date once a live carrier returns one we trust.
+func EstimatedDeliveryDays(serviceCode, fromProv, toProv string) int32 {
+	_, days := routeRegionAndDays(fromProv, toProv)
+	switch strings.ToUpper(strings.TrimSpace(serviceCode)) {
+	case "FAST", "EXPRESS", "FLY", ghtkServiceXFast:
+		return days - 1 // a route takes at least 2 days
+	case fallbackServiceStd:
+		return days + 1
+	default:
+		return days
 	}
 }
 

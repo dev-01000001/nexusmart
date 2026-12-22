@@ -411,6 +411,13 @@ func (s *wirePromotionServer) ReservePromotion(ctx context.Context, req *promoti
 	return &promotionv1.ReservePromotionResponse{Reserved: true, Breakdown: s.breakdown}, nil
 }
 
+func (s *wirePromotionServer) ResolveGifts(ctx context.Context, _ *promotionv1.ResolveGiftsRequest) (*promotionv1.ResolveGiftsResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.authLog = append(s.authLog, recordAuthFromCtx(ctx, "ResolveGifts"))
+	return &promotionv1.ResolveGiftsResponse{}, nil
+}
+
 func (s *wirePromotionServer) ReleasePromotion(ctx context.Context, req *promotionv1.ReleasePromotionRequest) (*promotionv1.ReleasePromotionResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

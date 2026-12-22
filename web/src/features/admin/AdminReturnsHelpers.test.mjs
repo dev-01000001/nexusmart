@@ -152,6 +152,16 @@ test("normalizeDisputeOrderItems extracts product name, variant, quantity, and V
         unit_price_vnd: 50000,
         line_total_vnd: 0,
       },
+      {
+        id: "item-gift",
+        product_name: "Túi vải",
+        sku_name: "Trắng",
+        quantity: 1,
+        unit_price_vnd: 50000,
+        effective_unit_price_vnd: 0,
+        line_total_vnd: 0,
+        gift_program_id: "gp-1",
+      },
     ],
   });
 
@@ -163,6 +173,7 @@ test("normalizeDisputeOrderItems extracts product name, variant, quantity, and V
       quantity: 2,
       unitPriceVnd: 159000,
       lineTotalVnd: 318000,
+      isGift: false,
     },
     {
       id: "item-1-fallback",
@@ -171,6 +182,16 @@ test("normalizeDisputeOrderItems extracts product name, variant, quantity, and V
       quantity: 3,
       unitPriceVnd: 50000,
       lineTotalVnd: 150000,
+      isGift: false,
+    },
+    {
+      id: "item-gift",
+      productName: "Túi vải",
+      variantName: "Trắng",
+      quantity: 1,
+      unitPriceVnd: 0,
+      lineTotalVnd: 0,
+      isGift: true,
     },
   ]);
 

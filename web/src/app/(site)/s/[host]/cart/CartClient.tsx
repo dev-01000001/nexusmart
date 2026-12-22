@@ -41,6 +41,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { GiftLines } from "@/features/commerce/GiftLines";
 import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
 import { SiteLoadingSkeleton } from "@/features/commerce/ui/SiteLoadingSkeleton";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
@@ -1119,6 +1120,13 @@ export function CartClient({
                     );
                   })}
                 </ul>
+                {/* While a new preview loads, the previous gifts stay (dimmed) so the list does not jump. */}
+                {isAuthenticated && !previewError && selectedAvailableItems.length > 0 && (
+                  <GiftLines
+                    gifts={breakdownState?.breakdown.shops?.[0]?.gifts}
+                    className={cn("py-4 transition-opacity", !breakdown && "opacity-60")}
+                  />
+                )}
               </CardContent>
 
               <CardFooter
@@ -1375,11 +1383,11 @@ export function CartClient({
                     </div>
                   )}
 
-                  {showVouchers && (
+                  {showVouchers && shopVoucherDiscount > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
                       <dt className="text-muted-foreground">Mã giảm giá</dt>
                       <dd className="font-semibold text-badge-success-ink tabular-nums">
-                        {shopVoucherDiscount > 0 ? formatSignedVnd(-shopVoucherDiscount) : "0₫"}
+                        {formatSignedVnd(-shopVoucherDiscount)}
                       </dd>
                     </div>
                   )}

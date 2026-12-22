@@ -3,6 +3,7 @@
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import type { PillTone } from "./adminMeta.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
+import { slugifyVietnamese } from "../../lib/text.ts";
 import { formatAdminShopLabel } from "./adminShopNames.ts";
 
 export type ComplaintStatus = "OPEN" | "RESOLVED" | "DISMISSED";
@@ -382,14 +383,7 @@ export function formatCommissionBps(bps: number): string {
 }
 
 export function slugifyCategoryName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
+  return slugifyVietnamese(name, 80);
 }
 
 export function validateCategoryInput(input: unknown): ValidationResult<ValidatedCategoryInput> {

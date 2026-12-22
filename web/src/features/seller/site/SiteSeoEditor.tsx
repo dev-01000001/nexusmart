@@ -8,7 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { GatewaySitePage } from "@/lib/gateway-types";
+import { buildSiteMetadata, collectText, shownTitle, siteShareImage } from "@/lib/site/seo";
 import type { SiteSeoConfig } from "@/lib/site/types";
+import type { SiteTemplateConfig } from "@/features/site/templateTypes";
+import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
+import { SeoChecklistCard } from "./SeoChecklistCard";
+import { SeoSuggestPanel } from "./SeoSuggestPanel";
+import { buildSeoChecklist } from "./seoHelpers";
 import {
   MAX_SEO_META_DESC_RUNES,
   MAX_SEO_META_TITLE_RUNES,
@@ -17,22 +24,30 @@ import {
 } from "./siteEditorUtils";
 
 export interface SiteSeoEditorProps {
-  seo: SiteSeoConfig | undefined;
-  brandName: string;
-  tagline?: string;
+  config: SiteTemplateConfig;
+  shopName: string;
+  shopDescription: string;
   hostDisplay: string;
+  published: boolean;
+  pages: GatewaySitePage[];
+  products: GwSellerProduct[];
   onChange: (next: SiteSeoConfig) => void;
   disabled?: boolean;
 }
 
 export function SiteSeoEditor({
-  seo,
-  brandName,
-  tagline = "",
+  config,
+  shopName,
+  shopDescription,
   hostDisplay,
+  published,
+  pages,
+  products,
   onChange,
   disabled = false,
 }: SiteSeoEditorProps) {
+  const { seo, theme } = config;
+  const brandName = theme.brand_name.trim() || shopName;
   const metaTitle = seo?.meta_title ?? "";
   const metaDescription = seo?.meta_description ?? "";
   const ogImageUrl = seo?.og_image_url ?? "";
@@ -41,12 +56,14 @@ export function SiteSeoEditor({
   const metaDescUnsafe = checkUnsafeText(metaDescription);
   const ogImageError = validateImageUrlStrict(ogImageUrl, false);
 
-  const previewTitle = metaTitle.trim() || brandName.trim() || "Cửa hàng trên NexusMart";
-  const previewDescription =
-    metaDescription.trim() ||
-    tagline.trim() ||
-    `${previewTitle} — Cửa hàng chính hãng vận hành trên NexusMart.`;
-  const cleanPreviewImage = !ogImageError && ogImageUrl.trim() ? ogImageUrl.trim() : "";
+  // The same function builds the real page, so the previews cannot drift from it.
+  const metadata = buildSiteMetadata({
+    config: { ...config, theme: { ...theme, brand_name: brandName } },
+    pathname: "/",
+  });
+  const previewDescription = metadata.description ?? "";
+  const previewImage = ogImageError ? "" : siteShareImage(config);
+  const shareTitle = metaTitle.trim() || brandName;
 
   const patchSeo = (patch: Partial<SiteSeoConfig>) => {
     onChange({
@@ -69,6 +86,20 @@ export function SiteSeoEditor({
         </CardHeader>
 
         <CardContent className="space-y-4">
+          <SeoSuggestPanel
+            shopName={brandName}
+            summary={collectText([
+              theme.tagline,
+              shopDescription,
+              config.sections.filter((section) => section.visible),
+            ])}
+            productNames={products.map((product) => product.name)}
+            disabled={disabled}
+            onApply={({ title, description }) =>
+              patchSeo({ meta_title: title, meta_description: description })
+            }
+          />
+
           <Field className="gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="site-seo-meta-title" className="text-xs font-medium">
@@ -115,7 +146,7 @@ export function SiteSeoEditor({
                 patchSeo({ meta_description: e.target.value.replace(/[\r\n]+/g, " ") })
               }
               placeholder={
-                tagline ||
+                theme.tagline ||
                 "Mô tả ngắn gọn giá trị nổi bật, nguồn gốc sản phẩm và chính sách bán hàng."
               }
               className="bg-card"
@@ -170,8 +201,10 @@ export function SiteSeoEditor({
         </CardContent>
       </Card>
 
-      {/* Right Column: Live Search & Social Previews */}
+      {/* Right Column: checklist, live search & social previews */}
       <div className="space-y-4">
+        <SeoChecklistCard checks={buildSeoChecklist({ config, published, pages, products })} />
+
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Xem trước trên kết quả tìm kiếm</CardTitle>
@@ -182,7 +215,9 @@ export function SiteSeoEditor({
                 <Globe className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">https://{hostDisplay}</span>
               </div>
-              <p className="line-clamp-2 text-base font-semibold text-brand">{previewTitle}</p>
+              <p className="line-clamp-2 text-base font-semibold text-brand">
+                {shownTitle(metadata)}
+              </p>
               <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                 {previewDescription}
               </p>
@@ -196,11 +231,11 @@ export function SiteSeoEditor({
           </CardHeader>
           <CardContent>
             <div className="overflow-hidden rounded-xl border border-border bg-background">
-              {cleanPreviewImage ? (
+              {previewImage ? (
                 <div className="aspect-[1200/630] w-full overflow-hidden border-b border-border bg-muted">
                   <img
-                    src={cleanPreviewImage}
-                    alt={`Ảnh chia sẻ ${previewTitle}`}
+                    src={previewImage}
+                    alt={`Ảnh chia sẻ ${shareTitle}`}
                     className="size-full object-cover"
                   />
                 </div>
@@ -212,7 +247,7 @@ export function SiteSeoEditor({
               )}
               <div className="space-y-1 p-3.5">
                 <p className="truncate text-xs text-muted-foreground">{hostDisplay}</p>
-                <p className="line-clamp-1 text-sm font-semibold text-foreground">{previewTitle}</p>
+                <p className="line-clamp-1 text-sm font-semibold text-foreground">{shareTitle}</p>
                 <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                   {previewDescription}
                 </p>

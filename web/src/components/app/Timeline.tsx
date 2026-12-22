@@ -9,6 +9,7 @@ export interface TimelineItem {
 }
 
 export interface TimelineProps {
+  /** Newest first: the first item is highlighted. */
   items: TimelineItem[];
   className?: string;
 }

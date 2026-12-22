@@ -185,6 +185,36 @@ func TestW3B3_LookupOrder_SuccessPhoneVariantsAndPIIRedaction(t *testing.T) {
 	}
 }
 
+func TestLookupOrder_DeliveryEstimateIsBestEffort(t *testing.T) {
+	h := newTestHarness()
+	registerBuyerAddr(h, "addr-buyer-1", "buyer-1", "Nguyen Van Hung", "0901234567", "79", "TP. Ho Chi Minh", "26734", "Phuong Ben Nghe", "99 Nguyen Hue")
+	ord := createTestCODOrder(t, h, "buyer-1", "idem-lookup-eta")
+	lookup := func() *orderv1.PublicOrderSummary {
+		t.Helper()
+		resp, err := h.svc.LookupOrder(context.Background(), &orderv1.LookupOrderRequest{OrderCode: ord.GetOrderCode(), Phone: "0901234567"})
+		if err != nil {
+			t.Fatalf("LookupOrder: %v", err)
+		}
+		return resp.GetOrder()
+	}
+
+	if got := lookup(); got.GetEstimatedDeliveryAt() != nil || len(h.shipping.getShipCalls) != 0 {
+		t.Fatalf("no parcel yet: estimate = %v, shipping calls = %d", got.GetEstimatedDeliveryAt(), len(h.shipping.getShipCalls))
+	}
+	if _, err := h.svc.SellerShipOrder(ctxWithUser("seller-1", "seller", "shop-1"), &orderv1.SellerShipOrderRequest{OrderId: ord.GetId(), ShopId: "shop-1"}); err != nil {
+		t.Fatalf("SellerShipOrder: %v", err)
+	}
+	want := time.Date(2026, 12, 26, 3, 0, 0, 0, time.UTC)
+	h.shipping.getShipResp = &shippingv1.GetShipmentResponse{Shipment: &shippingv1.Shipment{EstimatedDeliveryAt: timestamppb.New(want)}}
+	if got := lookup().GetEstimatedDeliveryAt(); !got.AsTime().Equal(want) {
+		t.Fatalf("estimate = %v, want %v", got, want)
+	}
+	h.shipping.getShipErr = status.Error(codes.Unavailable, "shipping down")
+	if got := lookup().GetEstimatedDeliveryAt(); got != nil {
+		t.Fatalf("shipping down: estimate = %v, want none", got)
+	}
+}
+
 func TestW3B3_LookupOrder_AntiEnumerationAndAuth(t *testing.T) {
 	h := newTestHarness()
 	ord := createTestCODOrder(t, h, "buyer-1", "idem-lookup-enum")

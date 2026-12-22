@@ -579,6 +579,7 @@ export interface DisputeOrderItemInput {
   unit_price_vnd?: number | null;
   effective_unit_price_vnd?: number | null;
   line_total_vnd?: number | null;
+  gift_program_id?: string | null;
 }
 
 export interface DisputeOrderItemView {
@@ -588,6 +589,7 @@ export interface DisputeOrderItemView {
   quantity: number;
   unitPriceVnd: number;
   lineTotalVnd: number;
+  isGift: boolean;
 }
 
 /**
@@ -618,7 +620,9 @@ export function normalizeDisputeOrderItems(
       item.unit_price_vnd > 0
         ? Math.trunc(item.unit_price_vnd)
         : 0;
-    const unitPriceVnd = effective > 0 ? effective : base;
+    // A gift cost 0₫: without this it would be shown at its list price in a refund decision.
+    const isGift = Boolean(item.gift_program_id);
+    const unitPriceVnd = isGift ? 0 : effective > 0 ? effective : base;
     const rawLineTotal =
       typeof item.line_total_vnd === "number" &&
       Number.isFinite(item.line_total_vnd) &&
@@ -634,6 +638,7 @@ export function normalizeDisputeOrderItems(
       quantity,
       unitPriceVnd,
       lineTotalVnd,
+      isGift,
     };
   });
 }

@@ -144,17 +144,13 @@ func (m *MockExpressAdapter) getToken() string {
 }
 
 func (m *MockExpressAdapter) CalculateFee(_ context.Context, req FeeRequest) ([]Quote, error) {
-	baseFee, stdDays := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 18000, 26000, 34000)
+	baseFee := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 18000, 26000, 34000)
 	weightSurcharge := weightFeeVND(req.WeightGrams, 1000, 500, 4000)
 	codFee := int64(0)
 	if req.CODAmountVND > 0 {
 		codFee = 1500
 	}
 	stdTotal := baseFee + weightSurcharge + codFee
-	fastDays := stdDays - 1
-	if fastDays < 1 {
-		fastDays = 1
-	}
 
 	return []Quote{
 		{
@@ -163,7 +159,7 @@ func (m *MockExpressAdapter) CalculateFee(_ context.Context, req FeeRequest) ([]
 			ServiceCode:   "STANDARD",
 			ServiceName:   "Chuyển phát Nexus tiêu chuẩn",
 			FeeVND:        stdTotal,
-			EstimatedDays: stdDays,
+			EstimatedDays: EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 		{
@@ -172,7 +168,7 @@ func (m *MockExpressAdapter) CalculateFee(_ context.Context, req FeeRequest) ([]
 			ServiceCode:   "FAST",
 			ServiceName:   "Chuyển phát Nexus nhanh",
 			FeeVND:        stdTotal + 10000,
-			EstimatedDays: fastDays,
+			EstimatedDays: EstimatedDeliveryDays("FAST", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}, nil

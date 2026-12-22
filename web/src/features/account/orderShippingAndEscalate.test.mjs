@@ -1,68 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  appendEscalateEvidenceUrl,
-  buildEscalateReturnPayload,
-  resolveShippingInTransitGuidance,
-} from "./orderMeta.ts";
-
-test("resolveShippingInTransitGuidance returns guidance with tracking code for SHIPPING orders", () => {
-  const guidance = resolveShippingInTransitGuidance({
-    orderStatus: "SHIPPING",
-    canCancel: false,
-    canUpdateAddress: false,
-    trackingCode: "GHN-889900",
-    carrierLabel: "Giao Hàng Nhanh",
-  });
-
-  assert.ok(guidance);
-  assert.equal(guidance.trackingCode, "GHN-889900");
-  assert.equal(guidance.carrierLabel, "Giao Hàng Nhanh");
-  assert.match(guidance.summary, /không thể hủy/i);
-  assert.match(guidance.summary, /địa chỉ/i);
-  assert.match(guidance.returnHint, /trả hàng\/hoàn tiền/i);
-  assert.match(guidance.carrierHint, /đơn vị vận chuyển/i);
-  assert.match(guidance.carrierHint, /GHN-889900/);
-});
-
-test("resolveShippingInTransitGuidance works without tracking code and omits non-SHIPPING statuses", () => {
-  const withoutCode = resolveShippingInTransitGuidance({
-    orderStatus: "shipping",
-    canCancel: false,
-    canUpdateAddress: false,
-    trackingCode: "   ",
-  });
-  assert.ok(withoutCode);
-  assert.equal(withoutCode.trackingCode, null);
-  assert.match(withoutCode.carrierHint, /đơn vị vận chuyển/i);
-
-  assert.equal(
-    resolveShippingInTransitGuidance({
-      orderStatus: "PREPARING",
-      canCancel: true,
-      canUpdateAddress: true,
-      trackingCode: "GHN-1",
-    }),
-    null
-  );
-  assert.equal(
-    resolveShippingInTransitGuidance({
-      orderStatus: "DELIVERED",
-      canCancel: false,
-      canUpdateAddress: false,
-      trackingCode: "GHN-1",
-    }),
-    null
-  );
-  assert.equal(
-    resolveShippingInTransitGuidance({
-      orderStatus: "CANCELLED",
-      canCancel: false,
-      canUpdateAddress: false,
-    }),
-    null
-  );
-});
+import { appendEscalateEvidenceUrl, buildEscalateReturnPayload } from "./orderMeta.ts";
 
 test("appendEscalateEvidenceUrl enforces https://, deduplication, and merged max limit", () => {
   const insecure = appendEscalateEvidenceUrl([], "http://example.com/photo.jpg");

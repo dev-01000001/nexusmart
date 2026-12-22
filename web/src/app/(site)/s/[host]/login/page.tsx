@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Đăng nhập",
     description: `Đăng nhập tài khoản mua hàng tại ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,

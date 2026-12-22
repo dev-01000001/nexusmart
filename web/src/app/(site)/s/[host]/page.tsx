@@ -5,7 +5,9 @@ import { PRODUCTS } from "@/data/products";
 import { loadPublicCollectionProductsBySlug } from "@/lib/server/collections";
 import { buildShopFlashSlots, loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
+import { JsonLd } from "@/features/site/JsonLd";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
+import { storeJsonLd } from "@/features/site/structuredData";
 import {
   loadShopRatingSummary,
   loadShopResponseStats,
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     siteOrigin: ctx.siteOrigin,
     pathname: "/",
   });
@@ -35,8 +37,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function SubdomainSiteHomePage({ params }: PageProps) {
   const { host } = await params;
-  const bundle = await loadSiteTemplateBundle(host);
-  if (!bundle) notFound();
+  const [bundle, ctx] = await Promise.all([loadSiteTemplateBundle(host), loadSiteContext(host)]);
+  if (!bundle || !ctx) notFound();
 
   const { payload, templateConfig, products, vouchers, categories, flashSlots, flashProducts } =
     bundle;
@@ -67,23 +69,33 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
     : { slots: flashSlots, extraProducts: flashProducts };
 
   return (
-    <SiteRenderer
-      config={templateConfig}
-      shop={payload.shop}
-      shopRatingSummary={shopRatingSummary}
-      shopResponseStats={shopResponseStats}
-      followerCount={bundle.followerCount}
-      shopOnVacation={bundle.vacation.isOnVacation}
-      products={products}
-      productTotal={bundle.productTotal}
-      vouchers={vouchers}
-      categories={categories}
-      collectionProductsBySlug={collectionProductsBySlug}
-      liveFlashSlots={slots}
-      flashProducts={extraProducts}
-      showTodayRecommendations
-      nowMs={nowMs}
-      seo={templateConfig.seo ?? payload.config.seo}
-    />
+    <>
+      <JsonLd
+        data={storeJsonLd({
+          name: ctx.brandName,
+          description: templateConfig.seo?.meta_description || templateConfig.theme.tagline,
+          logoUrl: templateConfig.theme.logo_url,
+          siteOrigin: ctx.siteOrigin,
+        })}
+      />
+      <SiteRenderer
+        config={templateConfig}
+        shop={payload.shop}
+        shopRatingSummary={shopRatingSummary}
+        shopResponseStats={shopResponseStats}
+        followerCount={bundle.followerCount}
+        shopOnVacation={bundle.vacation.isOnVacation}
+        products={products}
+        productTotal={bundle.productTotal}
+        vouchers={vouchers}
+        categories={categories}
+        collectionProductsBySlug={collectionProductsBySlug}
+        liveFlashSlots={slots}
+        flashProducts={extraProducts}
+        showTodayRecommendations
+        nowMs={nowMs}
+        seo={templateConfig.seo ?? payload.config.seo}
+      />
+    </>
   );
 }

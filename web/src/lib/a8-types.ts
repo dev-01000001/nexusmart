@@ -44,6 +44,7 @@ export interface PublicOrderItem {
   sku_name: string;
   quantity: number;
   line_total_vnd: number;
+  is_gift?: boolean;
 }
 
 export interface PublicOrderTimelineEvent {
@@ -77,6 +78,7 @@ export interface PublicOrderSummary {
   created_at?: string;
   updated_at?: string;
   delivered_at?: string;
+  estimated_delivery_at?: string;
 }
 
 export interface PublicOrderDiscountLine {

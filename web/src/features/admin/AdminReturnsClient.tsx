@@ -908,6 +908,7 @@ function ReturnsWorkspace({
         description: ev.note ? localizeTimelineNote(ev.note) : undefined,
       };
     });
+    timelineItems.reverse();
 
     return (
       <div key={ret.id} className="space-y-4 px-4 pb-6">
@@ -1099,6 +1100,9 @@ function ReturnsWorkspace({
                             {line.productName}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            {line.isGift ? (
+                              <StatusBadge tone="success">Quà tặng</StatusBadge>
+                            ) : null}
                             {line.variantName ? <span>Phân loại: {line.variantName}</span> : null}
                             <span className="tabular-nums">
                               Số lượng: {formatInt(line.quantity)}

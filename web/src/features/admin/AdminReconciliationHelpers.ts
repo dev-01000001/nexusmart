@@ -7,6 +7,7 @@ import type {
 } from "../../lib/gateway-types.ts";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { formatVnd } from "../../lib/format.ts";
+import { foldVietnamese } from "../../lib/text.ts";
 import {
   isAmbiguousCheckoutSubmitError,
   resolveStableReferenceKey,
@@ -758,17 +759,8 @@ export interface ReconciliationQueueSearchable {
   tracking_code?: string | null;
 }
 
-function normalizeQueueSearchText(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
-
 function stripQueueSearchSeparators(raw: string): string {
-  return normalizeQueueSearchText(raw).replace(/[^a-z0-9]/g, "");
+  return foldVietnamese(raw).replace(/[^a-z0-9]/g, "");
 }
 
 /**
@@ -784,7 +776,7 @@ export function filterReconciliationQueueItems<T extends ReconciliationQueueSear
   const trimmed = query.trim();
   if (!trimmed) return [...items];
 
-  const normalizedQuery = normalizeQueueSearchText(trimmed);
+  const normalizedQuery = foldVietnamese(trimmed);
   const compactQuery = stripQueueSearchSeparators(trimmed);
   const queryDigits = trimmed.replace(/\D/g, "");
   const isNumericLike = queryDigits.length > 0 && /^[\d\s.,+\-()đ₫vnd]+$/i.test(trimmed);
@@ -811,7 +803,7 @@ export function filterReconciliationQueueItems<T extends ReconciliationQueueSear
     ].filter((v): v is string => typeof v === "string" && v.trim().length > 0);
 
     for (const field of textFields) {
-      const normalizedField = normalizeQueueSearchText(field);
+      const normalizedField = foldVietnamese(field);
       if (normalizedField.includes(normalizedQuery)) return true;
       if (compactQuery.length >= 2 && stripQueueSearchSeparators(field).includes(compactQuery)) {
         return true;

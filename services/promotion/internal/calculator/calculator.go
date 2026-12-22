@@ -97,6 +97,7 @@ type Input struct {
 	FreeshipVoucher  *VoucherCandidate
 	CoinsToUse       int64
 	AvailableCoins   int64
+	Gifts            GiftInput
 }
 
 // AppliedVoucher describes a voucher that successfully applied during calculation.
@@ -135,6 +136,7 @@ type Output struct {
 // (3a) Shop freeship (seller-borne, checked on post-(F+P_shop+V_shop) goods, trimmed so R >= 0) ->
 // (3b) Platform freeship voucher (platform-borne, applied on remaining shipping Ship - S_shop) ->
 // (4) Coins (platform-borne, 1 coin = 1 VND).
+// Gifts of "Mua X tặng Y" programs are free units next to the paid lines; they never change an amount.
 func Calculate(in Input) (*Output, error) {
 	now := in.Now
 	if now.IsZero() {
@@ -160,6 +162,12 @@ func Calculate(in Input) (*Output, error) {
 	shopAppliedProgIDs := make([][]string, n)
 	usedProgQty := make(map[string]int64)
 	usedFlashQty := make(map[string]int64)
+	giftUnits := make([]map[string]int64, n)
+	unitPrice := make(map[string]int64)
+	giftStock := make(map[string]int64, len(in.Gifts.Available))
+	for skuID, avail := range in.Gifts.Available {
+		giftStock[skuID] = int64(avail)
+	}
 
 	shopIndexByID := make(map[string]int, n)
 	for i, s := range in.Shops {
@@ -191,6 +199,7 @@ func Calculate(in Input) (*Output, error) {
 		var pDisc int64
 		lineAfter := make([]int64, len(s.Items))
 		shopAppliedSeen := make(map[string]bool)
+		giftUnits[i] = make(map[string]int64)
 
 		for li, item := range s.Items {
 			var lineGross int64
@@ -278,6 +287,13 @@ func Calculate(in Input) (*Output, error) {
 							appliedProgOrder = append(appliedProgOrder, spi.ID)
 						}
 					}
+				}
+			}
+			if item.Quantity > 0 {
+				unitPrice[item.SKUID] = item.UnitPriceVND
+				giftStock[item.SKUID] -= int64(item.Quantity) // paid units take stock before gifts
+				if !flashApplied {
+					giftUnits[i][item.SKUID] += int64(item.Quantity)
 				}
 			}
 			fDisc += lineFlashDisc
@@ -572,6 +588,7 @@ func Calculate(in Input) (*Output, error) {
 			FinalShippingFeeVnd:        finalShipping[i],
 			FinalPayableVnd:            shopFinal,
 			AppliedShopProgramItemIds:  shopAppliedProgIDs[i],
+			Gifts:                      in.Gifts.grantGifts(s.ShopID, giftUnits[i], unitPrice, afterItem[i], giftStock),
 		}
 		totalSubtotal += subtotals[i]
 		totalFlashDiscount += flashDiscounts[i]

@@ -132,7 +132,19 @@ export function SiteProductCard({
     </Badge>
   ) : null;
 
-  const showOverlayBadge = Boolean(promoBadge) && !isCompactRow;
+  // Units bought at the Flash Sale price earn no gift, so a flash card does not promise one.
+  const giftLabel = flashPreview ? undefined : (product as ProductWithFlashPreview).giftLabel;
+  const badges =
+    promoBadge || giftLabel ? (
+      <>
+        {promoBadge}
+        {giftLabel && (
+          <Badge variant="success" className="px-2 py-0.5 text-xs font-semibold tabular-nums">
+            {giftLabel}
+          </Badge>
+        )}
+      </>
+    ) : null;
 
   const articleClass = cn(
     "group relative min-w-0",
@@ -196,8 +208,10 @@ export function SiteProductCard({
           className="absolute inset-0 block size-full scale-105 object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
         />
       )}
-      {showOverlayBadge && (
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-10">{promoBadge}</div>
+      {badges && !isCompactRow && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
+          {badges}
+        </div>
       )}
     </>
   );
@@ -242,7 +256,7 @@ export function SiteProductCard({
               : "text-base leading-snug font-medium"
   );
 
-  const hasMetaRow = realColors.length > 0 || (isCompactRow && Boolean(promoBadge));
+  const hasMetaRow = realColors.length > 0 || (isCompactRow && Boolean(badges));
 
   return (
     <article
@@ -286,7 +300,7 @@ export function SiteProductCard({
                 )}
               </div>
             )}
-            {isCompactRow && promoBadge}
+            {isCompactRow && badges}
           </div>
         )}
 

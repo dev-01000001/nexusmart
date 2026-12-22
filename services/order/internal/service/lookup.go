@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 	"unicode"
 
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
+	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
@@ -62,9 +65,27 @@ func (s *OrderService) LookupOrder(ctx context.Context, req *orderv1.LookupOrder
 		return nil, status.Error(codes.NotFound, orderLookupNotFoundMsg)
 	}
 
-	return &orderv1.LookupOrderResponse{
-		Order: aggregateToPublicOrderSummary(*agg, &snap),
-	}, nil
+	out := aggregateToPublicOrderSummary(*agg, &snap)
+	out.EstimatedDeliveryAt = s.estimatedDeliveryAt(ctx, agg.Order)
+	return &orderv1.LookupOrderResponse{Order: out}, nil
+}
+
+// estimatedDeliveryAt is best effort: a slow or unreachable shipping service must not break the lookup.
+func (s *OrderService) estimatedDeliveryAt(ctx context.Context, ord db.Order) *timestamppb.Timestamp {
+	if s.clients.Shipping == nil || ord.TrackingCode == "" ||
+		(ord.Status != "PREPARING" && ord.Status != "SHIPPING") {
+		return nil
+	}
+	callCtx, cancel := detachedCompensationContext(ctx, 2*time.Second)
+	defer cancel()
+	resp, err := s.clients.Shipping.GetShipment(callCtx, &shippingv1.GetShipmentRequest{
+		OrderId:   ord.ID,
+		Direction: shippingv1.ShipmentDirection_SHIPMENT_DIRECTION_FORWARD,
+	})
+	if err != nil {
+		return nil
+	}
+	return resp.GetShipment().GetEstimatedDeliveryAt()
 }
 
 // normalizeVNPhone normalizes Vietnamese phone numbers to canonical 0xxxxxxxxx digits.
@@ -170,6 +191,7 @@ func aggregateToPublicOrderSummary(agg store.OrderAggregate, snap *orderv1.Order
 			SkuName:      it.SKUName,
 			Quantity:     it.Quantity,
 			LineTotalVnd: it.LineTotalVND,
+			IsGift:       it.GiftProgramID != "",
 		})
 	}
 

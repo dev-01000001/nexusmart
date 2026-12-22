@@ -122,20 +122,21 @@ type coinTransactionDTO struct {
 }
 
 type shopDiscountBreakdownDTO struct {
-	ShopID                     string   `json:"shop_id"`
-	SubtotalVND                int64    `json:"subtotal_vnd"`
-	FlashSaleDiscountVND       int64    `json:"flash_sale_discount_vnd"`
-	ShopProgramDiscountVND     int64    `json:"shop_program_discount_vnd"`
-	ShopVoucherID              string   `json:"shop_voucher_id"`
-	ShopVoucherDiscountVND     int64    `json:"shop_voucher_discount_vnd"`
-	ShopFreeshipDiscountVND    int64    `json:"shop_freeship_discount_vnd"`
-	PlatformVoucherDiscountVND int64    `json:"platform_voucher_discount_vnd"`
-	FreeshipDiscountVND        int64    `json:"freeship_discount_vnd"`
-	CoinsDiscountVND           int64    `json:"coins_discount_vnd"`
-	ShippingFeeVND             int64    `json:"shipping_fee_vnd"`
-	FinalShippingFeeVND        int64    `json:"final_shipping_fee_vnd"`
-	FinalPayableVND            int64    `json:"final_payable_vnd"`
-	AppliedShopProgramItemIDs  []string `json:"applied_shop_program_item_ids"`
+	ShopID                     string        `json:"shop_id"`
+	SubtotalVND                int64         `json:"subtotal_vnd"`
+	FlashSaleDiscountVND       int64         `json:"flash_sale_discount_vnd"`
+	ShopProgramDiscountVND     int64         `json:"shop_program_discount_vnd"`
+	ShopVoucherID              string        `json:"shop_voucher_id"`
+	ShopVoucherDiscountVND     int64         `json:"shop_voucher_discount_vnd"`
+	ShopFreeshipDiscountVND    int64         `json:"shop_freeship_discount_vnd"`
+	PlatformVoucherDiscountVND int64         `json:"platform_voucher_discount_vnd"`
+	FreeshipDiscountVND        int64         `json:"freeship_discount_vnd"`
+	CoinsDiscountVND           int64         `json:"coins_discount_vnd"`
+	ShippingFeeVND             int64         `json:"shipping_fee_vnd"`
+	FinalShippingFeeVND        int64         `json:"final_shipping_fee_vnd"`
+	FinalPayableVND            int64         `json:"final_payable_vnd"`
+	AppliedShopProgramItemIDs  []string      `json:"applied_shop_program_item_ids"`
+	Gifts                      []giftItemDTO `json:"gifts"`
 }
 
 type discountBreakdownDTO struct {
@@ -330,6 +331,7 @@ func mapDiscountBreakdown(b *promotionv1.DiscountBreakdown) *discountBreakdownDT
 			FinalShippingFeeVND:        s.GetFinalShippingFeeVnd(),
 			FinalPayableVND:            s.GetFinalPayableVnd(),
 			AppliedShopProgramItemIDs:  appliedIDs,
+			Gifts:                      mapGiftItems(s.GetGifts()),
 		})
 	}
 	warnings := b.GetWarnings()

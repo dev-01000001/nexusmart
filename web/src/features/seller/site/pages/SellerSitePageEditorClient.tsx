@@ -40,7 +40,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewaySitePage } from "@/lib/gateway-types";
+import { buildSitePageMetadata, collectText, shownTitle } from "@/lib/site/seo";
 import { useSellerContext } from "@/features/seller/SellerShell";
+import { SeoSuggestPanel } from "../SeoSuggestPanel";
 import type { GwSite } from "../siteEditorTypes";
 import { SitePageBlockEditor } from "./SitePageBlockEditor";
 import {
@@ -123,7 +125,7 @@ export function SellerSitePageEditorClient({
   loadError,
 }: SellerSitePageEditorClientProps) {
   const router = useRouter();
-  const { showToast } = useSellerContext();
+  const { shop, showToast } = useSellerContext();
 
   const [savedPage, setSavedPage] = useState<GatewaySitePage | null>(initialPage);
   const [form, setForm] = useState<EditorFormState>(() =>
@@ -360,10 +362,19 @@ export function SellerSitePageEditorClient({
         ? "Tùy chỉnh trang Chính sách bán hàng"
         : "Tạo trang nội dung mới";
 
-  const previewSeoTitle = form.meta_title.trim() || form.title.trim() || "Tiêu đề trang";
-  const previewSeoDesc =
-    form.meta_description.trim() ||
-    "Mô tả trang hiển thị trên kết quả tìm kiếm và khi chia sẻ liên kết.";
+  const siteConfig = site?.published_config ?? site?.draft_config;
+  const brandName =
+    siteConfig?.theme.brand_name.trim() || shop?.name || site?.shop_name || "Cửa hàng";
+  // The same function builds the real page, so the preview cannot drift from it.
+  const seoPreview = buildSitePageMetadata({
+    config: {
+      theme: { brand_name: brandName, tagline: siteConfig?.theme.tagline },
+      sections: [],
+      seo: siteConfig?.seo,
+    },
+    page: { ...form, title: form.title.trim() || "Tiêu đề trang" },
+    pathname: publicPath,
+  });
 
   return (
     <PageContainer size="detail">
@@ -620,6 +631,16 @@ export function SellerSitePageEditorClient({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3.5">
+                <SeoSuggestPanel
+                  shopName={brandName}
+                  pageTitle={form.title}
+                  summary={collectText(form.blocks)}
+                  disabled={isSuspended || busy}
+                  onApply={({ title, description }) =>
+                    patchForm({ meta_title: title, meta_description: description })
+                  }
+                />
+
                 <Field className="gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="page-meta-title" className="text-xs font-medium">
@@ -703,8 +724,12 @@ export function SellerSitePageEditorClient({
                       {publicPath}
                     </span>
                   </div>
-                  <p className="line-clamp-1 text-sm font-semibold text-brand">{previewSeoTitle}</p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{previewSeoDesc}</p>
+                  <p className="line-clamp-1 text-sm font-semibold text-brand">
+                    {shownTitle(seoPreview)}
+                  </p>
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {seoPreview.description}
+                  </p>
                 </div>
 
                 {savedPage ? (

@@ -13,6 +13,7 @@ import type {
 import type { GatewayOrderStatus, GatewayReturnRequest } from "../../lib/gateway-types";
 import { formatCarrierLabel } from "../../lib/format.ts";
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
+import { foldVietnamese } from "../../lib/text.ts";
 import { formatAddressLine } from "../commerce/cartEnrich.ts";
 import {
   normalizeSalesChannel,
@@ -54,6 +55,8 @@ export interface GwOrderItem {
   quantity: number;
   line_total_vnd: number;
   flash_sale_item_id?: string;
+  /** Set on the 0₫ rows a "Mua X tặng Y" program added to the order. */
+  gift_program_id?: string;
 }
 
 export interface GwTimelineEvent {
@@ -125,6 +128,8 @@ export interface OrderLookups {
 export interface OrderViewLineItem extends OrderLineItem {
   /** Shared industry-agnostic variant label ("Tên: giá trị · Tên: giá trị"). */
   variantLabel: string;
+  /** A gift row costs 0₫; its `unitPrice` is the list price of the gift. */
+  isGift: boolean;
 }
 
 /** `Order` của UI cộng các trường chỉ có ở backend để quyết định nút thao tác. */
@@ -255,6 +260,20 @@ export function filterOrdersByBackendStatus<T extends Pick<OrderView, "backendSt
 ): T[] {
   if (!activeTab) return [...orders];
   return orders.filter((order) => (order.backendStatus ?? "").trim().toUpperCase() === activeTab);
+}
+
+/** Matches order code, tracking code or product name, ignoring accents and letter case. */
+export function searchOrders<T extends Pick<OrderView, "orderCode" | "trackingCode" | "items">>(
+  orders: readonly T[],
+  query: string
+): T[] {
+  const needle = foldVietnamese(query);
+  if (!needle) return [...orders];
+  return orders.filter((order) =>
+    [order.orderCode, order.trackingCode, ...order.items.map((item) => item.productName)].some(
+      (text) => foldVietnamese(text).includes(needle)
+    )
+  );
 }
 
 export { VALID_ORDER_STATUSES };
@@ -489,6 +508,7 @@ function mapLine(item: GwOrderItem, lookups: OrderLookups): OrderViewLineItem {
     unitPrice: item.effective_unit_price_vnd || item.unit_price_vnd,
     quantity: item.quantity,
     lineTotal: item.line_total_vnd,
+    isGift: Boolean(item.gift_program_id),
   };
 }
 
@@ -537,7 +557,8 @@ export function mapGatewayOrder(
     if (line && raw.sku_id) {
       itemSkuIds[line.skuCode] = raw.sku_id;
     }
-    if (line && raw.id) {
+    // Used to write reviews, which gift rows cannot get. A gift may share its SKU with a bought row.
+    if (line && raw.id && !line.isGift) {
       itemOrderIds[line.skuCode] = raw.id;
     }
   });

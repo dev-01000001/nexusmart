@@ -1035,6 +1035,8 @@ export interface GatewayShipment {
   redelivery_count?: number;
   created_at?: string;
   updated_at?: string;
+  /** Set only while the first delivery attempt is still ahead. */
+  estimated_delivery_at?: string;
 }
 
 export interface GatewayShipmentEvent {

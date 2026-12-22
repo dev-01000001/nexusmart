@@ -14,6 +14,8 @@ const DefaultUSDVNDRate int64 = 26000
 type ModelCapabilities struct {
 	SupportsTemperature bool
 	SupportsEffort      bool
+	// ThinksByDefault: the model thinks although the request does not ask for it.
+	ThinksByDefault bool
 }
 
 // ModelPricing stores exact integer pricing in milli-USD per 1,000,000 tokens
@@ -124,6 +126,7 @@ func ModelCapabilitiesFor(model string) ModelCapabilities {
 	return ModelCapabilities{
 		SupportsTemperature: supportsTemp,
 		SupportsEffort:      supportsEffort,
+		ThinksByDefault:     claudeGen5PlusRe.MatchString(m),
 	}
 }
 

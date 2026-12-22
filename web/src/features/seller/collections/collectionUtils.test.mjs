@@ -327,7 +327,8 @@ test("W2-B static contract checks: sample slugs removed, storefront imports dire
   assert.equal(/from\s+["']@\/components\/app["']/.test(siteCollectionPage), false);
   assert.equal(/from\s+["']@\/features\/site["']/.test(siteCollectionPage), false);
   assert.ok(siteCollectionPage.includes("generateMetadata"));
-  assert.ok(siteCollectionPage.includes("canonicalUrl"));
+  // buildSiteMetadata derives the canonical URL from this path.
+  assert.ok(siteCollectionPage.includes("pathname: `/collections/${"));
 
   // Public/shared storefront & server modules must NEVER import @/features/seller/**
   for (const rel of [

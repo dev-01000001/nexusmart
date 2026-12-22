@@ -3,6 +3,7 @@ export * from "./AuthSplit";
 export * from "./DetailLayout";
 export * from "./EmptyState";
 export * from "./ErrorState";
+export * from "./InvoiceDownloadButton";
 export * from "./IndexTable";
 export * from "./KpiChartCard";
 export * from "./MediaUploader";

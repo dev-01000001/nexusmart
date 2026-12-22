@@ -23,7 +23,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { host } = await params;
+  const { host, id } = await params;
   const ctx = await loadSiteContext(host);
   if (!ctx) {
     return {
@@ -32,9 +32,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Chi tiết đơn hàng",
     siteOrigin: ctx.siteOrigin,
+    pathname: `/orders/${encodeURIComponent(id)}`,
   });
 }
 
@@ -73,6 +74,7 @@ export default async function SiteOrderDetailPage({ params, searchParams }: Page
         initialOrder={res.order}
         suggestedProducts={res.suggestedProducts}
         initialShipment={res.shipment}
+        pendingRedelivery={res.pendingRedelivery}
         initialReturnShipment={res.returnShipment}
         initialReturnRequest={res.returnRequest}
         initialRefunds={res.refunds}

@@ -9,7 +9,6 @@ import {
   buildSearchFilterUrl,
   clearRecentSearchStorage,
   filterDistinctTrending,
-  foldSearchTerm,
   mergeRecentSearches,
   normalizeSearchHistoryResponse,
   normalizeSearchResponse,
@@ -41,6 +40,15 @@ registerHooks({
     if (specifier === "@/lib/server/http") {
       return { url: "mock:///http", shortCircuit: true };
     }
+    if (specifier === "@/lib/server/giftPrograms") {
+      return { url: "mock:///giftPrograms", shortCircuit: true };
+    }
+    if (specifier === "@/features/commerce/gifts") {
+      return nextResolve(
+        pathToFileURL(resolve(WEB_SRC, "features/commerce/gifts.ts")).href,
+        context
+      );
+    }
     if (specifier === "@/lib/server/errors") {
       return nextResolve(pathToFileURL(resolve(WEB_SRC, "lib/server/errors.ts")).href, context);
     }
@@ -67,6 +75,14 @@ registerHooks({
         shortCircuit: true,
         source:
           "export async function requireRequestSite(req) { return globalThis.__testSearchSite(req); }",
+      };
+    }
+    if (url === "mock:///giftPrograms") {
+      return {
+        format: "module",
+        shortCircuit: true,
+        source:
+          "export async function loadActiveGiftPrograms() { return globalThis.__testGiftPrograms ?? []; }",
       };
     }
     if (url === "mock:///http") {
@@ -275,6 +291,7 @@ test("normalizeSearchResponse preserves camelCase BFF item fields (priceVnd, ori
         originalPriceVnd: 229000,
         totalStock: 178,
         inStock: true,
+        giftLabel: "Mua 1 tặng 1",
       },
     ],
     total: 1,
@@ -290,6 +307,7 @@ test("normalizeSearchResponse preserves camelCase BFF item fields (priceVnd, ori
   assert.equal(res.items[0].originalPriceVnd, 229000);
   assert.equal(res.items[0].totalStock, 178);
   assert.equal(res.items[0].inStock, true);
+  assert.equal(res.items[0].giftLabel, "Mua 1 tặng 1");
   assert.deepEqual(res.facets.categories, [{ value: "ao-thun", label: "Áo thun", count: 1 }]);
 
   // originalPriceVnd <= maxPriceVnd must be omitted so range cards never show a lower strikethrough price.
@@ -441,12 +459,17 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
     };
   };
 
+  globalThis.__testGiftPrograms = [
+    { buy_quantity: 2, gift_quantity: 1, gift: null, skus: [{ sku_id: "s-1", product_id: "p-1" }] },
+  ];
+
   const req = {
     nextUrl: new URL(
       "http://bach-dang.nexusmart.localhost/api/search?q=ao+thun&shop_id=evil-shop&category=ao-thun&min_price=150000&max_price=350000&sort=price_asc&page=1&page_size=24"
     ),
   };
   const res = await GET(req);
+  globalThis.__testGiftPrograms = undefined;
   assert.equal(res.status, 200);
   const body = await res.json();
 
@@ -470,6 +493,7 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
   assert.equal(body.items.length, 1);
   assert.equal(body.items[0].image, "/products/ao-thun-cotton-trang.png");
   assert.equal(body.items[0].description, "Cotton 220gsm");
+  assert.equal(body.items[0].giftLabel, "Mua 2 tặng 1");
   assert.equal("shop_facets" in body, false);
 
   // Verify > 200 hits falls back to forwarding min_price_vnd, max_price_vnd, sort_by, page, page_size directly.
@@ -1363,9 +1387,6 @@ test("buildSearchCategoryFacetTree orders scrambled 2-level and 3-level facets p
 });
 
 test("round3 #1: normalizeSuggestResponse folds Vietnamese accents for dedup and restores accented keyword/trending labels", () => {
-  assert.equal(foldSearchTerm("  Áo Thun  ĐEN  "), "ao thun den");
-  assert.equal(foldSearchTerm("Đồ lót"), "do lot");
-
   // Real gateway suggest payload for q="áo thun" on shop bach-dang
   const bachDangSuggest = {
     categories: [{ id: "cat-1", name: "Áo thun", slug: "ao-thun" }],

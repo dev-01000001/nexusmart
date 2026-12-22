@@ -1,5 +1,6 @@
 // Shared gateway DTOs for Cart, Vouchers/Coins, Checkout, Shipping, and Payments.
 // These mirror services/gateway/internal/router/handlers_{cart,promotion,order,payment,shipping,user}.go.
+import type { GwGiftItem } from "./gifts.ts";
 
 export interface GwCartItem {
   sku_id: string;
@@ -92,6 +93,7 @@ export interface GwShopDiscountBreakdown {
   final_shipping_fee_vnd: number;
   final_payable_vnd: number;
   applied_shop_program_item_ids?: string[];
+  gifts?: GwGiftItem[];
 }
 
 export interface GwDiscountBreakdown {

@@ -21,6 +21,7 @@ const (
 	defaultAnthropicModel    = "claude-opus-5-5"
 	defaultAnthropicVersion  = "2023-06-01"
 	defaultMaxTokens         = 2048
+	thinkingHeadroomTokens   = 2048
 	maxSSEScannerBufBytes    = 1024 * 1024 // 1 MiB
 	maxErrorBodyBytes        = 4096
 	maxAnthropicErrTypeRunes = 128
@@ -305,8 +306,12 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 		model = p.cfg.Model
 	}
 	maxTokens := req.MaxTokens
-	if maxTokens <= 0 {
+	switch {
+	case maxTokens <= 0:
 		maxTokens = defaultMaxTokens
+	case ModelCapabilitiesFor(model).ThinksByDefault:
+		// Callers size the answer, but the API counts thinking against the same limit.
+		maxTokens += thinkingHeadroomTokens
 	}
 
 	prompt := strings.TrimSpace(req.Prompt)

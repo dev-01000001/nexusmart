@@ -6,7 +6,7 @@ const SHAKE_KEYFRAMES: Keyframe[] = [
   { transform: "translateX(0)" },
 ];
 
-function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&

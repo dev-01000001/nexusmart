@@ -440,6 +440,9 @@ func compactOrderMap(raw map[string]any, g guardrail.Engine) map[string]any {
 			if qty := int64FromAny(it["quantity"]); qty > 0 {
 				ci["quantity"] = qty
 			}
+			if stringVal(it["gift_program_id"]) != "" {
+				ci["is_gift"] = true
+			}
 			for k, v := range it {
 				if strings.HasSuffix(k, "_vnd") {
 					if amt := int64FromAny(v); amt > 0 {

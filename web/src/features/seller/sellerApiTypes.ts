@@ -106,6 +106,8 @@ export interface GwSellerOrderItem {
   line_total_vnd: number;
   weight_grams?: number;
   flash_sale_item_id?: string;
+  /** Set on the 0₫ rows a "Mua X tặng Y" program added to the order. */
+  gift_program_id?: string;
 }
 
 export interface GwSellerOrderTimeline {
@@ -381,6 +383,7 @@ export interface GwOrderShipment {
   cod_amount_vnd: number;
   cod_fee_vnd?: number;
   redelivery_count?: number;
+  estimated_delivery_at?: string;
   events: GwShipmentEvent[];
   created_at?: string;
   updated_at?: string;
@@ -479,6 +482,9 @@ export function normalizeSellerShipmentResponse(raw: unknown): SellerShipmentPay
       ? { redelivery_count: Math.max(0, Math.trunc(rawShipment.redelivery_count)) }
       : {}),
     events,
+    ...(typeof rawShipment.estimated_delivery_at === "string"
+      ? { estimated_delivery_at: rawShipment.estimated_delivery_at }
+      : {}),
     ...(typeof rawShipment.created_at === "string" ? { created_at: rawShipment.created_at } : {}),
     ...(typeof rawShipment.updated_at === "string" ? { updated_at: rawShipment.updated_at } : {}),
   };
@@ -873,7 +879,10 @@ export function computeSellerNetReceivable(
 export function summarizeOrderItems(items: GwSellerOrderItem[]): string {
   if (!items || items.length === 0) return "Chưa có sản phẩm";
   return items
-    .map((it) => `${it.product_name}${it.sku_name ? ` (${it.sku_name})` : ""} x${it.quantity}`)
+    .map(
+      (it) =>
+        `${it.gift_program_id ? "Quà tặng: " : ""}${it.product_name}${it.sku_name ? ` (${it.sku_name})` : ""} x${it.quantity}`
+    )
     .join(", ");
 }
 

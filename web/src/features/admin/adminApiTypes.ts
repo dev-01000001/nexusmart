@@ -86,6 +86,7 @@ export interface GwAdminOrderItem {
   effective_unit_price_vnd?: number;
   quantity: number;
   line_total_vnd: number;
+  gift_program_id?: string;
 }
 
 export interface GwAdminOrder {

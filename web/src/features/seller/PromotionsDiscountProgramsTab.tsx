@@ -79,7 +79,7 @@ interface DraftItemRow {
   per_user_limit: string;
 }
 
-function programStatusTone(status: string): StatusTone {
+export function programStatusTone(status: string): StatusTone {
   switch (status.toUpperCase()) {
     case "ACTIVE":
       return "success";

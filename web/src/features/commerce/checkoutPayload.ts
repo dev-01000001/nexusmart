@@ -28,6 +28,8 @@ export interface CheckoutBody {
   /** Preferred flat shipping choice (no shop_id from client). */
   shipping_choice?: { carrier_code?: string; service_code?: string } | null;
   shipping_choices?: ShippingChoiceBody[];
+  /** Gifts the buyer was shown; the order service refuses the order if it can only give fewer. */
+  expected_gifts?: Array<{ gift_program_id?: string; sku_id?: string; quantity?: number }>;
   idempotency_key?: string;
   /** Disallowed platform promos: non-empty / positive values are rejected. */
   platform_voucher_id?: string | null;
@@ -44,6 +46,7 @@ export interface GatewayCheckoutPayload {
   shop_voucher_ids: Record<string, string>;
   payment_method: "COD" | "VIETQR" | "ZALOPAY";
   shipping_choices: Array<{ shop_id: string; carrier_code: string; service_code: string }>;
+  expected_gifts?: Array<{ gift_program_id: string; sku_id: string; quantity: number }>;
   sales_channel: "STOREFRONT";
   storefront_shop_id: string;
 }
@@ -156,6 +159,14 @@ export function buildStorefrontCheckoutPayload(
     }
   }
 
+  const expectedGifts = (Array.isArray(body.expected_gifts) ? body.expected_gifts : [])
+    .map((g) => ({
+      gift_program_id: str(g?.gift_program_id),
+      sku_id: str(g?.sku_id),
+      quantity: Math.trunc(Number(g?.quantity ?? 0)),
+    }))
+    .filter((g) => g.gift_program_id && g.sku_id && g.quantity > 0);
+
   return {
     ok: true,
     payload: {
@@ -165,6 +176,7 @@ export function buildStorefrontCheckoutPayload(
       shop_voucher_ids: shopVoucherIds,
       payment_method: paymentMethod,
       shipping_choices: shippingChoices,
+      ...(expectedGifts.length > 0 && { expected_gifts: expectedGifts }),
       sales_channel: "STOREFRONT",
       storefront_shop_id: shopId,
     },

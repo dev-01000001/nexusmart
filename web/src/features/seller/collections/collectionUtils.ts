@@ -8,6 +8,7 @@ import type {
   GatewayCreateCollectionRequest,
   GatewayUpdateCollectionRequest,
 } from "../../../lib/gateway-types";
+import { slugifyVietnamese } from "../../../lib/text.ts";
 import { isValidResourceId } from "../sellerValidation.ts";
 
 export const MAX_COLLECTIONS_PER_SHOP = 100;
@@ -103,15 +104,7 @@ export function normalizeCollectionSortByQuery(raw: unknown, collectionType?: un
 }
 
 export function slugifyCollectionTitle(input: string): string {
-  const base = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  if (base.length <= MAX_COLLECTION_SLUG_LEN) return base;
-  return base.slice(0, MAX_COLLECTION_SLUG_LEN).replace(/-+$/g, "");
+  return slugifyVietnamese(input, MAX_COLLECTION_SLUG_LEN);
 }
 
 export function isValidCollectionSlug(raw: unknown): raw is string {

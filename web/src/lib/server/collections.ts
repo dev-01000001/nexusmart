@@ -23,7 +23,9 @@ import type {
   GatewayProduct,
 } from "@/lib/gateway-types";
 import { GatewayError, SAFE_MESSAGES, logServer } from "@/lib/server/errors";
+import { withGiftLabels } from "@/features/commerce/gifts";
 import { gw } from "@/lib/server/gateway";
+import { loadActiveGiftPrograms } from "@/lib/server/giftPrograms";
 
 const MAX_PUBLIC_SECTION_SLUGS = 20;
 const SECTION_PRODUCTS_PAGE_SIZE = 24;
@@ -333,9 +335,10 @@ export async function loadPublicCollectionProductsBySlug(
   }
   if (uniqueSlugs.length === 0) return {};
 
-  const [gwCats, activeShopDiscounts, ...results] = await Promise.all([
+  const [gwCats, activeShopDiscounts, giftPrograms, ...results] = await Promise.all([
     fetchPublicCategoriesCached(),
     fetchPublicActiveShopDiscounts(cleanShopId),
+    loadActiveGiftPrograms(cleanShopId),
     ...uniqueSlugs.map((slug) =>
       gw<GatewayGetCollectionResponse>(`/api/v1/collections/slug/${encodeURIComponent(slug)}`, {
         auth: "none",
@@ -363,7 +366,7 @@ export async function loadPublicCollectionProductsBySlug(
       gwCats,
       activeShopDiscounts,
     });
-    bySlug[entry.slug] = mapped;
+    bySlug[entry.slug] = withGiftLabels(mapped, giftPrograms);
   }
   return bySlug;
 }
@@ -428,7 +431,7 @@ export async function loadPublicCollectionPage(opts: {
   const sortBy = (opts.sortBy ?? "").trim().toLowerCase() || undefined;
 
   try {
-    const [res, gwCats, activeShopDiscounts] = await Promise.all([
+    const [res, gwCats, activeShopDiscounts, giftPrograms] = await Promise.all([
       gw<GatewayGetCollectionResponse>(
         `/api/v1/collections/slug/${encodeURIComponent(cleanSlug)}`,
         {
@@ -444,6 +447,7 @@ export async function loadPublicCollectionPage(opts: {
       ),
       fetchPublicCategoriesCached(),
       fetchPublicActiveShopDiscounts(cleanShopId),
+      loadActiveGiftPrograms(cleanShopId),
     ]);
 
     if (!res.collection || res.collection.shop_id !== cleanShopId || !res.collection.is_visible) {
@@ -463,7 +467,7 @@ export async function loadPublicCollectionPage(opts: {
       status: "ok",
       data: {
         collection: res.collection,
-        products,
+        products: withGiftLabels(products, giftPrograms),
         page: res.page ?? page,
         pageSize: res.page_size ?? pageSize,
         total: Math.max(0, Math.trunc(res.total ?? products.length)),

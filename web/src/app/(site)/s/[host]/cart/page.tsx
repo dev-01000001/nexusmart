@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Giỏ hàng",
     description: `Giỏ hàng trực tuyến tại ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,

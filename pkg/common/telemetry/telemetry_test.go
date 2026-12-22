@@ -2,13 +2,55 @@ package telemetry
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 )
+
+// After a deploy replaced a service, a caller that had been idle kept the dead connection until its next
+// request, and that request failed.
+func TestIdleClientReconnectsWithoutARequest(t *testing.T) {
+	serve := func(addr string) (*grpc.Server, string) {
+		lis, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := grpc.NewServer()
+		go func() { _ = srv.Serve(lis) }()
+		return srv, lis.Addr().String()
+	}
+	old, addr := serve("127.0.0.1:0")
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	waitUntil := func(ready bool) {
+		t.Helper()
+		for s := conn.GetState(); (s == connectivity.Ready) != ready; s = conn.GetState() {
+			if !conn.WaitForStateChange(ctx, s) {
+				t.Fatalf("connection stayed %v", s)
+			}
+		}
+	}
+	conn.Connect()
+	waitUntil(true)
+	old.Stop()
+	waitUntil(false)
+	replacement, _ := serve(addr)
+	defer replacement.Stop()
+	waitUntil(true)
+}
 
 func TestHTTPAndGRPCTracePropagation(t *testing.T) {
 	shutdown, err := Init(context.Background(), Config{

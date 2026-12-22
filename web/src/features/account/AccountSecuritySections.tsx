@@ -36,6 +36,9 @@ import {
   validateNewEmailInput,
 } from "./accountSecurityHelpers";
 
+/** The current session comes first, then the most recent ones; the rest open on request. */
+const SESSIONS_SHOWN = 4;
+
 export interface AccountSecuritySectionsProps {
   currentEmail: string;
   onEmailUpdated: (nextEmail: string, updatedUser?: SessionUser | null) => void;
@@ -219,6 +222,8 @@ export function AccountSecuritySections({
   }, [loadSessions]);
 
   const sortedSessions = useMemo(() => sortUserSessions(sessions), [sessions]);
+  const [showAllSessions, setShowAllSessions] = useState(false);
+  const hiddenSessions = showAllSessions ? 0 : Math.max(0, sortedSessions.length - SESSIONS_SHOWN);
   const otherSessionsCount = useMemo(
     () => sortedSessions.filter((s) => !s.is_current).length,
     [sortedSessions]
@@ -278,9 +283,8 @@ export function AccountSecuritySections({
         title="Đổi địa chỉ email"
         description="Cập nhật email đăng nhập và nhận thông báo bằng mã xác thực OTP gửi tới địa chỉ email mới."
         badge={
-          <StatusBadge tone="info">
-            <Mail className="size-3" aria-hidden="true" />
-            <span>Xác thực OTP</span>
+          <StatusBadge tone="info" icon={Mail}>
+            Xác thực OTP
           </StatusBadge>
         }
       >
@@ -454,7 +458,7 @@ export function AccountSecuritySections({
               </p>
             ) : (
               <ul className="divide-y divide-border rounded-xl border border-border">
-                {sortedSessions.map((session) => {
+                {sortedSessions.slice(0, sortedSessions.length - hiddenSessions).map((session) => {
                   const ua = parseUserAgentSummary(session.user_agent);
                   const DeviceIcon =
                     ua.deviceType === "mobile"
@@ -481,9 +485,8 @@ export function AccountSecuritySections({
                               {ua.label}
                             </p>
                             {session.is_current && (
-                              <StatusBadge tone="success">
-                                <ShieldCheck className="size-3" aria-hidden="true" />
-                                <span>Thiết bị hiện tại</span>
+                              <StatusBadge tone="success" icon={ShieldCheck}>
+                                Thiết bị hiện tại
                               </StatusBadge>
                             )}
                           </div>
@@ -515,6 +518,19 @@ export function AccountSecuritySections({
                     </li>
                   );
                 })}
+                {hiddenSessions > 0 && (
+                  <li className="p-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-10 w-full"
+                      onClick={() => setShowAllSessions(true)}
+                    >
+                      Xem thêm {hiddenSessions} phiên
+                    </Button>
+                  </li>
+                )}
               </ul>
             )}
           </CardContent>

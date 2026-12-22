@@ -50,6 +50,7 @@ type PromotionClient interface {
 	ListActiveFlashSales(ctx context.Context, req *promotionv1.ListActiveFlashSalesRequest, opts ...grpc.CallOption) (*promotionv1.ListActiveFlashSalesResponse, error)
 	ListActiveShopDiscounts(ctx context.Context, req *promotionv1.ListActiveShopDiscountsRequest, opts ...grpc.CallOption) (*promotionv1.ListActiveShopDiscountsResponse, error)
 	PreviewDiscounts(ctx context.Context, req *promotionv1.PreviewDiscountsRequest, opts ...grpc.CallOption) (*promotionv1.PreviewDiscountsResponse, error)
+	ResolveGifts(ctx context.Context, req *promotionv1.ResolveGiftsRequest, opts ...grpc.CallOption) (*promotionv1.ResolveGiftsResponse, error)
 	ReservePromotion(ctx context.Context, req *promotionv1.ReservePromotionRequest, opts ...grpc.CallOption) (*promotionv1.ReservePromotionResponse, error)
 	ReleasePromotion(ctx context.Context, req *promotionv1.ReleasePromotionRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionResponse, error)
 	ReleasePromotionShop(ctx context.Context, req *promotionv1.ReleasePromotionShopRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionShopResponse, error)

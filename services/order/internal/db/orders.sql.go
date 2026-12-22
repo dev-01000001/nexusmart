@@ -3121,14 +3121,14 @@ INSERT INTO order_items (
     id, order_id, sku_id, product_id, product_name, sku_name,
     unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd,
     weight_grams, flash_sale_item_id, commission_rate_bps,
-    category_id, shop_program_item_id
+    category_id, shop_program_item_id, gift_program_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9, $10,
     $11, $12, $13,
-    $14, $15
+    $14, $15, $16
 )
-RETURNING id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd, weight_grams, flash_sale_item_id, commission_rate_bps, category_id, shop_program_item_id
+RETURNING id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd, weight_grams, flash_sale_item_id, commission_rate_bps, category_id, shop_program_item_id, gift_program_id
 `
 
 type InsertOrderItemParams struct {
@@ -3147,6 +3147,7 @@ type InsertOrderItemParams struct {
 	CommissionRateBPS     int32  `json:"commission_rate_bps"`
 	CategoryID            string `json:"category_id"`
 	ShopProgramItemID     string `json:"shop_program_item_id"`
+	GiftProgramID         string `json:"gift_program_id"`
 }
 
 func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) (OrderItem, error) {
@@ -3166,6 +3167,7 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		arg.CommissionRateBPS,
 		arg.CategoryID,
 		arg.ShopProgramItemID,
+		arg.GiftProgramID,
 	)
 	var i OrderItem
 	err := row.Scan(
@@ -3184,6 +3186,7 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		&i.CommissionRateBPS,
 		&i.CategoryID,
 		&i.ShopProgramItemID,
+		&i.GiftProgramID,
 	)
 	return i, err
 }
@@ -3627,10 +3630,10 @@ func (q *Queries) ListOpenOrderAddressChangesByOrderIDs(ctx context.Context, ord
 }
 
 const listOrderItemsByOrderID = `-- name: ListOrderItemsByOrderID :many
-SELECT id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd, weight_grams, flash_sale_item_id, commission_rate_bps, category_id, shop_program_item_id
+SELECT id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd, weight_grams, flash_sale_item_id, commission_rate_bps, category_id, shop_program_item_id, gift_program_id
 FROM order_items
 WHERE order_id = $1
-ORDER BY sku_id ASC
+ORDER BY gift_program_id <> '', sku_id ASC
 `
 
 func (q *Queries) ListOrderItemsByOrderID(ctx context.Context, orderID string) ([]OrderItem, error) {
@@ -3658,6 +3661,7 @@ func (q *Queries) ListOrderItemsByOrderID(ctx context.Context, orderID string) (
 			&i.CommissionRateBPS,
 			&i.CategoryID,
 			&i.ShopProgramItemID,
+			&i.GiftProgramID,
 		); err != nil {
 			return nil, err
 		}
@@ -4974,6 +4978,7 @@ WHERE o.status = 'COMPLETED'
   AND o.completed_at IS NOT NULL
   AND o.completed_at >= $1::timestamptz
   AND o.completed_at < $2::timestamptz
+  AND oi.gift_program_id = ''
 GROUP BY oi.product_id
 ORDER BY revenue_vnd DESC, units_sold DESC, oi.product_id ASC
 LIMIT $3::int
@@ -5217,6 +5222,7 @@ WHERE o.shop_id = $1
   AND o.completed_at IS NOT NULL
   AND o.completed_at >= $2::timestamptz
   AND o.completed_at < $3::timestamptz
+  AND oi.gift_program_id = ''
 GROUP BY oi.product_id
 ORDER BY revenue_vnd DESC, units_sold DESC, oi.product_id ASC
 LIMIT $4::int

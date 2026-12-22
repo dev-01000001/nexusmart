@@ -20,7 +20,7 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { host } = await params;
+  const { host, id } = await params;
   const ctx = await loadSiteContext(host);
   if (!ctx) {
     return {
@@ -29,9 +29,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Chờ thanh toán",
     siteOrigin: ctx.siteOrigin,
+    pathname: `/checkout/pending/${encodeURIComponent(id)}`,
   });
 }
 

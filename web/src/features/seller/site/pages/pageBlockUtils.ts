@@ -6,6 +6,7 @@ import {
   validateImageUrlStrict,
   validateShopMediaOwnership,
 } from "../../../site/templateValidator.ts";
+import { slugifyVietnamese } from "../../../../lib/text.ts";
 
 export const MAX_SITE_PAGES = 30;
 export const MAX_PAGE_BLOCKS = 40;
@@ -117,15 +118,7 @@ export function getPublicPathForPageSlug(slug: string): string {
 }
 
 export function slugifyPageTitle(rawTitle: string): string {
-  return rawTitle
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_PAGE_SLUG_LENGTH)
-    .replace(/-+$/, "");
+  return slugifyVietnamese(rawTitle, MAX_PAGE_SLUG_LENGTH);
 }
 
 export function validatePageSlugClient(raw: string): string | null {

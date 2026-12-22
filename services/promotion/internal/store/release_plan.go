@@ -54,6 +54,7 @@ type shopReleasePlan struct {
 	vouchersToRelease           []domain.ReservedVoucher
 	flashToRelease              []domain.ReservedFlashItem
 	shopProgramsToRelease       []domain.ReservedShopProgramItem
+	giftsToRelease              []domain.ReservedGift
 	targetVouchersForRedis      []domain.ReservedVoucher
 	targetFlashForRedis         []domain.ReservedFlashItem
 	targetShopProgramsForRedis  []domain.ReservedShopProgramItem
@@ -70,6 +71,7 @@ type fullRemainingPlan struct {
 	vouchersToRelease     []domain.ReservedVoucher
 	flashToRelease        []domain.ReservedFlashItem
 	shopProgramsToRelease []domain.ReservedShopProgramItem
+	giftsToRelease        []domain.ReservedGift
 	newReleasedShops      []string
 }
 
@@ -204,6 +206,10 @@ func resolveReservationShops(
 		}
 	}
 
+	for _, g := range res.Gifts {
+		allShops[g.ShopID] = true
+	}
+
 	return allShops, flashShopByItemID, shopProgShopByItemID, voucherShopByID, nil
 }
 
@@ -241,6 +247,13 @@ func planShopRelease(
 		if shopProgShopByItemID[rp.ShopDiscountProgramItemID] == shopID {
 			shopProgs = append(shopProgs, rp)
 			progQty += rp.Quantity
+		}
+	}
+
+	var shopGifts []domain.ReservedGift
+	for _, g := range res.Gifts {
+		if g.ShopID == shopID {
+			shopGifts = append(shopGifts, g)
 		}
 	}
 
@@ -300,6 +313,7 @@ func planShopRelease(
 		vouchersToRelease:           vouchersToRelease,
 		flashToRelease:              shopFlash,
 		shopProgramsToRelease:       shopProgs,
+		giftsToRelease:              shopGifts,
 		targetVouchersForRedis:      vouchersToRelease,
 		targetFlashForRedis:         shopFlash,
 		targetShopProgramsForRedis:  shopProgs,
@@ -355,6 +369,13 @@ func planRemainingRelease(
 		shopProgsToRelease = append(shopProgsToRelease, rp)
 	}
 
+	var giftsToRelease []domain.ReservedGift
+	for _, g := range res.Gifts {
+		if !releasedSet[g.ShopID] {
+			giftsToRelease = append(giftsToRelease, g)
+		}
+	}
+
 	for sid := range allShops {
 		releasedSet[sid] = true
 	}
@@ -365,6 +386,7 @@ func planRemainingRelease(
 		vouchersToRelease:     vouchersToRelease,
 		flashToRelease:        flashToRelease,
 		shopProgramsToRelease: shopProgsToRelease,
+		giftsToRelease:        giftsToRelease,
 		newReleasedShops:      sortedSetKeys(releasedSet),
 	}, nil
 }

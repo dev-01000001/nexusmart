@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 import { SiteCollectionView } from "@/features/site/SiteCollectionView";
 import { archetypeTitleTone } from "@/features/site/shell/siteStyleVars";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
-import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
 
 const COLLECTION_PAGE_SIZE = 20;
 
@@ -39,33 +38,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     });
   }
 
-  const pathname = `/collections/${encodeURIComponent(collection.slug)}`;
-  const cleanOrigin = ctx.siteOrigin.trim().replace(/\/+$/, "");
-  const canonicalUrl = cleanOrigin ? `${cleanOrigin}${pathname}` : pathname;
-  const baseMeta = buildSiteMetadata({
-    config: ctx.payload.config,
+  return buildSiteMetadata({
+    config: ctx.templateConfig,
     pageTitle: collection.title,
     description:
       collection.description?.trim() ||
       `Khám phá bộ sưu tập ${collection.title} tại ${ctx.brandName}.`,
-    canonicalUrl,
-    siteOrigin: cleanOrigin || undefined,
-    pathname,
+    ogImageUrl: collection.cover_image_url,
+    siteOrigin: ctx.siteOrigin,
+    pathname: `/collections/${encodeURIComponent(collection.slug)}`,
   });
-
-  const safeCover = sanitizeSafeImageUrl(collection.cover_image_url);
-  if (safeCover && cleanOrigin) {
-    const absImage = safeCover.startsWith("/") ? `${cleanOrigin}${safeCover}` : safeCover;
-    return {
-      ...baseMeta,
-      openGraph: {
-        ...baseMeta.openGraph,
-        images: [{ url: absImage, alt: collection.title }],
-      },
-    };
-  }
-
-  return baseMeta;
 }
 
 export default async function SubdomainSiteCollectionPage({ params, searchParams }: PageProps) {

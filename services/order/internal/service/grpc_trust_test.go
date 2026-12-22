@@ -231,6 +231,13 @@ func (s *trustDownstreamStub) ReservePromotion(ctx context.Context, req *promoti
 	return &promotionv1.ReservePromotionResponse{Reserved: true}, nil
 }
 
+func (s *trustDownstreamStub) ResolveGifts(ctx context.Context, _ *promotionv1.ResolveGiftsRequest) (*promotionv1.ResolveGiftsResponse, error) {
+	if err := s.requireServiceClaims(ctx, "Promotion.ResolveGifts"); err != nil {
+		return nil, err
+	}
+	return &promotionv1.ResolveGiftsResponse{}, nil
+}
+
 func (s *trustDownstreamStub) ReleasePromotion(ctx context.Context, _ *promotionv1.ReleasePromotionRequest) (*promotionv1.ReleasePromotionResponse, error) {
 	if err := s.requireServiceClaims(ctx, "Promotion.ReleasePromotion"); err != nil {
 		return nil, err

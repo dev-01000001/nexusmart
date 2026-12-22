@@ -38,8 +38,10 @@ import {
 import {
   buildSiteMetadata,
   buildSiteNotFoundMetadata,
+  buildSitePageMetadata,
   buildSiteProductMetadata,
   buildSiteRobotsMeta,
+  collectText,
   hasSubstantiveSiteContent,
 } from "./seo.ts";
 
@@ -1152,6 +1154,70 @@ test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical 
     emptyPdpMeta.alternates?.canonical,
     "http://bach-dang.nexusmart.localhost:3300/products/ao-thun-cotton-compact-trang"
   );
+
+  // Pages for visitors only stay out of search results, their sub-pages included.
+  const robotsOf = (pathname) =>
+    buildSiteMetadata({ config: richConfig, pageTitle: "Trang", pathname }).robots.index;
+  for (const pathname of ["/search", "/login", "/cart", "/orders/abc", "/checkout/pending/abc"]) {
+    assert.equal(robotsOf(pathname), false, pathname);
+  }
+  for (const pathname of ["/", "/products", "/products/search", "/pages/orders", "/vouchers"]) {
+    assert.equal(robotsOf(pathname), true, pathname);
+  }
+
+  // A title the seller wrote is shown exactly as in the editor preview.
+  const seoConfig = { ...richConfig, seo: { meta_title: "Áo thun may tại xưởng Hải Phòng" } };
+  assert.deepEqual(buildSiteMetadata({ config: seoConfig, pathname: "/" }).title, {
+    absolute: "Áo thun may tại xưởng Hải Phòng",
+  });
+  assert.equal(
+    buildSiteMetadata({ config: seoConfig, pageTitle: "Sản phẩm", pathname: "/products" }).title,
+    "Sản phẩm · Xưởng Dệt Bạch Đằng"
+  );
+
+  // Long product text is cut for search results; the share image is the product's own, then the
+  // site's share image, then the first picture on the home page.
+  const siteOrigin = "https://hanoi-knit.verified.test";
+  const longPdp = buildSiteProductMetadata({
+    config: richConfig,
+    productName: "Áo thun",
+    productSlug: "ao-thun",
+    productDescription: "Vải cotton chải kỹ, mặc mát. ".repeat(20),
+    productImage: "/media/ao-thun.webp",
+    siteOrigin,
+  });
+  assert.ok(longPdp.description.length <= 160 && longPdp.description.endsWith("…"));
+  assert.deepEqual(longPdp.twitter.images, [`${siteOrigin}/media/ao-thun.webp`]);
+  const heroImage = richConfig.sections.find((sec) => sec.type === "hero").props.image_url;
+  assert.deepEqual(buildSiteMetadata({ config: richConfig, siteOrigin }).twitter.images, [
+    `${siteOrigin}${heroImage}`,
+  ]);
+
+  // A content page without its own description uses its own words, not the home page's.
+  assert.equal(
+    collectText([
+      { type: "heading", props: { level: "h2", text: "Bảng size" } },
+      { type: "list", props: { items: ["S: 50kg", "M: 60kg"] } },
+      { type: "faq", props: { items: [{ question: "Đổi size?", answer: "Trong 7 ngày." }] } },
+      { type: "image", props: { image_url: "/a.webp", alt: "Ảnh" } },
+    ]),
+    "Bảng size\nS: 50kg\nM: 60kg\nĐổi size?\nTrong 7 ngày."
+  );
+  assert.equal(
+    buildSitePageMetadata({
+      config: seoConfig,
+      page: {
+        title: "Bảng size",
+        blocks: [{ type: "paragraph", props: { text: "S dưới 50kg." } }],
+      },
+      pathname: "/pages/bang-size",
+    }).description,
+    "S dưới 50kg."
+  );
+
+  // A home page made only of newer section types is real content.
+  const lookbook = { id: "l1", type: "lookbook", visible: true, props: { title: "Bộ ảnh" } };
+  assert.equal(hasSubstantiveSiteContent({ ...richConfig, sections: [lookbook] }), true);
 
   // Storefront 404 metadata always emits an absolute `<Trang> · <Tên cửa hàng> · NexusMart` title
   // with noindex/nofollow, and falls back to `<Trang> · NexusMart` when brandName is absent.

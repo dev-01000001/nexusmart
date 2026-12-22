@@ -27,7 +27,7 @@ describe("Wave 2-C SEO helpers (homepage config.seo & site_pages metadata)", () 
       pathname: "/",
     });
 
-    assert.equal(meta.title, "Gốm Bát Tràng Thủ Công Chính Hãng");
+    assert.deepEqual(meta.title, { absolute: "Gốm Bát Tràng Thủ Công Chính Hãng" });
     assert.equal(meta.description, "Sản phẩm gốm men rạn và men ngọc giao hàng toàn quốc.");
     assert.equal(meta.alternates?.canonical, "https://gom-bat-trang.nexusmart.vn/");
 
@@ -72,7 +72,7 @@ describe("Wave 2-C SEO helpers (homepage config.seo & site_pages metadata)", () 
       pathname: "/pages/huong-dan-bao-quan",
     });
 
-    assert.equal(meta.title, "Cách bảo quản gốm thủ công bền đẹp");
+    assert.deepEqual(meta.title, { absolute: "Cách bảo quản gốm thủ công bền đẹp" });
     assert.equal(meta.description, "Các bước vệ sinh và bảo quản đồ gốm không bị nứt men.");
     assert.equal(meta.alternates?.canonical, "https://gom.nexusmart.vn/pages/huong-dan-bao-quan");
     assert.deepEqual(meta.openGraph?.images, [{ url: "https://cdn.nexusmart.vn/care.webp" }]);

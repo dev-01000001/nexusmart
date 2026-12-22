@@ -747,6 +747,94 @@ func (s *Service) checkAbuseLocked(ctx context.Context, cc tools.CallContext, su
 	)
 }
 
+// guardSellerInput runs one text typed by a seller through the input guardrail and returns it cleaned.
+// Blocked text counts as an abuse strike and comes back as an error carrying blockedMsg.
+func (s *Service) guardSellerInput(ctx context.Context, cc tools.CallContext, subject, endpoint string, start time.Time, text, blockedMsg string) (string, error) {
+	if text == "" {
+		return "", nil
+	}
+	if s.guardrail == nil {
+		return strings.TrimSpace(guardrail.StripInvisible(text)), nil
+	}
+	chk := s.guardrail.CheckUserInput(text)
+	if !chk.Blocked && chk.Allowed {
+		if chk.SanitizedText != "" {
+			text = chk.SanitizedText
+		}
+		return guardrail.StripInvisible(text), nil
+	}
+	s.metrics.IncGuardrailBlock(chk.Category, "input")
+	if s.quota != nil {
+		if strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject); strikeErr == nil && strikeDec.Locked {
+			s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, endpoint, "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
+			return "", newDomainErr(
+				ErrAbuseLocked,
+				"ABUSE_LOCKED",
+				"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
+				strikeDec.RetryAfterSec,
+			)
+		}
+	}
+	return "", newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", blockedMsg, 0)
+}
+
+// bannedTerms reports whether text matches an admin BLOCK keyword, and which ones. If the keyword
+// list cannot be read it logs an error and lets the text through: these are drafts a seller reviews.
+func (s *Service) bannedTerms(ctx context.Context, shopID, endpoint, field, text string) (bool, []string) {
+	if s.bannedKeywords == nil || strings.TrimSpace(text) == "" {
+		return false, nil
+	}
+	blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, text)
+	if err == nil {
+		return blocked, terms
+	}
+	attrs := []any{
+		slog.String("endpoint", endpoint),
+		slog.String("shop_id", shopID),
+		slog.String("field", field),
+		slog.String("error", err.Error()),
+	}
+	if st, ok := status.FromError(err); ok {
+		attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
+	}
+	s.logger.ErrorContext(ctx, "banned keyword check failed; skipping filter", attrs...)
+	return false, nil
+}
+
+// completeSellerDraft runs one single-shot draft for a seller: shop cost cap, token reservation,
+// model choice and the call. The reservation is settled with the real usage before it returns.
+func (s *Service) completeSellerDraft(ctx context.Context, cc tools.CallContext, subject string, estimatedTokens int64, req llm.CompleteRequest) (llm.CompleteResponse, string, error) {
+	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.SellerShopID, 0)
+	if err != nil {
+		return llm.CompleteResponse{}, "", err
+	}
+	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
+		return llm.CompleteResponse{}, "", err
+	}
+	var resp llm.CompleteResponse
+	defer func() {
+		cleanupCtx, cancel := detachedCleanupContext(ctx)
+		defer cancel()
+		s.reconcileQuotaForShop(cleanupCtx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
+	}()
+
+	provider, modelName, err := s.selectProviderSecondary(ctx, req.Task)
+	if err != nil {
+		return llm.CompleteResponse{}, "", err
+	}
+	req.Model = modelName
+	resp, err = provider.Complete(ctx, req)
+	if err != nil {
+		s.logger.WarnContext(ctx, "seller draft LLM call failed",
+			slog.String("endpoint", req.Task),
+			slog.String("shop_id", cc.SellerShopID),
+			slog.String("error", err.Error()),
+		)
+		return llm.CompleteResponse{}, "", fmt.Errorf("%s llm: %w", req.Task, err)
+	}
+	return resp, modelName, nil
+}
+
 // DescribeProduct generates a Vietnamese product description draft for sellers (UC-AI06).
 func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req DescribeProductRequest) (*DescribeProductResult, error) {
 	start := s.now()
@@ -798,30 +886,8 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	sort.Strings(attrKeys)
 
 	if s.guardrail != nil {
-		checkInput := func(fieldVal, errMsg string) (string, error) {
-			if fieldVal == "" {
-				return "", nil
-			}
-			chk := s.guardrail.CheckUserInput(fieldVal)
-			if !chk.Blocked && chk.Allowed {
-				if chk.SanitizedText != "" {
-					return guardrail.StripInvisible(chk.SanitizedText), nil
-				}
-				return guardrail.StripInvisible(fieldVal), nil
-			}
-			s.metrics.IncGuardrailBlock(chk.Category, "input")
-			if s.quota != nil {
-				if strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject); strikeErr == nil && strikeDec.Locked {
-					s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
-					return "", newDomainErr(
-						ErrAbuseLocked,
-						"ABUSE_LOCKED",
-						"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
-						strikeDec.RetryAfterSec,
-					)
-				}
-			}
-			return "", newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", errMsg, 0)
+		checkInput := func(text, blockedMsg string) (string, error) {
+			return s.guardSellerInput(ctx, cc, subject, "describe_product", start, text, blockedMsg)
 		}
 		var err error
 		if name, err = checkInput(name, "Tên sản phẩm chứa nội dung không hợp lệ."); err != nil {
@@ -909,32 +975,9 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	}
 
 	prompt := buildDescribeProductPrompt(name, category, req.PriceVND, tone, attrPairs)
-	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.SellerShopID, 0)
-	if err != nil {
-		return nil, err
-	}
-	// Reserve system prompt (~160 tokens) + typical Vietnamese JSON output (~500 tokens) + actual prompt input;
-	// reconcileQuota adjusts to exact resp.Usage.TotalTokens right after provider.Complete returns.
-	estimatedTokens := int64(650 + llm.EstimateTokens(prompt))
-	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
-		return nil, err
-	}
-	quotaReconciled := false
-	defer func() {
-		if !quotaReconciled {
-			cleanupCtx, cancel := detachedCleanupContext(ctx)
-			defer cancel()
-			s.reconcileQuotaForShop(cleanupCtx, subject, cc.SellerShopID, estimatedTokens, llm.Usage{}, shopCostLimit)
-		}
-	}()
-	provider, modelName, err := s.selectProviderSecondary(ctx, "describe_product")
-	if err != nil {
-		return nil, err
-	}
-
-	resp, err := provider.Complete(ctx, llm.CompleteRequest{
+	// Reserve system prompt (~160 tokens) + typical Vietnamese JSON output (~500 tokens) + actual prompt input.
+	resp, modelName, err := s.completeSellerDraft(ctx, cc, subject, int64(650+llm.EstimateTokens(prompt)), llm.CompleteRequest{
 		Task:         "describe_product",
-		Model:        modelName,
 		SystemPrompt: describeProductSystemPrompt,
 		Prompt:       prompt,
 		Metadata: map[string]any{
@@ -948,11 +991,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		Temperature: 0.4,
 	})
 	if err != nil {
-		s.logger.WarnContext(ctx, "describe product LLM failed",
-			slog.String("shop_id", cc.SellerShopID),
-			slog.String("error", err.Error()),
-		)
-		return nil, fmt.Errorf("describe product llm: %w", err)
+		return nil, err
 	}
 
 	result, salvaged, parseErr := parseDescribeProductResponse(name, resp.Text)
@@ -961,8 +1000,6 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 			slog.String("shop_id", cc.SellerShopID),
 			slog.String("error", parseErr.Error()),
 		)
-		s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
-		quotaReconciled = true
 		s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "invalid_response")
 		return nil, fmt.Errorf("describe product parse: %w", parseErr)
 	}
@@ -985,8 +1022,6 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
-	s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
-	quotaReconciled = true
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &result, nil
@@ -1005,22 +1040,7 @@ func (s *Service) checkDescribeProductBannedKeywordsInput(
 		return nil
 	}
 	checkField := func(field, val string) error {
-		if strings.TrimSpace(val) == "" {
-			return nil
-		}
-		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, val)
-		if err != nil {
-			attrs := []any{
-				slog.String("shop_id", shopID),
-				slog.String("field", field),
-				slog.String("error", err.Error()),
-			}
-			if st, ok := status.FromError(err); ok {
-				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
-			}
-			s.logger.ErrorContext(ctx, "describe product banned keyword check failed; skipping filter", attrs...)
-			return nil
-		}
+		blocked, terms := s.bannedTerms(ctx, shopID, "describe_product", field, val)
 		if !blocked {
 			return nil
 		}
@@ -1063,23 +1083,7 @@ func (s *Service) filterDescribeProductBannedKeywords(ctx context.Context, shopI
 	}
 	modified := false
 	checkText := func(field, text string) (bool, []string) {
-		if strings.TrimSpace(text) == "" {
-			return false, nil
-		}
-		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, text)
-		if err != nil {
-			attrs := []any{
-				slog.String("shop_id", shopID),
-				slog.String("field", field),
-				slog.String("error", err.Error()),
-			}
-			if st, ok := status.FromError(err); ok {
-				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
-			}
-			s.logger.ErrorContext(ctx, "describe product output banned keyword check failed; skipping filter", attrs...)
-			return false, nil
-		}
-		return blocked, terms
+		return s.bannedTerms(ctx, shopID, "describe_product", field, text)
 	}
 
 	if blocked, terms := checkText("title_suggestion", res.TitleSuggestion); blocked {

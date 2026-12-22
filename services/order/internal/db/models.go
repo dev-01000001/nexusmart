@@ -211,6 +211,7 @@ type OrderItem struct {
 	CommissionRateBPS     int32  `json:"commission_rate_bps"`
 	CategoryID            string `json:"category_id"`
 	ShopProgramItemID     string `json:"shop_program_item_id"`
+	GiftProgramID         string `json:"gift_program_id"`
 }
 
 type OrderTimelineEvent struct {

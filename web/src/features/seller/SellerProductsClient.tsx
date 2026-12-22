@@ -82,7 +82,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, apiBlob, ApiError, getErrorMessage } from "@/lib/api";
+import { api, apiBlob, ApiError, getErrorMessage, saveBlob } from "@/lib/api";
 import {
   MAX_IMPORT_CSV_ROWS,
   SELLER_PRODUCTS_PAGE_SIZE,
@@ -176,17 +176,6 @@ function buildPageNumbers(current: number, totalPages: number): Array<number | "
   if (end < totalPages - 1) pages.push("ellipsis");
   pages.push(totalPages);
   return pages;
-}
-
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function mapLegacyTone(tone: string): StatusTone {
@@ -933,7 +922,7 @@ export function SellerProductsClient({
           ? `/api/seller/products/import/template?category_id=${encodeURIComponent(importCategoryId)}`
           : "/api/seller/products/import/template";
       const blob = await apiBlob(templatePath, { headers: { Accept: "text/csv" } });
-      triggerBlobDownload(blob, "nexusmart-mau-nhap-san-pham.csv");
+      saveBlob(blob, "nexusmart-mau-nhap-san-pham.csv");
       showToast("Đã tải tệp mẫu CSV.");
     } catch (err) {
       setImportActionError(
@@ -1042,7 +1031,7 @@ export function SellerProductsClient({
         `/api/seller/products/import/${encodeURIComponent(importJob.id)}/errors.csv`,
         { headers: { Accept: "text/csv" } }
       );
-      triggerBlobDownload(blob, `nexusmart-loi-nhap-csv-${importJob.id.slice(0, 8)}.csv`);
+      saveBlob(blob, `nexusmart-loi-nhap-csv-${importJob.id.slice(0, 8)}.csv`);
     } catch (err) {
       setImportActionError(
         translateProductImportErrorExtended(

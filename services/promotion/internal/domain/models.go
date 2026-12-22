@@ -31,6 +31,7 @@ const (
 	UsageKindVoucher     = "VOUCHER"
 	UsageKindFlash       = "FLASH"
 	UsageKindShopProgram = "SHOP_PROGRAM"
+	UsageKindGift        = "GIFT"
 
 	SalesChannelMarketplace = "MARKETPLACE"
 	SalesChannelStorefront  = "STOREFRONT"
@@ -186,6 +187,52 @@ func (i *ShopDiscountProgramItem) IsActiveAt(now time.Time) bool {
 	return !now.Before(i.StartsAt) && now.Before(i.EndsAt)
 }
 
+// GiftProgramSKU is one SKU buyers must purchase to earn gifts.
+type GiftProgramSKU struct {
+	SKUID     string
+	ProductID string
+}
+
+// GiftProgram is a seller-managed "Mua X tặng Y" program: every BuyQuantity paid units of its SKUs
+// earn GiftQuantity free units. Limits count gift units; 0 means no limit.
+type GiftProgram struct {
+	ID       string
+	ShopID   string
+	Name     string
+	StartsAt time.Time
+	EndsAt   time.Time
+	EndedAt  *time.Time
+	SKUs     []GiftProgramSKU
+
+	BuyQuantity  int32
+	GiftQuantity int32
+	// GiftSKUID is empty when the gift is the purchased SKU itself.
+	GiftSKUID        string
+	MinOrderVND      int64
+	MaxGiftsPerOrder int32
+	PerUserLimit     int32
+	TotalLimit       int32
+	GiftedCount      int32
+	// RulesVersion grows with every edit, so a checkout commits only against the rules it was computed from.
+	RulesVersion int32
+
+	CreatedBy string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// EffectiveStatus derives SCHEDULED, ACTIVE or ENDED from the time window.
+func (p *GiftProgram) EffectiveStatus(now time.Time) string {
+	switch {
+	case p.EndedAt != nil || !p.EndsAt.After(now):
+		return ShopProgramStatusEnded
+	case now.Before(p.StartsAt):
+		return ShopProgramStatusScheduled
+	default:
+		return ShopProgramStatusActive
+	}
+}
+
 // CoinTransaction represents an immutable entry in the user's coin ledger.
 type CoinTransaction struct {
 	ID          string
@@ -231,6 +278,15 @@ type ReservedShopProgramItem struct {
 	DiscountedPriceVND        int64  `json:"discounted_price_vnd,omitempty"`
 }
 
+// ReservedGift records gift units granted to an order.
+type ReservedGift struct {
+	GiftProgramID string `json:"gift_program_id"`
+	SKUID         string `json:"sku_id"`
+	Quantity      int32  `json:"quantity"`
+	ShopID        string `json:"shop_id"`
+	RulesVersion  int32  `json:"rules_version"`
+}
+
 // PromotionReservation records an order's promotion reservation in PostgreSQL.
 type PromotionReservation struct {
 	OrderID          string
@@ -240,6 +296,7 @@ type PromotionReservation struct {
 	Vouchers         []ReservedVoucher
 	FlashSaleItems   []ReservedFlashItem
 	ShopProgramItems []ReservedShopProgramItem
+	Gifts            []ReservedGift
 	BreakdownJSON    []byte
 	ReleasedShops    []string
 	CreatedAt        time.Time

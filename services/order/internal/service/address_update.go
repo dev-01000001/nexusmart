@@ -1248,10 +1248,12 @@ func computeAddressChangeRequestHash(addr *orderv1.OrderAddressSnapshot) string 
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// summarizeOrderFeeWeight weighs what the buyer pays shipping for. As at checkout, gifts are left out, so
+// changing the address never charges for their weight.
 func summarizeOrderFeeWeight(items []db.OrderItem) (explicitWeight int32, fallbackQty int32, err error) {
 	var explicitWeight64, fallbackQty64 int64
 	for _, it := range items {
-		if it.Quantity <= 0 {
+		if it.Quantity <= 0 || it.GiftProgramID != "" {
 			continue
 		}
 		if it.WeightGrams > 0 {
