@@ -67,7 +67,7 @@ QUY TẮC BẮT BUỘC:
 func (s *Service) SuggestSeo(ctx context.Context, cc tools.CallContext, req SuggestSeoRequest) (*SuggestSeoResult, error) {
 	start := s.now()
 	if strings.TrimSpace(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
-		return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để dùng gợi ý SEO.", 0)
+		return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Vui lòng đăng nhập để dùng gợi ý SEO.", 0)
 	}
 	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán đã có cửa hàng mới dùng được gợi ý SEO.", 0)

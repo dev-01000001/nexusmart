@@ -407,7 +407,7 @@ func (s *PromotionService) validateGiftProgram(ctx context.Context, shopID strin
 
 	warnings := []string{}
 	if p.GiftSKUID != "" && skus[p.GiftSKUID].GetAvailableStock() < p.GiftQuantity {
-		warnings = append(warnings, "Quà tặng đang hết hàng. Khách hàng chỉ nhận được quà khi bạn nhập thêm tồn kho.")
+		warnings = append(warnings, "Quà tặng đang hết hàng. Khách hàng chỉ nhận được quà sau khi cửa hàng nhập thêm tồn kho.")
 	}
 	// ponytail: checks the moment the program starts (or now), not every discount that begins later in its window.
 	at := p.StartsAt

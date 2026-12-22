@@ -3,7 +3,7 @@ import { applyProxySecurityHeaders } from "@/lib/server/proxy-security";
 
 export const ORDER_INVOICE_MESSAGES = {
   not_found: "Không tìm thấy đơn hàng này.",
-  forbidden: "Bạn không có quyền xem hóa đơn của đơn hàng này.",
+  forbidden: "Không có quyền xem hóa đơn của đơn hàng này.",
   INVOICE_NOT_AVAILABLE: "Đơn hàng đã hủy trước khi thanh toán nên không có hóa đơn.",
 };
 
