@@ -329,6 +329,7 @@ type w2bPromotionClient struct {
 	lastListPrograms      *promotionv1.ListShopDiscountProgramsRequest
 	lastActiveDiscounts   *promotionv1.ListActiveShopDiscountsRequest
 	lastPreview           *promotionv1.PreviewDiscountsRequest
+	lastGiftInput         *promotionv1.GiftProgramInput
 }
 
 func (p *w2bPromotionClient) ListAvailableVouchers(_ context.Context, in *promotionv1.ListAvailableVouchersRequest, _ ...grpc.CallOption) (*promotionv1.ListAvailableVouchersResponse, error) {
@@ -1090,6 +1091,9 @@ func TestW2BRBACMatrixEveryNewRoute(t *testing.T) {
 	if rec := do(http.MethodGet, "/api/v1/shop-discounts/active?sku_ids=sku-a1", "", ""); rec.Code != http.StatusOK {
 		t.Fatalf("public GET /shop-discounts/active: want 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
+	if rec := do(http.MethodGet, "/api/v1/gift-programs/active?shop_id=shop-a", "", ""); rec.Code != http.StatusOK {
+		t.Fatalf("public GET /gift-programs/active: want 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
 
 	sellerRoutes := []struct {
 		method, path, body string
@@ -1107,6 +1111,10 @@ func TestW2BRBACMatrixEveryNewRoute(t *testing.T) {
 		{http.MethodPost, "/api/v1/seller/discount-programs", `{"name":"Weekend","starts_at":"2026-11-20T00:00:00Z","ends_at":"2026-11-25T00:00:00Z","items":[{"sku_id":"sku-a1","discounted_price_vnd":200000,"per_user_limit":2}]}`, http.StatusCreated},
 		{http.MethodPut, "/api/v1/seller/discount-programs/sdp-1", `{"name":"Updated"}`, http.StatusOK},
 		{http.MethodPost, "/api/v1/seller/discount-programs/sdp-1/end", "", http.StatusOK},
+		{http.MethodGet, "/api/v1/seller/gift-programs?status=ACTIVE", "", http.StatusOK},
+		{http.MethodPost, "/api/v1/seller/gift-programs", `{"name":"Mua 1 tặng 1","starts_at":"2026-12-24T00:00:00Z","ends_at":"2026-12-31T00:00:00Z","sku_ids":["sku-a1"],"buy_quantity":1,"gift_quantity":1}`, http.StatusCreated},
+		{http.MethodPut, "/api/v1/seller/gift-programs/gp-1", `{"name":"Mua 1 tặng 1","starts_at":"2026-12-24T00:00:00Z","ends_at":"2026-12-31T00:00:00Z","sku_ids":["sku-a1"],"buy_quantity":1,"gift_quantity":1}`, http.StatusOK},
+		{http.MethodPost, "/api/v1/seller/gift-programs/gp-1/end", "", http.StatusOK},
 		{http.MethodGet, "/api/v1/seller/reports?from_date=2026-11-20&to_date=2026-11-21", "", http.StatusOK},
 		{http.MethodGet, "/api/v1/seller/reports/export?from_date=2026-11-20&to_date=2026-11-21", "", http.StatusOK},
 		{http.MethodGet, "/api/v1/seller/ledger?account_filter=pending", "", http.StatusOK},

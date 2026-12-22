@@ -318,6 +318,9 @@ func (s *Server) CreateReview(ctx context.Context, req *productv1.CreateReviewRe
 	if matchedItem == nil {
 		return nil, status.Error(codes.NotFound, "order item not found in order")
 	}
+	if matchedItem.GetGiftProgramId() != "" {
+		return nil, status.Error(codes.FailedPrecondition, "gift items cannot be reviewed")
+	}
 
 	productID := strings.TrimSpace(matchedItem.GetProductId())
 	shopID := strings.TrimSpace(ord.GetShopId())

@@ -38,6 +38,7 @@ type orderItemDTO struct {
 	FlashSaleItemID       string `json:"flash_sale_item_id"`
 	CommissionBps         int32  `json:"commission_bps"`
 	ShopProgramItemID     string `json:"shop_program_item_id"`
+	GiftProgramID         string `json:"gift_program_id"`
 }
 
 type orderTimelineEventDTO struct {
@@ -225,6 +226,7 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 			FlashSaleItemID:       it.GetFlashSaleItemId(),
 			CommissionBps:         commBps,
 			ShopProgramItemID:     it.GetShopProgramItemId(),
+			GiftProgramID:         it.GetGiftProgramId(),
 		})
 	}
 	timeline := make([]*orderTimelineEventDTO, 0, len(o.GetTimeline()))
@@ -568,6 +570,11 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		SalesChannel     string `json:"sales_channel"`
 		StorefrontShopID string `json:"storefront_shop_id"`
 		AdmissionToken   string `json:"admission_token"`
+		ExpectedGifts    []struct {
+			GiftProgramID string `json:"gift_program_id"`
+			SKUID         string `json:"sku_id"`
+			Quantity      int32  `json:"quantity"`
+		} `json:"expected_gifts"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -605,6 +612,11 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	expectedGifts := make([]*orderv1.ExpectedGift, 0, len(body.ExpectedGifts))
+	for _, g := range body.ExpectedGifts {
+		expectedGifts = append(expectedGifts, &orderv1.ExpectedGift{GiftProgramId: g.GiftProgramID, SkuId: g.SKUID, Quantity: g.Quantity})
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
@@ -623,6 +635,7 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		SalesChannel:      salesChannel,
 		StorefrontShopId:  storefrontShopID,
 		AdmissionToken:    strings.TrimSpace(body.AdmissionToken),
+		ExpectedGifts:     expectedGifts,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1022,6 +1035,7 @@ type publicOrderItemDTO struct {
 	SKUName      string `json:"sku_name"`
 	Quantity     int32  `json:"quantity"`
 	LineTotalVND int64  `json:"line_total_vnd"`
+	IsGift       bool   `json:"is_gift"`
 }
 
 type publicOrderTimelineEventDTO struct {
@@ -1064,6 +1078,7 @@ func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO
 			SKUName:      it.GetSkuName(),
 			Quantity:     it.GetQuantity(),
 			LineTotalVND: it.GetLineTotalVnd(),
+			IsGift:       it.GetIsGift(),
 		})
 	}
 	timeline := make([]*publicOrderTimelineEventDTO, 0, len(o.GetTimeline()))

@@ -129,6 +129,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"POLICY_BODY_TOO_LARGE",
 			"INVALID_DATE_RANGE",
 			"GUARDRAIL_BLOCKED",
+			"INVALID_GIFT_PROGRAM",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
@@ -163,6 +164,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"COLLECTION_SLUG_TAKEN",
 			"SITE_PAGE_SLUG_TAKEN",
 			"OAUTH_EMAIL_TAKEN",
+			"GIFT_PROGRAM_OVERLAP",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}
@@ -217,6 +219,8 @@ func MapGRPCError(err error) (int, string, string) {
 			"EXCHANGE_OUT_OF_STOCK",
 			"EXCHANGE_PRICE_HIGHER",
 			"VOUCHER_NEW_USER_ONLY",
+			"GIFT_CHANGED",
+			"GIFT_PROGRAM_ENDED",
 			"FLASH_SALE_NOT_ACTIVE",
 			"FLASH_SALE_ADMISSION_REQUIRED",
 			"FLASH_SALE_ADMISSION_INVALID",

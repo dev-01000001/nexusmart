@@ -295,6 +295,7 @@ func New(deps Dependencies) http.Handler {
 				fl.Get("/flash-sales", h.handleListFlashSales)
 			})
 			api.Get("/shop-discounts/active", h.handleListActiveShopDiscounts)
+			api.Get("/gift-programs/active", h.handleListActiveGiftPrograms)
 
 			// --- Authenticated routes (any valid JWT) ---
 			api.Group(func(authed chi.Router) {
@@ -493,6 +494,10 @@ func New(deps Dependencies) http.Handler {
 					seller.Post("/discount-programs", h.handleSellerCreateDiscountProgram)
 					seller.Put("/discount-programs/{id}", h.handleSellerUpdateDiscountProgram)
 					seller.Post("/discount-programs/{id}/end", h.handleSellerEndDiscountProgram)
+					seller.Get("/gift-programs", h.handleSellerListGiftPrograms)
+					seller.Post("/gift-programs", h.handleSellerCreateGiftProgram)
+					seller.Put("/gift-programs/{id}", h.handleSellerUpdateGiftProgram)
+					seller.Post("/gift-programs/{id}/end", h.handleSellerEndGiftProgram)
 
 					// Section 4.5 Seller Orders, Customers, Returns & Reports
 					seller.Get("/customers", h.handleSellerListCustomers)
