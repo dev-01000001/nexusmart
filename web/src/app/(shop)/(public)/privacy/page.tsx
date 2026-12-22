@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 const LAST_UPDATED = "22/12/2026";
 
-const H2 = "scroll-mt-24 text-xl font-semibold tracking-tight text-foreground";
+const H2 = "scroll-mt-4 text-xl font-semibold tracking-tight text-foreground";
 const BODY = "text-sm leading-relaxed text-muted-foreground md:text-base";
 const LIST = `${BODY} list-disc space-y-2 pl-5`;
 const LINK = "font-medium text-brand underline-offset-4 hover:underline";

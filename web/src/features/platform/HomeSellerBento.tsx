@@ -72,7 +72,7 @@ export function HomeSellerBento() {
   return (
     <section
       id="kenh-nguoi-ban"
-      className="scroll-mt-16 bg-foreground py-20 text-background md:py-28"
+      className="-scroll-mt-4 bg-foreground py-20 text-background md:py-28"
       aria-labelledby="platform-seller-heading"
     >
       <div className={`${PLATFORM_CONTAINER} flex flex-col gap-12 md:gap-16`}>

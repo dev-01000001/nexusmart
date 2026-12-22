@@ -45,7 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, getErrorMessage } from "@/lib/api";
-import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
+import { formatCarrierLabel, formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import type { SessionUser } from "@/lib/server/session";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
@@ -413,7 +413,7 @@ function SellerProfileContent({
     const known = new Map(CARRIER_OPTIONS.map((c) => [c.carrierCode, c.carrierLabel]));
     for (const code of enabledCarriers) {
       if (!known.has(code)) {
-        known.set(code, code.toUpperCase());
+        known.set(code, formatCarrierLabel(code));
       }
     }
     return Array.from(known.entries()).map(([code, label]) => ({ code, label }));
@@ -1285,16 +1285,11 @@ function SellerProfileContent({
                               {shipDisabledCarriers.length > 0 && (
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-muted-foreground">Đơn vị bị tắt:</span>
-                                  {shipDisabledCarriers.map((code) => {
-                                    const opt = CARRIER_OPTIONS.find(
-                                      (c) => c.carrierCode.toUpperCase() === code
-                                    );
-                                    return (
-                                      <Badge key={code} variant="warning">
-                                        {opt ? `${opt.carrierLabel} (${code})` : code}
-                                      </Badge>
-                                    );
-                                  })}
+                                  {shipDisabledCarriers.map((code) => (
+                                    <Badge key={code} variant="warning">
+                                      {formatCarrierLabel(code)}
+                                    </Badge>
+                                  ))}
                                 </div>
                               )}
                               {shipSaveWarnings.length > 0 && (

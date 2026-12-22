@@ -208,7 +208,7 @@ function AccountSettingsRow({
     <section
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
-      className="grid scroll-mt-24 grid-cols-1 gap-4 md:grid-cols-12 md:items-start"
+      className="grid scroll-mt-4 grid-cols-1 gap-4 md:grid-cols-12 md:items-start"
     >
       <div className="space-y-1.5 md:col-span-4">
         <div className="flex flex-wrap items-center gap-2">

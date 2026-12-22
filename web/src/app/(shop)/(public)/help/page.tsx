@@ -408,7 +408,7 @@ export default function PlatformHelpPage() {
                         key={item.id}
                         value={item.id}
                         id={item.anchor ?? item.id}
-                        className="scroll-mt-24 border-b border-border last:border-b-0"
+                        className="scroll-mt-4 border-b border-border last:border-b-0"
                       >
                         <AccordionPrimitive.Header asChild>
                           <h3 className="flex">

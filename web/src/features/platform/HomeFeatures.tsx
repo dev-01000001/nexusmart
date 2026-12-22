@@ -312,7 +312,7 @@ export function HomeFeatures({ rootDomain }: HomeFeaturesProps) {
     <section
       ref={sectionRef}
       id="tinh-nang"
-      className="scroll-mt-16 bg-background py-20 md:py-28"
+      className="-scroll-mt-4 bg-background py-20 md:py-28"
       aria-labelledby="platform-features-heading"
     >
       <div className={`${PLATFORM_CONTAINER} flex flex-col gap-12 md:gap-16`}>

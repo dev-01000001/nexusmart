@@ -32,7 +32,7 @@ export function HomeShopsSection({ directory }: HomeShopsSectionProps) {
   return (
     <section
       id="shop-directory"
-      className="scroll-mt-16 border-t border-background/10 bg-foreground py-20 text-background md:py-28"
+      className="-scroll-mt-4 border-t border-background/10 bg-foreground py-20 text-background md:py-28"
       aria-labelledby="platform-directory-heading"
     >
       <span id="danh-ba-gian-hang" aria-hidden="true" className="sr-only" />
