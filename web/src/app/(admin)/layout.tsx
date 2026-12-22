@@ -10,6 +10,7 @@ import { gw } from "@/lib/server/gateway";
 import { requireRole, resolveProtectedLayoutMetadata, type Session } from "@/lib/server/session";
 import { resolveAdminSessionError } from "@/features/admin/adminSessionError";
 import { AdminShell } from "@/features/admin/AdminShell";
+import { loadPendingSiteReviewCount } from "@/features/admin/sites/adminSiteReviewsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     activeSupportTicketsRes,
     ledgerRes,
     approvalsRes,
+    pendingSiteReviews,
   ] = await Promise.all([
     canReadShops
       ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/shops", {
@@ -94,6 +96,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           query: { status: "PENDING", page: 1, page_size: 1 },
         }).catch(() => null)
       : Promise.resolve(null),
+    loadPendingSiteReviewCount(role),
   ]);
 
   const pendingShopApprovals = pendingShopsRes
@@ -124,6 +127,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         openSupportTicketsCount={openSupportTicketsCount}
         ledgerUnbalanced={ledgerUnbalanced}
         pendingApprovalsCount={pendingApprovalsCount}
+        pendingSiteReviews={pendingSiteReviews}
       >
         {children}
       </AdminShell>

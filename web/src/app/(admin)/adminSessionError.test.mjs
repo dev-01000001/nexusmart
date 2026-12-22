@@ -137,6 +137,9 @@ const VIRTUAL_MODULES = {
       return { items: [], rootDomain: "nexusmart.localhost", shopNameById: {}, error: null };
     }
   `,
+  "virtual:admin-site-reviews-server": `
+    export async function loadPendingSiteReviewCount() { return 0; }
+  `,
 };
 
 function resolveTsFile(basePath) {
@@ -187,6 +190,9 @@ registerHooks({
     }
     if (specifier === "@/features/admin/sites/adminSitesServer") {
       return { shortCircuit: true, url: "virtual:admin-sites-server" };
+    }
+    if (specifier === "@/features/admin/sites/adminSiteReviewsServer") {
+      return { shortCircuit: true, url: "virtual:admin-site-reviews-server" };
     }
     if (specifier.startsWith("@/")) {
       const resolved = resolveTsFile(resolve(WEB_SRC, specifier.slice(2)));

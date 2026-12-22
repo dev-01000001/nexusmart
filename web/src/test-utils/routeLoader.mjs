@@ -49,6 +49,12 @@ const VIRTUAL_MODULES = {
       };
     }
   `,
+  "virtual:next-cache": `
+    const STATE_KEY = Symbol.for("nexusmart.routeTestLoaderState");
+    export function revalidateTag(tag) { globalThis[STATE_KEY].revalidatedTags.push(tag); }
+    export function revalidatePath() {}
+    export function unstable_cache(fn) { return fn; }
+  `,
   "virtual:next-navigation": `
     export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
     export function redirect(url) { throw new Error("NEXT_REDIRECT:" + url); }
@@ -67,6 +73,7 @@ export function setupRouteTestLoader(opts = {}) {
     cookieJar: new Map(),
     readOnlyCookies: Boolean(opts.readOnlyCookies),
     cookiesFactory: typeof opts.cookiesFactory === "function" ? opts.cookiesFactory : null,
+    revalidatedTags: [],
     webSrc: WEB_SRC,
   };
   globalThis[STATE_KEY] = state;
@@ -78,6 +85,9 @@ export function setupRouteTestLoader(opts = {}) {
         if (specifier === "react") return { shortCircuit: true, url: "virtual:react" };
         if (specifier === "next/headers") {
           return { shortCircuit: true, url: "virtual:next-headers" };
+        }
+        if (specifier === "next/cache") {
+          return { shortCircuit: true, url: "virtual:next-cache" };
         }
         if (specifier === "next/navigation") {
           return { shortCircuit: true, url: "virtual:next-navigation" };

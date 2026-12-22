@@ -21,6 +21,7 @@ export interface AdminNavCounts {
   pendingProductReviews: number;
   openComplaintsCount: number;
   openSupportTicketsCount?: number;
+  pendingSiteReviews?: number;
   ledgerUnbalanced: boolean;
   pendingApprovalsCount: number;
 }
@@ -110,8 +111,11 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
           href: "/admin/sites",
           label: "Website cửa hàng",
           icon: Globe,
+          badge: (counts.pendingSiteReviews ?? 0) > 0 ? counts.pendingSiteReviews : undefined,
           keywords: [
             "website cua hang",
+            "duyet website",
+            "quy tac duyet",
             "website",
             "ten mien",
             "domain",

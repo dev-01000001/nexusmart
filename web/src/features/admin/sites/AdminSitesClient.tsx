@@ -55,6 +55,7 @@ import {
 import { adminDomainStatusTone } from "@/features/admin/ops/adminTones";
 import type { AdminSitesListResponse, GwSite } from "@/features/seller/site/siteEditorTypes";
 import { getSiteStatusMeta } from "@/features/seller/site/siteEditorUtils";
+import { AdminSitesTabs } from "./AdminSitesTabs";
 import { buildPublicSiteUrl } from "@/features/seller/site/siteSummary";
 
 type SiteFilterTab = "all" | "PUBLISHED" | "DRAFT" | "SUSPENDED";
@@ -75,6 +76,7 @@ export interface AdminSitesClientProps {
   requestProto: string;
   shopNameById: Record<string, string>;
   loadError: string | null;
+  pendingReviewCount: number;
 }
 
 function AdminSitesContent({
@@ -84,6 +86,7 @@ function AdminSitesContent({
   requestProto,
   shopNameById,
   loadError,
+  pendingReviewCount,
   initialQuery,
   initialSelected,
 }: AdminSitesClientProps & {
@@ -362,6 +365,7 @@ function AdminSitesContent({
     return (
       <div className="space-y-5">
         <PageHeader title="Website cửa hàng" />
+        <AdminSitesTabs active="sites" pendingCount={pendingReviewCount} />
         <ErrorState
           title="Không thể tải danh sách website cửa hàng"
           description={loadError}
@@ -607,6 +611,7 @@ function AdminSitesContent({
           </Button>
         }
       />
+      <AdminSitesTabs active="sites" pendingCount={pendingReviewCount} />
 
       <MetricStrip
         className="md:grid-flow-row md:grid-cols-2 md:divide-x-0 lg:grid-flow-col lg:auto-cols-fr lg:divide-x"
@@ -868,6 +873,7 @@ export function AdminSitesClient(props: AdminSitesClientProps) {
             requestProto={props.requestProto}
             shopNameById={props.shopNameById}
             loadError={props.loadError}
+            pendingReviewCount={props.pendingReviewCount}
             initialQuery={initialQuery}
             initialSelected={initialSelected}
           />

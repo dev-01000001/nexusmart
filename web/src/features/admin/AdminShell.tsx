@@ -59,6 +59,7 @@ export interface AdminShellProps {
   openSupportTicketsCount?: number;
   ledgerUnbalanced: boolean;
   pendingApprovalsCount?: number;
+  pendingSiteReviews?: number;
   children: React.ReactNode;
 }
 
@@ -70,6 +71,7 @@ export function AdminShell({
   openSupportTicketsCount = 0,
   ledgerUnbalanced,
   pendingApprovalsCount = 0,
+  pendingSiteReviews = 0,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
@@ -93,6 +95,7 @@ export function AdminShell({
         openSupportTicketsCount,
         ledgerUnbalanced,
         pendingApprovalsCount: canReadApprovals ? pendingApprovalsCount : 0,
+        pendingSiteReviews,
       }),
     [
       user.role,
@@ -103,6 +106,7 @@ export function AdminShell({
       ledgerUnbalanced,
       canReadApprovals,
       pendingApprovalsCount,
+      pendingSiteReviews,
     ]
   );
 

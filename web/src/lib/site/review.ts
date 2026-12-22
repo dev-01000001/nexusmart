@@ -43,6 +43,43 @@ export interface SitePublishRule {
   updated_at?: string;
 }
 
+export const DEFAULT_LOOKBACK_DAYS = 90;
+export const MAX_LOOKBACK_DAYS = 365;
+
+/** Rules screen: what each rule does while it is on and off. */
+export const SITE_PUBLISH_RULE_COPY: Record<
+  SitePublishRuleKey,
+  { title: string; on: string; off: string }
+> = {
+  KEYWORD: {
+    title: "Có từ khóa cấm",
+    on: "Từ khóa mức chặn thì không cho xuất bản. Từ khóa mức cần kiểm tra thì chờ duyệt.",
+    off: "Không kiểm tra từ khóa khi xuất bản.",
+  },
+  FIRST_PUBLISH: {
+    title: "Xuất bản lần đầu",
+    on: "Website chưa từng xuất bản phải chờ duyệt.",
+    off: "Lần xuất bản đầu tiên không cần duyệt vì lý do này.",
+  },
+  PAST_VIOLATION: {
+    title: "Cửa hàng từng vi phạm",
+    on: "Cửa hàng có vi phạm trong thời gian xét phải chờ duyệt.",
+    off: "Không xét các vi phạm trước đây.",
+  },
+  ALL: {
+    title: "Mọi lần xuất bản còn lại",
+    on: "Mọi bản cập nhật đều phải chờ duyệt.",
+    off: "Nội dung không khớp quy tắc nào ở trên được xuất bản ngay.",
+  },
+};
+
+export interface SiteReviewDecision {
+  decided_by: string;
+  decision: "APPROVE" | "REJECT";
+  reason: string;
+  created_at?: string;
+}
+
 export type SitePublishOutcome = "PUBLISHED" | "PENDING_REVIEW";
 
 /** Route messages for the review state errors of services/user. */
