@@ -332,6 +332,26 @@ func TestGiftProgram_ReserveRejectsWhatIsNoLongerEarned(t *testing.T) {
 	}
 }
 
+// The reservation runs after the stock is held, so it must repeat the split made when stock was short.
+func TestGiftProgram_ReservesTheGiftThatWasStillInStock(t *testing.T) {
+	e := newGiftEnv(t)
+	p := e.create(t, func(in *promotionv1.GiftProgramInput) { in.BuyQuantity, in.MaxGiftsPerOrder = 2, 1 }, "tee", "cap")
+	e.setStock("cap", "shop-1", 50000, 2) // both units are bought, so no cap is left to give
+	cart := &promotionv1.ShopDiscountInput{ShopId: "shop-1", Items: []*promotionv1.DiscountLineItem{
+		{SkuId: "tee", Quantity: 2}, {SkuId: "cap", Quantity: 2},
+	}}
+	gifts := e.resolve(t, "buyer-1", cart)
+	if len(gifts) != 1 || gifts[0].GetSkuId() != "tee" || gifts[0].GetQuantity() != 1 {
+		t.Fatalf("resolved gifts = %v, want 1 tee", gifts)
+	}
+	if _, err := e.reserve("order-1", "buyer-1", gifts, cart); err != nil {
+		t.Fatalf("ReservePromotion: %v", err)
+	}
+	if n := e.giftedCount(t, p.GetId()); n != 1 {
+		t.Fatalf("gifted = %d, want 1", n)
+	}
+}
+
 func TestGiftProgram_GiftStock(t *testing.T) {
 	e := newGiftEnv(t)
 	e.create(t, func(in *promotionv1.GiftProgramInput) { in.GiftSkuId = "mug" }, "tee", "cap")

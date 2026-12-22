@@ -283,6 +283,21 @@ func cartSKUs(in calculator.Input) []string {
 	return ids
 }
 
+// stockHeldByOrder counts the units order-service reserved before asking for the order's promotions. Gifts
+// shared out over exactly these units come out as they were shown, also when some gifts had run out.
+func stockHeldByOrder(in calculator.Input, gifts []*promotionv1.GiftItem) map[string]int32 {
+	held := make(map[string]int32, len(gifts))
+	for _, shop := range in.Shops {
+		for _, line := range shop.Items {
+			held[line.SKUID] += line.Quantity
+		}
+	}
+	for _, g := range gifts {
+		held[g.GetSkuId()] += g.GetQuantity()
+	}
+	return held
+}
+
 // matchRequestedGifts checks that every gift the order asks for is still earned under the current rules,
 // and leaves exactly those gifts in the breakdown.
 func matchRequestedGifts(requested []*promotionv1.GiftItem, gifts calculator.GiftInput, breakdown *promotionv1.DiscountBreakdown) ([]domain.ReservedGift, error) {

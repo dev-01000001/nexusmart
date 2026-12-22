@@ -20,15 +20,15 @@ type GiftInput struct {
 	Programs []domain.GiftProgram
 	// UserUsed is how many gift units the buyer already received, by program ID.
 	UserUsed map[string]int32
-	// Available is the sellable stock by gift SKU. nil skips the stock cap, which is what a checkout
-	// needs once it holds the stock of its own gifts.
+	// Available is the stock by SKU that paid units and then gifts are taken from.
 	Available map[string]int32
 }
 
 // grantGifts computes the gifts of one shop's lines. counted holds the paid units that earn gifts (Flash
-// Sale units excluded) by SKU, and goodsVND the shop's goods value after item-level discounts.
-// stockLeft is what remains of each gift SKU after the paid units; grants are taken from it.
-func (in GiftInput) grantGifts(shopID string, counted map[string]int64, goodsVND int64, stockLeft map[string]int64) []*promotionv1.GiftItem {
+// Sale units excluded) by SKU, price the unit price of each SKU in the cart, and goodsVND the shop's goods
+// value after item-level discounts. stockLeft is what remains of each gift SKU after the paid units;
+// grants are taken from it.
+func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, goodsVND int64, stockLeft map[string]int64) []*promotionv1.GiftItem {
 	var out []*promotionv1.GiftItem
 	for _, p := range in.Programs {
 		if p.ShopID != shopID || p.BuyQuantity <= 0 || p.GiftQuantity <= 0 {
@@ -49,7 +49,14 @@ func (in GiftInput) grantGifts(shopID string, counted map[string]int64, goodsVND
 		for id := range paidByGift {
 			giftSKUs = append(giftSKUs, id)
 		}
-		sort.Strings(giftSKUs)
+		// When a limit cannot cover every gift, the cheaper ones are given first.
+		sort.Slice(giftSKUs, func(i, j int) bool {
+			a, b := giftSKUs[i], giftSKUs[j]
+			if price[a] != price[b] {
+				return price[a] < price[b]
+			}
+			return a < b
+		})
 
 		orderLeft := unitsLeft(p.MaxGiftsPerOrder, 0)
 		userLeft := unitsLeft(p.PerUserLimit, in.UserUsed[p.ID])
@@ -59,11 +66,7 @@ func (in GiftInput) grantGifts(shopID string, counted map[string]int64, goodsVND
 			if orderLeft == 0 {
 				break
 			}
-			giveable := min(userLeft, totalLeft)
-			if in.Available != nil {
-				giveable = min(giveable, max(stockLeft[giftSKU], 0))
-			}
-
+			giveable := min(userLeft, totalLeft, max(stockLeft[giftSKU], 0))
 			paid := paidByGift[giftSKU]
 			item := &promotionv1.GiftItem{
 				GiftProgramId: p.ID,
@@ -96,7 +99,7 @@ func (in GiftInput) grantGifts(shopID string, counted map[string]int64, goodsVND
 					item.ShortageReason = GiftShortageUserLimit
 				}
 			}
-			orderLeft -= entitled
+			orderLeft -= granted
 			userLeft -= granted
 			totalLeft -= granted
 			stockLeft[giftSKU] -= granted

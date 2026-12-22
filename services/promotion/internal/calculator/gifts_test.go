@@ -64,6 +64,19 @@ func TestGrantGifts(t *testing.T) {
 			want:     []want{{sku: "a", qty: 2, entitled: 2}, {sku: "b", qty: 1, entitled: 1}},
 		},
 		{
+			name:      "a gift that ran out leaves the per-order cap to the next SKU",
+			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.BuyQuantity, p.MaxGiftsPerOrder = 2, 1 })},
+			lines:     []LineItemInput{line("a", 2), line("b", 2)},
+			available: map[string]int32{"a": 2, "b": 9},
+			want:      []want{{sku: "a", entitled: 1, reason: GiftShortageOutOfGifts}, {sku: "b", qty: 1, entitled: 1}},
+		},
+		{
+			name:     "above the per-order cap the cheaper gift is given first",
+			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.MaxGiftsPerOrder = 1 })},
+			lines:    []LineItemInput{{SKUID: "a", Quantity: 1, UnitPriceVND: 549_000}, {SKUID: "b", Quantity: 1, UnitPriceVND: 99_000}},
+			want:     []want{{sku: "b", qty: 1, entitled: 1}},
+		},
+		{
 			name:     "the buyer's own limit",
 			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.PerUserLimit = 3 })},
 			lines:    []LineItemInput{line("a", 4)},
@@ -117,6 +130,9 @@ func TestGrantGifts(t *testing.T) {
 		},
 	}
 	for _, tc := range tests {
+		if tc.available == nil {
+			tc.available = map[string]int32{"a": 100, "b": 100, "g": 100}
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := Calculate(Input{
 				Shops: []ShopInput{{ShopID: "s1", Items: tc.lines}},
@@ -164,7 +180,7 @@ func TestGrantGiftsSkipsFlashSaleUnits(t *testing.T) {
 				{SKUID: "a", Quantity: 2, UnitPriceVND: 100_000, FlashSaleItemID: flashID},
 			}}},
 			FlashItems: map[string]FlashItemCandidate{"f1": {Item: flash, Found: true}},
-			Gifts: GiftInput{Programs: []domain.GiftProgram{{
+			Gifts: GiftInput{Available: map[string]int32{"a": 100}, Programs: []domain.GiftProgram{{
 				ID: "p1", ShopID: "s1", BuyQuantity: 1, GiftQuantity: 1, SKUs: []domain.GiftProgramSKU{{SKUID: "a"}},
 			}}},
 		})

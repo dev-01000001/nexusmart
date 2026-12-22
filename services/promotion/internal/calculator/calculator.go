@@ -163,6 +163,7 @@ func Calculate(in Input) (*Output, error) {
 	usedProgQty := make(map[string]int64)
 	usedFlashQty := make(map[string]int64)
 	giftUnits := make([]map[string]int64, n)
+	unitPrice := make(map[string]int64)
 	giftStock := make(map[string]int64, len(in.Gifts.Available))
 	for skuID, avail := range in.Gifts.Available {
 		giftStock[skuID] = int64(avail)
@@ -289,6 +290,7 @@ func Calculate(in Input) (*Output, error) {
 				}
 			}
 			if item.Quantity > 0 {
+				unitPrice[item.SKUID] = item.UnitPriceVND
 				giftStock[item.SKUID] -= int64(item.Quantity) // paid units take stock before gifts
 				if !flashApplied {
 					giftUnits[i][item.SKUID] += int64(item.Quantity)
@@ -586,7 +588,7 @@ func Calculate(in Input) (*Output, error) {
 			FinalShippingFeeVnd:        finalShipping[i],
 			FinalPayableVnd:            shopFinal,
 			AppliedShopProgramItemIds:  shopAppliedProgIDs[i],
-			Gifts:                      in.Gifts.grantGifts(s.ShopID, giftUnits[i], afterItem[i], giftStock),
+			Gifts:                      in.Gifts.grantGifts(s.ShopID, giftUnits[i], unitPrice, afterItem[i], giftStock),
 		}
 		totalSubtotal += subtotals[i]
 		totalFlashDiscount += flashDiscounts[i]

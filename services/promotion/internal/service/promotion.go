@@ -1527,6 +1527,7 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 			if calcInput.Gifts, err = s.loadGiftInput(ctx, userID, calcInput); err != nil {
 				return nil, err
 			}
+			calcInput.Gifts.Available = stockHeldByOrder(calcInput, req.GetGiftItems())
 		}
 		out, calcErr := calculator.Calculate(calcInput)
 		if calcErr != nil {

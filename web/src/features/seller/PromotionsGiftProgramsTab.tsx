@@ -600,7 +600,7 @@ function GiftProgramFormBody({
           </div>
           <FieldDescription>
             Khi quà hoặc tồn kho không còn đủ, khách hàng nhận phần còn lại và được báo trước khi
-            đặt hàng.
+            đặt hàng. Nếu giới hạn không đủ cho mọi quà, quà có giá thấp được tặng trước.
           </FieldDescription>
         </FieldSet>
       </FieldGroup>
