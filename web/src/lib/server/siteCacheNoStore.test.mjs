@@ -376,7 +376,9 @@ test("L-14: fetchPublishedSiteByShop uses cache: no-store and omits Next fetch c
   }
 });
 
-test("L-14b: loadShopSiteRenderData bypasses Next fetch cache (cache: no-store) for products, vouchers, discounts, categories, and flash sales", async () => {
+test("L-14b: loadShopSiteRenderData bypasses Next fetch cache (cache: no-store) for products, vouchers, discounts, categories, and flash sales", async (t) => {
+  // Past the 5 s in which earlier tests' anonymous reads are shared (see sharedReadCache.ts).
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 10_000 });
   const origFetch = globalThis.fetch;
   const calls = [];
   globalThis.__nmL14TestHeaders = new Headers({ host: HOST });

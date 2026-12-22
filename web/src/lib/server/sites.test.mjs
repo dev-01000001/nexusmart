@@ -7,6 +7,9 @@ import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// These tests change the gateway's answers between calls, so reads must not be shared.
+globalThis.__NM_SHARED_READ_CACHE__ = { read: (_key, _ttlMs, load) => load() };
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const WEB_SRC = resolve(__dirname, "../..");

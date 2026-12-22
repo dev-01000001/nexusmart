@@ -1,6 +1,7 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/server/gwFetchCache.test.mjs
 // Verifies L-14b: gw() only opts into Next.js fetch cache for long-lived reference data
-// (`revalidate === false` or `revalidate >= 3600`); shorter TTLs fall back to `cache: "no-store"`.
+// (`revalidate === false` or `revalidate >= 3600`); shorter TTLs fall back to `cache: "no-store"`
+// and are shared between visitors in this process for at most 5 seconds.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -67,6 +68,7 @@ registerHooks({
 });
 
 const { gw } = await import("./gateway.ts");
+const { createSharedReadCache } = await import("./sharedReadCache.ts");
 
 function jsonRes(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -207,3 +209,59 @@ test(
     assert.equal(calls[0].init?.next, undefined);
   })
 );
+
+test(
+  "gw() shares short-revalidate anonymous reads, and only those",
+  withMockFetch(async (calls) => {
+    const read = (path, opts) => gw(path, { auth: "none", revalidate: 30, ...opts });
+
+    const [a, b] = await Promise.all([read("/api/v1/shared"), read("/api/v1/shared")]);
+    a.ok = "changed by one page";
+    assert.deepEqual(b, { ok: true });
+    assert.deepEqual(await read("/api/v1/shared"), { ok: true });
+    assert.equal(calls.length, 1, "same URL must reach the gateway once");
+
+    await read("/api/v1/shared", { query: { shop_id: "other" } });
+    assert.equal(calls.length, 2, "another query is another entry");
+
+    for (const opts of [
+      { auth: "user" },
+      { cache: "no-store" },
+      { revalidate: undefined },
+      { headers: { "X-Test": "1" } },
+      { method: "POST", body: {} },
+    ]) {
+      calls.length = 0;
+      await read("/api/v1/shared", opts);
+      await read("/api/v1/shared", opts);
+      assert.equal(calls.length, 2, `must not be shared: ${JSON.stringify(opts)}`);
+    }
+  })
+);
+
+test("shared read cache expires after 5 s at most and survives a clock set back", async () => {
+  let t = 1_000_000;
+  let loads = 0;
+  const cache = createSharedReadCache(() => t);
+  const read = () => cache.read("k", 30_000, async () => ++loads);
+
+  assert.equal(await read(), 1);
+  t += 4_999;
+  assert.equal(await read(), 1);
+  t += 1;
+  assert.equal(await read(), 2);
+  t -= 3_600_000;
+  assert.equal(await read(), 3);
+});
+
+test("shared read cache never stores or shares a failure", async () => {
+  const cache = createSharedReadCache();
+  let reject;
+  const first = cache.read("k", 5_000, () => new Promise((_, r) => (reject = r)));
+  const second = cache.read("k", 5_000, async () => "own answer");
+  reject(new Error("429 of the first visitor"));
+
+  await assert.rejects(first, /429/);
+  assert.equal(await second, "own answer");
+  assert.equal(await cache.read("k", 5_000, async () => "next answer"), "next answer");
+});

@@ -42,6 +42,7 @@ export const FLASH_PRICE_SORT_MAX_HITS = 200;
 const SEARCH_MAX_PAGE_SIZE = 100;
 const PRODUCT_SKU_HYDRATE_CHUNK_SIZE = 100;
 const SHOP_META_REVALIDATE_SECONDS = 30;
+const LIVE_FLASH_REVALIDATE_SECONDS = 5;
 
 export type LiveFlashSalesResult =
   { ok: true; sales: GatewayFlashSale[] } | { ok: false; sales: [] };
@@ -82,7 +83,8 @@ export interface LoadShopLiveFlashSalesOptions {
 
 /**
  * Fetches currently live flash sales filtered strictly to approved items of `shopId`.
- * Uncached so Cart, Checkout, Catalog, Search, and PDP always reflect live remaining_slots and prices.
+ * Cart and Checkout (`auth: "user"`) always read live remaining_slots and prices. The anonymous read
+ * for Home, Catalog, Search, and PDP may be up to 5 seconds old: it is shared between visitors.
  * Distinguishes gateway failures (`ok: false`) from valid empty lists (`ok: true, sales: []`).
  */
 export async function loadShopLiveFlashSales(
@@ -115,6 +117,7 @@ export async function loadShopLiveFlashSales(
       res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
         auth: "none",
         query,
+        revalidate: LIVE_FLASH_REVALIDATE_SECONDS,
       });
     }
     return { ok: true, sales: filterShopLiveFlashSales(res.flash_sales, cleanShopId) };

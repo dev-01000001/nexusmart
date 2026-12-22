@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setupRouteTestLoader } from "../../test-utils/routeLoader.mjs";
 
+// These tests change the gateway's answers between calls, so reads must not be shared.
+globalThis.__NM_SHARED_READ_CACHE__ = { read: (_key, _ttlMs, load) => load() };
+
 setupRouteTestLoader();
 
 const { loadShopCatalogPage } = await import("./sites.ts");

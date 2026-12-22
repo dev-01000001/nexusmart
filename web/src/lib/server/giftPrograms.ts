@@ -8,6 +8,7 @@ export const loadActiveGiftPrograms = cache(async (shopId: string): Promise<GwGi
     const res = await gw<{ programs?: GwGiftProgram[] | null }>("/api/v1/gift-programs/active", {
       auth: "none",
       query: { shop_id: shopId },
+      revalidate: 30,
     });
     return (res.programs ?? []).filter((p) => p.shop_id === shopId);
   } catch {

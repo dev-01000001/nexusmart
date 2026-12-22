@@ -13,6 +13,7 @@ import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
 import { normalizeMetricRoute, observeGatewayCall } from "./metrics";
 import { buildSafeGatewayUrl } from "./proxy-security";
+import { sharedReadCache } from "./sharedReadCache";
 import { clearAuthCookies, rotateRefreshToken, setAuthCookies, type TokenPair } from "./tokens";
 import { getActiveOtelTraceContext, resolveTraceContext, type TraceContext } from "./trace";
 
@@ -45,7 +46,8 @@ export interface GwOptions {
    * Public, cacheable read for long-lived reference data: only `false` (cache until
    * `revalidateTag`) or values `>= 3600` seconds enable Next.js fetch cache (implying
    * `auth: "none"` and reading no cookies/headers so the page can stay static/ISR). Values
-   * `< 3600` fall back to `cache: "no-store"` (pass `auth: "none"` explicitly for public reads).
+   * `< 3600` never use the Next.js fetch cache; a GET with `auth: "none"` is then shared between
+   * visitors for that long, at most `MAX_SHARED_READ_TTL_MS`, and `tags` do not clear it.
    */
   revalidate?: number | false;
   tags?: string[];
@@ -139,25 +141,39 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
     );
   };
 
-  let res = await send(access, refresh);
-  if (res.status === 401 && store) {
-    const fresh = await refreshInPlace(store, trace, clientIp);
-    if (fresh) res = await send(fresh.accessToken, fresh.refreshToken);
-  }
-  if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
-  if (res.status === 204) return undefined as T;
-  try {
-    return (await res.json()) as T;
-  } catch {
-    throw new GatewayError("unavailable", undefined, "", trace.traceId, {
-      diagnostics: {
-        method,
-        path: logPath,
-        upstreamStatus: res.status,
-        reason: "invalid_json",
-      },
-    });
-  }
+  const load = async (): Promise<T> => {
+    let res = await send(access, refresh);
+    if (res.status === 401 && store) {
+      const fresh = await refreshInPlace(store, trace, clientIp);
+      if (fresh) res = await send(fresh.accessToken, fresh.refreshToken);
+    }
+    if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
+    if (res.status === 204) return undefined as T;
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new GatewayError("unavailable", undefined, "", trace.traceId, {
+        diagnostics: {
+          method,
+          path: logPath,
+          upstreamStatus: res.status,
+          reason: "invalid_json",
+        },
+      });
+    }
+  };
+
+  // Every storefront page reads the same public lists, several times each. Without sharing them, a
+  // visitor opening a few pages exceeds the gateway's per-IP limits.
+  const shared =
+    method === "GET" &&
+    opts.auth === "none" &&
+    opts.cache !== "no-store" &&
+    !opts.headers &&
+    !cacheable &&
+    typeof opts.revalidate === "number" &&
+    opts.revalidate > 0;
+  return shared ? sharedReadCache.read(url, (opts.revalidate as number) * 1000, load) : load();
 }
 
 export interface GwRawOptions {
