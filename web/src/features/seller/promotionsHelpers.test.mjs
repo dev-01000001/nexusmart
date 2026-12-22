@@ -14,7 +14,6 @@ import {
   filterSellerVouchers,
   formatFlashSlotSummary,
   mergeFlashSaleWindows,
-  normalizeVietnameseSearchText,
   parseVoucherFilterStatus,
   resolveFlashWindowStatus,
   resolveVoucherDisplayBadge,
@@ -86,8 +85,14 @@ describe("L4: Flash Sale window status, slot stats, row pairing, and tab filteri
     // R2 early-ended scenario: total 3, remaining 2 -> sold 1 -> "Đã bán 1/3"
     const stats = computeFlashSlotStats({ total_slots: 3, remaining_slots: 2 });
     assert.deepEqual(stats, { totalSlots: 3, remainingSlots: 2, soldSlots: 1 });
-    assert.equal(formatFlashSlotSummary({ total_slots: 3, remaining_slots: 2 }, "ended"), "Đã bán 1/3");
-    assert.equal(formatFlashSlotSummary({ total_slots: 3, remaining_slots: 2 }, "live"), "Còn 2 suất");
+    assert.equal(
+      formatFlashSlotSummary({ total_slots: 3, remaining_slots: 2 }, "ended"),
+      "Đã bán 1/3"
+    );
+    assert.equal(
+      formatFlashSlotSummary({ total_slots: 3, remaining_slots: 2 }, "live"),
+      "Còn 2 suất"
+    );
     assert.equal(
       formatFlashSlotSummary({ total_slots: 3, remaining_slots: 2 }, "upcoming"),
       "Còn 2 suất"
@@ -458,9 +463,6 @@ describe("C7: Voucher lifecycle status classification, search, and URL params", 
   });
 
   test("filterSellerVouchers searches case-insensitively and accent-insensitively across code and name (including đ/Đ)", () => {
-    assert.equal(normalizeVietnameseSearchText("Ưu đãi đón Tết nguyên đán"), "uu dai don tet nguyen dan");
-    assert.equal(normalizeVietnameseSearchText("ĐƠN ĐẦU TIÊN"), "don dau tien");
-
     // Exact criterion: typing "R2TEST" returns exactly 1 voucher
     assert.deepEqual(
       filterSellerVouchers(sampleVouchers, { status: "all", query: "R2TEST", nowMs: NOW_MS }).map(

@@ -197,7 +197,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       return_type: activeReturnType,
       status: activeReturnStatus,
     });
-    if (!isExchange && !activeExchangeSkuId && !activeReplacementOrderId) return;
+    const needsExchangeContext =
+      isExchange || Boolean(activeExchangeSkuId) || Boolean(activeReplacementOrderId);
 
     let cancelled = false;
     const loadExchangeContext = async () => {
@@ -221,6 +222,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
             // Non-fatal: fallback label handles missing order detail cleanly.
           }
         }
+        if (!needsExchangeContext) return;
 
         if (
           activeReplacementOrderId &&
@@ -530,6 +532,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       description: localized || undefined,
     };
   });
+  activeTimelineItems.reverse();
 
   return (
     <div className="space-y-4">
@@ -919,6 +922,37 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
                 <Separator />
 
+                {(activeLinkedOrder?.items ?? []).length > 0 ? (
+                  <div className="space-y-2 text-sm">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Sản phẩm trong đơn
+                    </h3>
+                    <ul className="divide-y divide-border rounded-lg border border-border">
+                      {activeLinkedOrder!.items!.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex items-start justify-between gap-3 px-3.5 py-2.5"
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-medium text-foreground">
+                              {item.product_name}
+                            </span>
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                              {item.gift_program_id ? (
+                                <StatusBadge tone="success">Quà tặng</StatusBadge>
+                              ) : null}
+                              {item.sku_name}
+                            </span>
+                          </span>
+                          <span className="shrink-0 tabular-nums">
+                            × {formatInt(item.quantity)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
                 {/* Buyer & seller notes */}
                 <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3.5 text-sm">
                   <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -1303,6 +1337,11 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     <h3 className="text-sm font-semibold text-foreground">
                       Kiểm tra hàng trả về kho
                     </h3>
+                    {activeLinkedOrder?.items?.some((item) => item.gift_program_id) ? (
+                      <p className="text-sm text-muted-foreground">
+                        Đơn này có quà tặng. Kiểm tra kiện trả có đủ cả quà trước khi xác nhận.
+                      </p>
+                    ) : null}
                     <Field>
                       <FieldLabel htmlFor="seller-dispute-reason">
                         Lý do khiếu nại hàng trả (chỉ nhập khi hàng trả không đúng)

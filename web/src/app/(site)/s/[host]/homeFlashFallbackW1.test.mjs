@@ -258,7 +258,7 @@ test("R5-bff-05: homepage fallback passes bundle.flashProducts to SiteRenderer w
   });
 
   assert.ok(flashCallCount >= 2, "expected bundle flash fetch + failed liveFlash fetch");
-  const props = rendered.props;
+  const { props } = rendered.props.children.find((element) => element.props.products);
   assert.deepEqual(
     props.products.map((p) => p.id),
     ["prod-1"],

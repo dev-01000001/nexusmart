@@ -183,6 +183,7 @@ func TestW3B_Reviews_Auth_Ownership_Status_Images_Banned_Masking_PublicRedaction
 			Items: []*orderv1.OrderItem{
 				{Id: "oi-1", OrderId: "ord-completed", ProductId: prodID, SkuId: skuID, SkuName: "Trắng / M"},
 				{Id: "oi-2", OrderId: "ord-completed", ProductId: prodID, SkuId: skuID, SkuName: "Trắng / M"},
+				{Id: "oi-gift", OrderId: "ord-completed", ProductId: prodID, SkuId: skuID, SkuName: "Trắng / M", GiftProgramId: "gp-1"},
 			},
 		},
 		"ord-delivered": {
@@ -242,6 +243,12 @@ func TestW3B_Reviews_Auth_Ownership_Status_Images_Banned_Masking_PublicRedaction
 		OrderId: "ord-completed", OrderItemId: "oi-wrong", Rating: 5,
 	}); status.Code(err) != codes.NotFound {
 		t.Fatalf("wrong order_item_id: want NotFound, got %v", err)
+	}
+	// A gift row must not count as a second verified purchase of the product.
+	if _, err := srv.CreateReview(buyerACtx, &productv1.CreateReviewRequest{
+		OrderId: "ord-completed", OrderItemId: "oi-gift", Rating: 5,
+	}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("gift item CreateReview: want FailedPrecondition, got %v", err)
 	}
 
 	// E7: Image URL validation rejects unsafe schemes, >5 URLs, >500 chars, path traversal.

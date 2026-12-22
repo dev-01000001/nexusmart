@@ -89,7 +89,9 @@ import {
   type VoucherFormSnapshot,
 } from "./promotionsHelpers";
 import { useSellerContext } from "./SellerShell";
+import type { GwGiftProgram } from "@/features/commerce/gifts";
 import { PromotionsDiscountProgramsTab } from "./PromotionsDiscountProgramsTab";
+import { PromotionsGiftProgramsTab } from "./PromotionsGiftProgramsTab";
 import type {
   GwFlashSale,
   GwFlashSaleItem,
@@ -106,7 +108,8 @@ import {
   parseUiState,
 } from "./types";
 
-type PromoTab = "vouchers" | "programs" | "flash";
+const PROMO_TABS = ["vouchers", "programs", "gifts", "flash"] as const;
+type PromoTab = (typeof PROMO_TABS)[number];
 type FlashItemStatusFilter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 
 function flashWindowStatusTone(status: FlashWindowStatus): StatusTone {
@@ -162,6 +165,8 @@ export interface SellerPromotionsClientProps {
   initialFlashSales: GwFlashSale[];
   initialFlashItems: GwFlashSaleItem[];
   initialDiscountPrograms: GwShopDiscountProgram[];
+  initialGiftPrograms: GwGiftProgram[];
+  giftProgramsError: string | null;
   shopProducts: GwSellerProduct[];
   loadError: string | null;
   serverNowMs?: number;
@@ -172,6 +177,8 @@ export function SellerPromotionsClient({
   initialFlashSales,
   initialFlashItems,
   initialDiscountPrograms,
+  initialGiftPrograms,
+  giftProgramsError,
   shopProducts,
   loadError,
   serverNowMs,
@@ -196,9 +203,11 @@ export function SellerPromotionsClient({
     return embedded;
   });
   const [programsCount, setProgramsCount] = useState(initialDiscountPrograms.length);
+  const [giftPrograms, setGiftPrograms] = useState(initialGiftPrograms);
+  const [showGiftForm, setShowGiftForm] = useState(false);
 
   const [tab, setTab] = useState<PromoTab>(
-    initialTab && ["vouchers", "programs", "flash"].includes(initialTab) ? initialTab : "vouchers"
+    initialTab && PROMO_TABS.includes(initialTab) ? initialTab : "vouchers"
   );
   const [showVoucherForm, setShowVoucherForm] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<GwSellerVoucher | null>(null);
@@ -844,8 +853,12 @@ export function SellerPromotionsClient({
         <Plus className="size-4" aria-hidden="true" />
         <span>Tạo mã giảm giá</span>
       </Button>
-    ) : tab === "programs" ? (
-      <Button type="button" size="sm" onClick={() => setShowProgramForm(true)}>
+    ) : tab === "programs" || tab === "gifts" ? (
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => (tab === "gifts" ? setShowGiftForm(true) : setShowProgramForm(true))}
+      >
         <Plus className="size-4" aria-hidden="true" />
         <span>Tạo chương trình</span>
       </Button>
@@ -868,7 +881,7 @@ export function SellerPromotionsClient({
     <div className="space-y-5">
       <PageHeader
         title="Khuyến mãi"
-        subtitle="Quản lý mã giảm giá, chương trình giảm giá cửa hàng và suất Flash Sale."
+        subtitle="Quản lý mã giảm giá, chương trình giảm giá, Mua X tặng Y và suất Flash Sale."
         primaryAction={!uiState && !loadError ? primaryAction : undefined}
       />
 
@@ -908,6 +921,12 @@ export function SellerPromotionsClient({
                 <span>Chương trình giảm giá</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(programsCount)}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="gifts" className="min-h-10 gap-1.5 md:min-h-8">
+                <span>Mua X tặng Y</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatInt(giftPrograms.length)}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="flash" className="min-h-10 gap-1.5 md:min-h-8">
@@ -1237,6 +1256,18 @@ export function SellerPromotionsClient({
               onCloseForm={() => setShowProgramForm(false)}
               onNotify={showToast}
               onCountChange={setProgramsCount}
+            />
+          </TabsContent>
+
+          <TabsContent value="gifts">
+            <PromotionsGiftProgramsTab
+              programs={giftPrograms}
+              onProgramsChange={setGiftPrograms}
+              loadError={giftProgramsError}
+              products={shopProducts}
+              showForm={showGiftForm}
+              onShowFormChange={setShowGiftForm}
+              onNotify={showToast}
             />
           </TabsContent>
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -318,6 +319,8 @@ func (m *MockProvider) Complete(ctx context.Context, req CompleteRequest) (Compl
 		outText = completeReviewSummary(req)
 	case "describe_product":
 		outText = completeDescribeProduct(req)
+	case "suggest_seo":
+		outText = completeSuggestSeo(req)
 	case "suggest_reply":
 		outText = completeSuggestReply(req)
 	case "handoff_summary":
@@ -2413,6 +2416,44 @@ func completeReviewSummary(req CompleteRequest) string {
 		"cons":    cons,
 	})
 	return string(out)
+}
+
+// completeSuggestSeo fills fixed sentences with the shop's own words and skips titles already shown.
+func completeSuggestSeo(req CompleteRequest) string {
+	shop := metaString(req.Metadata, "shop_name")
+	page := metaString(req.Metadata, "page_title")
+	summary := strings.TrimRight(truncateRunes(metaString(req.Metadata, "summary"), 90), " .")
+	var products, keywords, seen []string
+	_ = decodeInto(req.Metadata["product_names"], &products)
+	_ = decodeInto(req.Metadata["keywords"], &keywords)
+	_ = decodeInto(req.Metadata["seen_titles"], &seen)
+
+	topics := append(append([]string{}, keywords...), products...)
+	if page != "" {
+		topics = append([]string{page}, topics...)
+	}
+	topics = append(topics, "Cửa hàng trực tuyến", "Website chính thức", "Mua hàng trực tiếp")
+	if summary == "" {
+		summary = "Xem sản phẩm và chính sách bán hàng tại " + shop
+	}
+
+	type suggestion struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+	}
+	out := make([]suggestion, 0, 3)
+	for _, topic := range topics {
+		title := truncateRunes(topic, max(10, 60-len([]rune(shop)))) + " | " + shop
+		if len(out) == 3 || slices.Contains(seen, title) {
+			continue
+		}
+		out = append(out, suggestion{
+			Title:       title,
+			Description: fmt.Sprintf("%s: %s. Đặt hàng và theo dõi đơn ngay trên website.", topic, summary),
+		})
+	}
+	encoded, _ := json.Marshal(map[string]any{"suggestions": out})
+	return string(encoded)
 }
 
 func completeDescribeProduct(req CompleteRequest) string {

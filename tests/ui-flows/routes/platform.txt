@@ -4,6 +4,7 @@
 /shops?page=2
 /about
 /help
+/privacy
 /login
 /register
 /forgot-password

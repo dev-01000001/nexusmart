@@ -184,6 +184,7 @@ var (
 			"timeline":     {},
 			"compact-list": {},
 			"cards":        {},
+			"faq":          {},
 		},
 		"lookbook": {
 			"":          {},

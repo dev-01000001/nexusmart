@@ -28,6 +28,7 @@ var (
 	ErrDuplicateCode                   = errors.New("voucher code already exists")
 	ErrOverlappingFlashSale            = errors.New("sku already registered in overlapping flash sale window")
 	ErrOverlappingShopProgram          = errors.New("sku already belongs to an overlapping shop discount program")
+	ErrOverlappingGiftProgram          = errors.New("sku already belongs to an overlapping gift program")
 	ErrFlashSaleEnded                  = errors.New("flash sale has already ended")
 	ErrInvalidFlashTransition          = errors.New("invalid flash sale item status transition")
 	ErrInsufficientCoins               = errors.New("insufficient coin balance")
@@ -38,6 +39,8 @@ var (
 	ErrVoucherUserLimitExceeded        = errors.New("voucher per-user limit exceeded")
 	ErrFlashUserLimitExceeded          = errors.New("flash sale item per-user limit exceeded")
 	ErrShopProgramUserLimitExceeded    = errors.New("shop discount program item per-user limit exceeded")
+	ErrGiftNotEligibleForCommit        = errors.New("gift program ended, edited, or out of gifts")
+	ErrGiftUserLimitExceeded           = errors.New("gift program per-user limit exceeded")
 	ErrReservedCoinReferenceID         = errors.New("coin reference_id uses a reserved internal prefix")
 	ErrCoinLedgerConflict              = errors.New("coin ledger reference conflict")
 )
@@ -53,6 +56,11 @@ const flashSaleSelectColumns = `id, name, starts_at, ends_at, status, min_discou
 const flashItemSelectColumns = `fsi.id, fsi.flash_sale_id, fsi.shop_id, fsi.sku_id, fsi.original_price_vnd, fsi.flash_price_vnd,
 	fsi.total_slots, fsi.remaining_slots, fsi.per_user_limit, fsi.status, fsi.rejection_reason,
 	fsi.approved_by, fs.status, fsi.stock_released_at, fs.starts_at, fs.ends_at, fsi.created_at, fsi.updated_at`
+
+const reservationSelectColumns = `order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
+	shop_program_items_json, gift_items_json, breakdown_json, released_shops_json, created_at, released_at, updated_at`
+
+const selectReservationForUpdate = `SELECT ` + reservationSelectColumns + ` FROM promotion_reservations WHERE order_id = $1 FOR UPDATE`
 
 // ExpiringSavedVoucher represents a user's saved voucher nearing expiration,
 // carrying ShopID when the voucher has SHOP scope (empty for platform vouchers).
@@ -114,6 +122,12 @@ type Store interface {
 	ListDueShopDiscountProgramSKUs(ctx context.Context, now time.Time) ([]string, error)
 	SweepDueShopDiscountPrograms(ctx context.Context, now time.Time, skuProductIDs map[string]string) (int, error)
 	ProcessPendingOutbox(ctx context.Context, limit int32, publishFn func(ctx context.Context, ev domain.OutboxEvent) error) (int, error)
+
+	// Gift programs ("Mua X tặng Y")
+	CreateGiftProgram(ctx context.Context, p domain.GiftProgram, now time.Time) (*domain.GiftProgram, error)
+	UpdateGiftProgram(ctx context.Context, programID string, now time.Time, mutate func(cur *domain.GiftProgram) error) (*domain.GiftProgram, error)
+	ListGiftPrograms(ctx context.Context, shopID, statusFilter string, now time.Time, page, pageSize int32) ([]domain.GiftProgram, int64, error)
+	ListActiveGiftPrograms(ctx context.Context, skuIDs []string, shopID string, now time.Time) ([]domain.GiftProgram, error)
 
 	// Coins & events
 	GetCoinBalance(ctx context.Context, userID string, recentLimit int) (int64, []domain.CoinTransaction, error)
@@ -1854,12 +1868,7 @@ func creditCoinsInTx(ctx context.Context, tx pgx.Tx, userID string, amount int64
 }
 
 func (s *PostgresStore) GetReservation(ctx context.Context, orderID string) (*domain.PromotionReservation, error) {
-	const q = `
-		SELECT order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
-			shop_program_items_json, breakdown_json, released_shops_json, created_at, released_at, updated_at
-		FROM promotion_reservations
-		WHERE order_id = $1
-	`
+	const q = `SELECT ` + reservationSelectColumns + ` FROM promotion_reservations WHERE order_id = $1`
 	res, err := scanReservation(s.pool.QueryRow(ctx, q, orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -1885,14 +1894,9 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 	// Lock order matches ReleaseReservation/ReleaseReservationShop on shared tables, and locks parent
 	// shop_discount_programs FOR SHARE (id ASC, never locking shop_discount_program_items) to match
 	// UpdateShopDiscountProgram/EndShopDiscountProgram (sdp FOR UPDATE -> sdi):
-	// promotion_reservations -> coin_accounts -> vouchers (id ASC) -> flash_sale_items (id ASC) -> shop_discount_programs (id ASC FOR SHARE).
-	existing, err := scanReservation(tx.QueryRow(ctx, `
-		SELECT order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
-			shop_program_items_json, breakdown_json, released_shops_json, created_at, released_at, updated_at
-		FROM promotion_reservations
-		WHERE order_id = $1
-		FOR UPDATE
-	`, res.OrderID))
+	// promotion_reservations -> coin_accounts -> vouchers (id ASC) -> flash_sale_items (id ASC) -> shop_discount_programs (id ASC FOR SHARE)
+	// -> shop_gift_programs (id ASC).
+	existing, err := scanReservation(tx.QueryRow(ctx, selectReservationForUpdate, res.OrderID))
 	if err == nil {
 		if existing.Status == domain.ReservationStatusReleased {
 			return nil, false, ErrReservationAlreadyReleased
@@ -1915,6 +1919,10 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 	if err != nil {
 		return nil, false, fmt.Errorf("marshal reserved shop program items: %w", err)
 	}
+	giftsJSON, err := marshalJSONArray(res.Gifts)
+	if err != nil {
+		return nil, false, fmt.Errorf("marshal reserved gifts: %w", err)
+	}
 	breakdownJSON := res.BreakdownJSON
 	if len(breakdownJSON) == 0 {
 		breakdownJSON = []byte("{}")
@@ -1923,10 +1931,10 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO promotion_reservations (
 			order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
-			shop_program_items_json, breakdown_json
-		) VALUES ($1, $2, 'RESERVED', $3, $4::jsonb, $5::jsonb, $6::jsonb, $7::jsonb)
+			shop_program_items_json, breakdown_json, gift_items_json
+		) VALUES ($1, $2, 'RESERVED', $3, $4::jsonb, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb)
 		ON CONFLICT (order_id) DO NOTHING
-	`, res.OrderID, res.UserID, res.CoinsUsed, string(vouchersJSON), string(flashJSON), string(shopProgJSON), string(breakdownJSON))
+	`, res.OrderID, res.UserID, res.CoinsUsed, string(vouchersJSON), string(flashJSON), string(shopProgJSON), string(breakdownJSON), string(giftsJSON))
 	if err != nil {
 		return nil, false, fmt.Errorf("insert promotion reservation: %w", err)
 	}
@@ -2122,7 +2130,13 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 		}
 	}
 
-	// Authoritative Postgres per_user_limit gate across vouchers, flash items, and shop discount programs
+	giftChecks, err := reserveGiftsInTx(ctx, tx, res.Gifts, now)
+	if err != nil {
+		return nil, false, err
+	}
+	usageChecks = append(usageChecks, giftChecks...)
+
+	// Authoritative Postgres per_user_limit gate across vouchers, flash items, shop discount and gift programs
 	// (survives Redis loss/eviction and serializes concurrent checkouts by the same user via unique index lock).
 	if res.UserID != "" && len(usageChecks) > 0 {
 		if err := enforceUserUsageLimitsInTx(ctx, tx, res.UserID, usageChecks, now); err != nil {
@@ -2144,14 +2158,7 @@ func (s *PostgresStore) ReleaseReservation(ctx context.Context, orderID string) 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	const selectForUpdateQ = `
-		SELECT order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
-			shop_program_items_json, breakdown_json, released_shops_json, created_at, released_at, updated_at
-		FROM promotion_reservations
-		WHERE order_id = $1
-		FOR UPDATE
-	`
-	existing, err := scanReservation(tx.QueryRow(ctx, selectForUpdateQ, orderID))
+	existing, err := scanReservation(tx.QueryRow(ctx, selectReservationForUpdate, orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Write a RELEASED tombstone so any late-arriving CommitReservation sees ErrReservationAlreadyReleased
 		// and compensates Redis cleanly.
@@ -2173,7 +2180,7 @@ func (s *PostgresStore) ReleaseReservation(ctx context.Context, orderID string) 
 			return &FullReleaseResult{AlreadyReleased: true}, nil
 		}
 		// A concurrent CommitReservation just inserted the row — lock and release it now.
-		existing, err = scanReservation(tx.QueryRow(ctx, selectForUpdateQ, orderID))
+		existing, err = scanReservation(tx.QueryRow(ctx, selectReservationForUpdate, orderID))
 		if err != nil {
 			return nil, fmt.Errorf("re-lock reservation after tombstone conflict: %w", err)
 		}
@@ -2208,10 +2215,10 @@ func (s *PostgresStore) ReleaseReservation(ctx context.Context, orderID string) 
 		}
 	}
 
-	if err := restoreVouchersAndFlashInTx(ctx, tx, plan.vouchersToRelease, plan.flashToRelease); err != nil {
+	if err := restoreQuotasInTx(ctx, tx, plan.vouchersToRelease, plan.flashToRelease, plan.giftsToRelease); err != nil {
 		return nil, err
 	}
-	if err := restoreUserUsageInTx(ctx, tx, existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease); err != nil {
+	if err := restoreUserUsageInTx(ctx, tx, existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease, plan.giftsToRelease); err != nil {
 		return nil, err
 	}
 
@@ -2298,13 +2305,7 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 		return &ShopReleaseResult{AlreadyReleased: true}, nil
 	}
 
-	existing, err := scanReservation(tx.QueryRow(ctx, `
-		SELECT order_id, user_id, status, coins_used, vouchers_json, flash_sale_items_json,
-			shop_program_items_json, breakdown_json, released_shops_json, created_at, released_at, updated_at
-		FROM promotion_reservations
-		WHERE order_id = $1
-		FOR UPDATE
-	`, orderID))
+	existing, err := scanReservation(tx.QueryRow(ctx, selectReservationForUpdate, orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		clawedBack, rewardFound, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
 		if cbErr != nil {
@@ -2400,10 +2401,10 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 	}
 	result.RewardCoinsClawedBack = clawedBack
 
-	if err := restoreVouchersAndFlashInTx(ctx, tx, plan.vouchersToRelease, plan.flashToRelease); err != nil {
+	if err := restoreQuotasInTx(ctx, tx, plan.vouchersToRelease, plan.flashToRelease, plan.giftsToRelease); err != nil {
 		return nil, err
 	}
-	if err := restoreUserUsageInTx(ctx, tx, existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease); err != nil {
+	if err := restoreUserUsageInTx(ctx, tx, existing.UserID, plan.vouchersToRelease, plan.flashToRelease, plan.shopProgramsToRelease, plan.giftsToRelease); err != nil {
 		return nil, err
 	}
 
@@ -2468,7 +2469,7 @@ func lookupShopProgShopInTx(ctx context.Context, tx pgx.Tx) func(itemID string) 
 	}
 }
 
-func restoreVouchersAndFlashInTx(ctx context.Context, tx pgx.Tx, vouchers []domain.ReservedVoucher, flashItems []domain.ReservedFlashItem) error {
+func restoreQuotasInTx(ctx context.Context, tx pgx.Tx, vouchers []domain.ReservedVoucher, flashItems []domain.ReservedFlashItem, gifts []domain.ReservedGift) error {
 	sortedVouchers := append([]domain.ReservedVoucher(nil), vouchers...)
 	sort.Slice(sortedVouchers, func(i, j int) bool { return sortedVouchers[i].VoucherID < sortedVouchers[j].VoucherID })
 	for _, v := range sortedVouchers {
@@ -2493,6 +2494,14 @@ func restoreVouchersAndFlashInTx(ctx context.Context, tx pgx.Tx, vouchers []doma
 			WHERE id = $1
 		`, f.FlashSaleItemID, f.Quantity); err != nil {
 			return fmt.Errorf("restore flash remaining slots: %w", err)
+		}
+	}
+
+	for _, g := range mergeGiftsByProgram(gifts) {
+		if _, err := tx.Exec(ctx, `
+			UPDATE shop_gift_programs SET gifted_count = GREATEST(gifted_count - $2, 0) WHERE id = $1
+		`, g.GiftProgramID, g.Quantity); err != nil {
+			return fmt.Errorf("restore gift quota: %w", err)
 		}
 	}
 	return nil
@@ -2543,6 +2552,8 @@ func userLimitError(kind, targetID string) error {
 		return fmt.Errorf("%w: flash item %s", ErrFlashUserLimitExceeded, targetID)
 	case domain.UsageKindShopProgram:
 		return fmt.Errorf("%w: shop discount program item %s", ErrShopProgramUserLimitExceeded, targetID)
+	case domain.UsageKindGift:
+		return fmt.Errorf("%w: gift program %s", ErrGiftUserLimitExceeded, targetID)
 	default:
 		return fmt.Errorf("per-user limit exceeded for %s %s", kind, targetID)
 	}
@@ -2575,18 +2586,14 @@ func enforceUserUsageLimitsInTx(ctx context.Context, tx pgx.Tx, userID string, c
 	return nil
 }
 
-func restoreUserUsageInTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	userID string,
+// reservedUsage lists the per-user units a reservation holds, merged by target in lock order.
+func reservedUsage(
 	vouchers []domain.ReservedVoucher,
 	flashItems []domain.ReservedFlashItem,
 	shopProgs []domain.ReservedShopProgramItem,
-) error {
-	if userID == "" {
-		return nil
-	}
-	checks := make([]usageCheck, 0, len(vouchers)+len(flashItems)+len(shopProgs))
+	gifts []domain.ReservedGift,
+) []usageCheck {
+	checks := make([]usageCheck, 0, len(vouchers)+len(flashItems)+len(shopProgs)+len(gifts))
 	for _, v := range vouchers {
 		checks = append(checks, usageCheck{kind: domain.UsageKindVoucher, targetID: v.VoucherID, qty: 1})
 	}
@@ -2596,7 +2603,25 @@ func restoreUserUsageInTx(
 	for _, p := range shopProgs {
 		checks = append(checks, usageCheck{kind: domain.UsageKindShopProgram, targetID: p.ShopDiscountProgramItemID, qty: p.Quantity})
 	}
-	for _, uc := range mergeUsageChecks(checks) {
+	for _, g := range gifts {
+		checks = append(checks, usageCheck{kind: domain.UsageKindGift, targetID: g.GiftProgramID, qty: g.Quantity})
+	}
+	return mergeUsageChecks(checks)
+}
+
+func restoreUserUsageInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	userID string,
+	vouchers []domain.ReservedVoucher,
+	flashItems []domain.ReservedFlashItem,
+	shopProgs []domain.ReservedShopProgramItem,
+	gifts []domain.ReservedGift,
+) error {
+	if userID == "" {
+		return nil
+	}
+	for _, uc := range reservedUsage(vouchers, flashItems, shopProgs, gifts) {
 		if _, err := tx.Exec(ctx, `
 			UPDATE promotion_user_usage
 			SET used_qty = GREATEST(used_qty - $4, 0),
@@ -2728,10 +2753,10 @@ func scanFlashSaleItem(row rowScanner) (*domain.FlashSaleItem, error) {
 
 func scanReservation(row rowScanner) (*domain.PromotionReservation, error) {
 	var res domain.PromotionReservation
-	var vouchersRaw, flashRaw, shopProgRaw, breakdownRaw, releasedShopsRaw []byte
+	var vouchersRaw, flashRaw, shopProgRaw, giftsRaw, breakdownRaw, releasedShopsRaw []byte
 	err := row.Scan(
 		&res.OrderID, &res.UserID, &res.Status, &res.CoinsUsed,
-		&vouchersRaw, &flashRaw, &shopProgRaw, &breakdownRaw, &releasedShopsRaw,
+		&vouchersRaw, &flashRaw, &shopProgRaw, &giftsRaw, &breakdownRaw, &releasedShopsRaw,
 		&res.CreatedAt, &res.ReleasedAt, &res.UpdatedAt,
 	)
 	if err != nil {
@@ -2745,6 +2770,12 @@ func scanReservation(row rowScanner) (*domain.PromotionReservation, error) {
 	}
 	if len(shopProgRaw) > 0 {
 		_ = json.Unmarshal(shopProgRaw, &res.ShopProgramItems)
+	}
+	if len(giftsRaw) > 0 {
+		// Unlike the lists above, a gift row that cannot be read would leak quota on release.
+		if err := json.Unmarshal(giftsRaw, &res.Gifts); err != nil {
+			return nil, fmt.Errorf("decode reserved gifts: %w", err)
+		}
 	}
 	if len(releasedShopsRaw) > 0 {
 		_ = json.Unmarshal(releasedShopsRaw, &res.ReleasedShops)

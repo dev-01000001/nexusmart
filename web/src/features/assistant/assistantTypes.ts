@@ -10,6 +10,7 @@ import {
 } from "../../lib/format.ts";
 import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
+import { slugifyVietnamese } from "../../lib/text.ts";
 import type { GwVoucher } from "../commerce/types.ts";
 import type { AssistantPageContext } from "./pageContext.ts";
 import type { AssistantSseEvent } from "./sseParser.ts";
@@ -786,13 +787,7 @@ export function formatAssistantVoucherEligibility(
 }
 
 function normalizeProductMatchText(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return slugifyVietnamese(raw).replaceAll("-", " ");
 }
 
 /**

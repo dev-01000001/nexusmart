@@ -23,8 +23,29 @@ type seedCategoriesFile struct {
 }
 
 type seedLeafInfo struct {
-	Target   CategoryTarget
-	RootSlug string
+	Target CategoryTarget
+	// Path holds the ancestor slugs from the root down to the direct parent.
+	Path []string
+}
+
+// Actual books are never generated (copyright); reading accessories in the same group are.
+var bookLeafSlugs = map[string]bool{
+	"sach-van-hoc":            true,
+	"sach-thieu-nhi":          true,
+	"sach-ky-nang-kinh-doanh": true,
+	"sach-lich-su-van-hoa":    true,
+	"sach-khoa-hoc-doi-song":  true,
+}
+
+// Groups under thoi-trang that sell shoes, bags and jewelry instead of garments.
+var nonApparelFashionGroups = map[string]bool{
+	"giay-dep":  true,
+	"tui-vi-da": true,
+	"trang-suc": true,
+}
+
+func (l seedLeafInfo) isApparel() bool {
+	return l.Path[0] == "thoi-trang" && !nonApparelFashionGroups[l.Path[1]]
 }
 
 func loadSeedCategoryTree(t *testing.T) (all []CategoryTarget, leaves []seedLeafInfo, nonLeaves []CategoryTarget) {
@@ -39,13 +60,9 @@ func loadSeedCategoryTree(t *testing.T) (all []CategoryTarget, leaves []seedLeaf
 		t.Fatalf("parse %s: %v", path, err)
 	}
 
-	var walk func(nodes []seedCategoryNode, parentID, rootSlug string)
-	walk = func(nodes []seedCategoryNode, parentID, rootSlug string) {
+	var walk func(nodes []seedCategoryNode, parentID string, path []string)
+	walk = func(nodes []seedCategoryNode, parentID string, path []string) {
 		for _, n := range nodes {
-			rs := rootSlug
-			if rs == "" {
-				rs = n.Slug
-			}
 			target := CategoryTarget{
 				ID:       "cat-" + n.Slug,
 				Slug:     n.Slug,
@@ -54,14 +71,14 @@ func loadSeedCategoryTree(t *testing.T) (all []CategoryTarget, leaves []seedLeaf
 			}
 			all = append(all, target)
 			if len(n.Children) == 0 {
-				leaves = append(leaves, seedLeafInfo{Target: target, RootSlug: rs})
+				leaves = append(leaves, seedLeafInfo{Target: target, Path: path})
 			} else {
 				nonLeaves = append(nonLeaves, target)
-				walk(n.Children, target.ID, rs)
+				walk(n.Children, target.ID, append(path[:len(path):len(path)], n.Slug))
 			}
 		}
 	}
-	walk(doc.Roots, "", "")
+	walk(doc.Roots, "", nil)
 	return all, leaves, nonLeaves
 }
 
@@ -121,26 +138,44 @@ func serviceProductSlug(name string) string {
 
 func TestEveryLeafHasArchetype(t *testing.T) {
 	_, leaves, nonLeaves := loadSeedCategoryTree(t)
-	if len(leaves) != 36 {
-		t.Fatalf("expected 36 leaves in categories.json, got %d", len(leaves))
+	if len(leaves) != 170 {
+		t.Fatalf("expected 170 leaves in categories.json, got %d", len(leaves))
 	}
 
-	supportedCount := 0
+	wantDefaults := make(map[string]string, len(leaves))
+	booksSeen := 0
 	for _, leaf := range leaves {
-		if leaf.Target.Slug == "sach-an-pham" {
-			if HasArchetype(leaf.Target.Slug) {
-				t.Fatalf("leaf %q must NOT have archetypes (copyright exclusion)", leaf.Target.Slug)
+		slug := leaf.Target.Slug
+		if bookLeafSlugs[slug] {
+			booksSeen++
+			if HasArchetype(slug) {
+				t.Errorf("leaf %q must NOT have archetypes (copyright exclusion)", slug)
 			}
 			continue
 		}
-		if !HasArchetype(leaf.Target.Slug) {
-			t.Errorf("leaf %q (%s) is missing itemArchetype definitions", leaf.Target.Slug, leaf.Target.Name)
-		} else {
-			supportedCount++
+		wantDefaults[slug] = leaf.Target.Name
+		if !HasArchetype(slug) {
+			t.Errorf("leaf %q (%s) is missing itemArchetype definitions", slug, leaf.Target.Name)
 		}
 	}
-	if supportedCount != 35 {
-		t.Fatalf("expected 35 supported leaf categories, got %d", supportedCount)
+	if booksSeen != len(bookLeafSlugs) {
+		t.Errorf("expected all %d excluded book leaves in categories.json, found %d", len(bookLeafSlugs), booksSeen)
+	}
+
+	// Reverse direction: a renamed or removed category must not leave a stale archetype behind.
+	for _, slug := range SupportedLeafSlugs() {
+		if _, ok := wantDefaults[slug]; !ok {
+			t.Errorf("archetype slug %q is not a supported leaf in categories.json", slug)
+		}
+	}
+	defaults := DefaultCategories()
+	if len(defaults) != len(wantDefaults) {
+		t.Errorf("DefaultCategories has %d entries, want %d", len(defaults), len(wantDefaults))
+	}
+	for _, d := range defaults {
+		if name, ok := wantDefaults[d.Slug]; !ok || name != d.Name {
+			t.Errorf("DefaultCategories entry %q (%q) does not match categories.json (%q)", d.Slug, d.Name, name)
+		}
 	}
 
 	for _, parent := range nonLeaves {
@@ -181,9 +216,9 @@ func TestNamesHaveNoCodeSuffix(t *testing.T) {
 
 func TestNamesMatchCategory(t *testing.T) {
 	allCats, leaves, _ := loadSeedCategoryTree(t)
-	rootByLeaf := make(map[string]string, len(leaves))
+	infoByLeaf := make(map[string]seedLeafInfo, len(leaves))
 	for _, l := range leaves {
-		rootByLeaf[l.Target.Slug] = l.RootSlug
+		infoByLeaf[l.Target.Slug] = l
 	}
 	bannedTerms := loadBannedKeywords(t)
 
@@ -194,7 +229,7 @@ func TestNamesMatchCategory(t *testing.T) {
 		t.Fatalf("expected %d products, got %d", DefaultCount, len(products))
 	}
 
-	// Whole-word match for Vietnamese/English apparel terms prohibited outside thoi-trang.
+	// Whole-word match for Vietnamese/English apparel terms prohibited outside garment leaves.
 	apparelWordRe := regexp.MustCompile(`(?i)(?:^|[^\p{L}])(áo|quần|tất|polo|jogger|boxer|brief)(?:$|[^\p{L}])`)
 
 	poolSet := make(map[string]map[string]bool, len(pool))
@@ -206,24 +241,24 @@ func TestNamesMatchCategory(t *testing.T) {
 		poolSet[slug] = m
 	}
 
-	fashionCount := 0
-	nonFashionCount := 0
+	apparelCount := 0
+	nonApparelCount := 0
 	for i, p := range products {
-		rootSlug, ok := rootByLeaf[p.CategoryKey]
+		leaf, ok := infoByLeaf[p.CategoryKey]
 		if !ok {
 			t.Fatalf("product[%d] generated into non-leaf or unknown category %q", i, p.CategoryKey)
 		}
-		if p.CategoryKey == "sach-an-pham" {
-			t.Fatalf("product[%d] must not be generated into sach-an-pham", i)
+		if bookLeafSlugs[p.CategoryKey] {
+			t.Fatalf("product[%d] must not be generated into book leaf %q", i, p.CategoryKey)
 		}
-		if rootSlug != "thoi-trang" {
-			nonFashionCount++
-			if apparelWordRe.MatchString(p.Name) {
-				t.Fatalf("product[%d] in non-fashion leaf %q (root %q) has apparel name: %q",
-					i, p.CategoryKey, rootSlug, p.Name)
-			}
+		if leaf.isApparel() {
+			apparelCount++
 		} else {
-			fashionCount++
+			nonApparelCount++
+			if apparelWordRe.MatchString(p.Name) {
+				t.Fatalf("product[%d] in non-apparel leaf %q (path %v) has apparel name: %q",
+					i, p.CategoryKey, leaf.Path, p.Name)
+			}
 		}
 
 		// Ensure all images come strictly from the leaf's image pool.
@@ -251,11 +286,11 @@ func TestNamesMatchCategory(t *testing.T) {
 		}
 	}
 
-	if fashionCount == 0 || nonFashionCount == 0 {
-		t.Fatalf("expected both fashion (%d) and non-fashion (%d) products", fashionCount, nonFashionCount)
+	if apparelCount == 0 || nonApparelCount == 0 {
+		t.Fatalf("expected both apparel (%d) and non-apparel (%d) products", apparelCount, nonApparelCount)
 	}
 	if testing.Verbose() {
-		shownLeaf := make(map[string]bool, 35)
+		shownLeaf := make(map[string]bool, len(leaves))
 		maxLen := 0
 		for _, p := range products {
 			if len([]rune(p.Name)) > maxLen {
@@ -263,7 +298,7 @@ func TestNamesMatchCategory(t *testing.T) {
 			}
 			if !shownLeaf[p.CategoryKey] {
 				shownLeaf[p.CategoryKey] = true
-				t.Logf("[%s/%s] (%d chars) %s", rootByLeaf[p.CategoryKey], p.CategoryKey, len([]rune(p.Name)), p.Name)
+				t.Logf("[%s/%s] (%d chars) %s", strings.Join(infoByLeaf[p.CategoryKey].Path, "/"), p.CategoryKey, len([]rune(p.Name)), p.Name)
 			}
 		}
 		t.Logf("max product name length: %d runes", maxLen)
@@ -295,11 +330,11 @@ func TestUniqueSlugsAt20000(t *testing.T) {
 
 	// Also verify uniqueness when only a small subset of leaves (5) is available for 5,000 items.
 	smallPool := ImagePool{
-		"cotton-compact":               {"/products/ao-thun-cotton-trang.png"},
-		"gom-su-my-nghe":               {"/products/dryrun-gom-su-my-nghe-1.webp"},
-		"tra-ca-phe":                   {"/products/dryrun-tra-ca-phe-1.webp"},
-		"thiet-bi-am-thanh":            {"/products/dryrun-thiet-bi-am-thanh-1.webp"},
-		"phu-kien-dien-thoai-may-tinh": {"/products/dryrun-phu-kien-dien-thoai-may-tinh-1.webp"},
+		"cotton-compact":    {"/products/ao-thun-cotton-trang.png"},
+		"binh-hoa-lo-gom":   {"/products/dryrun-binh-hoa-lo-gom-1.webp"},
+		"ca-phe-hat":        {"/products/dryrun-ca-phe-hat-1.webp"},
+		"tai-nghe-chup-tai": {"/products/dryrun-tai-nghe-chup-tai-1.webp"},
+		"cap-sac-cu-sac":    {"/products/dryrun-cap-sac-cu-sac-1.webp"},
 	}
 	gSmall := New(DefaultSeed, DefaultShops(), allCats, smallPool)
 	smallProds := gSmall.Generate(5000)
@@ -380,24 +415,26 @@ func TestSkipsLeavesWithoutPool(t *testing.T) {
 	)
 
 	partialPool := ImagePool{
-		"gom-su-my-nghe": {"/media/shops/shop-5/1111111111111111111111111111111111111111111111111111111111111111.webp"},
-		"tra-ca-phe":     {"/media/shops/shop-5/2222222222222222222222222222222222222222222222222222222222222222.webp"},
+		"binh-hoa-lo-gom": {"/media/shops/shop-5/1111111111111111111111111111111111111111111111111111111111111111.webp"},
+		"ca-phe-hat":      {"/media/shops/shop-5/2222222222222222222222222222222222222222222222222222222222222222.webp"},
 		// Must be skipped: cotton-compact now has a child (not a leaf).
 		"cotton-compact": {"/products/ao-thun-cotton-trang.png"},
 		// Must be skipped: parent category (no archetype + has children).
 		"ao-thun": {"/products/ao-thun-cotton-trang.png"},
-		// Must be skipped: sach-an-pham has no archetype.
-		"sach-an-pham": {"/media/shops/shop-5/3333333333333333333333333333333333333333333333333333333333333333.webp"},
+		// Must be skipped: former leaf that became a parent in the three-level tree.
+		"tra-ca-phe": {"/media/shops/shop-5/5555555555555555555555555555555555555555555555555555555555555555.webp"},
+		// Must be skipped: books have no archetype.
+		"sach-van-hoc": {"/media/shops/shop-5/3333333333333333333333333333333333333333333333333333333333333333.webp"},
 		// Must be skipped: unknown slug has no archetype.
 		"unknown-leaf": {"/media/shops/shop-5/4444444444444444444444444444444444444444444444444444444444444444.webp"},
 		// Must be skipped: empty URL list.
-		"may-tre-dan": {},
+		"gio-may-khay-may": {},
 	}
 
 	g := New(DefaultSeed, DefaultShops(), catsWithExtra, partialPool)
 	eligible := g.EligibleCategories()
 	if len(eligible) != 2 {
-		t.Fatalf("expected exactly 2 eligible leaves (gom-su-my-nghe, tra-ca-phe), got %d: %+v", len(eligible), eligible)
+		t.Fatalf("expected exactly 2 eligible leaves (binh-hoa-lo-gom, ca-phe-hat), got %d: %+v", len(eligible), eligible)
 	}
 
 	products := g.Generate(200)
@@ -409,7 +446,7 @@ func TestSkipsLeavesWithoutPool(t *testing.T) {
 	for i, p := range products {
 		counts[p.CategoryKey]++
 		wantURLs, ok := partialPool[p.CategoryKey]
-		if !ok || (p.CategoryKey != "gom-su-my-nghe" && p.CategoryKey != "tra-ca-phe") {
+		if !ok || (p.CategoryKey != "binh-hoa-lo-gom" && p.CategoryKey != "ca-phe-hat") {
 			t.Fatalf("product[%d] generated into ineligible category %q", i, p.CategoryKey)
 		}
 		if len(p.Images) == 0 || p.Images[0] != wantURLs[0] {
@@ -421,7 +458,7 @@ func TestSkipsLeavesWithoutPool(t *testing.T) {
 			}
 		}
 	}
-	if counts["gom-su-my-nghe"] != 100 || counts["tra-ca-phe"] != 100 {
+	if counts["binh-hoa-lo-gom"] != 100 || counts["ca-phe-hat"] != 100 {
 		t.Fatalf("expected balanced 100/100 split, got %v", counts)
 	}
 

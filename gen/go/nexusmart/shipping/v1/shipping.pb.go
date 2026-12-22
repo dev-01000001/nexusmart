@@ -521,6 +521,9 @@ type Shipment struct {
 	Direction       ShipmentDirection      `protobuf:"varint,13,opt,name=direction,proto3,enum=nexusmart.shipping.v1.ShipmentDirection" json:"direction,omitempty"`
 	ReturnRequestId string                 `protobuf:"bytes,14,opt,name=return_request_id,json=returnRequestId,proto3" json:"return_request_id,omitempty"`
 	RedeliveryCount int32                  `protobuf:"varint,15,opt,name=redelivery_count,json=redeliveryCount,proto3" json:"redelivery_count,omitempty"`
+	// created_at plus the delivery days quoted at checkout for this service and route.
+	// Set only while the first delivery attempt is still ahead (created, picking, delivering).
+	EstimatedDeliveryAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=estimated_delivery_at,json=estimatedDeliveryAt,proto3" json:"estimated_delivery_at,omitempty"`
 }
 
 func (x *Shipment) Reset() {
@@ -658,6 +661,13 @@ func (x *Shipment) GetRedeliveryCount() int32 {
 		return x.RedeliveryCount
 	}
 	return 0
+}
+
+func (x *Shipment) GetEstimatedDeliveryAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EstimatedDeliveryAt
+	}
+	return nil
 }
 
 type FallbackRate struct {
@@ -3210,7 +3220,7 @@ var file_nexusmart_shipping_v1_shipping_proto_rawDesc = []byte{
 	0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x43, 0x6f, 0x64, 0x65, 0x12,
 	0x25, 0x0a, 0x0e, 0x73, 0x74, 0x72, 0x65, 0x65, 0x74, 0x5f, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73,
 	0x73, 0x18, 0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0d, 0x73, 0x74, 0x72, 0x65, 0x65, 0x74, 0x41,
-	0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x22, 0xfa, 0x04, 0x0a, 0x08, 0x53, 0x68, 0x69, 0x70, 0x6d,
+	0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x22, 0xca, 0x05, 0x0a, 0x08, 0x53, 0x68, 0x69, 0x70, 0x6d,
 	0x65, 0x6e, 0x74, 0x12, 0x1f, 0x0a, 0x0b, 0x73, 0x68, 0x69, 0x70, 0x6d, 0x65, 0x6e, 0x74, 0x5f,
 	0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x73, 0x68, 0x69, 0x70, 0x6d, 0x65,
 	0x6e, 0x74, 0x49, 0x64, 0x12, 0x19, 0x0a, 0x08, 0x6f, 0x72, 0x64, 0x65, 0x72, 0x5f, 0x69, 0x64,
@@ -3250,7 +3260,12 @@ var file_nexusmart_shipping_v1_shipping_proto_rawDesc = []byte{
 	0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x49, 0x64, 0x12, 0x29, 0x0a, 0x10, 0x72, 0x65, 0x64, 0x65,
 	0x6c, 0x69, 0x76, 0x65, 0x72, 0x79, 0x5f, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x18, 0x0f, 0x20, 0x01,
 	0x28, 0x05, 0x52, 0x0f, 0x72, 0x65, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x79, 0x43, 0x6f,
-	0x75, 0x6e, 0x74, 0x22, 0xcf, 0x01, 0x0a, 0x0c, 0x46, 0x61, 0x6c, 0x6c, 0x62, 0x61, 0x63, 0x6b,
+	0x75, 0x6e, 0x74, 0x12, 0x4e, 0x0a, 0x15, 0x65, 0x73, 0x74, 0x69, 0x6d, 0x61, 0x74, 0x65, 0x64,
+	0x5f, 0x64, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72, 0x79, 0x5f, 0x61, 0x74, 0x18, 0x10, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
+	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x13,
+	0x65, 0x73, 0x74, 0x69, 0x6d, 0x61, 0x74, 0x65, 0x64, 0x44, 0x65, 0x6c, 0x69, 0x76, 0x65, 0x72,
+	0x79, 0x41, 0x74, 0x22, 0xcf, 0x01, 0x0a, 0x0c, 0x46, 0x61, 0x6c, 0x6c, 0x62, 0x61, 0x63, 0x6b,
 	0x52, 0x61, 0x74, 0x65, 0x12, 0x3d, 0x0a, 0x06, 0x72, 0x65, 0x67, 0x69, 0x6f, 0x6e, 0x18, 0x01,
 	0x20, 0x01, 0x28, 0x0e, 0x32, 0x25, 0x2e, 0x6e, 0x65, 0x78, 0x75, 0x73, 0x6d, 0x61, 0x72, 0x74,
 	0x2e, 0x73, 0x68, 0x69, 0x70, 0x70, 0x69, 0x6e, 0x67, 0x2e, 0x76, 0x31, 0x2e, 0x53, 0x68, 0x69,
@@ -3894,70 +3909,71 @@ var file_nexusmart_shipping_v1_shipping_proto_depIdxs = []int32{
 	43, // 1: nexusmart.shipping.v1.Shipment.created_at:type_name -> google.protobuf.Timestamp
 	43, // 2: nexusmart.shipping.v1.Shipment.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: nexusmart.shipping.v1.Shipment.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
-	2,  // 4: nexusmart.shipping.v1.FallbackRate.region:type_name -> nexusmart.shipping.v1.ShippingRegion
-	8,  // 5: nexusmart.shipping.v1.CarrierConfig.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
-	43, // 6: nexusmart.shipping.v1.CarrierConfig.updated_at:type_name -> google.protobuf.Timestamp
-	43, // 7: nexusmart.shipping.v1.ShopShippingSettings.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 8: nexusmart.shipping.v1.ShipmentEvent.status:type_name -> nexusmart.shipping.v1.ShipmentStatus
-	43, // 9: nexusmart.shipping.v1.ShipmentEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	3,  // 10: nexusmart.shipping.v1.ListProvincesResponse.provinces:type_name -> nexusmart.shipping.v1.Province
-	4,  // 11: nexusmart.shipping.v1.ListWardsResponse.wards:type_name -> nexusmart.shipping.v1.Ward
-	17, // 12: nexusmart.shipping.v1.MapLegacyAddressResponse.candidates:type_name -> nexusmart.shipping.v1.LegacyCandidate
-	5,  // 13: nexusmart.shipping.v1.CalculateFeeResponse.quotes:type_name -> nexusmart.shipping.v1.CarrierQuote
-	6,  // 14: nexusmart.shipping.v1.CreateShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	6,  // 15: nexusmart.shipping.v1.CreateShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	7,  // 16: nexusmart.shipping.v1.CreateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	1,  // 17: nexusmart.shipping.v1.CancelShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
-	7,  // 18: nexusmart.shipping.v1.CancelShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	1,  // 19: nexusmart.shipping.v1.GetShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
-	7,  // 20: nexusmart.shipping.v1.GetShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	11, // 21: nexusmart.shipping.v1.GetShipmentResponse.events:type_name -> nexusmart.shipping.v1.ShipmentEvent
-	6,  // 22: nexusmart.shipping.v1.CreateReturnShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	6,  // 23: nexusmart.shipping.v1.CreateReturnShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	7,  // 24: nexusmart.shipping.v1.CreateReturnShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	7,  // 25: nexusmart.shipping.v1.RequestRedeliveryResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	10, // 26: nexusmart.shipping.v1.GetShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
-	10, // 27: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
-	6,  // 28: nexusmart.shipping.v1.UpdateShipmentRequest.new_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	7,  // 29: nexusmart.shipping.v1.UpdateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	9,  // 30: nexusmart.shipping.v1.AdminListCarriersResponse.carriers:type_name -> nexusmart.shipping.v1.CarrierConfig
-	8,  // 31: nexusmart.shipping.v1.AdminUpdateCarrierRequest.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
-	9,  // 32: nexusmart.shipping.v1.AdminUpdateCarrierResponse.carrier:type_name -> nexusmart.shipping.v1.CarrierConfig
-	12, // 33: nexusmart.shipping.v1.ShippingService.ListProvinces:input_type -> nexusmart.shipping.v1.ListProvincesRequest
-	14, // 34: nexusmart.shipping.v1.ShippingService.ListWards:input_type -> nexusmart.shipping.v1.ListWardsRequest
-	16, // 35: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:input_type -> nexusmart.shipping.v1.MapLegacyAddressRequest
-	19, // 36: nexusmart.shipping.v1.ShippingService.CalculateFee:input_type -> nexusmart.shipping.v1.CalculateFeeRequest
-	21, // 37: nexusmart.shipping.v1.ShippingService.CreateShipment:input_type -> nexusmart.shipping.v1.CreateShipmentRequest
-	23, // 38: nexusmart.shipping.v1.ShippingService.CancelShipment:input_type -> nexusmart.shipping.v1.CancelShipmentRequest
-	25, // 39: nexusmart.shipping.v1.ShippingService.GetShipment:input_type -> nexusmart.shipping.v1.GetShipmentRequest
-	27, // 40: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:input_type -> nexusmart.shipping.v1.CreateReturnShipmentRequest
-	29, // 41: nexusmart.shipping.v1.ShippingService.RequestRedelivery:input_type -> nexusmart.shipping.v1.RequestRedeliveryRequest
-	31, // 42: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:input_type -> nexusmart.shipping.v1.GetShopShippingSettingsRequest
-	33, // 43: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:input_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
-	37, // 44: nexusmart.shipping.v1.ShippingService.AdminListCarriers:input_type -> nexusmart.shipping.v1.AdminListCarriersRequest
-	39, // 45: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:input_type -> nexusmart.shipping.v1.AdminUpdateCarrierRequest
-	41, // 46: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:input_type -> nexusmart.shipping.v1.AdminTestCarrierRequest
-	35, // 47: nexusmart.shipping.v1.ShippingService.UpdateShipment:input_type -> nexusmart.shipping.v1.UpdateShipmentRequest
-	13, // 48: nexusmart.shipping.v1.ShippingService.ListProvinces:output_type -> nexusmart.shipping.v1.ListProvincesResponse
-	15, // 49: nexusmart.shipping.v1.ShippingService.ListWards:output_type -> nexusmart.shipping.v1.ListWardsResponse
-	18, // 50: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:output_type -> nexusmart.shipping.v1.MapLegacyAddressResponse
-	20, // 51: nexusmart.shipping.v1.ShippingService.CalculateFee:output_type -> nexusmart.shipping.v1.CalculateFeeResponse
-	22, // 52: nexusmart.shipping.v1.ShippingService.CreateShipment:output_type -> nexusmart.shipping.v1.CreateShipmentResponse
-	24, // 53: nexusmart.shipping.v1.ShippingService.CancelShipment:output_type -> nexusmart.shipping.v1.CancelShipmentResponse
-	26, // 54: nexusmart.shipping.v1.ShippingService.GetShipment:output_type -> nexusmart.shipping.v1.GetShipmentResponse
-	28, // 55: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:output_type -> nexusmart.shipping.v1.CreateReturnShipmentResponse
-	30, // 56: nexusmart.shipping.v1.ShippingService.RequestRedelivery:output_type -> nexusmart.shipping.v1.RequestRedeliveryResponse
-	32, // 57: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:output_type -> nexusmart.shipping.v1.GetShopShippingSettingsResponse
-	34, // 58: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:output_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
-	38, // 59: nexusmart.shipping.v1.ShippingService.AdminListCarriers:output_type -> nexusmart.shipping.v1.AdminListCarriersResponse
-	40, // 60: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:output_type -> nexusmart.shipping.v1.AdminUpdateCarrierResponse
-	42, // 61: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:output_type -> nexusmart.shipping.v1.AdminTestCarrierResponse
-	36, // 62: nexusmart.shipping.v1.ShippingService.UpdateShipment:output_type -> nexusmart.shipping.v1.UpdateShipmentResponse
-	48, // [48:63] is the sub-list for method output_type
-	33, // [33:48] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	43, // 4: nexusmart.shipping.v1.Shipment.estimated_delivery_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: nexusmart.shipping.v1.FallbackRate.region:type_name -> nexusmart.shipping.v1.ShippingRegion
+	8,  // 6: nexusmart.shipping.v1.CarrierConfig.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
+	43, // 7: nexusmart.shipping.v1.CarrierConfig.updated_at:type_name -> google.protobuf.Timestamp
+	43, // 8: nexusmart.shipping.v1.ShopShippingSettings.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 9: nexusmart.shipping.v1.ShipmentEvent.status:type_name -> nexusmart.shipping.v1.ShipmentStatus
+	43, // 10: nexusmart.shipping.v1.ShipmentEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	3,  // 11: nexusmart.shipping.v1.ListProvincesResponse.provinces:type_name -> nexusmart.shipping.v1.Province
+	4,  // 12: nexusmart.shipping.v1.ListWardsResponse.wards:type_name -> nexusmart.shipping.v1.Ward
+	17, // 13: nexusmart.shipping.v1.MapLegacyAddressResponse.candidates:type_name -> nexusmart.shipping.v1.LegacyCandidate
+	5,  // 14: nexusmart.shipping.v1.CalculateFeeResponse.quotes:type_name -> nexusmart.shipping.v1.CarrierQuote
+	6,  // 15: nexusmart.shipping.v1.CreateShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	6,  // 16: nexusmart.shipping.v1.CreateShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	7,  // 17: nexusmart.shipping.v1.CreateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	1,  // 18: nexusmart.shipping.v1.CancelShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
+	7,  // 19: nexusmart.shipping.v1.CancelShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	1,  // 20: nexusmart.shipping.v1.GetShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
+	7,  // 21: nexusmart.shipping.v1.GetShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	11, // 22: nexusmart.shipping.v1.GetShipmentResponse.events:type_name -> nexusmart.shipping.v1.ShipmentEvent
+	6,  // 23: nexusmart.shipping.v1.CreateReturnShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	6,  // 24: nexusmart.shipping.v1.CreateReturnShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	7,  // 25: nexusmart.shipping.v1.CreateReturnShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	7,  // 26: nexusmart.shipping.v1.RequestRedeliveryResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	10, // 27: nexusmart.shipping.v1.GetShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
+	10, // 28: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
+	6,  // 29: nexusmart.shipping.v1.UpdateShipmentRequest.new_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	7,  // 30: nexusmart.shipping.v1.UpdateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	9,  // 31: nexusmart.shipping.v1.AdminListCarriersResponse.carriers:type_name -> nexusmart.shipping.v1.CarrierConfig
+	8,  // 32: nexusmart.shipping.v1.AdminUpdateCarrierRequest.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
+	9,  // 33: nexusmart.shipping.v1.AdminUpdateCarrierResponse.carrier:type_name -> nexusmart.shipping.v1.CarrierConfig
+	12, // 34: nexusmart.shipping.v1.ShippingService.ListProvinces:input_type -> nexusmart.shipping.v1.ListProvincesRequest
+	14, // 35: nexusmart.shipping.v1.ShippingService.ListWards:input_type -> nexusmart.shipping.v1.ListWardsRequest
+	16, // 36: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:input_type -> nexusmart.shipping.v1.MapLegacyAddressRequest
+	19, // 37: nexusmart.shipping.v1.ShippingService.CalculateFee:input_type -> nexusmart.shipping.v1.CalculateFeeRequest
+	21, // 38: nexusmart.shipping.v1.ShippingService.CreateShipment:input_type -> nexusmart.shipping.v1.CreateShipmentRequest
+	23, // 39: nexusmart.shipping.v1.ShippingService.CancelShipment:input_type -> nexusmart.shipping.v1.CancelShipmentRequest
+	25, // 40: nexusmart.shipping.v1.ShippingService.GetShipment:input_type -> nexusmart.shipping.v1.GetShipmentRequest
+	27, // 41: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:input_type -> nexusmart.shipping.v1.CreateReturnShipmentRequest
+	29, // 42: nexusmart.shipping.v1.ShippingService.RequestRedelivery:input_type -> nexusmart.shipping.v1.RequestRedeliveryRequest
+	31, // 43: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:input_type -> nexusmart.shipping.v1.GetShopShippingSettingsRequest
+	33, // 44: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:input_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
+	37, // 45: nexusmart.shipping.v1.ShippingService.AdminListCarriers:input_type -> nexusmart.shipping.v1.AdminListCarriersRequest
+	39, // 46: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:input_type -> nexusmart.shipping.v1.AdminUpdateCarrierRequest
+	41, // 47: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:input_type -> nexusmart.shipping.v1.AdminTestCarrierRequest
+	35, // 48: nexusmart.shipping.v1.ShippingService.UpdateShipment:input_type -> nexusmart.shipping.v1.UpdateShipmentRequest
+	13, // 49: nexusmart.shipping.v1.ShippingService.ListProvinces:output_type -> nexusmart.shipping.v1.ListProvincesResponse
+	15, // 50: nexusmart.shipping.v1.ShippingService.ListWards:output_type -> nexusmart.shipping.v1.ListWardsResponse
+	18, // 51: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:output_type -> nexusmart.shipping.v1.MapLegacyAddressResponse
+	20, // 52: nexusmart.shipping.v1.ShippingService.CalculateFee:output_type -> nexusmart.shipping.v1.CalculateFeeResponse
+	22, // 53: nexusmart.shipping.v1.ShippingService.CreateShipment:output_type -> nexusmart.shipping.v1.CreateShipmentResponse
+	24, // 54: nexusmart.shipping.v1.ShippingService.CancelShipment:output_type -> nexusmart.shipping.v1.CancelShipmentResponse
+	26, // 55: nexusmart.shipping.v1.ShippingService.GetShipment:output_type -> nexusmart.shipping.v1.GetShipmentResponse
+	28, // 56: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:output_type -> nexusmart.shipping.v1.CreateReturnShipmentResponse
+	30, // 57: nexusmart.shipping.v1.ShippingService.RequestRedelivery:output_type -> nexusmart.shipping.v1.RequestRedeliveryResponse
+	32, // 58: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:output_type -> nexusmart.shipping.v1.GetShopShippingSettingsResponse
+	34, // 59: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:output_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
+	38, // 60: nexusmart.shipping.v1.ShippingService.AdminListCarriers:output_type -> nexusmart.shipping.v1.AdminListCarriersResponse
+	40, // 61: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:output_type -> nexusmart.shipping.v1.AdminUpdateCarrierResponse
+	42, // 62: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:output_type -> nexusmart.shipping.v1.AdminTestCarrierResponse
+	36, // 63: nexusmart.shipping.v1.ShippingService.UpdateShipment:output_type -> nexusmart.shipping.v1.UpdateShipmentResponse
+	49, // [49:64] is the sub-list for method output_type
+	34, // [34:49] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_nexusmart_shipping_v1_shipping_proto_init() }

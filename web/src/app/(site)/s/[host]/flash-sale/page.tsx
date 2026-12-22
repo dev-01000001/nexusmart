@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Flash Sale",
     description: `Khung giờ ưu đãi Flash Sale trực tiếp từ ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,

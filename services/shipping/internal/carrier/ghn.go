@@ -235,17 +235,13 @@ func (g *GHNAdapter) GetStatus(ctx context.Context, trackingCode string) (*Track
 }
 
 func (g *GHNAdapter) mockQuotes(req FeeRequest) []Quote {
-	baseFee, stdDays := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 22000, 30000, 38000)
+	baseFee := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 22000, 30000, 38000)
 	weightSurcharge := weightFeeVND(req.WeightGrams, 1000, 500, 5000)
 	codFee := int64(0)
 	if req.CODAmountVND > 0 {
 		codFee = 2000
 	}
 	stdTotal := baseFee + weightSurcharge + codFee
-	expDays := stdDays - 1
-	if expDays < 1 {
-		expDays = 1
-	}
 
 	return []Quote{
 		{
@@ -254,7 +250,7 @@ func (g *GHNAdapter) mockQuotes(req FeeRequest) []Quote {
 			ServiceCode:   "STANDARD",
 			ServiceName:   "GHN Chuẩn",
 			FeeVND:        stdTotal,
-			EstimatedDays: stdDays,
+			EstimatedDays: EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 		{
@@ -263,7 +259,7 @@ func (g *GHNAdapter) mockQuotes(req FeeRequest) []Quote {
 			ServiceCode:   "EXPRESS",
 			ServiceName:   "GHN Nhanh",
 			FeeVND:        stdTotal + 12000,
-			EstimatedDays: expDays,
+			EstimatedDays: EstimatedDeliveryDays("EXPRESS", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}
@@ -492,7 +488,6 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 		return nil, fmt.Errorf("ghn fee api returned non-positive total=%d", resp.Data.Total)
 	}
 
-	_, days := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 0, 0, 0)
 	return []Quote{
 		{
 			CarrierCode:   CodeGHN,
@@ -500,7 +495,7 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 			ServiceCode:   "STANDARD",
 			ServiceName:   "GHN Chuẩn",
 			FeeVND:        resp.Data.Total,
-			EstimatedDays: days,
+			EstimatedDays: EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}, nil
@@ -850,14 +845,15 @@ func classifyGHNAPIError(op string, code int, message string) error {
 	}
 }
 
-func routeZoneFee(fromProv, toProv string, intraProv, intraRegion, interRegion int64) (int64, int32) {
-	if fromProv != "" && fromProv == toProv {
-		return intraProv, 2
+func routeZoneFee(fromProv, toProv string, intraProv, intraRegion, interRegion int64) int64 {
+	switch region, _ := routeRegionAndDays(fromProv, toProv); region {
+	case RegionSameProvince:
+		return intraProv
+	case RegionSameRegion:
+		return intraRegion
+	default:
+		return interRegion
 	}
-	if address.RegionOfProvince(fromProv) == address.RegionOfProvince(toProv) {
-		return intraRegion, 3
-	}
-	return interRegion, 4
 }
 
 func weightFeeVND(weightGrams, includedGrams, stepGrams int32, stepFeeVND int64) int64 {

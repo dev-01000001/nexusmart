@@ -1404,11 +1404,11 @@ func (s *PromotionService) PreviewDiscounts(ctx context.Context, req *promotionv
 		return nil, err
 	}
 
-	out, err := calculator.Calculate(calcInput)
+	breakdown, err := s.calculateWithGifts(ctx, userID, calcInput)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "calculate discounts: %v", err)
+		return nil, err
 	}
-	return &promotionv1.PreviewDiscountsResponse{Breakdown: out.Breakdown}, nil
+	return &promotionv1.PreviewDiscountsResponse{Breakdown: breakdown}, nil
 }
 
 // ReservePromotion atomically reserves flash sale slots, voucher quotas/budgets, shop discount
@@ -1491,6 +1491,7 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 		reservedVouchers  []domain.ReservedVoucher
 		shopProgSpecs     []lua.ShopProgramReserveSpec
 		reservedShopProgs []domain.ReservedShopProgramItem
+		reservedGifts     []domain.ReservedGift
 		coinsToDeduct     int64
 		luaOutcome        lua.ReserveOutcome
 	)
@@ -1522,9 +1523,18 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 		if buildErr != nil {
 			return nil, buildErr
 		}
+		if len(req.GetGiftItems()) > 0 {
+			if calcInput.Gifts, err = s.loadGiftInput(ctx, userID, calcInput); err != nil {
+				return nil, err
+			}
+			calcInput.Gifts.Available = stockHeldByOrder(calcInput, req.GetGiftItems())
+		}
 		out, calcErr := calculator.Calculate(calcInput)
 		if calcErr != nil {
 			return nil, mapCalcError(calcErr)
+		}
+		if reservedGifts, err = matchRequestedGifts(req.GetGiftItems(), calcInput.Gifts, out.Breakdown); err != nil {
+			return nil, err
 		}
 
 		breakdown = out.Breakdown
@@ -1636,6 +1646,7 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 			Vouchers:         reservedVouchers,
 			FlashSaleItems:   reservedFlash,
 			ShopProgramItems: reservedShopProgs,
+			Gifts:            reservedGifts,
 			BreakdownJSON:    breakdownBytes,
 		}, now)
 		if commitErr != nil {
@@ -1687,6 +1698,9 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 			case errors.Is(commitErr, store.ErrShopProgramNotEligibleForCommit):
 				compensateAndHeal()
 				return nil, status.Errorf(codes.FailedPrecondition, "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT: %v", commitErr)
+			case errors.Is(commitErr, store.ErrGiftNotEligibleForCommit), errors.Is(commitErr, store.ErrGiftUserLimitExceeded):
+				compensateAndHeal()
+				return nil, errGiftChanged(commitErr.Error())
 			case errors.Is(commitErr, store.ErrCoinLedgerConflict):
 				compensateAndHeal()
 				return nil, status.Errorf(codes.Internal, "persist promotion reservation: %v", commitErr)

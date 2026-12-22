@@ -6,7 +6,8 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-4 rounded-xl bg-card py-4 text-card-foreground shadow-card md:py-5",
+        // One padding class for every width, so a caller's `py-0` also holds from `md` up.
+        "flex flex-col gap-4 rounded-xl bg-card py-(--card-py) text-card-foreground shadow-card [--card-py:--spacing(4)] md:[--card-py:--spacing(5)]",
         className
       )}
       {...props}

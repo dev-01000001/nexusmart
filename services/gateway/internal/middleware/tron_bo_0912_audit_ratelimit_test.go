@@ -154,7 +154,7 @@ func TestRateLimitAuth_GoogleAndHandoffUseLoginBucket(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	for _, path := range []string{"/api/v1/auth/google", "/api/v1/auth/handoff/redeem"} {
+	for _, path := range []string{"/api/v1/auth/google", "/api/v1/auth/facebook", "/api/v1/auth/handoff/redeem"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		req.RemoteAddr = "203.0.113.10:12345"
 		rec := httptest.NewRecorder()
@@ -164,8 +164,8 @@ func TestRateLimitAuth_GoogleAndHandoffUseLoginBucket(t *testing.T) {
 		}
 	}
 
-	if len(lim.keys) != 2 {
-		t.Fatalf("expected 2 rate limit keys, got %v", lim.keys)
+	if len(lim.keys) != 3 {
+		t.Fatalf("expected 3 rate limit keys, got %v", lim.keys)
 	}
 	for _, k := range lim.keys {
 		if k != "rl:auth:login:ip:203.0.113.10" {

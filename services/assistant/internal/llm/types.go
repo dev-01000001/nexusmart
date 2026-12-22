@@ -98,7 +98,7 @@ func (u *Usage) Add(other Usage) {
 // CompleteRequest is used for single-shot structured generation tasks
 // (review summary, product description, reply suggestion, handoff summary).
 type CompleteRequest struct {
-	Task         string // "review_summary" | "describe_product" | "suggest_reply" | "handoff_summary"
+	Task         string // "review_summary" | "describe_product" | "suggest_seo" | "suggest_reply" | "handoff_summary"
 	Model        string
 	SystemPrompt string
 	Prompt       string

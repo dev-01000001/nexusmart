@@ -707,6 +707,36 @@ func (h *handler) handleLoginWithGoogle(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+func (h *handler) handleLoginWithFacebook(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code        string `json:"code"`
+		RedirectURI string `json:"redirect_uri"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.LoginWithFacebook(ctx, &userv1.LoginWithFacebookRequest{
+		Code:        strings.TrimSpace(body.Code),
+		RedirectUri: strings.TrimSpace(body.RedirectURI),
+		UserAgent:   strings.TrimSpace(r.UserAgent()),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"access_token":       resp.GetAccessToken(),
+		"refresh_token":      resp.GetRefreshToken(),
+		"expires_in_seconds": resp.GetExpiresInSeconds(),
+		"user":               mapUser(resp.GetUser()),
+		"is_new_user":        resp.GetIsNewUser(),
+	})
+}
+
 func (h *handler) handleCreateLoginHandoff(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		TargetHost string `json:"target_host"`

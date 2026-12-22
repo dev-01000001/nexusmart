@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Đơn hàng của tôi",
     siteOrigin: ctx.siteOrigin,
     pathname: "/orders",
@@ -57,6 +57,7 @@ export default async function SiteOrdersPage({ params }: PageProps) {
       <OrdersClientView
         brandName={brandName}
         initialOrders={res.items}
+        totalOrders={res.total}
         suggestedProducts={res.suggestedProducts}
       />
     );

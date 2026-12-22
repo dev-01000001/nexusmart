@@ -129,6 +129,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"POLICY_BODY_TOO_LARGE",
 			"INVALID_DATE_RANGE",
 			"GUARDRAIL_BLOCKED",
+			"INVALID_GIFT_PROGRAM",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
@@ -142,6 +143,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"VOUCHER_MESSAGE_SELLER_ONLY",
 			"SUPPORT_TICKET_NOT_ASSIGNED",
 			"OAUTH_EMAIL_UNVERIFIED",
+			"OAUTH_EMAIL_REQUIRED",
 			"ACCOUNT_LOCKED",
 		); code != "" {
 			return http.StatusForbidden, code, msg
@@ -161,6 +163,8 @@ func MapGRPCError(err error) (int, string, string) {
 		if code := extractDomainCode(msg,
 			"COLLECTION_SLUG_TAKEN",
 			"SITE_PAGE_SLUG_TAKEN",
+			"OAUTH_EMAIL_TAKEN",
+			"GIFT_PROGRAM_OVERLAP",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}
@@ -215,6 +219,8 @@ func MapGRPCError(err error) (int, string, string) {
 			"EXCHANGE_OUT_OF_STOCK",
 			"EXCHANGE_PRICE_HIGHER",
 			"VOUCHER_NEW_USER_ONLY",
+			"GIFT_CHANGED",
+			"GIFT_PROGRAM_ENDED",
 			"FLASH_SALE_NOT_ACTIVE",
 			"FLASH_SALE_ADMISSION_REQUIRED",
 			"FLASH_SALE_ADMISSION_INVALID",
@@ -226,6 +232,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"CART_LIMIT_EXCEEDED",
 			"INVALID_PRICE",
 			"PROVIDER_UNSUPPORTED",
+			"INVOICE_NOT_AVAILABLE",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}

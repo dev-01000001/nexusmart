@@ -1365,9 +1365,13 @@ function extractOtp(...parts) {
   return generic ? generic[1] : "";
 }
 
-async function listMailpitForEmail(email) {
+export async function listMailpitForEmail(
+  email,
+  { mailpitUrl = MAILPIT_URL, fetchFn = fetch } = {}
+) {
   const target = email.trim().toLowerCase();
-  const res = await fetch(`${MAILPIT_URL}/api/v1/messages?limit=50`);
+  const base = String(mailpitUrl || MAILPIT_URL).replace(/\/+$/, "");
+  const res = await fetchFn(`${base}/api/v1/messages?limit=50`);
   if (!res.ok) throw new Error(`Mailpit list returned HTTP ${res.status}`);
   const messages = (await res.json())?.messages;
   return (Array.isArray(messages) ? messages : []).filter((m) =>
@@ -1375,22 +1379,29 @@ async function listMailpitForEmail(email) {
   );
 }
 
-async function listOtpMailIds(email) {
-  return new Set((await listMailpitForEmail(email)).map((m) => m.ID).filter(Boolean));
+export async function listOtpMailIds(email, opts = {}) {
+  return new Set((await listMailpitForEmail(email, opts)).map((m) => m.ID).filter(Boolean));
 }
 
-async function waitForOtp(email, sinceMs, timeoutMs = 20000, seenIds = new Set()) {
+export async function waitForOtp(
+  email,
+  sinceMs,
+  timeoutMs = 20000,
+  seenIds = new Set(),
+  { mailpitUrl = MAILPIT_URL, fetchFn = fetch, sleepFn = sleep } = {}
+) {
+  const base = String(mailpitUrl || MAILPIT_URL).replace(/\/+$/, "");
   const deadline = Date.now() + timeoutMs;
   let lastErr = null;
 
   while (Date.now() < deadline) {
     try {
-      for (const summary of await listMailpitForEmail(email)) {
+      for (const summary of await listMailpitForEmail(email, { mailpitUrl: base, fetchFn })) {
         if (seenIds.has(summary.ID)) continue;
         const createdMs = Date.parse(summary.Created || "");
         if (Number.isFinite(createdMs) && createdMs < sinceMs - 5000) continue;
 
-        const msgRes = await fetch(`${MAILPIT_URL}/api/v1/message/${summary.ID}`);
+        const msgRes = await fetchFn(`${base}/api/v1/message/${summary.ID}`);
         if (!msgRes.ok) continue;
         const msg = await msgRes.json();
         const otp = extractOtp(msg.Subject, msg.Text, msg.HTML, summary.Snippet);
@@ -1399,11 +1410,11 @@ async function waitForOtp(email, sinceMs, timeoutMs = 20000, seenIds = new Set()
     } catch (err) {
       lastErr = err;
     }
-    await sleep(350);
+    await sleepFn(350);
   }
 
   throw new Error(
-    `Timed out waiting for OTP email for ${email} from ${MAILPIT_URL}${
+    `Timed out waiting for OTP email for ${email} from ${base}${
       lastErr ? ` (last error: ${lastErr.message})` : ""
     }`
   );
@@ -1457,7 +1468,7 @@ export async function login(
   return registerSession(session, sessionStore);
 }
 
-async function findUserByEmail(adminToken, email, apiFn = apiRequest) {
+export async function findUserByEmail(adminToken, email, apiFn = apiRequest) {
   const target = email.trim().toLowerCase();
   const res = await apiFn(
     "GET",
@@ -1655,13 +1666,14 @@ export class ShippingDirectory {
   }
 }
 
-async function ensureDefaultAddress(
+export async function ensureDefaultAddress(
   token,
   shippingDir,
-  { recipientName, recipientPhone, provinceNameHint, wardHint, streetAddress }
+  { recipientName, recipientPhone, provinceNameHint, wardHint, streetAddress },
+  { apiFn = apiRequest, statsTarget = stats } = {}
 ) {
   const { province, ward } = await shippingDir.resolveLocation(provinceNameHint, wardHint);
-  const listRes = await apiRequest("GET", "/api/v1/users/me/addresses", { token });
+  const listRes = await apiFn("GET", "/api/v1/users/me/addresses", { token });
   const existing = Array.isArray(listRes.data?.addresses) ? listRes.data.addresses : [];
   if (existing.length > 0) {
     const def = existing.find((a) => a.is_default) || existing[0];
@@ -1670,7 +1682,7 @@ async function ensureDefaultAddress(
       def.ward_code !== ward.code ||
       def.street_address !== streetAddress
     ) {
-      const updRes = await apiRequest("PUT", `/api/v1/users/me/addresses/${encodeURIComponent(def.id)}`, {
+      const updRes = await apiFn("PUT", `/api/v1/users/me/addresses/${encodeURIComponent(def.id)}`, {
         token,
         body: {
           recipient_name: recipientName,
@@ -1683,14 +1695,14 @@ async function ensureDefaultAddress(
           is_default: true,
         },
       });
-      stats.addresses.existing += 1;
+      if (statsTarget?.addresses) statsTarget.addresses.existing += 1;
       return updRes.data?.address || def;
     }
-    stats.addresses.existing += 1;
+    if (statsTarget?.addresses) statsTarget.addresses.existing += 1;
     return def;
   }
 
-  const createRes = await apiRequest("POST", "/api/v1/users/me/addresses", {
+  const createRes = await apiFn("POST", "/api/v1/users/me/addresses", {
     token,
     body: {
       recipient_name: recipientName,
@@ -1703,7 +1715,7 @@ async function ensureDefaultAddress(
       is_default: true,
     },
   });
-  stats.addresses.created += 1;
+  if (statsTarget?.addresses) statsTarget.addresses.created += 1;
   return createRes.data.address;
 }
 

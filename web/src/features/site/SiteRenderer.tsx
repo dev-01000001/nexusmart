@@ -1,6 +1,13 @@
 import React from "react";
 import Link from "next/link";
-import { MessageSquareQuote, Package, TableProperties, Ticket, Zap } from "lucide-react";
+import {
+  ChevronDown,
+  MessageSquareQuote,
+  Package,
+  TableProperties,
+  Ticket,
+  Zap,
+} from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +31,7 @@ import { cn } from "@/lib/utils";
 import {
   buildProductHref,
   enrichProductsWithLiveFlashSale,
+  selectHomeGiftProducts,
   selectHomeLiveFlashSale,
   selectHomeTodayRecommendations,
 } from "./homeDiscovery";
@@ -807,6 +815,23 @@ function renderPoliciesSection(
               </article>
             ))}
           </div>
+        ) : variant === "faq" ? (
+          <div className="max-w-3xl divide-y divide-border rounded-xl border border-border bg-card text-card-foreground shadow-card">
+            {items.map((item, idx) => (
+              <details key={`${section.id}-${idx}`} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-3.5 text-base font-semibold text-foreground -outline-offset-2 md:px-6 [&::-webkit-details-marker]:hidden">
+                  {item.heading}
+                  <ChevronDown
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="px-5 pb-4 text-base leading-relaxed whitespace-pre-line text-muted-foreground md:px-6">
+                  {item.detail}
+                </p>
+              </details>
+            ))}
+          </div>
         ) : (
           <div className={gridClass} data-reveal="rows">
             {items.map((item, idx) => (
@@ -1379,10 +1404,13 @@ export function SiteRenderer({
     ? selectHomeLiveFlashSale(liveFlashSlots, effectiveProducts, effectiveNowMs, 4, flashProducts)
     : null;
   const flashProductIds = new Set((homeLiveFlash?.items ?? []).map((x) => x.product.id));
+  const giftProducts = sectionsOverride
+    ? []
+    : selectHomeGiftProducts(effectiveProducts, flashProductIds);
   const todayRecommendations =
     !sectionsOverride && showTodayRecommendations
       ? selectHomeTodayRecommendations(effectiveProducts, {
-          excludeProductIds: flashProductIds,
+          excludeProductIds: new Set([...flashProductIds, ...giftProducts.map((p) => p.id)]),
           limit: 8,
         })
       : [];
@@ -1510,29 +1538,28 @@ export function SiteRenderer({
     );
   };
 
-  const renderHomeRecommendationsSection = () => {
-    if (todayRecommendations.length === 0) return null;
+  /** Product blocks the home page shows by itself, without a section in the seller's design. */
+  const renderHomeProducts = (id: string, title: string, subtitle: string, items: Product[]) => {
+    if (items.length === 0) return null;
     return (
       <section
-        data-section-type="home_recommendations"
-        aria-labelledby="home-recommendations-heading"
+        data-section-type={`home_${id}`}
+        aria-labelledby={`home-${id}-heading`}
         className={cn("w-full", sectionSurfaceClass("bg"), sectionPaddingClass("normal"))}
       >
         <div className={containerWidthClass(tpl.layout.container_width)}>
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
               <h2
-                id="home-recommendations-heading"
+                id={`home-${id}-heading`}
                 className={cn(
                   "text-2xl text-foreground sm:text-3xl",
                   archetypeTitleTone(archetype)
                 )}
               >
-                Gợi ý hôm nay
+                {title}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Sản phẩm nổi bật và mới cập nhật tại {brandDisplayName}
-              </p>
+              <p className="text-sm text-muted-foreground">{subtitle}</p>
             </div>
             <SafeActionLink
               href="/products"
@@ -1542,7 +1569,7 @@ export function SiteRenderer({
             />
           </div>
           <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
-            {todayRecommendations.map((product, i) => (
+            {items.map((product, i) => (
               <SiteProductCard
                 key={product.id}
                 product={product}
@@ -1557,6 +1584,18 @@ export function SiteRenderer({
       </section>
     );
   };
+
+  const renderHomePromotions = () => (
+    <>
+      {renderHomeLiveFlashSection()}
+      {renderHomeProducts(
+        "gifts",
+        "Mua hàng nhận quà",
+        "Mua đủ số lượng, quà tự thêm vào giỏ hàng.",
+        giftProducts
+      )}
+    </>
+  );
 
   const shopTrustSignals = !sectionsOverride
     ? resolveShopTrustSignals({
@@ -1639,7 +1678,7 @@ export function SiteRenderer({
         </section>
       )}
 
-      {!sectionsOverride && firstHeroIndex === -1 && renderHomeLiveFlashSection()}
+      {!sectionsOverride && firstHeroIndex === -1 && renderHomePromotions()}
 
       {visibleSections.map((section, idx) => {
         let rendered: React.ReactNode = null;
@@ -1701,19 +1740,28 @@ export function SiteRenderer({
             rendered = renderTestimonialsSection(section, tpl, previewMode);
             break;
         }
-        if (!sectionsOverride && idx === firstHeroIndex && (shopTrustSignals || homeLiveFlash)) {
+        if (
+          !sectionsOverride &&
+          idx === firstHeroIndex &&
+          (shopTrustSignals || homeLiveFlash || giftProducts.length > 0)
+        ) {
           return (
             <React.Fragment key={`${section.id}-with-intro`}>
               {rendered}
               {renderHomeShopTrustBar()}
-              {renderHomeLiveFlashSection()}
+              {renderHomePromotions()}
             </React.Fragment>
           );
         }
         return rendered;
       })}
 
-      {renderHomeRecommendationsSection()}
+      {renderHomeProducts(
+        "recommendations",
+        "Gợi ý hôm nay",
+        `Sản phẩm nổi bật và mới cập nhật tại ${brandDisplayName}`,
+        todayRecommendations
+      )}
     </>
   );
 }

@@ -492,6 +492,7 @@ func aggregateToProtoForCaller(agg store.OrderAggregate, caller callerIdentity) 
 			FlashSaleItemId:       it.FlashSaleItemID,
 			CommissionBps:         itemCommBPS,
 			ShopProgramItemId:     it.ShopProgramItemID,
+			GiftProgramId:         it.GiftProgramID,
 		})
 	}
 

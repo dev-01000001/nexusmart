@@ -105,6 +105,11 @@ export function SellerOrderQuickDrawer({
                       className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm"
                     >
                       <span className="min-w-0 flex-1 text-foreground">
+                        {item.gift_program_id ? (
+                          <StatusBadge tone="success" className="mr-1.5">
+                            Quà tặng
+                          </StatusBadge>
+                        ) : null}
                         {item.product_name}
                         {item.sku_name ? (
                           <span className="text-muted-foreground"> ({item.sku_name})</span>

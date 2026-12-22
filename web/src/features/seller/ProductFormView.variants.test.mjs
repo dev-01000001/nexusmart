@@ -19,7 +19,6 @@ import {
   extractOptionsFromSkus,
   filterProductCategories,
   generateVariantCombinations,
-  normalizeCategorySearchText,
   parseOptionValuesInput,
   resolveInitialProductCategoryId,
   stripInternalDescribeAttributes,
@@ -384,8 +383,6 @@ test("L3: create mode starts with empty category_id, edit mode preserves existin
 });
 
 test("L3: filterProductCategories searches accent-insensitively including đ/Đ and ranks exact matches first", () => {
-  assert.equal(normalizeCategorySearchText("  Áo Thun  Đẹp "), "ao thun dep");
-
   const categories = [
     { id: "c-e2e", name: "ZZZ Ngành e2e rác", slug: "zzz-e2e" },
     { id: "c-home", name: "Đồ gia dụng nhà bếp", slug: "do-gia-dung" },
@@ -428,7 +425,11 @@ test("L14: applyAiDescriptionPanelEvent clears stale draft immediately when AI r
   const initial = { draft: null, error: null };
   const generated = applyAiDescriptionPanelEvent(initial, {
     type: "success",
-    draft: { titleSuggestion: "Áo thun cotton", description: "Mô tả hợp lệ", highlights: ["Thoáng mát"] },
+    draft: {
+      titleSuggestion: "Áo thun cotton",
+      description: "Mô tả hợp lệ",
+      highlights: ["Thoáng mát"],
+    },
   });
   assert.ok(generated.draft !== null);
   assert.equal(generated.error, null);

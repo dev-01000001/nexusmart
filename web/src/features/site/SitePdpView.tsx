@@ -97,6 +97,8 @@ import {
   isNewUserOnlyVoucher,
   resolvePdpVoucherButtonState,
 } from "./pdpVoucherHelpers";
+import { cartLineGiftOffer, type GwGiftProgram } from "@/features/commerce/gifts";
+import { PdpGiftOffer } from "./PdpGiftOffer";
 import { useSitePathname } from "./SiteChrome";
 import type { ShopVacationState } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
@@ -130,6 +132,7 @@ export interface SitePdpViewProps {
   liveFlashItem?: FlashSaleItem | SiteFlashSaleItem | null;
   initialReviews?: GatewayProductReviewsResponse | null;
   activeShopDiscountBySkuId?: Record<string, GatewayActiveShopDiscount>;
+  giftPrograms?: GwGiftProgram[];
   provinces?: GatewayProvince[];
   pageConfig?: PdpPageConfig;
   templateConfig?: SiteTemplateConfig;
@@ -154,6 +157,7 @@ export function SitePdpView({
   liveFlashItem = null,
   initialReviews = null,
   activeShopDiscountBySkuId = {},
+  giftPrograms = [],
   provinces = [],
   pageConfig,
   templateConfig,
@@ -326,6 +330,8 @@ export function SitePdpView({
     addedSubtotalVnd: number;
     cartItemCount: number;
     imageSrc: string;
+    giftOffer: ReturnType<typeof cartLineGiftOffer>;
+    notice: string | null;
   } | null>(null);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
   const [intentReady, setIntentReady] = useState(false);
@@ -823,6 +829,12 @@ export function SitePdpView({
           addedSubtotalVnd,
           cartItemCount: fullCart.itemCount > 0 ? fullCart.itemCount : actualAdded,
           imageSrc: target.imageSrc,
+          // Flash Sale units earn no gift, so the drawer stays quiet about it.
+          giftOffer: target.flashSaleItemId
+            ? null
+            : cartLineGiftOffer(giftPrograms, cartAfterAdd, target.skuId),
+          // The drawer already shows what was added; only a smaller quantity needs explaining.
+          notice: actualAdded < target.qty ? (res.message ?? null) : null,
         });
         setDrawerMounted(true);
         setDrawerOpen(true);
@@ -1787,6 +1799,14 @@ export function SitePdpView({
         )}
       </div>
 
+      <PdpGiftOffer
+        programs={giftPrograms}
+        skuId={isIncompleteSelection ? "" : skuId}
+        quantity={clampedQty}
+        stock={maxStock}
+        isFlashPrice={effectivePromo.kind === "flash"}
+      />
+
       {showVouchers && validShopVouchers.length > 0 && (
         <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -2188,8 +2208,16 @@ export function SitePdpView({
           variantLabel={drawerSummary?.variantLabel ?? drawerVariantLabel}
           addedSubtotalVnd={drawerSummary?.addedSubtotalVnd ?? displayPrice * clampedQty}
           cartItemCount={drawerSummary?.cartItemCount ?? clampedQty}
-          addedNotice={addedNotice}
-        />
+          addedNotice={drawerSummary?.notice ?? null}
+        >
+          {drawerSummary?.giftOffer && (
+            <PdpGiftOffer
+              programs={giftPrograms}
+              {...drawerSummary.giftOffer}
+              isFlashPrice={false}
+            />
+          )}
+        </CartConfirmSheet>
       )}
     </div>
   );

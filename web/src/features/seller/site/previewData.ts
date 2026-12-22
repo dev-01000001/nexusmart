@@ -2,22 +2,11 @@
 // storefront render data (products, categories, SHOP-scoped vouchers) without sample fallbacks,
 // while keeping SKU attribute metadata from seller products for PDP & cart previews.
 
+import { slugifyVietnamese } from "../../../lib/text.ts";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
-
-function slugifyAscii(input: string): string {
-  return (
-    input
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/gi, "d")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "san-pham"
-  );
-}
 
 export function buildSkuAttributesById(
   sellerProducts: readonly GwSellerProduct[]
@@ -27,7 +16,7 @@ export function buildSkuAttributesById(
     for (let sIdx = 0; sIdx < (prod.skus ?? []).length; sIdx++) {
       const sku = prod.skus[sIdx];
       const attrs = sku.attributes && typeof sku.attributes === "object" ? sku.attributes : {};
-      const skuCode = sku.sku_code || `${slugifyAscii(prod.name)}-${sIdx + 1}`;
+      const skuCode = sku.sku_code || `${slugifyVietnamese(prod.name) || "san-pham"}-${sIdx + 1}`;
       if (sku.id) skuAttributesById[sku.id] = attrs;
       skuAttributesById[skuCode] = attrs;
     }

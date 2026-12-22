@@ -310,3 +310,24 @@ test("H-doi-hang loader: tolerates not_found, deduplicates IDs, and filters fore
   assert.deepEqual(calledIds, ["prod-1", "prod-2", "prod-3"]);
   assert.deepEqual(loaded, [p1]);
 });
+
+test("exchange: gifts of the bought product count, a product that was only a gift is not offered", () => {
+  const options = buildExchangeSkuOptionsForOrder(
+    {
+      items: [
+        { productId: "prod-1", skuCode: "SKU-M", quantity: 1, unitPrice: 100000 },
+        { productId: "prod-1", skuCode: "SKU-M", quantity: 1, unitPrice: 100000, isGift: true },
+        { productId: "prod-bag", skuCode: "SKU-BAG", quantity: 1, unitPrice: 50000, isGift: true },
+      ],
+      itemSkuIds: { "SKU-M": "sku-m", "SKU-BAG": "sku-bag" },
+    },
+    [
+      gwProduct("prod-1", [gwSku("sku-m", 3), gwSku("sku-l", 5)]),
+      gwProduct("prod-bag", [gwSku("sku-bag", 9), gwSku("sku-bag-2", 9)]),
+    ]
+  );
+  assert.deepEqual(options.map((o) => [o.skuId, o.requiredQuantity]).sort(), [
+    ["sku-l", 2],
+    ["sku-m", 2],
+  ]);
+});

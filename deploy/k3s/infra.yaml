@@ -1,0 +1,297 @@
+# Stateful services for the single-node k3s cluster, ported one to one from docker-compose.yml (same images and flags).
+# Data lives in <state dir>/data/<name> on the host (hostPath), so it can be copied from the Docker volumes and outlives the cluster.
+# ponytail: one Postgres instance without CNPG/PITR (ADR-0008 task T4); move to deploy/k8s/cnpg when point-in-time recovery is needed.
+apiVersion: v1
+kind: Namespace
+metadata: {name: nexusmart-production, labels: {app.kubernetes.io/part-of: nexusmart}}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: monitoring, labels: {app.kubernetes.io/part-of: nexusmart}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: postgres}
+  ports: [{name: p5432, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: postgres}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          args: ["postgres","-c","max_connections=300"]
+          ports: [{containerPort: 5432}]
+          envFrom: [{secretRef: {name: nexusmart-postgres-secret}}]
+          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d postgres"]}, periodSeconds: 5, timeoutSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 256Mi}, limits: {memory: 2Gi}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/postgres, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: search-postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: search-postgres}
+  ports: [{name: p5432, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: search-postgres, namespace: nexusmart-production, labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: search-postgres
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: search-postgres}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: search-postgres, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: search-postgres
+          image: pgvector/pgvector:0.8.7-pg16
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 5432}]
+          envFrom: [{secretRef: {name: nexusmart-search-postgres-secret}}]
+          readinessProbe: {exec: {command: ["sh","-c","pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d search_db"]}, periodSeconds: 5, timeoutSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 384Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/search-postgres, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: meilisearch, namespace: nexusmart-production, labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: meilisearch}
+  ports: [{name: p7700, port: 7700}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: meilisearch, namespace: nexusmart-production, labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: meilisearch
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: meilisearch}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: meilisearch, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: meilisearch
+          image: getmeili/meilisearch:v1.58.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 7700}]
+          envFrom: [{secretRef: {name: nexusmart-meilisearch-secret}}]
+          readinessProbe: {httpGet: {path: /health, port: 7700}, periodSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /meili_data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/meilisearch, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: nexusmart-production, labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: redis}
+  ports: [{name: p6379, port: 6379}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis, namespace: nexusmart-production, labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: redis}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: redis, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["sh","-c","set -- docker-entrypoint.sh redis-server --appendonly yes\nif [ -n \"$REDIS_PASSWORD\" ]; then set -- \"$@\" --requirepass \"$REDIS_PASSWORD\"; fi\nexec \"$@\"\n"]
+          ports: [{containerPort: 6379}]
+          envFrom: [{secretRef: {name: nexusmart-redis-secret}}]
+          readinessProbe: {exec: {command: ["sh","-c","[ \"$(REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping)\" = PONG ]"]}, periodSeconds: 5, timeoutSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/redis, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: nats, namespace: nexusmart-production, labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: nats}
+  ports: [{name: p4222, port: 4222}, {name: p8222, port: 8222}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: nats, namespace: nexusmart-production, labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: nats
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: nats}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: nats, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: nats
+          image: nats:2.10-alpine
+          imagePullPolicy: IfNotPresent
+          args: ["-js","-m","8222","-sd","/data"]
+          ports: [{containerPort: 4222}, {containerPort: 8222}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8222}, periodSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/nats, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mailpit, namespace: nexusmart-production, labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: mailpit}
+  ports: [{name: p1025, port: 1025}, {name: p8025, port: 8025}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: mailpit, namespace: nexusmart-production, labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: mailpit
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: mailpit}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: mailpit, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.20
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 1025}, {containerPort: 8025}]
+          readinessProbe: {httpGet: {path: /readyz, port: 8025}, periodSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: seaweedfs, namespace: nexusmart-production, labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: seaweedfs}
+  ports: [{name: p8333, port: 8333}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: seaweedfs, namespace: nexusmart-production, labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: seaweedfs
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: seaweedfs}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.55
+          imagePullPolicy: IfNotPresent
+          args: ["server","-volume.max=30","-master.volumeSizeLimitMB=256","-filer","-filer.exposeDirectoryData=false","-s3","-s3.port=8333","-s3.port.iceberg=0","-s3.port.lance=0","-s3.iam=false","-s3.iam.readOnly=true"]
+          ports: [{containerPort: 8333}]
+          envFrom: [{secretRef: {name: nexusmart-seaweedfs-secret}}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8333}, periodSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - {name: data, hostPath: {path: /var/lib/rancher/k3s/storage/seaweedfs, type: DirectoryOrCreate}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: otel-collector, namespace: nexusmart-production, labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {app.kubernetes.io/name: otel-collector}
+  ports: [{name: p4317, port: 4317}, {name: p4318, port: 4318}, {name: p8889, port: 8889}, {name: p13133, port: 13133}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: otel-collector, namespace: nexusmart-production, labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  serviceName: otel-collector
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: otel-collector}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.108.0
+          imagePullPolicy: IfNotPresent
+          args: ["--config=/etc/otel-collector-config.yaml"]
+          ports: [{containerPort: 4317}, {containerPort: 4318}, {containerPort: 8889}, {containerPort: 13133}]
+          readinessProbe: {httpGet: {path: /, port: 13133}, periodSeconds: 5}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}
+          volumeMounts:
+            - {name: cfg, mountPath: /etc/otel-collector-config.yaml, subPath: otel-collector-config.yaml}
+      volumes:
+        - {name: cfg, configMap: {name: otel-collector-config}}
+---
+# web calls the gateway as gateway-bff, the alias it has on the compose bff network.
+apiVersion: v1
+kind: Service
+metadata: {name: gateway-bff, namespace: nexusmart-production}
+spec: {selector: {app.kubernetes.io/name: gateway}, ports: [{port: 8080, targetPort: http}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway-nodeport, namespace: nexusmart-production}
+spec: {type: NodePort, selector: {app.kubernetes.io/name: gateway}, ports: [{port: 8080, targetPort: http, nodePort: 30080}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-nodeport, namespace: nexusmart-production}
+spec: {type: NodePort, selector: {app.kubernetes.io/name: web}, ports: [{port: 3000, targetPort: http, nodePort: 30300}]}
+---
+# Charts only admit pods from this namespace and monitoring; also admit the acceptance ports from the host (k3d binds them to 127.0.0.1).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: host-access, namespace: nexusmart-production}
+spec:
+  podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [web, gateway]}]}
+  policyTypes: [Ingress]
+  ingress: [{from: [{ipBlock: {cidr: 172.16.0.0/12}}]}]

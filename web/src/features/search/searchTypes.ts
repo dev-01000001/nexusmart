@@ -11,6 +11,7 @@ import {
   STOREFRONT_PRICE_PRESETS,
   type StorefrontPricePreset,
 } from "../../lib/site/pricePresets.ts";
+import { foldVietnamese } from "../../lib/text.ts";
 import { selectHomeTodayRecommendations } from "../site/homeDiscovery.ts";
 
 export const VALID_SEARCH_SORTS = [
@@ -80,6 +81,8 @@ export interface SearchResultItem {
   colors?: string[];
   sizes?: string[];
   isFlashSale?: boolean;
+  /** "Mua 2 tặng 1" when the product is in a running gift program. */
+  giftLabel?: string;
   fabric?: string;
   gsm?: number;
   score?: number;
@@ -425,6 +428,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
   const score = Number.isFinite(rawScore) ? rawScore : undefined;
   const createdAt = cleanText(obj.createdAt, 64) || undefined;
   const isFlashSale = Boolean(obj.isFlashSale);
+  const giftLabel = cleanText(obj.giftLabel, 60);
 
   return {
     id,
@@ -454,6 +458,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
     ...(colors ? { colors } : {}),
     ...(sizes ? { sizes } : {}),
     ...(isFlashSale ? { isFlashSale } : {}),
+    ...(giftLabel ? { giftLabel } : {}),
     ...(fabric ? { fabric } : {}),
     ...(gsm ? { gsm } : {}),
     ...(score !== undefined ? { score } : {}),
@@ -537,21 +542,6 @@ const VIETNAMESE_DIACRITIC_RE = /[\u0300-\u036f]/;
 const VIETNAMESE_D_RE = /[đĐ]/;
 const TOKEN_EDGE_PUNCT_RE = /^[.,;:!?()[\]{}"'«»“”‘’/\\]+|[.,;:!?()[\]{}"'«»“”‘’/\\]+$/g;
 
-/**
- * Normalizes Vietnamese text for accent- and case-insensitive comparison:
- * strips combining diacritics, maps `đ/Đ -> d`, lowercases, and collapses whitespace.
- */
-export function foldSearchTerm(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function hasVietnameseDiacritics(input: string): boolean {
   return VIETNAMESE_D_RE.test(input) || VIETNAMESE_DIACRITIC_RE.test(input.normalize("NFD"));
 }
@@ -567,7 +557,7 @@ function tokenizeAccentedSource(text: string): TokenizedAccentedSource | null {
   for (const part of text.split(/\s+/)) {
     const cleaned = part.replace(TOKEN_EDGE_PUNCT_RE, "");
     if (!cleaned) continue;
-    const folded = foldSearchTerm(cleaned);
+    const folded = foldVietnamese(cleaned);
     if (!folded) continue;
     rawTokens.push(cleaned);
     foldedTokens.push(folded);
@@ -588,7 +578,7 @@ function buildAccentedLabelResolver(
   for (const src of exactSources) {
     const text = cleanText(src, MAX_SUGGEST_QUERY_LEN);
     if (!text || !hasVietnameseDiacritics(text)) continue;
-    const key = foldSearchTerm(text);
+    const key = foldVietnamese(text);
     if (key && !exactMap.has(key)) {
       exactMap.set(key, text);
     }
@@ -606,7 +596,7 @@ function buildAccentedLabelResolver(
     const text = cleanText(rawText, MAX_SUGGEST_QUERY_LEN);
     if (!text || hasVietnameseDiacritics(text)) return text;
 
-    const folded = foldSearchTerm(text);
+    const folded = foldVietnamese(text);
     if (!folded) return text;
 
     const exact = exactMap.get(folded);
@@ -669,7 +659,7 @@ function normalizeTrendingTerms(
     const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
     return text ? resolveLabel(text) : "";
   });
-  return dedupeSearchTerms(mapped, maxItems, undefined, foldSearchTerm);
+  return dedupeSearchTerms(mapped, maxItems, undefined, foldVietnamese);
 }
 
 export function normalizeSuggestResponse(
@@ -685,7 +675,7 @@ export function normalizeSuggestResponse(
 
   const push = (item: SearchSuggestion) => {
     if (suggestions.length >= 8 || !item.text) return;
-    const dedupeKey = foldSearchTerm(item.text);
+    const dedupeKey = foldVietnamese(item.text);
     if (!dedupeKey || seen.has(dedupeKey)) return;
     seen.add(dedupeKey);
     suggestions.push(item);
@@ -1324,8 +1314,8 @@ export function filterDistinctTrending(
   return dedupeSearchTerms(
     trending,
     maxItems,
-    new Set(recent.map((q) => foldSearchTerm(q)).filter(Boolean)),
-    foldSearchTerm
+    new Set(recent.map((q) => foldVietnamese(q)).filter(Boolean)),
+    foldVietnamese
   );
 }
 

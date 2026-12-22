@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,6 +39,7 @@ type resolvedLineItem struct {
 	commissionBPS     int32
 	flashSaleItemID   string
 	shopProgramItemID string
+	giftProgramID     string
 	effectivePrice    int64
 }
 
@@ -45,6 +47,7 @@ type shopCheckoutPlan struct {
 	shopID                  string
 	shop                    *userv1.Shop
 	items                   []resolvedLineItem
+	gifts                   []resolvedLineItem // Free units: stock and order rows only, never part of any amount or fee.
 	subtotalVND             int64
 	defaultWeightGrams      int32
 	weightGrams             int32
@@ -360,6 +363,19 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		return nil, err
 	}
 
+	giftItems, err := s.resolveGifts(ctx, buyerID, plans, skuByID, req.GetExpectedGifts())
+	if err != nil {
+		failReason := "GIFT_LOOKUP_FAILED"
+		if errors.Is(err, errGiftChanged) {
+			failReason = "GIFT_CHANGED"
+		}
+		failGroupBeforePersist(failReason)
+		return nil, err
+	}
+	for _, g := range giftItems {
+		allStockItems = append(allStockItems, &productv1.StockReservationItem{SkuId: g.GetSkuId(), Quantity: g.GetQuantity()})
+	}
+
 	// Step C: Fetch shop shipping settings (default_weight_grams + shop freeship) and calculate shipping fee per shop.
 	if err := s.calculateShippingFees(ctx, plans, req.GetShippingChoices(), addrSnapshot, methodStr); err != nil {
 		failReason := "SHIPPING_FEE_FAILED"
@@ -384,7 +400,8 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		strings.TrimSpace(req.GetFreeshipVoucherId()) != "" ||
 		req.GetCoinsToUse() > 0 ||
 		len(flashSaleItems) > 0 ||
-		len(shopProgramItems) > 0
+		len(shopProgramItems) > 0 ||
+		len(giftItems) > 0
 
 	hasShopFreeship := false
 	var preTotal int64
@@ -439,6 +456,9 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 			s.compensateBeforePersistAndFail(ctx, checkoutGroupID, true, false, "STOCK_RESERVE_FAILED")
 		} else {
 			failGroupBeforePersist("STOCK_RESERVE_FAILED")
+			if len(giftItems) > 0 && status.Code(err) == codes.FailedPrecondition && s.paidItemsInStock(ctx, plans) {
+				return nil, errGiftChanged
+			}
 		}
 		return nil, err
 	}
@@ -449,7 +469,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 	var breakdown *promotionv1.DiscountBreakdown
 	var promoWarnings []string
 	if hasPromotions {
-		promoReq := buildReservePromotionRequest(checkoutGroupID, buyerID, req, plans, flashSaleItems, shopProgramItems, salesChannel, storefrontShopID)
+		promoReq := buildReservePromotionRequest(checkoutGroupID, buyerID, req, plans, flashSaleItems, shopProgramItems, giftItems, salesChannel, storefrontShopID)
 		promoResp, pErr := s.clients.Promotion.ReservePromotion(clients.WithInternalAdminContext(ctx), promoReq)
 		if pErr != nil {
 			s.compensateBeforePersistAndFail(ctx, checkoutGroupID, true, isAmbiguousReserveError(pErr), "PROMOTION_RESERVE_FAILED")
@@ -1105,12 +1125,13 @@ func (s *OrderService) clearOrderedCart(ctx context.Context, buyerID string, req
 	}
 }
 
+// orderedSKUIDsFromAggs lists the bought SKUs. Gifts are left out: the same SKU may sit in the cart, not yet bought.
 func orderedSKUIDsFromAggs(aggs []store.OrderAggregate) []string {
 	seen := make(map[string]struct{})
 	var out []string
 	for _, agg := range aggs {
 		for _, it := range agg.Items {
-			if id := strings.TrimSpace(it.SKUID); id != "" {
+			if id := strings.TrimSpace(it.SKUID); id != "" && it.GiftProgramID == "" {
 				if _, ok := seen[id]; !ok {
 					seen[id] = struct{}{}
 					out = append(out, id)
@@ -1130,7 +1151,7 @@ func (s *OrderService) orderedSKUIDsForReplay(ctx context.Context, resp *orderv1
 	var out []string
 	for _, ord := range resp.GetOrders() {
 		for _, it := range ord.GetItems() {
-			if id := strings.TrimSpace(it.GetSkuId()); id != "" {
+			if id := strings.TrimSpace(it.GetSkuId()); id != "" && it.GetGiftProgramId() == "" {
 				if _, ok := seen[id]; !ok {
 					seen[id] = struct{}{}
 					out = append(out, id)
@@ -1825,14 +1846,9 @@ func pickShippingQuote(quotes []*shippingv1.CarrierQuote, choice *orderv1.ShopSh
 	return cheapest
 }
 
-func buildReservePromotionRequest(
-	checkoutGroupID, buyerID string,
-	req *orderv1.CreateCheckoutRequest,
-	plans []*shopCheckoutPlan,
-	flashItems []*promotionv1.FlashSaleReservationItem,
-	shopProgramItems []*promotionv1.ShopDiscountProgramReservationItem,
-	salesChannel, storefrontShopID string,
-) *promotionv1.ReservePromotionRequest {
+// shopDiscountInputs describes the paid lines to promotion-service. ResolveGifts and ReservePromotion must get
+// the same lines, or the reservation would not match the gifts that were resolved.
+func shopDiscountInputs(plans []*shopCheckoutPlan) []*promotionv1.ShopDiscountInput {
 	shopInputs := make([]*promotionv1.ShopDiscountInput, 0, len(plans))
 	for _, p := range plans {
 		lineItems := make([]*promotionv1.DiscountLineItem, 0, len(p.items))
@@ -1856,7 +1872,18 @@ func buildReservePromotionRequest(
 			FreeShipMaxVnd:      p.freeShipMaxVND,
 		})
 	}
+	return shopInputs
+}
 
+func buildReservePromotionRequest(
+	checkoutGroupID, buyerID string,
+	req *orderv1.CreateCheckoutRequest,
+	plans []*shopCheckoutPlan,
+	flashItems []*promotionv1.FlashSaleReservationItem,
+	shopProgramItems []*promotionv1.ShopDiscountProgramReservationItem,
+	giftItems []*promotionv1.GiftItem,
+	salesChannel, storefrontShopID string,
+) *promotionv1.ReservePromotionRequest {
 	return &promotionv1.ReservePromotionRequest{
 		OrderId:                  checkoutGroupID,
 		UserId:                   buyerID,
@@ -1865,8 +1892,9 @@ func buildReservePromotionRequest(
 		FreeshipVoucherId:        req.GetFreeshipVoucherId(),
 		CoinsToUse:               req.GetCoinsToUse(),
 		FlashSaleItems:           flashItems,
-		ShopItems:                shopInputs,
+		ShopItems:                shopDiscountInputs(plans),
 		ShopDiscountProgramItems: shopProgramItems,
+		GiftItems:                giftItems,
 		SalesChannel:             salesChannel,
 		StorefrontShopId:         storefrontShopID,
 	}
@@ -2431,11 +2459,14 @@ func buildCheckoutBatch(
 			PickupWardCode:             p.pickupWardCode,
 		}
 
-		itemParams := make([]db.InsertOrderItemParams, 0, len(p.items))
-		for _, it := range p.items {
+		itemParams := make([]db.InsertOrderItemParams, 0, len(p.items)+len(p.gifts))
+		for _, it := range slices.Concat(p.items, p.gifts) {
 			itemWeight := it.weightGrams
 			if itemWeight <= 0 {
 				itemWeight = it.sku.GetWeightGrams()
+			}
+			if itemWeight <= 0 {
+				itemWeight = p.defaultWeightGrams
 			}
 			itemParams = append(itemParams, db.InsertOrderItemParams{
 				ID:                    uuid.NewString(),
@@ -2453,6 +2484,7 @@ func buildCheckoutBatch(
 				CommissionRateBPS:     it.commissionBPS,
 				CategoryID:            it.sku.GetCategoryId(),
 				ShopProgramItemID:     it.shopProgramItemID,
+				GiftProgramID:         it.giftProgramID,
 			})
 		}
 

@@ -1,0 +1,25 @@
+# k3s counterpart of promtail-config.yaml: reads pod logs on the node, with the same service, level and trace_id labels.
+server: {http_listen_port: 9080, grpc_listen_port: 0}
+positions: {filename: /tmp/positions.yaml}
+clients: [{url: "http://loki:3100/loki/api/v1/push"}]
+scrape_configs:
+  - job_name: pods
+    kubernetes_sd_configs: [{role: pod, namespaces: {names: [nexusmart-production, monitoring]}}]
+    relabel_configs:
+      - {source_labels: [__meta_kubernetes_pod_container_name], target_label: service}
+      - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+      - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+      - {source_labels: [__meta_kubernetes_pod_node_name], target_label: __host__}
+      - source_labels: [__meta_kubernetes_pod_uid, __meta_kubernetes_pod_container_name]
+        separator: /
+        target_label: __path__
+        replacement: /var/log/pods/*$1/*.log
+    pipeline_stages:
+      - cri: {}
+      - json:
+          expressions: {level: level, trace_id: trace_id, span_id: span_id, span_trace_id: span.trace_id, span_span_id: span.span_id}
+      - template: {source: level, template: "{{ ToLower .Value }}"}
+      - template: {source: trace_id, template: "{{ if .Value }}{{ .Value }}{{ else }}{{ .span_trace_id }}{{ end }}"}
+      - template: {source: span_id, template: "{{ if .Value }}{{ .Value }}{{ else }}{{ .span_span_id }}{{ end }}"}
+      - labels: {level: }
+      - structured_metadata: {trace_id: , span_id: }

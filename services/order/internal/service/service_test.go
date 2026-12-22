@@ -483,6 +483,9 @@ type mockPromotionClient struct {
 	activeShopDiscounts   []*promotionv1.ActiveShopDiscount
 	listShopDiscountsReqs []*promotionv1.ListActiveShopDiscountsRequest
 	listShopDiscountsAuth []authCallSnapshot
+	gifts                 []*promotionv1.GiftItem
+	resolveGiftsErr       error
+	resolveGiftsReqs      []*promotionv1.ResolveGiftsRequest
 	reserveCalls          []string
 	reserveReqs           []*promotionv1.ReservePromotionRequest
 	reserveAuth           []authCallSnapshot
@@ -541,6 +544,16 @@ func (m *mockPromotionClient) PreviewDiscounts(_ context.Context, _ *promotionv1
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return &promotionv1.PreviewDiscountsResponse{Breakdown: m.breakdown}, nil
+}
+
+func (m *mockPromotionClient) ResolveGifts(_ context.Context, req *promotionv1.ResolveGiftsRequest, _ ...grpc.CallOption) (*promotionv1.ResolveGiftsResponse, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.resolveGiftsReqs = append(m.resolveGiftsReqs, req)
+	if m.resolveGiftsErr != nil {
+		return nil, m.resolveGiftsErr
+	}
+	return &promotionv1.ResolveGiftsResponse{Gifts: m.gifts}, nil
 }
 
 func (m *mockPromotionClient) ReservePromotion(ctx context.Context, req *promotionv1.ReservePromotionRequest, _ ...grpc.CallOption) (*promotionv1.ReservePromotionResponse, error) {

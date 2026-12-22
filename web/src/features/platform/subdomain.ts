@@ -1,20 +1,13 @@
 // Pure preview of the address a shop name would get. Client-safe and unit tested.
 // The real subdomain is chosen and validated by the backend when the seller builds the site.
 import { isReservedSubdomain, SUBDOMAIN_PATTERN } from "../../lib/site/host.ts";
+import { slugifyVietnamese } from "../../lib/text.ts";
 
 const MAX_LABEL = 40;
 
 /** Turn a Vietnamese shop name into a subdomain label: "Xưởng Dệt Bạch Đằng" -> "xuong-det-bach-dang". */
 export function suggestSubdomain(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_LABEL)
-    .replace(/-+$/g, "");
+  return slugifyVietnamese(name, MAX_LABEL);
 }
 
 export type SubdomainCheck = "empty" | "short" | "reserved" | "ok";

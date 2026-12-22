@@ -194,6 +194,10 @@ func (o *a8OrderClient) BatchShipOrders(_ context.Context, in *orderv1.BatchShip
 	}, nil
 }
 
+func (o *a8OrderClient) GetOrderInvoices(_ context.Context, in *orderv1.GetOrderInvoicesRequest, _ ...grpc.CallOption) (*orderv1.GetOrderInvoicesResponse, error) {
+	return &orderv1.GetOrderInvoicesResponse{Pdf: []byte("%PDF-" + strings.Join(in.GetOrderIds(), "+")), Filename: "hoa-don-2-don.pdf"}, nil
+}
+
 func (o *a8OrderClient) GetPickingList(_ context.Context, in *orderv1.GetPickingListRequest, _ ...grpc.CallOption) (*orderv1.GetPickingListResponse, error) {
 	o.mu.Lock()
 	o.lastPickingListReq = in
@@ -797,8 +801,17 @@ func TestA8_SellerOrdersFiltersBatchShipPickingListAndBatchLabelsG4G5G8(t *testi
 		t.Fatalf("POST /seller/orders/picking-list mismatch: code=%d body=%s", recPL.Code, recPL.Body.String())
 	}
 
-	// Buyer blocked on seller batch-ship & picking-list.
-	for _, p := range []string{"/api/v1/seller/orders/batch-ship", "/api/v1/seller/orders/picking-list"} {
+	reqInv := httptest.NewRequest(http.MethodPost, "/api/v1/seller/orders/invoices", strings.NewReader(`{"order_ids":["ord-1","ord-2"]}`))
+	reqInv.Header.Set("Authorization", "Bearer "+sellerTok)
+	recInv := httptest.NewRecorder()
+	hw.handler.ServeHTTP(recInv, reqInv)
+	if recInv.Code != http.StatusOK || recInv.Body.String() != "%PDF-ord-1+ord-2" || recInv.Header().Get("Content-Type") != "application/pdf" ||
+		!strings.Contains(recInv.Header().Get("Content-Disposition"), "hoa-don-2-don.pdf") {
+		t.Fatalf("POST /seller/orders/invoices mismatch: code=%d headers=%v body=%s", recInv.Code, recInv.Header(), recInv.Body.String())
+	}
+
+	// Buyer blocked on the seller's bulk actions.
+	for _, p := range []string{"/api/v1/seller/orders/batch-ship", "/api/v1/seller/orders/picking-list", "/api/v1/seller/orders/invoices"} {
 		r := httptest.NewRequest(http.MethodPost, p, strings.NewReader(`{"order_ids":["ord-1"]}`))
 		r.Header.Set("Authorization", "Bearer "+buyerTok)
 		w := httptest.NewRecorder()

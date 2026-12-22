@@ -294,17 +294,13 @@ func (g *GHTKAdapter) GetStatus(ctx context.Context, trackingCode string) (*Trac
 }
 
 func (g *GHTKAdapter) mockQuotes(req FeeRequest) []Quote {
-	baseFee, roadDays := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 20000, 28000, 35000)
+	baseFee := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 20000, 28000, 35000)
 	weightSurcharge := weightFeeVND(req.WeightGrams, 1000, 500, 4500)
 	codFee := int64(0)
 	if req.CODAmountVND > 0 {
 		codFee = 1500
 	}
 	roadTotal := baseFee + weightSurcharge + codFee
-	xfastDays := roadDays - 1
-	if xfastDays < 1 {
-		xfastDays = 1
-	}
 
 	return []Quote{
 		{
@@ -313,7 +309,7 @@ func (g *GHTKAdapter) mockQuotes(req FeeRequest) []Quote {
 			ServiceCode:   ghtkServiceRoad,
 			ServiceName:   ghtkServiceRoadName,
 			FeeVND:        roadTotal,
-			EstimatedDays: roadDays,
+			EstimatedDays: EstimatedDeliveryDays(ghtkServiceRoad, req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 		{
@@ -322,7 +318,7 @@ func (g *GHTKAdapter) mockQuotes(req FeeRequest) []Quote {
 			ServiceCode:   ghtkServiceXFast,
 			ServiceName:   ghtkServiceXFastName,
 			FeeVND:        roadTotal + 11000,
-			EstimatedDays: xfastDays,
+			EstimatedDays: EstimatedDeliveryDays(ghtkServiceXFast, req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}
@@ -520,7 +516,6 @@ func (g *GHTKAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest, t
 		return nil, fmt.Errorf("ghtk fee api error: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 
-	_, days := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 0, 0, 0)
 	return []Quote{
 		{
 			CarrierCode:   CodeGHTK,
@@ -528,7 +523,7 @@ func (g *GHTKAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest, t
 			ServiceCode:   ghtkServiceRoad,
 			ServiceName:   ghtkServiceRoadName,
 			FeeVND:        totalFee,
-			EstimatedDays: days,
+			EstimatedDays: EstimatedDeliveryDays(ghtkServiceRoad, req.FromProvinceCode, req.ToProvinceCode),
 			IsFallback:    false,
 		},
 	}, nil

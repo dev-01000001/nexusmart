@@ -20,6 +20,7 @@ import (
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
+	"github.com/nexusmart/core/services/order/internal/invoicepdf"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
@@ -50,6 +51,64 @@ func (s *OrderService) GetOrder(ctx context.Context, req *orderv1.GetOrderReques
 	return &orderv1.GetOrderResponse{
 		Order: aggregateToProtoForCaller(*agg, caller),
 	}, nil
+}
+
+// GetOrderInvoices renders the A4 invoices of one or several orders into one PDF for their buyer, the
+// owning seller, or order staff (UC-PAY08). Cancelled orders that were never paid have nothing to
+// invoice, and one such order refuses the whole file.
+// ponytail: rendered on every request (about 40 KB, no storage); add a cache if downloads get heavy.
+func (s *OrderService) GetOrderInvoices(ctx context.Context, req *orderv1.GetOrderInvoicesRequest) (*orderv1.GetOrderInvoicesResponse, error) {
+	caller, err := requireAuthenticatedCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orderIDs, err := validateBatchOrderIDs(req.GetOrderIds(), s.batchShipMaxItems())
+	if err != nil {
+		return nil, err
+	}
+	if s.clients == nil || s.clients.User == nil {
+		return nil, status.Error(codes.Unavailable, "user service unavailable")
+	}
+
+	shopNames := map[string]string{}
+	invoices := make([]invoicepdf.Invoice, 0, len(orderIDs))
+	for _, orderID := range orderIDs {
+		agg, err := s.store.GetOrderWithDetails(ctx, orderID)
+		if err != nil {
+			return nil, mapStoreError(err)
+		}
+		if !canViewOrder(caller, agg.Order) {
+			return nil, status.Error(codes.PermissionDenied, "access denied to this order")
+		}
+		ord := aggregateToProtoForCaller(*agg, caller)
+		if ord.GetStatus() == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && agg.Order.RefundedVND == 0 &&
+			!strings.EqualFold(agg.Order.PaymentStatus, "SUCCEEDED") && !strings.EqualFold(agg.Order.PaymentStatus, "REFUNDED") {
+			return nil, status.Errorf(codes.FailedPrecondition, "INVOICE_NOT_AVAILABLE: order %s was cancelled before payment", ord.GetOrderCode())
+		}
+		if !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
+			maskOrderRecipientPhone(ord)
+		}
+		shopName, known := shopNames[agg.Order.ShopID]
+		if !known {
+			shop, err := s.clients.User.GetShopInternal(clients.WithInternalAdminContext(ctx), &userv1.GetShopInternalRequest{ShopId: agg.Order.ShopID})
+			if err != nil {
+				return nil, fmt.Errorf("load shop %s for invoice: %w", agg.Order.ShopID, err)
+			}
+			shopName = shop.GetShop().GetName()
+			shopNames[agg.Order.ShopID] = shopName
+		}
+		invoices = append(invoices, invoicepdf.Invoice{Order: ord, ShopName: shopName, RefundedVND: agg.Order.RefundedVND})
+	}
+
+	pdf, err := invoicepdf.Render(invoices...)
+	if err != nil {
+		return nil, err
+	}
+	filename := "hoa-don-" + invoices[0].Order.GetOrderCode() + ".pdf"
+	if len(invoices) > 1 {
+		filename = fmt.Sprintf("hoa-don-%d-don.pdf", len(invoices))
+	}
+	return &orderv1.GetOrderInvoicesResponse{Pdf: pdf, Filename: filename}, nil
 }
 
 // GetOrderTimeline fetches an order's timeline events with object-level RBAC.
@@ -1020,7 +1079,11 @@ func summarizeOrderParcel(items []db.OrderItem) (int32, string, error) {
 	var totalWeight64 int64
 	summaryParts := make([]string, 0, len(items))
 	for _, it := range items {
-		summaryParts = append(summaryParts, fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity))
+		part := fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity)
+		if it.GiftProgramID != "" {
+			part += " (quà tặng)"
+		}
+		summaryParts = append(summaryParts, part)
 		if it.Quantity <= 0 {
 			continue
 		}

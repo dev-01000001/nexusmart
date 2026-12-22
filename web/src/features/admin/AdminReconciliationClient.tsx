@@ -68,7 +68,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, saveBlob } from "@/lib/api";
 import { canDecideTwoPersonApproval, roleHasCapability } from "@/lib/admin-rbac";
 import {
   formatCarrierLabel,
@@ -479,15 +479,7 @@ function ReconciliationContent({
     [carrierOptions]
   );
   const triggerCsvDownload = (csvContent: string, filename: string) => {
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(new Blob([csvContent], { type: "text/csv;charset=utf-8;" }), filename);
   };
 
   const handleExportOnlineCsv = () => {

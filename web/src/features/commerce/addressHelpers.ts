@@ -1,12 +1,4 @@
-export function normalizeAddressSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
+import { foldVietnamese } from "../../lib/text.ts";
 
 export interface SearchableWard<T extends { code: string; name: string }> {
   ward: T;
@@ -22,7 +14,7 @@ export function prepareSearchableWards<T extends { code: string; name: string }>
 ): SearchableWard<T>[] {
   return wards.map((ward) => ({
     ward,
-    normHay: `${normalizeAddressSearchText(ward.name)} ${ward.code.toLowerCase()}`,
+    normHay: `${foldVietnamese(ward.name)} ${ward.code.toLowerCase()}`,
   }));
 }
 
@@ -30,7 +22,7 @@ export function filterPreparedWards<T extends { code: string; name: string }>(
   prepared: readonly SearchableWard<T>[],
   query: string
 ): T[] {
-  const norm = normalizeAddressSearchText(query);
+  const norm = foldVietnamese(query);
   if (!norm) return prepared.map((item) => item.ward);
   const tokens = norm.split(" ").filter(Boolean);
   const out: T[] = [];
@@ -299,11 +291,11 @@ export function resolveMapLegacyAddressOutcome(
     const distinctProvinces = new Set<string>();
 
     for (const c of rawCandidates) {
-      const normWard = normalizeAddressSearchText(c.ward_name ?? "");
+      const normWard = foldVietnamese(c.ward_name ?? "");
       if (normWard) {
         wardNameCounts.set(normWard, (wardNameCounts.get(normWard) ?? 0) + 1);
       }
-      const normDist = normalizeAddressSearchText(c.legacy_district ?? "");
+      const normDist = foldVietnamese(c.legacy_district ?? "");
       if (normDist) distinctDistricts.add(normDist);
       distinctProvinces.add((c.province_code ?? "").trim());
     }
@@ -316,7 +308,7 @@ export function resolveMapLegacyAddressOutcome(
       const wardName = (c.ward_name ?? "").trim();
       const legacyDistrict = (c.legacy_district ?? "").trim();
       const legacyWard = (c.legacy_ward ?? "").trim();
-      const normWard = normalizeAddressSearchText(wardName);
+      const normWard = foldVietnamese(wardName);
       const isDuplicateWardName = Boolean(normWard) && (wardNameCounts.get(normWard) ?? 0) > 1;
       const showLegacyDistrict =
         Boolean(legacyDistrict) && (isDuplicateWardName || hasMultipleDistricts);

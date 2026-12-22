@@ -7,6 +7,7 @@ import {
   type FlashSaleSkuDetail,
   type SiteFlashSaleItem,
 } from "../../lib/catalog-map.ts";
+import { foldVietnamese } from "../../lib/text.ts";
 import { resolveSkuEffectivePromotion, type EffectiveSkuPromotion } from "../checkout/helpers.ts";
 import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "../site/homeDiscovery.ts";
 
@@ -36,23 +37,13 @@ export function getPdpSkuKey(sku: { skuId?: string; skuCode: string } | null | u
   return (sku.skuId ?? "").trim() || sku.skuCode.trim();
 }
 
-function foldToken(raw: string | null | undefined): string {
-  return (raw ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
-
 function matchesColorParam(meta: PdpSkuMetaLike, cleanColor: string): boolean {
   if (!cleanColor) return true;
-  if (foldToken(meta.sku.colorCode) === cleanColor) return true;
+  if (foldVietnamese(meta.sku.colorCode) === cleanColor) return true;
   for (const [key, value] of Object.entries(meta.optionMap)) {
     const k = key.toLowerCase();
     if (k === "color" || k === "mau" || k === "màu" || k === "màu sắc") {
-      if (foldToken(value) === cleanColor) return true;
+      if (foldVietnamese(value) === cleanColor) return true;
     }
   }
   return false;
@@ -60,11 +51,11 @@ function matchesColorParam(meta: PdpSkuMetaLike, cleanColor: string): boolean {
 
 function matchesSizeParam(meta: PdpSkuMetaLike, cleanSize: string): boolean {
   if (!cleanSize) return true;
-  if (foldToken(meta.sku.size) === cleanSize) return true;
+  if (foldVietnamese(meta.sku.size) === cleanSize) return true;
   for (const [key, value] of Object.entries(meta.optionMap)) {
     const k = key.toLowerCase();
     if (k === "size" || k === "co" || k === "cỡ" || k === "kích cỡ") {
-      if (foldToken(value) === cleanSize) return true;
+      if (foldVietnamese(value) === cleanSize) return true;
     }
   }
   return false;
@@ -92,8 +83,8 @@ export function resolveInitialPdpSku<T extends PdpSkuMetaLike>(input: {
     if (byCode) return byCode;
   }
 
-  const cleanColor = foldToken(input.initialColor);
-  const cleanSize = foldToken(input.initialSize);
+  const cleanColor = foldVietnamese(input.initialColor);
+  const cleanSize = foldVietnamese(input.initialSize);
   if (cleanColor || cleanSize) {
     const exactInStock = skuMetaList.find(
       (m) => m.sku.stock > 0 && matchesColorParam(m, cleanColor) && matchesSizeParam(m, cleanSize)

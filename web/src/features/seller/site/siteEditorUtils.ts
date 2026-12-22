@@ -33,6 +33,7 @@ import type {
   SiteNavigationLinkKind,
   SiteSeoConfig,
 } from "../../../lib/site/types.ts";
+import { slugifyVietnamese } from "../../../lib/text.ts";
 import { findPlatformTemplate } from "../../site/templateCatalog.ts";
 import {
   ALLOWED_BLOCK_TYPES,
@@ -540,6 +541,7 @@ export const SECTION_VARIANT_LABELS: Record<string, string> = {
   grid: "Lưới cột",
   timeline: "Dòng thời gian từng bước",
   "compact-list": "Danh sách gọn",
+  faq: "Hỏi đáp, bấm để mở",
   "asym-3": "Bất đối xứng 1 lớn + 2 nhỏ",
   "duo-split": "Song song 2 khung",
   "strip-4": "Dải 4 khung ảnh",
@@ -1261,20 +1263,11 @@ export function formatSiteTemplateDisplayName(templateId: string | null | undefi
   return findPlatformTemplate(key)?.name ?? "Mẫu tùy chỉnh";
 }
 
-function slugifySubdomainBase(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 36);
-}
+const MAX_SUGGESTED_SUBDOMAIN = 36;
 
 /** Suggest a valid subdomain from a Vietnamese shop name (for first-time setup). */
 export function suggestSubdomainFromShopName(shopName: string): string {
-  const base = slugifySubdomainBase(shopName);
+  const base = slugifyVietnamese(shopName, MAX_SUGGESTED_SUBDOMAIN);
   if (base.length >= 3 && !validateSubdomainClient(base)) return base;
   return "cua-hang-rieng";
 }
@@ -1291,7 +1284,7 @@ export function suggestSubdomainForShop(
     return slugCandidate;
   }
   if (slugCandidate) {
-    const cleanedSlug = slugifySubdomainBase(slugCandidate);
+    const cleanedSlug = slugifyVietnamese(slugCandidate, MAX_SUGGESTED_SUBDOMAIN);
     if (cleanedSlug.length >= 3 && !validateSubdomainClient(cleanedSlug)) {
       return cleanedSlug;
     }

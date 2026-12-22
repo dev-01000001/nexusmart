@@ -3020,13 +3020,18 @@ func (s *OrderService) validateExchangeSKU(
 	if targetSKU.GetShopId() != ordAgg.Order.ShopID {
 		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng cửa hàng với đơn hàng gốc.")
 	}
-	var qty int32
+	// The whole parcel comes back, so gifts of the exchanged product are replaced along with the bought units.
+	// A product that only came as a gift cannot be exchanged on its own.
+	var qty, boughtQty int32
 	var totalAllowedVND int64
 	for _, it := range ordAgg.Items {
 		if it.ProductID != targetSKU.GetProductId() || it.Quantity <= 0 {
 			continue
 		}
 		qty += it.Quantity
+		if it.GiftProgramID == "" {
+			boughtQty += it.Quantity
+		}
 		itemCapVND := it.UnitPriceVND
 		if origSKU := skuByID[strings.TrimSpace(it.SKUID)]; origSKU != nil &&
 			origSKU.GetProductId() == targetSKU.GetProductId() &&
@@ -3041,6 +3046,9 @@ func (s *OrderService) validateExchangeSKU(
 	}
 	if qty <= 0 {
 		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng sản phẩm với đơn hàng gốc.")
+	}
+	if boughtQty <= 0 {
+		return nil, 0, status.Error(codes.InvalidArgument, "Quà tặng không đổi riêng được. Vui lòng chọn sản phẩm đã mua.")
 	}
 	if targetSKU.GetPriceVnd() > totalAllowedVND/int64(qty) {
 		return nil, 0, status.Error(codes.FailedPrecondition, "EXCHANGE_PRICE_HIGHER: Phân loại muốn đổi có giá cao hơn phân loại đã mua. Vui lòng chọn phân loại cùng giá hoặc chuyển sang trả hàng/hoàn tiền.")

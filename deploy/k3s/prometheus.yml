@@ -1,0 +1,36 @@
+# k3s counterpart of deploy/observability/prometheus/prometheus.yml: pods come from the Kubernetes API, CPU and memory from kubelet.
+# Job names and the service label match the compose version, so the SLO rules, dashboards and aiops work unchanged.
+global:
+  scrape_interval: 10s
+  scrape_timeout: 8s
+  evaluation_interval: 10s
+  external_labels: {cluster: nexusmart-k3s}
+rule_files: [/etc/prometheus-rules/*.yml]
+alerting:
+  alertmanagers: [{static_configs: [{targets: ["alertmanager:9093"]}]}]
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]
+  - job_name: otel-collector
+    static_configs: [{targets: ["otel-collector.nexusmart-production:8889"]}]
+  - job_name: nexusmart-services
+    honor_labels: true
+    kubernetes_sd_configs: [{role: pod, namespaces: {names: [nexusmart-production, monitoring]}}]
+    relabel_configs:
+      - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_managed_by], regex: Helm, action: keep}
+      - {source_labels: [__meta_kubernetes_pod_container_port_name], regex: http, action: keep}
+      - {source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop}
+      - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], target_label: service}
+      - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+      - {source_labels: [service], regex: web, target_label: __metrics_path__, replacement: /api/metrics}
+  - job_name: cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
+    # The kubelet certificate is not signed by the cluster CA mounted in pods; this connection never leaves the host.
+    tls_config: {insecure_skip_verify: true}
+    kubernetes_sd_configs: [{role: node}]
+    metric_relabel_configs:
+      - {source_labels: [namespace], regex: nexusmart-production|monitoring, action: keep}
+      - {source_labels: [container], regex: .+, action: keep}
+      - {source_labels: [container], target_label: service}

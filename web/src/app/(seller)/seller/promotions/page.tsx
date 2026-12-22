@@ -6,6 +6,7 @@ import {
   loadFlashSales,
   loadSellerDiscountPrograms,
   loadSellerFlashSaleItems,
+  loadSellerGiftPrograms,
   loadSellerProducts,
   loadSellerVouchers,
   requireSellerPage,
@@ -20,13 +21,15 @@ export const metadata: Metadata = {
 export default async function SellerPromotionsPage() {
   await requireSellerPage();
 
-  const [vouchersRes, flashRes, flashItemsRes, programsRes, productsRes] = await Promise.all([
-    loadSellerVouchers(),
-    loadFlashSales(),
-    loadSellerFlashSaleItems(),
-    loadSellerDiscountPrograms(),
-    loadSellerProducts(100),
-  ]);
+  const [vouchersRes, flashRes, flashItemsRes, programsRes, giftsRes, productsRes] =
+    await Promise.all([
+      loadSellerVouchers(),
+      loadFlashSales(),
+      loadSellerFlashSaleItems(),
+      loadSellerDiscountPrograms(),
+      loadSellerGiftPrograms(),
+      loadSellerProducts(100),
+    ]);
 
   const loadError = vouchersRes.error ?? productsRes.error;
 
@@ -37,6 +40,8 @@ export default async function SellerPromotionsPage() {
         initialFlashSales={flashRes.data ?? []}
         initialFlashItems={flashItemsRes.data ?? []}
         initialDiscountPrograms={programsRes.data ?? []}
+        initialGiftPrograms={giftsRes.data ?? []}
+        giftProgramsError={giftsRes.error}
         shopProducts={productsRes.data?.items ?? []}
         loadError={loadError}
         serverNowMs={Date.now()}

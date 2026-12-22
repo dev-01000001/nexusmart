@@ -13,7 +13,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { foldSearchTerm, type SearchSuggestion } from "./searchTypes";
+import { foldVietnamese } from "@/lib/text";
+import type { SearchSuggestion } from "./searchTypes";
 
 export interface SiteSearchCommandDialogProps {
   open: boolean;
@@ -80,7 +81,7 @@ export function SiteSearchCommandDialog({
           >
             <CommandItem
               value={`__search__${trimmed}`}
-              keywords={[trimmed, foldSearchTerm(trimmed)]}
+              keywords={[trimmed, foldVietnamese(trimmed)]}
               onSelect={() => onSelectQuery(trimmed)}
             >
               <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -99,9 +100,9 @@ export function SiteSearchCommandDialog({
                   value={`${item.text}-${idx}`}
                   keywords={[
                     trimmed,
-                    foldSearchTerm(trimmed),
+                    foldVietnamese(trimmed),
                     item.text,
-                    foldSearchTerm(item.text),
+                    foldVietnamese(item.text),
                   ]}
                   className="items-start sm:items-center"
                   onSelect={() =>
@@ -140,7 +141,7 @@ export function SiteSearchCommandDialog({
               <CommandItem
                 key={recent}
                 value={`recent-${recent}`}
-                keywords={[recent, foldSearchTerm(recent)]}
+                keywords={[recent, foldVietnamese(recent)]}
                 onSelect={() => onSelectQuery(recent)}
               >
                 <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -164,7 +165,7 @@ export function SiteSearchCommandDialog({
               <CommandItem
                 key={term}
                 value={`trending-${term}`}
-                keywords={[term, foldSearchTerm(term)]}
+                keywords={[term, foldVietnamese(term)]}
                 onSelect={() => onSelectQuery(term)}
               >
                 <TrendingUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

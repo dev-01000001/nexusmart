@@ -9,12 +9,14 @@ import {
   buildMapGatewayOrderOptions,
   countOrdersByBackendStatus,
   filterOrdersByBackendStatus,
+  searchOrders,
   mapGatewayOrder,
   mapOrderStatus,
   mapPaymentStatus,
   orderHasFlashSaleItem,
   orderNeedsReturnContext,
 } from "./orderView.ts";
+import { reorderLines } from "./orderReorderHelpers.ts";
 import {
   ORDER_FILTER_TABS,
   collapseConsecutivePublicTimeline,
@@ -125,6 +127,7 @@ test("maps a COD order with catalog presentation data", () => {
     unitPrice: 179000,
     quantity: 2,
     lineTotal: 358000,
+    isGift: false,
   });
   assert.equal(v.total, 338000);
   assert.equal(v.canCancel, true);
@@ -1470,4 +1473,67 @@ test("review-run12 #8: shared buildMapGatewayOrderOptions and orderNeedsReturnCo
   assert.equal(orderNeedsReturnContext({ status: "PENDING", timeline: [] }), false);
   assert.equal(orderNeedsReturnContext({ status: "DELIVERED", timeline: [] }), false);
   assert.equal(orderNeedsReturnContext(null), false);
+});
+
+test("gift rows never replace the bought row of the same SKU, for reviews or for reorder", () => {
+  const bought = gwOrder().items[0];
+  const order = mapGatewayOrder(
+    gwOrder({
+      items: [
+        bought,
+        {
+          ...bought,
+          id: "i-gift",
+          quantity: 1,
+          effective_unit_price_vnd: 0,
+          line_total_vnd: 0,
+          gift_program_id: "gp-1",
+        },
+        {
+          id: "i-bag",
+          sku_id: "s-bag",
+          product_id: "p-bag",
+          product_name: "Túi vải",
+          sku_name: "Default",
+          unit_price_vnd: 50000,
+          effective_unit_price_vnd: 0,
+          quantity: 1,
+          line_total_vnd: 0,
+          gift_program_id: "gp-2",
+        },
+      ],
+    }),
+    lookups
+  );
+  assert.deepEqual(
+    order.items.map((i) => [i.isGift, i.unitPrice, i.lineTotal]),
+    [
+      [false, 179000, 358000],
+      [true, 179000, 0],
+      [true, 50000, 0],
+    ]
+  );
+  assert.deepEqual(order.itemOrderIds, { "BD-AT01-TRANG-L": "i-1" });
+  assert.deepEqual(
+    reorderLines(order).map((l) => [l.skuId, l.quantity]),
+    [["s-1", 2]]
+  );
+});
+
+test("searchOrders matches order code, tracking code and unaccented product names", () => {
+  const orders = [
+    { id: "a", orderCode: "NM-20261222-ABC", items: [{ productName: "Áo thun Đỏ đậm" }] },
+    {
+      id: "b",
+      orderCode: "NM-20261222-XYZ",
+      trackingCode: "GHN-77",
+      items: [{ productName: "Quần" }],
+    },
+  ];
+  const ids = (query) => searchOrders(orders, query).map((o) => o.id);
+  assert.deepEqual(ids("  "), ["a", "b"]);
+  assert.deepEqual(ids("abc"), ["a"]);
+  assert.deepEqual(ids("ao thun do"), ["a"]);
+  assert.deepEqual(ids("ghn-77"), ["b"]);
+  assert.deepEqual(ids("giày"), []);
 });

@@ -211,6 +211,11 @@ func run(cfg config.Config, log *slog.Logger) error {
 		JWKSURL:      cfg.GoogleOAuthJWKSURL,
 		Issuer:       cfg.GoogleOAuthIssuer,
 	})
+	facebookOAuthClient := service.NewFacebookOAuthClient(service.FacebookOAuthConfig{
+		AppID:     cfg.FacebookAppID,
+		AppSecret: cfg.FacebookAppSecret,
+		GraphURL:  cfg.FacebookGraphURL,
+	})
 
 	outboxTrigger := make(chan struct{}, 1)
 	userSrv := service.NewServer(store, secStore, hasher, authMgr, pub, log, service.Options{
@@ -232,6 +237,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		CFMode:                 cfg.CFMode,
 		CFPollInterval:         cfg.CFPollInterval,
 		GoogleOAuth:            googleOAuthClient,
+		FacebookOAuth:          facebookOAuthClient,
 	})
 	userv1.RegisterUserServiceServer(grpcSrv, userSrv)
 	reflection.Register(grpcSrv)

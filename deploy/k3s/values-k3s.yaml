@@ -1,0 +1,9 @@
+# Overrides shared by every deploy/helm/<service> chart on the single-node cluster, on top of the chart's values.yaml.
+# values-production.yaml is not used: it needs 2-3 replicas per service and live payment and carrier credentials.
+replicaCount: 1
+image: {pullPolicy: Never}
+resources:
+  requests: {cpu: 100m, memory: 64Mi}
+  limits: {cpu: "2", memory: 512Mi}
+hpa: {minReplicas: 1, maxReplicas: 3, targetMemoryUtilizationPercentage: 400}
+networkPolicy: {enabled: true, monitoringNamespace: monitoring}

@@ -33,7 +33,7 @@ registerHooks({
   },
 });
 
-const { filterHelpFaqs, foldVietnamese } = await import(HELP_FILTER_URL);
+const { filterHelpFaqs } = await import(HELP_FILTER_URL);
 
 const SAMPLE_FAQS = [
   {
@@ -66,6 +66,7 @@ const STREAM_C_SOURCE_FILES = [
   "app/(shop)/(public)/shops/page.tsx",
   "app/(shop)/(public)/help/page.tsx",
   "app/(shop)/(public)/help/layout.tsx",
+  "app/(shop)/(public)/privacy/page.tsx",
   "app/(shop)/login/page.tsx",
   "app/(shop)/register/page.tsx",
   "app/(shop)/forgot-password/page.tsx",
@@ -76,12 +77,6 @@ const STREAM_C_SOURCE_FILES = [
   "features/platform/PublicHelpFilter.tsx",
   "features/platform/PublicAuthCollage.tsx",
 ];
-
-test("foldVietnamese strips diacritics, folds đ/Đ, lowercases, and collapses whitespace", () => {
-  assert.equal(foldVietnamese("Tên Miền Phụ   Độc Lập"), "ten mien phu doc lap");
-  assert.equal(foldVietnamese("ĐỐI SOÁT VietQR"), "doi soat vietqr");
-  assert.equal(foldVietnamese("   "), "");
-});
 
 test("filterHelpFaqs returns all entries on empty or whitespace query", () => {
   assert.equal(filterHelpFaqs(SAMPLE_FAQS, "").length, SAMPLE_FAQS.length);

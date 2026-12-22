@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Tìm kiếm sản phẩm",
     description: `Tìm kiếm sản phẩm tại ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,

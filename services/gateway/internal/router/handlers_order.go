@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"sort"
 	"strconv"
@@ -37,6 +38,7 @@ type orderItemDTO struct {
 	FlashSaleItemID       string `json:"flash_sale_item_id"`
 	CommissionBps         int32  `json:"commission_bps"`
 	ShopProgramItemID     string `json:"shop_program_item_id"`
+	GiftProgramID         string `json:"gift_program_id"`
 }
 
 type orderTimelineEventDTO struct {
@@ -224,6 +226,7 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 			FlashSaleItemID:       it.GetFlashSaleItemId(),
 			CommissionBps:         commBps,
 			ShopProgramItemID:     it.GetShopProgramItemId(),
+			GiftProgramID:         it.GetGiftProgramId(),
 		})
 	}
 	timeline := make([]*orderTimelineEventDTO, 0, len(o.GetTimeline()))
@@ -567,6 +570,11 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		SalesChannel     string `json:"sales_channel"`
 		StorefrontShopID string `json:"storefront_shop_id"`
 		AdmissionToken   string `json:"admission_token"`
+		ExpectedGifts    []struct {
+			GiftProgramID string `json:"gift_program_id"`
+			SKUID         string `json:"sku_id"`
+			Quantity      int32  `json:"quantity"`
+		} `json:"expected_gifts"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -604,6 +612,11 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	expectedGifts := make([]*orderv1.ExpectedGift, 0, len(body.ExpectedGifts))
+	for _, g := range body.ExpectedGifts {
+		expectedGifts = append(expectedGifts, &orderv1.ExpectedGift{GiftProgramId: g.GiftProgramID, SkuId: g.SKUID, Quantity: g.Quantity})
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
@@ -622,6 +635,7 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		SalesChannel:      salesChannel,
 		StorefrontShopId:  storefrontShopID,
 		AdmissionToken:    strings.TrimSpace(body.AdmissionToken),
+		ExpectedGifts:     expectedGifts,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -723,6 +737,40 @@ func (h *handler) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"order": mapOrderForCaller(r.Context(), resp.GetOrder())})
+}
+
+// handleGetOrderInvoice returns the A4 invoice PDF (UC-PAY08). The order service authorises the
+// buyer, the owning seller, and staff holding orders.read, so one route serves every order page.
+func (h *handler) handleGetOrderInvoice(w http.ResponseWriter, r *http.Request) {
+	h.writeOrderInvoices(w, r, []string{chi.URLParam(r, "id")})
+}
+
+// handleSellerOrderInvoices puts the invoices of the selected orders into one PDF to print at once.
+func (h *handler) handleSellerOrderInvoices(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		OrderIDs []string `json:"order_ids"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	h.writeOrderInvoices(w, r, body.OrderIDs)
+}
+
+func (h *handler) writeOrderInvoices(w http.ResponseWriter, r *http.Request, orderIDs []string) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Order.GetOrderInvoices(ctx, &orderv1.GetOrderInvoicesRequest{OrderIds: orderIDs})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": resp.GetFilename()}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(resp.GetPdf())
 }
 
 func (h *handler) handleGetOrderTimeline(w http.ResponseWriter, r *http.Request) {
@@ -1003,6 +1051,7 @@ type publicOrderItemDTO struct {
 	SKUName      string `json:"sku_name"`
 	Quantity     int32  `json:"quantity"`
 	LineTotalVND int64  `json:"line_total_vnd"`
+	IsGift       bool   `json:"is_gift"`
 }
 
 type publicOrderTimelineEventDTO struct {
@@ -1029,6 +1078,7 @@ type publicOrderSummaryDTO struct {
 	CreatedAt            string                         `json:"created_at,omitempty"`
 	UpdatedAt            string                         `json:"updated_at,omitempty"`
 	DeliveredAt          string                         `json:"delivered_at,omitempty"`
+	EstimatedDeliveryAt  string                         `json:"estimated_delivery_at,omitempty"`
 }
 
 func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO {
@@ -1045,6 +1095,7 @@ func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO
 			SKUName:      it.GetSkuName(),
 			Quantity:     it.GetQuantity(),
 			LineTotalVND: it.GetLineTotalVnd(),
+			IsGift:       it.GetIsGift(),
 		})
 	}
 	timeline := make([]*publicOrderTimelineEventDTO, 0, len(o.GetTimeline()))
@@ -1076,6 +1127,7 @@ func mapPublicOrderSummary(o *orderv1.PublicOrderSummary) *publicOrderSummaryDTO
 		CreatedAt:            httpx.FormatTimestamp(o.GetCreatedAt()),
 		UpdatedAt:            httpx.FormatTimestamp(o.GetUpdatedAt()),
 		DeliveredAt:          httpx.FormatTimestamp(o.GetDeliveredAt()),
+		EstimatedDeliveryAt:  httpx.FormatTimestamp(o.GetEstimatedDeliveryAt()),
 	}
 }
 

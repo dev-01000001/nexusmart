@@ -56,21 +56,22 @@ type carrierQuoteDTO struct {
 }
 
 type shipmentDTO struct {
-	ShipmentID      string `json:"shipment_id"`
-	OrderID         string `json:"order_id"`
-	ShopID          string `json:"shop_id"`
-	CarrierCode     string `json:"carrier_code"`
-	ServiceCode     string `json:"service_code"`
-	TrackingCode    string `json:"tracking_code"`
-	LabelURL        string `json:"label_url"`
-	Status          string `json:"status"`
-	FeeVND          int64  `json:"fee_vnd"`
-	CODAmountVND    int64  `json:"cod_amount_vnd"`
-	Direction       string `json:"direction"`
-	ReturnRequestID string `json:"return_request_id"`
-	RedeliveryCount int32  `json:"redelivery_count"`
-	CreatedAt       string `json:"created_at,omitempty"`
-	UpdatedAt       string `json:"updated_at,omitempty"`
+	ShipmentID          string `json:"shipment_id"`
+	OrderID             string `json:"order_id"`
+	ShopID              string `json:"shop_id"`
+	CarrierCode         string `json:"carrier_code"`
+	ServiceCode         string `json:"service_code"`
+	TrackingCode        string `json:"tracking_code"`
+	LabelURL            string `json:"label_url"`
+	Status              string `json:"status"`
+	FeeVND              int64  `json:"fee_vnd"`
+	CODAmountVND        int64  `json:"cod_amount_vnd"`
+	Direction           string `json:"direction"`
+	ReturnRequestID     string `json:"return_request_id"`
+	RedeliveryCount     int32  `json:"redelivery_count"`
+	CreatedAt           string `json:"created_at,omitempty"`
+	UpdatedAt           string `json:"updated_at,omitempty"`
+	EstimatedDeliveryAt string `json:"estimated_delivery_at,omitempty"`
 }
 
 type shopShippingSettingsDTO struct {
@@ -189,21 +190,22 @@ func mapShipment(s *shippingv1.Shipment) *shipmentDTO {
 		return nil
 	}
 	return &shipmentDTO{
-		ShipmentID:      s.GetShipmentId(),
-		OrderID:         s.GetOrderId(),
-		ShopID:          s.GetShopId(),
-		CarrierCode:     s.GetCarrierCode(),
-		ServiceCode:     s.GetServiceCode(),
-		TrackingCode:    s.GetTrackingCode(),
-		LabelURL:        s.GetLabelUrl(),
-		Status:          shipmentStatusString(s.GetStatus()),
-		FeeVND:          s.GetFeeVnd(),
-		CODAmountVND:    s.GetCodAmountVnd(),
-		Direction:       shipmentDirectionString(s.GetDirection()),
-		ReturnRequestID: s.GetReturnRequestId(),
-		RedeliveryCount: s.GetRedeliveryCount(),
-		CreatedAt:       httpx.FormatTimestamp(s.GetCreatedAt()),
-		UpdatedAt:       httpx.FormatTimestamp(s.GetUpdatedAt()),
+		ShipmentID:          s.GetShipmentId(),
+		OrderID:             s.GetOrderId(),
+		ShopID:              s.GetShopId(),
+		CarrierCode:         s.GetCarrierCode(),
+		ServiceCode:         s.GetServiceCode(),
+		TrackingCode:        s.GetTrackingCode(),
+		LabelURL:            s.GetLabelUrl(),
+		Status:              shipmentStatusString(s.GetStatus()),
+		FeeVND:              s.GetFeeVnd(),
+		CODAmountVND:        s.GetCodAmountVnd(),
+		Direction:           shipmentDirectionString(s.GetDirection()),
+		ReturnRequestID:     s.GetReturnRequestId(),
+		RedeliveryCount:     s.GetRedeliveryCount(),
+		CreatedAt:           httpx.FormatTimestamp(s.GetCreatedAt()),
+		UpdatedAt:           httpx.FormatTimestamp(s.GetUpdatedAt()),
+		EstimatedDeliveryAt: httpx.FormatTimestamp(s.GetEstimatedDeliveryAt()),
 	}
 }
 

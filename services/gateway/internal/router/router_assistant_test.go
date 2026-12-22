@@ -34,6 +34,7 @@ type fakeAssistantClient struct {
 	lastReportReq    *assistantv1.SellerReportRequest
 	lastDescribeReq  *assistantv1.DescribeProductRequest
 	lastSuggestReq   *assistantv1.SuggestReplyRequest
+	lastSeoReq       *assistantv1.SuggestSeoRequest
 	lastReviewProdID string
 	lastListTickets  *assistantv1.ListHandoffTicketsRequest
 	lastUpdateTicket *assistantv1.UpdateHandoffTicketRequest
@@ -87,6 +88,15 @@ func (f *fakeAssistantClient) DescribeProduct(ctx context.Context, in *assistant
 		Highlights:      []string{"Cotton 220gsm", "Thoáng mát"},
 		AiGenerated:     true,
 		Usage:           &assistantv1.UsageMetrics{InputTokens: 80, OutputTokens: 120, TotalTokens: 200, CostVnd: 259},
+	}, nil
+}
+
+func (f *fakeAssistantClient) SuggestSeo(ctx context.Context, in *assistantv1.SuggestSeoRequest, _ ...grpc.CallOption) (*assistantv1.SuggestSeoResponse, error) {
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	f.lastSeoReq = in
+	return &assistantv1.SuggestSeoResponse{
+		Suggestions: []*assistantv1.SeoSuggestion{{Title: "Áo thun Cotton | Xưởng Dệt", Description: "Áo thun may tại xưởng."}},
+		AiGenerated: true,
 	}, nil
 }
 
@@ -292,6 +302,7 @@ func TestGatewayAssistantRoutesSSEAuthRBACAndNoShadowing(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/seller/assistant/report",
 		"/api/v1/seller/assistant/describe-product",
+		"/api/v1/seller/assistant/suggest-seo",
 		"/api/v1/seller/assistant/suggest-reply",
 	} {
 		rec = httptest.NewRecorder()
@@ -332,6 +343,17 @@ func TestGatewayAssistantRoutesSSEAuthRBACAndNoShadowing(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || mockClient.lastDescribeReq.GetName() != "Áo thun Cotton" {
 		t.Fatalf("expected 200 on describe-product, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/seller/assistant/suggest-seo", strings.NewReader(`{"shop_name":"Xưởng Dệt","page_title":"Bảng size","product_names":["Áo thun"],"keywords":["áo cotton"],"seen_titles":["Cũ"]}`))
+	req.Header.Set("Authorization", "Bearer "+sellerTok)
+	h.ServeHTTP(rec, req)
+	seo := mockClient.lastSeoReq
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"title":"Áo thun Cotton | Xưởng Dệt"`) ||
+		seo.GetShopName() != "Xưởng Dệt" || seo.GetPageTitle() != "Bảng size" || len(seo.GetProductNames()) != 1 ||
+		seo.GetKeywords()[0] != "áo cotton" || seo.GetSeenTitles()[0] != "Cũ" {
+		t.Fatalf("expected 200 on suggest-seo, got %d (%s), sent %+v", rec.Code, rec.Body.String(), seo)
 	}
 
 	rec = httptest.NewRecorder()

@@ -88,6 +88,8 @@ message OrderItem {
   string flash_sale_item_id = 12;
   int32 commission_bps = 13;
   string shop_program_item_id = 14;
+  // Set on free "Mua X tặng Y" rows: unit_price_vnd is the gift's list price, effective price and line total are 0.
+  string gift_program_id = 15;
 }
 
 message OrderTimelineEvent {
@@ -215,6 +217,13 @@ message CheckoutItemInput {
   string shop_program_item_id = 4;
 }
 
+// A gift the buyer was shown before placing the order.
+message ExpectedGift {
+  string gift_program_id = 1;
+  string sku_id = 2;
+  int32 quantity = 3;
+}
+
 message ShopShippingChoice {
   string shop_id = 1;
   string carrier_code = 2;
@@ -240,6 +249,8 @@ message CreateCheckoutRequest {
   // Optional single-use Flash Sale queue admission token (<= 120s, bound to user + flash_sale_id),
   // required when checkout contains items from a Flash Sale with waiting queue enabled (UC-B16).
   string admission_token = 14;
+  // Optional. Checkout fails with GIFT_CHANGED when the order would get fewer gifts than these.
+  repeated ExpectedGift expected_gifts = 15;
 }
 
 message CreateCheckoutResponse {
@@ -269,6 +280,18 @@ message GetOrderRequest {
 
 message GetOrderResponse {
   Order order = 1;
+}
+
+message GetOrderInvoicesRequest {
+  // Up to 50 orders. Several orders share one PDF, each starting on its own page.
+  repeated string order_ids = 1;
+}
+
+message GetOrderInvoicesResponse {
+  // A4 PDF rendered on demand from the stored orders (UC-PAY08). Not a tax e-invoice.
+  bytes pdf = 1;
+  // ASCII download name, e.g. "hoa-don-NM-20261221-22A252A2.pdf" or "hoa-don-12-don.pdf".
+  string filename = 2;
 }
 
 message ListOrdersRequest {
@@ -620,6 +643,7 @@ message PublicOrderItem {
   string sku_name = 2;
   int32 quantity = 3;
   int64 line_total_vnd = 4;
+  bool is_gift = 5;
 }
 
 message PublicOrderTimelineEvent {
@@ -648,6 +672,8 @@ message PublicOrderSummary {
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
   google.protobuf.Timestamp delivered_at = 18;
+  // Unset before the parcel exists, after a failed attempt, once delivered, or when shipping is unreachable.
+  google.protobuf.Timestamp estimated_delivery_at = 19;
 }
 
 message LookupOrderRequest {
@@ -881,6 +907,7 @@ message HasBuyerOrdersResponse {
 service OrderService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+  rpc GetOrderInvoices(GetOrderInvoicesRequest) returns (GetOrderInvoicesResponse);
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
   rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
   rpc SellerConfirmOrder(SellerConfirmOrderRequest) returns (SellerConfirmOrderResponse);

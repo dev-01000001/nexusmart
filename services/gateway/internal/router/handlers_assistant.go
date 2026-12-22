@@ -174,6 +174,7 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 
 			seller.Post("/api/v1/seller/assistant/report", ah.handleSellerAssistantReport)
 			seller.Post("/api/v1/seller/assistant/describe-product", ah.handleSellerDescribeProduct)
+			seller.Post("/api/v1/seller/assistant/suggest-seo", ah.handleSellerSuggestSeo)
 			seller.Post("/api/v1/seller/assistant/suggest-reply", ah.handleSellerSuggestReply)
 			seller.Get("/api/v1/seller/assistant/settings", ah.handleSellerGetAssistantSettings)
 			seller.Put("/api/v1/seller/assistant/settings", ah.handleSellerUpdateAssistantSettings)
@@ -541,6 +542,59 @@ func (h *assistantHandler) handleSellerDescribeProduct(w http.ResponseWriter, r 
 		"highlights":       highlights,
 		"ai_generated":     resp.GetAiGenerated(),
 		"usage":            mapAssistantUsage(resp.GetUsage()),
+	})
+}
+
+func (h *assistantHandler) handleSellerSuggestSeo(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var body struct {
+		ShopName     string   `json:"shop_name"`
+		PageTitle    string   `json:"page_title"`
+		Summary      string   `json:"summary"`
+		ProductNames []string `json:"product_names"`
+		Keywords     []string `json:"keywords"`
+		SeenTitles   []string `json:"seen_titles"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.SuggestSeo(ctx, &assistantv1.SuggestSeoRequest{
+		ShopName:     body.ShopName,
+		PageTitle:    body.PageTitle,
+		Summary:      body.Summary,
+		ProductNames: body.ProductNames,
+		Keywords:     body.Keywords,
+		SeenTitles:   body.SeenTitles,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	suggestions := make([]map[string]any, 0, len(resp.GetSuggestions()))
+	for _, sug := range resp.GetSuggestions() {
+		suggestions = append(suggestions, map[string]any{
+			"title":       sug.GetTitle(),
+			"description": sug.GetDescription(),
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"suggestions":  suggestions,
+		"ai_generated": resp.GetAiGenerated(),
+		"usage":        mapAssistantUsage(resp.GetUsage()),
 	})
 }
 

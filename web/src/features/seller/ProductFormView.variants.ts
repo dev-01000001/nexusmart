@@ -4,6 +4,7 @@
 // Safe for client, server, and `node --test`.
 
 import { formatVariantAttributes, normalizeVariantEntries } from "../../lib/formatVariant.ts";
+import { foldVietnamese, slugifyVietnamese } from "../../lib/text.ts";
 import type { GwCategory, GwSellerProduct } from "./sellerApiTypes";
 
 export const MAX_VARIANT_OPTIONS = 3;
@@ -60,26 +61,15 @@ export function clampWeightGrams(raw: string | number): number {
 }
 
 export function slugifySkuSegment(input: string, maxLen = 10): string {
-  const cleaned = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .replace(/[^a-zA-Z0-9]+/g, "")
+  const cleaned = foldVietnamese(input)
+    .replace(/[^a-z0-9]+/g, "")
     .toUpperCase()
     .slice(0, maxLen);
   return cleaned || "VAR";
 }
 
 function slugifyColorKey(input: string): string {
-  const cleaned = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  return cleaned || "mac-dinh";
+  return slugifyVietnamese(input, 32) || "mac-dinh";
 }
 
 export function buildSkuPayloadName(
@@ -599,20 +589,6 @@ export function resolveInitialProductCategoryId(
 }
 
 /**
- * Normalizes Vietnamese text for accent-insensitive search: NFD decomposition,
- * stripping combining marks, mapping `đ`/`Đ` to `d`, lowercasing, and collapsing spaces.
- */
-export function normalizeCategorySearchText(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
  * Filters categories accent-insensitively (e.g. "ao thun" matches "Áo thun"),
  * ranking exact/prefix/substring matches ahead of scattered token matches while
  * preserving original relative order within the same rank.
@@ -620,7 +596,7 @@ export function normalizeCategorySearchText(input: string): string {
 export function filterProductCategories<
   T extends Pick<GwCategory, "id" | "name"> & { slug?: string },
 >(categories: readonly T[], query: string): T[] {
-  const normQuery = normalizeCategorySearchText(query);
+  const normQuery = foldVietnamese(query);
   if (!normQuery) return [...categories];
 
   const tokens = normQuery.split(" ").filter(Boolean);
@@ -628,8 +604,8 @@ export function filterProductCategories<
 
   for (let index = 0; index < categories.length; index += 1) {
     const item = categories[index];
-    const normName = normalizeCategorySearchText(item.name ?? "");
-    const normSlug = item.slug ? normalizeCategorySearchText(item.slug.replace(/-/g, " ")) : "";
+    const normName = foldVietnamese(item.name ?? "");
+    const normSlug = item.slug ? foldVietnamese(item.slug.replace(/-/g, " ")) : "";
 
     let rank = -1;
     if (normName === normQuery) {

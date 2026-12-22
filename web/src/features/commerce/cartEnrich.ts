@@ -4,6 +4,7 @@ import type { Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
 import { formatVnd } from "../../lib/format.ts";
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
+import { slugifyVietnamese } from "../../lib/text.ts";
 import type { GwCartItem, GwCartShopGroup, GwVoucher } from "./types";
 
 export interface EnrichedCartItem {
@@ -230,14 +231,8 @@ export function buildCheckoutPreviewKey(input: CheckoutPreviewKeyInput): string 
   return `${input.shopId}:${input.rawSubtotal}:${input.cartItemsSignature}:${input.quotedShippingFee ?? "none"}:${input.voucherId || ""}:${input.flashKey}`;
 }
 
-function foldVietnamese(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+function foldAddressText(input: string): string {
+  return slugifyVietnamese(input).replaceAll("-", " ");
 }
 
 /** Joins street, ward, and province without repeating segments already present in street_address. */
@@ -248,8 +243,8 @@ export function formatAddressLine(street?: string, ward?: string, province?: str
 
   const wardClean = (ward ?? "").trim();
   if (wardClean) {
-    const foldedSoFar = foldVietnamese(parts.join(", "));
-    const foldedWard = foldVietnamese(wardClean);
+    const foldedSoFar = foldAddressText(parts.join(", "));
+    const foldedWard = foldAddressText(wardClean);
     if (!foldedWard || !foldedSoFar.includes(foldedWard)) {
       parts.push(wardClean);
     }
@@ -257,8 +252,8 @@ export function formatAddressLine(street?: string, ward?: string, province?: str
 
   const provinceClean = (province ?? "").trim();
   if (provinceClean) {
-    const foldedSoFar = foldVietnamese(parts.join(", "));
-    const foldedProv = foldVietnamese(provinceClean);
+    const foldedSoFar = foldAddressText(parts.join(", "));
+    const foldedProv = foldAddressText(provinceClean);
     if (!foldedProv || !foldedSoFar.includes(foldedProv)) {
       parts.push(provinceClean);
     }
@@ -304,7 +299,7 @@ export function formatServiceLabel(
     }
   }
 
-  const folded = foldVietnamese(stripped);
+  const folded = foldAddressText(stripped);
   const codeUpper = (serviceCode ?? "").trim().toUpperCase();
 
   if (folded === "tieu chuan" || (!stripped && (codeUpper === "STD" || codeUpper === "STANDARD"))) {

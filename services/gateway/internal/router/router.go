@@ -219,6 +219,7 @@ func New(deps Dependencies) http.Handler {
 				authPublic.Post("/auth/login", h.handleLogin)
 				authPublic.Post("/auth/refresh", h.handleRefreshToken)
 				authPublic.Post("/auth/google", h.handleLoginWithGoogle)
+				authPublic.Post("/auth/facebook", h.handleLoginWithFacebook)
 				authPublic.Post("/auth/handoff/redeem", h.handleRedeemLoginHandoff)
 			})
 
@@ -294,6 +295,7 @@ func New(deps Dependencies) http.Handler {
 				fl.Get("/flash-sales", h.handleListFlashSales)
 			})
 			api.Get("/shop-discounts/active", h.handleListActiveShopDiscounts)
+			api.Get("/gift-programs/active", h.handleListActiveGiftPrograms)
 
 			// --- Authenticated routes (any valid JWT) ---
 			api.Group(func(authed chi.Router) {
@@ -358,6 +360,7 @@ func New(deps Dependencies) http.Handler {
 				authed.Post("/checkout", h.handleCheckout)
 				authed.Get("/orders", h.handleListBuyerOrders)
 				authed.Get("/orders/{id}", h.handleGetOrder)
+				authed.Get("/orders/{id}/invoice", h.handleGetOrderInvoice)
 				authed.Patch("/orders/{id}/address", h.handleUpdateOrderAddress)
 				authed.Get("/orders/{id}/timeline", h.handleGetOrderTimeline)
 				authed.Post("/orders/{id}/cancel", h.handleCancelOrder)
@@ -491,6 +494,10 @@ func New(deps Dependencies) http.Handler {
 					seller.Post("/discount-programs", h.handleSellerCreateDiscountProgram)
 					seller.Put("/discount-programs/{id}", h.handleSellerUpdateDiscountProgram)
 					seller.Post("/discount-programs/{id}/end", h.handleSellerEndDiscountProgram)
+					seller.Get("/gift-programs", h.handleSellerListGiftPrograms)
+					seller.Post("/gift-programs", h.handleSellerCreateGiftProgram)
+					seller.Put("/gift-programs/{id}", h.handleSellerUpdateGiftProgram)
+					seller.Post("/gift-programs/{id}/end", h.handleSellerEndGiftProgram)
 
 					// Section 4.5 Seller Orders, Customers, Returns & Reports
 					seller.Get("/customers", h.handleSellerListCustomers)
@@ -499,6 +506,7 @@ func New(deps Dependencies) http.Handler {
 					seller.Get("/orders", h.handleSellerListOrders)
 					seller.Post("/orders/batch-ship", h.handleSellerBatchShipOrders)
 					seller.Post("/orders/picking-list", h.handleSellerPickingList)
+					seller.Post("/orders/invoices", h.handleSellerOrderInvoices)
 					seller.Get("/orders/{id}", h.handleSellerGetOrder)
 					seller.Post("/orders/{id}/confirm", h.handleSellerConfirmOrder)
 					seller.Post("/orders/{id}/ship", h.handleSellerShipOrder)

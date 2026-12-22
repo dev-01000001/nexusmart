@@ -3461,6 +3461,9 @@ func (m *MemoryStore) QueryOrderReport(_ context.Context, params OrderReportPara
 			cp.PlatformSubsidyVND += subsidy
 
 			for _, it := range m.items[ord.ID] {
+				if it.GiftProgramID != "" {
+					continue
+				}
 				pa := prods[it.ProductID]
 				if pa == nil {
 					pa = &prodAgg{name: it.ProductName, orderIDs: make(map[string]struct{})}

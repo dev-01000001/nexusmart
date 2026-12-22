@@ -1,5 +1,7 @@
-// Pure helpers for UC-PAY06 payment-timeout reorder links (?action=reorder).
+// Pure helpers for "Mua lại" and the UC-PAY06 payment-timeout reorder links (?action=reorder).
 // Zero I/O, zero DOM — safe for Server Components, Client Components, and Node tests.
+
+import type { OrderView } from "./orderView";
 
 const BASE_ORIGIN = "http://nexusmart.local";
 const ORDER_DETAIL_PATH_RE = /^\/(?:orders|don-hang)\/[^/?#]+$/i;
@@ -86,4 +88,20 @@ export function shouldPromptAutoReorder(
 ): boolean {
   if (!autoReorder || !order) return false;
   return (order.backendStatus ?? "").trim().toUpperCase() === "CANCELLED";
+}
+
+/** Bought lines to put back in the cart. Gifts are left out: running programs decide them again. */
+export function reorderLines(order: Pick<OrderView, "items" | "itemSkuIds">) {
+  return order.items.flatMap((item) => {
+    const skuId = item.isGift ? "" : order.itemSkuIds[item.skuCode];
+    if (!skuId) return [];
+    return [
+      {
+        skuId,
+        quantity: item.quantity,
+        productName: item.productName,
+        size: item.size || undefined,
+      },
+    ];
+  });
 }
