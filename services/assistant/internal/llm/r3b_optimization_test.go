@@ -238,6 +238,30 @@ func TestAnthropicProvider_CompleteLeavesRoomForThinking(t *testing.T) {
 	}
 }
 
+func TestAnthropicProvider_StreamChatLeavesRoomForThinking(t *testing.T) {
+	t.Parallel()
+	for model, want := range map[string]int{
+		"claude-sonnet-5-6": 1000 + 2048,
+		"claude-haiku-5-5":  1000 + 2048,
+		"claude-sonnet-4-6": 1000,
+	} {
+		p, err := NewAnthropicProvider(AnthropicConfig{APIKey: "k", Model: model})
+		if err != nil {
+			t.Fatalf("NewAnthropicProvider: %v", err)
+		}
+		_, payload, err := p.buildChatPayload(ChatRequest{MaxTokens: 1000, Messages: []Message{{Role: RoleUser, Content: "hello"}}}, true)
+		if err != nil {
+			t.Fatalf("buildChatPayload: %v", err)
+		}
+		var sent struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		if err := json.Unmarshal(payload, &sent); err != nil || sent.MaxTokens != want {
+			t.Errorf("%s: max_tokens = %d (err %v), want %d", model, sent.MaxTokens, err, want)
+		}
+	}
+}
+
 func TestAnthropicProvider_ParseRealSSEFixtures(t *testing.T) {
 	t.Parallel()
 

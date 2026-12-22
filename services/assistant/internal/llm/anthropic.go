@@ -305,15 +305,6 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 	if model == "" {
 		model = p.cfg.Model
 	}
-	maxTokens := req.MaxTokens
-	switch {
-	case maxTokens <= 0:
-		maxTokens = defaultMaxTokens
-	case ModelCapabilitiesFor(model).ThinksByDefault:
-		// Callers size the answer, but the API counts thinking against the same limit.
-		maxTokens += thinkingHeadroomTokens
-	}
-
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" && len(req.Metadata) > 0 {
 		metaBytes, _ := json.Marshal(req.Metadata)
@@ -325,7 +316,7 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 
 	body := anthropicRequest{
 		Model:     model,
-		MaxTokens: maxTokens,
+		MaxTokens: outputLimit(model, req.MaxTokens),
 		Messages: []anthropicMessage{
 			{Role: RoleUser, Content: prompt},
 		},
@@ -460,6 +451,18 @@ func (p *AnthropicProvider) applyHeaders(req *http.Request, stream bool) {
 	}
 }
 
+// outputLimit turns the size a caller wants for the answer into max_tokens, against which the API
+// counts thinking too.
+func outputLimit(model string, answerTokens int) int {
+	switch {
+	case answerTokens <= 0:
+		return defaultMaxTokens
+	case ModelCapabilitiesFor(model).ThinksByDefault:
+		return answerTokens + thinkingHeadroomTokens
+	}
+	return answerTokens
+}
+
 func applyModelParams(body *anthropicRequest, model string, temperature float64, effort string) {
 	caps := ModelCapabilitiesFor(model)
 	if caps.SupportsTemperature && temperature > 0 {
@@ -480,11 +483,6 @@ func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) (stri
 	if model == "" {
 		model = p.cfg.Model
 	}
-	maxTokens := req.MaxTokens
-	if maxTokens <= 0 {
-		maxTokens = defaultMaxTokens
-	}
-
 	msgs := convertToAnthropicMessages(req.Messages)
 	if len(msgs) == 0 {
 		return "", nil, errors.New("chat messages must not be empty")
@@ -520,7 +518,7 @@ func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) (stri
 
 	body := anthropicRequest{
 		Model:        model,
-		MaxTokens:    maxTokens,
+		MaxTokens:    outputLimit(model, req.MaxTokens),
 		CacheControl: &anthropicCacheControl{Type: "ephemeral"},
 		Messages:     msgs,
 		Tools:        tools,
