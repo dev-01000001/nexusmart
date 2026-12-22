@@ -130,7 +130,8 @@ func (s *PostgresStore) ListGiftPrograms(ctx context.Context, shopID, statusFilt
 		return nil, 0, fmt.Errorf("count gift programs: %w", err)
 	}
 	programs, err := s.queryGiftPrograms(ctx,
-		`SELECT `+giftProgramColumns+` FROM shop_gift_programs WHERE `+where+` ORDER BY created_at DESC, id LIMIT $4 OFFSET $5`,
+		`SELECT `+giftProgramColumns+` FROM shop_gift_programs WHERE `+where+`
+			ORDER BY (ended_at IS NOT NULL OR ends_at <= $3), created_at DESC, id LIMIT $4 OFFSET $5`,
 		shopID, statusFilter, now.UTC(), pageSize, (page-1)*pageSize)
 	return programs, total, err
 }

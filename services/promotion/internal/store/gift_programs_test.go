@@ -163,6 +163,14 @@ func testGiftProgramStore(t *testing.T, st store.Store) {
 	if _, total, err := st.ListGiftPrograms(ctx, shopID, domain.ShopProgramStatusEnded, now, 1, 50); err != nil || total != 1 {
 		t.Fatalf("ended programs = %d (%v), want 1", total, err)
 	}
+	// Sellers load one page: a running program must not be pushed off it by newer ones that ended.
+	older, err := st.CreateGiftProgram(ctx, program(now, now.Add(time.Hour), id("sku-c")), now.Add(-time.Minute))
+	if err != nil {
+		t.Fatalf("CreateGiftProgram: %v", err)
+	}
+	if list, _, err := st.ListGiftPrograms(ctx, shopID, "", now, 1, 50); err != nil || len(list) != 3 || list[1].ID != older.ID || list[2].ID != p.ID {
+		t.Fatalf("listed programs = %+v (%v), want the ended one after the older running one", list, err)
+	}
 	for range 2 {
 		if _, err := st.ReleaseReservation(ctx, order2); err != nil {
 			t.Fatalf("ReleaseReservation: %v", err)

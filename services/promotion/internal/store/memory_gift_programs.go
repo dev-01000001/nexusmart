@@ -55,7 +55,11 @@ func (m *MemoryStore) ListGiftPrograms(_ context.Context, shopID, statusFilter s
 			all = append(all, cloneGiftProgram(p))
 		}
 	}
+	ended := func(p domain.GiftProgram) bool { return p.EffectiveStatus(now) == domain.ShopProgramStatusEnded }
 	sort.Slice(all, func(i, j int) bool {
+		if ended(all[i]) != ended(all[j]) {
+			return ended(all[j])
+		}
 		if !all[i].CreatedAt.Equal(all[j].CreatedAt) {
 			return all[i].CreatedAt.After(all[j].CreatedAt)
 		}
