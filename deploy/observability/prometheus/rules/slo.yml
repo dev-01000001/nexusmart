@@ -286,7 +286,8 @@ groups:
             for 1m (current: {{ printf "%.2f" $value }} cores).
 
       - alert: NexusMartHighMemory
-        expr: sum by (service) (container_memory_working_set_bytes{service!=""}) > 536870912
+        # max, not sum: during a rollout the old and the new pod run side by side.
+        expr: max by (service) (container_memory_working_set_bytes{service!=""}) > 536870912
         for: 2m
         labels:
           severity: warning
