@@ -25,7 +25,7 @@ import {
   validateWorkHoursClient,
   validateWorkHoursInput,
 } from "./assistantHelpers.ts";
-import { normalizeSellerAssistantReport } from "./assistantReportHelpers.ts";
+import { isRefusedReport, normalizeSellerAssistantReport } from "./assistantReportHelpers.ts";
 import { ApiError, getErrorMessage } from "../../../lib/api.ts";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -419,6 +419,21 @@ describe("normalizeSellerAssistantReport (new intent, low_stock, compare fields)
         available: 3,
       },
     ]);
+  });
+
+  it("keeps the refusal of a question the numbers cannot answer, so no 0₫ figures are shown", () => {
+    for (const intent of ["unsupported", "other_shop"]) {
+      const report = normalizeSellerAssistantReport({
+        intent,
+        answer: "Báo cáo AI chưa có số liệu để trả lời câu hỏi này.",
+        metrics: { total_orders: 0, gross_revenue_vnd: 0 },
+      });
+      assert.equal(report.intent, intent);
+      assert.equal(isRefusedReport(report.intent), true);
+    }
+    for (const intent of ["free", "compare", "low_stock", "top_products", "revenue_cancel", ""]) {
+      assert.equal(isRefusedReport(intent), false);
+    }
   });
 });
 

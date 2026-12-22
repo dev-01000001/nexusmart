@@ -38,6 +38,7 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  isRefusedReport,
   normalizeSellerAssistantReport,
   type SellerAssistantReportResult,
 } from "./assistantReportHelpers";
@@ -186,7 +187,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
     void runReport(chip.label, nextPeriod);
   };
 
-  const isOtherShop = activeReport?.intent === "other_shop";
+  const isRefused = activeReport ? isRefusedReport(activeReport.intent) : false;
   const isLowStock = activeReport?.intent === "low_stock";
   const isCompare = activeReport?.intent === "compare";
   const hasCompareMetrics = Boolean(
@@ -236,7 +237,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               className="min-h-10 flex-1 bg-card"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ví dụ: Sản phẩm nào hay bị trả hàng?"
+              placeholder="Ví dụ: Doanh thu tháng này thế nào?"
               maxLength={500}
               aria-label="Nhập câu hỏi phân tích kinh doanh"
             />
@@ -311,7 +312,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
             />
           ) : activeReport ? (
             <div className="space-y-4">
-              {!isOtherShop && !isLowStock && activeReport.kpis.length > 0 ? (
+              {!isRefused && !isLowStock && activeReport.kpis.length > 0 ? (
                 <section aria-label="Chỉ số tổng hợp từ dữ liệu nguồn">
                   <MetricStrip
                     items={activeReport.kpis.slice(0, 4).map((kpi) => ({
@@ -372,7 +373,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               </Card>
 
               {/* intent: low_stock */}
-              {!isOtherShop && isLowStock ? (
+              {!isRefused && isLowStock ? (
                 <Card aria-labelledby="ai-low-stock-heading">
                   <CardHeader>
                     <CardTitle id="ai-low-stock-heading">
@@ -430,7 +431,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               ) : null}
 
               {/* intent: compare */}
-              {!isOtherShop &&
+              {!isRefused &&
               hasCompareMetrics &&
               activeReport.current_metrics &&
               activeReport.previous_metrics ? (
@@ -579,7 +580,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               ) : null}
 
               {/* Default / top_products / revenue_cancel / free table */}
-              {!isOtherShop && !isLowStock && activeReport.rows.length > 0 ? (
+              {!isRefused && !isLowStock && activeReport.rows.length > 0 ? (
                 <Card aria-labelledby="ai-source-table-heading">
                   <CardHeader>
                     <CardTitle id="ai-source-table-heading">
@@ -632,7 +633,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
                 </Card>
               ) : null}
 
-              {!isOtherShop &&
+              {!isRefused &&
               !isLowStock &&
               activeReport.rows.length === 0 &&
               activeReport.tableColumns &&

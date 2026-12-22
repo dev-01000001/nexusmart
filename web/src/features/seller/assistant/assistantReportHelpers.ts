@@ -8,7 +8,14 @@ import {
 } from "../../assistant/assistantTypes.ts";
 
 export type SellerReportIntent =
-  "" | "top_products" | "revenue_cancel" | "low_stock" | "compare" | "free" | "other_shop";
+  | ""
+  | "top_products"
+  | "revenue_cancel"
+  | "low_stock"
+  | "compare"
+  | "free"
+  | "other_shop"
+  | "unsupported";
 
 export interface SellerReportLowStockItem {
   product_id: string;
@@ -42,6 +49,7 @@ const VALID_INTENTS = new Set<SellerReportIntent>([
   "compare",
   "free",
   "other_shop",
+  "unsupported",
 ]);
 
 function isRecord(raw: unknown): raw is Record<string, unknown> {
@@ -159,4 +167,9 @@ export function normalizeSellerAssistantReport(
     previous_metrics: previousMetrics,
     previous_period_label: previousPeriodLabel,
   };
+}
+
+/** A refused question has no numbers: the seller reads only the sentence that says why. */
+export function isRefusedReport(intent: SellerReportIntent): boolean {
+  return intent === "other_shop" || intent === "unsupported";
 }

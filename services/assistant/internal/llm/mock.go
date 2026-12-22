@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+	"github.com/nexusmart/core/pkg/common/textnorm"
 )
 
 // Compile-time check that MockProvider implements Provider.
@@ -2694,7 +2695,23 @@ func completeHandoffSummary(req CompleteRequest) string {
 	return FormatHandoffSummary(reason, userMsgs)
 }
 
+// Replies to a "seller_report" question that the seller's own numbers must not answer.
+const (
+	SellerReportUnsupported = "NGOAI_PHAM_VI"
+	SellerReportOtherShop   = "CUA_HANG_KHAC"
+)
+
+// sellerReportTopics are the words of a question the report's numbers can answer.
+var sellerReportTopics = []string{
+	"doanh", "don", "huy", "ban chay", "ban duoc", "san pham", "so du",
+	"hieu qua", "van hanh", "tinh hinh", "tong quan", "tom tat", "bao cao", "nhan xet", "danh gia",
+}
+
 func completeSellerReport(req CompleteRequest) string {
+	question := " " + textnorm.NormalizeSearchText(metaString(req.Metadata, "question")) + " "
+	if !slices.ContainsFunc(sellerReportTopics, func(topic string) bool { return strings.Contains(question, " "+topic+" ") }) {
+		return SellerReportUnsupported
+	}
 	var metrics struct {
 		TotalOrders     int32   `json:"total_orders"`
 		CompletedOrders int32   `json:"completed_orders"`

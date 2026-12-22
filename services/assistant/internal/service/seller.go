@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -62,7 +63,15 @@ const (
 	sellerReportIntentLowStock      = "low_stock"
 	sellerReportIntentCompare       = "compare"
 	sellerReportIntentOtherShop     = "other_shop"
+	sellerReportIntentUnsupported   = "unsupported"
 	sellerReportIntentFree          = "free"
+
+	sellerReportOtherShopAnswer   = "Bạn chỉ xem được số liệu của cửa hàng mình."
+	sellerReportUnsupportedAnswer = "Báo cáo AI chưa có số liệu để trả lời câu hỏi này. Bạn có thể hỏi về doanh thu, đơn hàng, tỷ lệ hủy, sản phẩm bán chạy, số dư hoặc hàng sắp hết."
+
+	sellerReportSystemPrompt = "Bạn là trợ lý phân tích kinh doanh cho người bán trên NexusMart. Viết 2 đến 3 câu nhận xét ngắn gọn bằng tiếng Việt trang trọng dựa CHỈ trên các số liệu được cung cấp. Tuyệt đối không bịa thêm số tiền hay đơn hàng ngoài số liệu đã cho, không dùng emoji hay markdown thừa. " +
+		"Số liệu chỉ thuộc về cửa hàng ghi ở dòng \"Cửa hàng\". Nếu câu hỏi nói tới một cửa hàng khác, chỉ trả về đúng mã " + llm.SellerReportOtherShop + ". " +
+		"Nếu số liệu được cung cấp không trả lời được câu hỏi, chỉ trả về đúng mã " + llm.SellerReportUnsupported + "."
 )
 
 // SellerReport answers a seller's natural-language business question using deterministic
@@ -113,7 +122,7 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		return &SellerReportResult{
 			ShopID: cc.SellerShopID,
 			Period: period,
-			Answer: "Bạn chỉ xem được số liệu của cửa hàng mình.",
+			Answer: sellerReportOtherShopAnswer,
 			Intent: sellerReportIntentOtherShop,
 		}, nil
 	}
@@ -167,7 +176,12 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 			}
 			return SellerReportMetrics{}, "", fmt.Errorf("get_seller_report: %s", errMsg)
 		}
-		return parseSellerMetrics(res.Data), extractShopName(res.Data), nil
+		shopName := extractShopName(res.Data)
+		if shopName == "" && s.publicShops != nil {
+			// Only a label: without it the answer still stands, it just does not name the shop.
+			shopName, _ = s.publicShops.GetShopName(ctx, cc.SellerShopID)
+		}
+		return parseSellerMetrics(res.Data), shopName, nil
 	}
 
 	// Compare two equal-length periods deterministically (zero LLM cost).
@@ -285,7 +299,7 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		resp, llmErr := provider.Complete(ctx, llm.CompleteRequest{
 			Task:         "seller_report",
 			Model:        modelName,
-			SystemPrompt: "Bạn là trợ lý phân tích kinh doanh cho người bán trên NexusMart. Viết 2 đến 3 câu nhận xét ngắn gọn bằng tiếng Việt trang trọng dựa CHỈ trên các số liệu được cung cấp. Tuyệt đối không bịa thêm số tiền hay đơn hàng ngoài số liệu đã cho, không dùng emoji hay markdown thừa.",
+			SystemPrompt: sellerReportSystemPrompt,
 			Prompt:       buildSellerReportLLMPrompt(shopName, period, periodLabelOverride, question, metrics),
 			Metadata: map[string]any{
 				"shop_name": shopName,
@@ -299,7 +313,12 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		if llmErr == nil {
 			usage = resp.Usage
 			candidate := strings.TrimSpace(resp.Text)
-			if candidate != "" && s.isSellerReportAnswerGrounded(candidate, cc.SellerShopID, metrics) {
+			switch {
+			case strings.Contains(candidate, llm.SellerReportOtherShop):
+				intent, answer, metrics = sellerReportIntentOtherShop, sellerReportOtherShopAnswer, SellerReportMetrics{}
+			case strings.Contains(candidate, llm.SellerReportUnsupported):
+				intent, answer, metrics = sellerReportIntentUnsupported, sellerReportUnsupportedAnswer, SellerReportMetrics{}
+			case candidate != "" && s.isSellerReportAnswerGrounded(candidate, cc.SellerShopID, metrics):
 				answer = candidate
 			}
 		} else {
@@ -324,7 +343,7 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		Answer:  answer,
 		Metrics: metrics,
 		Usage:   usage,
-		Intent:  sellerReportIntentFree,
+		Intent:  intent,
 	}, nil
 }
 
@@ -370,31 +389,29 @@ func (s *Service) mentionsOtherShop(ctx context.Context, ownShopID, normQ string
 		return false
 	}
 
-	ownShopID = strings.TrimSpace(ownShopID)
-	ownNorm := ""
+	ownName, _ := s.publicShops.GetShopName(ctx, ownShopID)
+	ownNorm := strings.Join(strings.Fields(textnorm.NormalizeSearchText(ownName)), " ")
+	var others []string
 	for _, sh := range shops {
-		if strings.TrimSpace(sh.ID) == ownShopID {
-			ownNorm = strings.Join(strings.Fields(textnorm.NormalizeSearchText(sh.Name)), " ")
-			break
-		}
-	}
-
-	// Extract any explicit shop mention target after "shop ", "cua hang ", "gian hang ".
-	mentionedTarget := extractShopMentionPhrase(normQ)
-
-	for _, sh := range shops {
-		if strings.TrimSpace(sh.ID) == ownShopID {
-			continue
-		}
 		otherNorm := strings.Join(strings.Fields(textnorm.NormalizeSearchText(sh.Name)), " ")
-		if len(otherNorm) < 3 {
+		if strings.TrimSpace(sh.ID) == strings.TrimSpace(ownShopID) || len(otherNorm) < 3 {
 			continue
 		}
 		if containsWholePhrase(normQ, otherNorm) {
 			return true
 		}
-		if mentionedTarget != "" && (ownNorm == "" || !strings.Contains(ownNorm, mentionedTarget)) {
-			if strings.HasPrefix(otherNorm, mentionedTarget) || containsWholePhrase(otherNorm, mentionedTarget) {
+		others = append(others, otherNorm)
+	}
+
+	// "shop Kho Basic là bao nhiêu" runs on past the name, so shorter and shorter starts of the
+	// words after "shop" are tried. One word counts only when it is all there is.
+	for _, words := range shopMentions(normQ) {
+		for n := len(words); n > 1 || n == len(words); n-- {
+			candidate := strings.Join(words[:n], " ")
+			if len(candidate) < 4 || strings.Contains(ownNorm, candidate) {
+				break
+			}
+			if slices.ContainsFunc(others, func(name string) bool { return containsWholePhrase(name, candidate) }) {
 				return true
 			}
 		}
@@ -402,40 +419,39 @@ func (s *Service) mentionsOtherShop(ctx context.Context, ownShopID, normQ string
 	return false
 }
 
-func extractShopMentionPhrase(normQ string) string {
-	prefixes := []string{"cua hang ", "gian hang ", "shop "}
+// shopMentions returns the words that follow each "shop", "cửa hàng" or "gian hàng" in the question,
+// up to a word that cannot be part of a shop name. "Cửa hàng linh kiện của tôi" describes the
+// seller's own shop and is left out.
+func shopMentions(normQ string) [][]string {
 	stopWords := map[string]bool{
 		"minh": true, "toi": true, "nay": true, "hien": true, "tai": true,
 		"chung": true, "ta": true, "em": true, "trong": true, "tuan": true,
 		"thang": true, "nam": true, "quy": true, "hom": true, "ngay": true,
 		"7": true, "30": true, "90": true, "the": true, "nao": true, "ra": true, "sao": true,
 	}
-	for _, pref := range prefixes {
-		idx := strings.Index(normQ, pref)
-		if idx < 0 {
+	toks := strings.Fields(normQ)
+	var mentions [][]string
+	for i, tok := range toks {
+		if tok != "shop" && (tok != "hang" || i == 0 || (toks[i-1] != "cua" && toks[i-1] != "gian")) {
 			continue
 		}
-		rest := strings.TrimSpace(normQ[idx+len(pref):])
-		if rest == "" {
-			continue
-		}
-		toks := strings.Fields(rest)
-		var kept []string
-		for _, tok := range toks {
-			if stopWords[tok] {
+		var words []string
+		for _, next := range toks[i+1:] {
+			if stopWords[next] {
+				if len(words) > 0 && words[len(words)-1] == "cua" {
+					words = nil
+				}
 				break
 			}
-			kept = append(kept, tok)
-			if len(kept) >= 4 {
+			if words = append(words, next); len(words) == 6 {
 				break
 			}
 		}
-		cand := strings.Join(kept, " ")
-		if len(kept) >= 2 || len(cand) >= 4 {
-			return cand
+		if len(words) > 0 {
+			mentions = append(mentions, words)
 		}
 	}
-	return ""
+	return mentions
 }
 
 func hasWholeWord(norm, word string) bool {
