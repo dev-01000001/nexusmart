@@ -43,6 +43,7 @@ export function PageHeader({
   primaryAction,
   className,
 }: PageHeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const hasMoreDesktop = Boolean(moreActions && moreActions.length > 0);
   const hasMobileOverflow = Boolean(
     hasMoreDesktop || secondaryActions || pager?.prevHref || pager?.nextHref
@@ -150,7 +151,7 @@ export function PageHeader({
           {/* Mobile overflow menu (< 768px): keeps primaryAction outside */}
           {hasMobileOverflow ? (
             <div className="md:hidden">
-              <DropdownMenu>
+              <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -164,7 +165,13 @@ export function PageHeader({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-48">
                   {secondaryActions ? (
-                    <div className="flex flex-col gap-1 p-1">{secondaryActions}</div>
+                    // Plain buttons, not menu items: without this the menu stays open over the page.
+                    <div
+                      className="flex flex-col gap-1 p-1"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      {secondaryActions}
+                    </div>
                   ) : null}
                   {secondaryActions && (hasMoreDesktop || pager) ? <DropdownMenuSeparator /> : null}
                   {moreActions?.map((action) =>
