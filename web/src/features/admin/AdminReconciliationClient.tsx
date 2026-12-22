@@ -1811,7 +1811,7 @@ function ReconciliationContent({
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Tìm tài khoản sổ cái hoặc tên cửa hàng..."
+                    placeholder="Tìm tài khoản hoặc tên cửa hàng"
                     aria-label="Tìm kiếm tài khoản sổ cái"
                     className="h-9 bg-card pl-8"
                   />
@@ -3339,7 +3339,7 @@ function ReconciliationContent({
                     setEscrowOrderId(e.target.value);
                     if (escrowFormError) setEscrowFormError(null);
                   }}
-                  placeholder="Dán mã định danh đơn hàng con từ chi tiết đơn hàng..."
+                  placeholder="Dán mã định danh đơn hàng con"
                   className="bg-card tabular-nums"
                 />
               </Field>

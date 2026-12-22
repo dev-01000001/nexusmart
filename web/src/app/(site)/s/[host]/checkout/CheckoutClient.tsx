@@ -2757,7 +2757,7 @@ export function CheckoutClient({
 
         {/* Desktop sticky right order summary column */}
         <aside
-          className="hidden min-w-0 lg:sticky lg:top-24 lg:block"
+          className="hidden min-w-0 lg:sticky lg:top-below-header lg:block"
           aria-label="Chi tiết thanh toán"
         >
           <Card className="overflow-hidden border border-border py-0">

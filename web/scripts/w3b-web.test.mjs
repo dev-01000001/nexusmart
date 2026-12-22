@@ -780,7 +780,10 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       "Giao Hàng Nhanh (GHN)"
     );
     assert.equal(fmtMod.formatCarrierLabel("mock_express", "Mock Express"), "Chuyển phát Nexus");
-    assert.equal(fmtMod.formatCarrierLabel("ghtk", "Giao Hàng Tiết Kiệm"), "Giao Hàng Tiết Kiệm");
+    assert.equal(
+      fmtMod.formatCarrierLabel("ghtk", "Giao Hàng Tiết Kiệm (GHTK)"),
+      "Giao Hàng Tiết Kiệm (GHTK)"
+    );
     assert.equal(/mock_express/i.test(fmtMod.formatCarrierLabel("mock_express")), false);
     assert.equal(fmtMod.formatCarrierLabel("custom_carrier", "Đơn vị mới"), "Đơn vị mới");
 

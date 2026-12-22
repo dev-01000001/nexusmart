@@ -160,7 +160,20 @@ export function SiteHeaderActions({
   const [badgePop, setBadgePop] = useState(false);
 
   const prevCartRef = useRef<number>(cartCount);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const authed = Boolean(isAuthenticated && user);
+
+  // Storefront headers have one or two rows and a long shop name wraps on phones, so sticky bars
+  // and anchors take the measured height from --ui-header-height.
+  useEffect(() => {
+    const header = actionsRef.current?.closest("header");
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--ui-header-height", `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -264,7 +277,7 @@ export function SiteHeaderActions({
 
   return (
     <>
-      <div className="hidden shrink-0 items-center gap-2 lg:flex xl:gap-3">
+      <div ref={actionsRef} className="hidden shrink-0 items-center gap-2 lg:flex xl:gap-3">
         <Button
           type="button"
           variant="ghost"

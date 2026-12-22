@@ -1604,7 +1604,7 @@ function ShopApprovalContent({
               onChange={(e) => {
                 setQuery(e.target.value);
               }}
-              placeholder="Tìm theo tên hoặc đường dẫn cửa hàng..."
+              placeholder="Tìm tên hoặc đường dẫn cửa hàng"
               aria-label="Tìm kiếm hồ sơ cửa hàng"
               className="h-9 bg-card pl-8"
             />

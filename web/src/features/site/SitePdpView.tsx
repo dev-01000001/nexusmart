@@ -1321,7 +1321,7 @@ export function SitePdpView({
               {(reviewsData?.review_count ?? 0) > 0 && (
                 <span className="font-normal text-muted-foreground tabular-nums">
                   {" "}
-                  ({formatRatingFromX100(reviewsData!.rating_avg_x100)} ★ ·{" "}
+                  ({formatRatingFromX100(reviewsData!.rating_avg_x100)}★ ·{" "}
                   {formatInt(reviewsData!.review_count)})
                 </span>
               )}
@@ -2060,7 +2060,7 @@ export function SitePdpView({
           >
             {renderGallery()}
 
-            <div className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-card lg:sticky lg:top-20 lg:p-7">
+            <div className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-card lg:sticky lg:top-below-header lg:p-7">
               {renderBuyboxContent()}
             </div>
           </div>

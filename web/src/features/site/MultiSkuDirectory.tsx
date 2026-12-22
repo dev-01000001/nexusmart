@@ -141,7 +141,7 @@ export function MultiSkuDirectory({
           </ul>
 
           <aside
-            className="order-first flex flex-col gap-2.5 lg:sticky lg:top-20 lg:order-none"
+            className="order-first flex flex-col gap-2.5 lg:sticky lg:top-below-header lg:order-none"
             aria-live="polite"
           >
             <div className="aspect-[4/5] max-h-112 w-full overflow-hidden rounded-xl border border-border bg-card shadow-card">

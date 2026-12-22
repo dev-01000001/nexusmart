@@ -344,7 +344,7 @@ function AuditLogContent({
                 maxLength={AUDIT_ACTION_MAX_LENGTH}
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
-                placeholder="Tiền tố hành động (ví dụ: admin.shop.)"
+                placeholder="Tiền tố, ví dụ: admin.shop."
                 className="bg-card"
               />
             </Field>
@@ -368,7 +368,7 @@ function AuditLogContent({
                 type="text"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                placeholder="Nhập mã cửa hàng, đơn hàng, hoàn tiền..."
+                placeholder="Mã cửa hàng, đơn hàng, hoàn tiền"
                 className="bg-card"
               />
             </Field>

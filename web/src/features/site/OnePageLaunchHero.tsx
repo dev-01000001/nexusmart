@@ -162,7 +162,7 @@ export function OnePageLaunchHero({
 
   return (
     <div className="relative flex flex-col gap-6 pb-20 sm:pb-0">
-      <div className="z-10 flex flex-col gap-6 bg-background py-4 md:py-6 lg:sticky lg:top-20 lg:py-8">
+      <div className="z-10 flex flex-col gap-6 bg-background py-4 md:py-6 lg:sticky lg:top-below-header lg:py-8">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <HeadingTag
             className="max-w-xl text-3xl leading-tight font-bold tracking-tight text-foreground md:text-4xl lg:text-5xl"

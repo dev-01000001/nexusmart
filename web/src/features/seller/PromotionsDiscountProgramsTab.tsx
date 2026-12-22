@@ -873,7 +873,7 @@ export function PromotionsDiscountProgramsTab({
                           >
                             <div className="flex items-start justify-between gap-2">
                               <Field
-                                className="flex-1"
+                                className="min-w-0 flex-1"
                                 data-invalid={Boolean(rowErrors?.sku_id) || undefined}
                               >
                                 <FieldLabel htmlFor={`dp-sku-${idx}`}>Biến thể SKU</FieldLabel>

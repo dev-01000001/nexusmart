@@ -80,7 +80,7 @@ import {
   normalizeSellerAddressesFromBff,
   PICKUP_ADDRESS_EFFECT_NOTE,
 } from "@/features/seller/sellerPickupAddress";
-import { CARRIER_OPTIONS, parseSellerFreeshipSettings } from "@/features/seller/types";
+import { parseSellerFreeshipSettings } from "@/features/seller/types";
 import {
   datetimeLocalVnToIso,
   isoToDatetimeLocalVn,
@@ -94,6 +94,9 @@ import type { SellerSiteSummary } from "@/features/seller/site/siteSummary";
 type ProfileTab = "shop" | "shipping" | "warehouse" | "autoreply" | "violations";
 
 const VIOLATIONS_PAGE_SIZE = 20;
+
+/** Every carrier the shipping service runs; a new shop starts with all three enabled. */
+const PLATFORM_CARRIER_CODES = ["ghn", "ghtk", "mock_express"];
 
 interface ShippingSnapshot {
   enabledCarriers: string[];
@@ -409,15 +412,14 @@ function SellerProfileContent({
     return () => ctrl.abort();
   }, [tab, autoReplyLoaded, loadAutoReply]);
 
-  const carrierChoices = useMemo(() => {
-    const known = new Map(CARRIER_OPTIONS.map((c) => [c.carrierCode, c.carrierLabel]));
-    for (const code of enabledCarriers) {
-      if (!known.has(code)) {
-        known.set(code, formatCarrierLabel(code));
-      }
-    }
-    return Array.from(known.entries()).map(([code, label]) => ({ code, label }));
-  }, [enabledCarriers]);
+  const carrierChoices = useMemo(
+    () =>
+      [...new Set([...PLATFORM_CARRIER_CODES, ...enabledCarriers])].map((code) => ({
+        code,
+        label: formatCarrierLabel(code),
+      })),
+    [enabledCarriers]
+  );
 
   const toggleCarrierCode = (code: string, checked: boolean) => {
     if (checked && shipCarrierError) {

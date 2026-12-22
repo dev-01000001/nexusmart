@@ -9,6 +9,7 @@ import {
   GATEWAY_SHIPMENT_STATUS_LABELS,
   PAYMENT_METHOD_SHORT_LABELS,
   buildVnPastDays,
+  formatCarrierLabel,
   formatCompactVnd,
   formatDateTimeVi,
   formatDateVi,
@@ -199,4 +200,14 @@ test("hasValidCompareAtPrice requires compareAtVnd > max(minVnd, maxVnd)", () =>
   assert.equal(hasValidCompareAtPrice(189_000, 219_000, 189_000), true);
   assert.equal(hasValidCompareAtPrice(189_000, 189_000, undefined), false);
   assert.equal(hasValidCompareAtPrice(189_000, Number.NaN, 259_000), false);
+});
+
+test("formatCarrierLabel names every carrier the platform ships with, from the code alone", () => {
+  assert.equal(formatCarrierLabel("ghn"), "Giao Hàng Nhanh (GHN)");
+  assert.equal(formatCarrierLabel("ghtk"), "Giao Hàng Tiết Kiệm (GHTK)");
+  assert.equal(
+    formatCarrierLabel("GHTK", "Giao Hang Tiet Kiem (GHTK)"),
+    "Giao Hàng Tiết Kiệm (GHTK)"
+  );
+  assert.equal(formatCarrierLabel("mock_express"), "Chuyển phát Nexus");
 });

@@ -463,6 +463,7 @@ export function formatCarrierLabel(
 ): string {
   const code = (carrierCode ?? "").trim().toLowerCase();
   if (code === "ghn") return "Giao Hàng Nhanh (GHN)";
+  if (code === "ghtk") return "Giao Hàng Tiết Kiệm (GHTK)";
   if (code === "mock_express") return "Chuyển phát Nexus";
   const cleanName = (carrierName ?? "").trim();
   if (cleanName) {

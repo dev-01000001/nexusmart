@@ -1488,7 +1488,7 @@ function FlashSaleWorkspace({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm cửa hàng, khung giờ, mã SKU..."
+                  placeholder="Tìm cửa hàng, mã SKU"
                   aria-label="Tìm kiếm Flash Sale và khuyến mãi"
                   className="h-9 bg-card pl-8"
                 />

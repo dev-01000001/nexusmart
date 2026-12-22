@@ -69,6 +69,11 @@
   --shadow-overlay: var(--ui-shadow-overlay);
 }
 
+/* Sticky panels stop just below the page header, whatever its height. */
+@utility top-below-header {
+  top: calc(var(--ui-header-height) + 1rem);
+}
+
 :root {
   --ui-background: #eff3f5;
   --ui-foreground: #1f3038;
@@ -121,6 +126,7 @@
   --ui-badge-neutral-ink: #2c3e47;
 
   --ui-radius: 0.75rem;
+  --ui-header-height: 4rem;
   --ui-font: var(--font-inter);
   --ui-shadow-card: 0 1px 0 rgba(21, 34, 41, 0.07), 0 0 0 1px rgba(21, 34, 41, 0.06);
   --ui-shadow-button: inset 0 -1px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
@@ -154,7 +160,7 @@
   html {
     text-size-adjust: 100%;
     scrollbar-gutter: stable;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(var(--ui-header-height) + 1rem);
     background: #f7f9fa;
     color: var(--ui-foreground);
   }

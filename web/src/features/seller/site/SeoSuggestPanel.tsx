@@ -96,7 +96,7 @@ export function SeoSuggestPanel({
               e.preventDefault();
               void handleSuggest();
             }}
-            placeholder="Ví dụ: áo thun cotton, áo thun nam trơn"
+            placeholder="Ví dụ: áo thun cotton, áo thun nam"
             className="bg-card"
           />
           <Button

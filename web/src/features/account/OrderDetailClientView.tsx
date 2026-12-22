@@ -2387,7 +2387,7 @@ function OrderDetailInner({
                   {alreadyReviewed && existingReview ? (
                     <div className="space-y-2 rounded-md border border-border bg-card p-3">
                       <p className="flex items-center gap-1.5 text-sm text-foreground tabular-nums">
-                        <strong>{existingReview.rating}/5 ★</strong>
+                        <strong>{existingReview.rating}/5★</strong>
                         {existingReview.created_at && (
                           <span className="text-xs text-muted-foreground">
                             · {formatDateTimeVi(existingReview.created_at)}
@@ -2455,7 +2455,7 @@ function OrderDetailInner({
                                   className={cn("size-3.5", selected && "fill-current")}
                                   aria-hidden="true"
                                 />
-                                <span>{star} ★</span>
+                                <span>{star}★</span>
                               </Button>
                             );
                           })}

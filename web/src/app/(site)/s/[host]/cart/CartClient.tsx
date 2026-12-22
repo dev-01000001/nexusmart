@@ -1182,7 +1182,7 @@ export function CartClient({
 
           {/* Right column: sticky order summary & voucher controls */}
           <aside
-            className="min-w-0 lg:sticky lg:top-24"
+            className="min-w-0 lg:sticky lg:top-below-header"
             aria-label="Tóm tắt đơn hàng và mã giảm giá"
           >
             <Card className="overflow-hidden border border-border py-0">

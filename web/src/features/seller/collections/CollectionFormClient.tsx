@@ -826,7 +826,7 @@ export function CollectionFormClient({
                         type="search"
                         value={productQuery}
                         onChange={(e) => setProductQuery(e.target.value)}
-                        placeholder="Nhập tên sản phẩm để tìm và thêm..."
+                        placeholder="Tìm tên sản phẩm để thêm"
                         className="pl-9"
                       />
                     </div>

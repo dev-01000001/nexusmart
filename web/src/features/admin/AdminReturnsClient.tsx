@@ -1694,7 +1694,7 @@ function ReturnsWorkspace({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm mã đơn, mã yêu cầu, vận đơn, lý do..."
+              placeholder="Tìm mã đơn, mã vận đơn"
               aria-label="Tìm kiếm hồ sơ khiếu nại và trả hàng"
               className="h-9 bg-card pl-8"
             />

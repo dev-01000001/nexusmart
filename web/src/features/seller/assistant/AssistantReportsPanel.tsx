@@ -236,7 +236,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               className="min-h-10 flex-1 bg-card"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ví dụ: Sản phẩm nào có tỷ lệ trả hàng và hủy đơn cao nhất trong 30 ngày qua?"
+              placeholder="Ví dụ: Sản phẩm nào hay bị trả hàng?"
               maxLength={500}
               aria-label="Nhập câu hỏi phân tích kinh doanh"
             />

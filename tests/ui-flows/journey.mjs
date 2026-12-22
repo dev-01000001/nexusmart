@@ -1780,7 +1780,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         const stars = page.getByRole("radiogroup", { name: "Chọn số sao" });
         await stars.waitFor({ state: "visible", timeout: 12_000 });
         await stars.scrollIntoViewIfNeeded();
-        await stars.getByRole("radio", { name: "5 ★" }).check();
+        await stars.getByRole("radio", { name: "5★" }).check();
         await page
           .getByRole("textbox", { name: "Nhận xét của bạn" })
           .fill("Men lam rất đẹp, đóng gói cẩn thận, giao nhanh.");

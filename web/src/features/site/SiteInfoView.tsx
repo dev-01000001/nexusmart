@@ -445,7 +445,7 @@ export function SiteInfoView({
           {infoConfig.show_toc && tocEntries.length > 1 ? (
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(190px,230px)_minmax(0,1fr)] lg:gap-10">
               <nav
-                className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card lg:sticky lg:top-20"
+                className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card lg:sticky lg:top-below-header"
                 aria-label="Mục lục"
               >
                 <span className="text-sm font-semibold text-muted-foreground">Mục lục</span>

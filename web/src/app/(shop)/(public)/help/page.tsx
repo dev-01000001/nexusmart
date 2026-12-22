@@ -242,7 +242,7 @@ export default function PlatformHelpPage() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm câu hỏi: tên miền phụ, VietQR, xuất bản, đối soát..."
+                  placeholder="Tìm câu hỏi, ví dụ: VietQR, đối soát"
                   className="h-12 bg-card pr-12 pl-10 text-sm shadow-card [&::-webkit-search-cancel-button]:appearance-none"
                 />
                 {query ? (

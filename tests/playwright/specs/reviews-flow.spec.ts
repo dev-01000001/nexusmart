@@ -32,7 +32,7 @@ test.describe("Storefront Verified Review Flow", () => {
 
     await test.step("2. Submit 5-star verified review with safe image on /orders/<id>", async () => {
       const reviewSection = page.getByRole("region", { name: "Đánh giá sản phẩm" });
-      const fiveStarBtn = reviewSection.getByRole("radio", { name: "5 ★" }).first();
+      const fiveStarBtn = reviewSection.getByRole("radio", { name: "5★" }).first();
       await fiveStarBtn.click();
       await expect(fiveStarBtn).toHaveAttribute("aria-checked", "true");
 
@@ -50,7 +50,7 @@ test.describe("Storefront Verified Review Flow", () => {
 
       await reviewSection.getByRole("button", { name: "Gửi đánh giá" }).click();
 
-      await expect(reviewSection.getByText("5/5 ★").first()).toBeVisible({ timeout: 15_000 });
+      await expect(reviewSection.getByText("5/5★").first()).toBeVisible({ timeout: 15_000 });
       await expect(reviewSection.getByText(reviewComment)).toBeVisible();
     });
 

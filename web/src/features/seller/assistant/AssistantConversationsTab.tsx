@@ -490,7 +490,7 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
 
           {/* Desktop detail side panel */}
           <div className="hidden min-w-0 lg:block">
-            <Card className="sticky top-4">
+            <Card className="sticky top-20">
               <CardHeader>
                 <CardTitle>Chi tiết hội thoại</CardTitle>
                 <CardDescription>

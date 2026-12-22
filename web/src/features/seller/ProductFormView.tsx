@@ -954,7 +954,7 @@ export function ProductFormView({
                           clearFieldError("name");
                           if (errorMsg) setErrorMsg(null);
                         }}
-                        placeholder="Ví dụ: Bộ ấm trà gốm men lam, Kem dưỡng ẩm, Cà phê rang xay..."
+                        placeholder="Ví dụ: Bộ ấm trà gốm men lam"
                         aria-invalid={Boolean(fieldErrors.name)}
                       />
                       {fieldErrors.name ? <FieldError>{fieldErrors.name}</FieldError> : null}

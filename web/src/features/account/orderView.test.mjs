@@ -334,7 +334,7 @@ test("maps real gateway COD payment_status (PENDING/CANCELLED/DELIVERED), carrie
   assert.equal(codNew.paymentStatus, "cod_cho_thu");
   assert.equal(codNew.paymentDueAt, undefined);
   assert.equal(codNew.isPaid, false);
-  assert.equal(codNew.carrier, "GHTK");
+  assert.equal(codNew.carrier, "Giao Hàng Tiết Kiệm (GHTK)");
   assert.deepEqual(
     getPaymentStatusInfo(codNew.paymentStatusRaw, codNew.paymentMethodRaw, codNew.backendStatus),
     { label: "Thu hộ khi giao", tone: "neutral" }

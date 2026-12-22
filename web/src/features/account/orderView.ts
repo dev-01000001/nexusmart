@@ -225,9 +225,8 @@ export function mapPaymentStatus(
 export function formatBuyerCarrier(carrierCode: string | null | undefined): string | undefined {
   const clean = (carrierCode ?? "").trim();
   if (!clean) return undefined;
-  const lower = clean.toLowerCase();
-  if (lower === "fallback") return undefined;
-  return formatCarrierLabel(lower === "ghtk" ? "GHTK" : clean);
+  if (clean.toLowerCase() === "fallback") return undefined;
+  return formatCarrierLabel(clean);
 }
 
 export function countOrdersByBackendStatus(
