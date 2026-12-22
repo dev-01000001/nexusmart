@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
+  NOTIFICATION_PAGE_SIZE,
   SELLER_CHAT_UNREAD_SYNC_EVENT,
   SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
   bellBadgeReserveClass,
@@ -24,6 +25,7 @@ import {
   getNotificationCategoryLabel,
   getReturnStatusMeta,
   getSellerChatInitials,
+  loadNextNotifications,
   markSellerConversationRead,
   normalizeAutoReplyConfig,
   normalizeProductReviewSummary,
@@ -34,7 +36,6 @@ import {
   parseOptionalMarkReadBody,
   shouldClearUnreadAfterReadSync,
   shouldPublishSellerUnreadSync,
-  summarizeNotifications,
   validateMarkReadPayload,
   validateRejectReason,
 } from "./sellerReturns.ts";
@@ -206,7 +207,7 @@ test("countPendingReturns counts pending orders and return requests only", () =>
   assert.equal(countPendingReturns(null), 0);
 });
 
-test("normalizeSellerNotifications sanitizes links and summarizeNotifications aggregates accurately", () => {
+test("normalizeSellerNotifications sanitizes links and keeps the server's counts", () => {
   const normalized = normalizeSellerNotifications({
     items: [
       {
@@ -237,31 +238,84 @@ test("normalizeSellerNotifications sanitizes links and summarizeNotifications ag
         created_at: "2026-11-20T18:00:00Z",
       },
     ],
-    unread_count: 2,
-    total: 3,
+    unread_count: 12,
+    total: 130,
   });
 
   assert.equal(normalized.items.length, 3);
+  assert.equal(normalized.unreadCount, 12);
+  assert.equal(normalized.total, 130);
   assert.equal(normalized.items[0].link, "/seller/orders/ord-1");
   assert.equal(normalized.items[1].link, "");
   assert.equal(normalized.items[2].link, "https://nexusmart.vn/seller/finance");
   assert.equal(normalizeSellerNotification({}), null);
 
-  const summary = summarizeNotifications(normalized.items);
-  assert.deepEqual(summary, {
-    total: 3,
-    unread: 2,
-    read: 1,
-    byCategory: {
-      order: 1,
-      promotion: 1,
-      system: 1,
-      other: 0,
-    },
-  });
   assert.equal(getNotificationCategoryLabel("ORDER"), "Đơn hàng");
   assert.equal(getNotificationCategoryLabel("PROMOTION"), "Khuyến mãi");
   assert.equal(getNotificationCategoryLabel("SYSTEM"), "Hệ thống");
+});
+
+/** Notifications as the server pages them: newest first, by position in the (unread) list. */
+function notificationServer(count) {
+  const at = (minutesAgo) => new Date(Date.UTC(2026, 11, 22) - minutesAgo * 60_000).toISOString();
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: `n-${i + 1}`,
+    is_read: false,
+    created_at: at(i),
+  }));
+  const pages = (unreadOnly) => async (page) => {
+    const list = unreadOnly ? rows.filter((r) => !r.is_read) : rows;
+    const from = (page - 1) * NOTIFICATION_PAGE_SIZE;
+    return {
+      items: list.slice(from, from + NOTIFICATION_PAGE_SIZE).map((r) => ({ ...r })),
+      unread_count: rows.filter((r) => !r.is_read).length,
+      total: list.length,
+    };
+  };
+  return {
+    rows,
+    all: pages(false),
+    unread: pages(true),
+    receive: (id) => rows.unshift({ id, is_read: false, created_at: at(-1) }),
+  };
+}
+const idsOf = (list) => list.map((n) => n.id);
+
+test("loadNextNotifications reaches notifications older than the first page", async () => {
+  const server = notificationServer(120);
+  let list = await loadNextNotifications([], server.all);
+  assert.equal(list.items.length, 50);
+  assert.deepEqual([list.total, list.unreadCount, list.hasMore], [120, 120, true]);
+
+  list = await loadNextNotifications(list.items, server.all);
+  assert.equal(list.items.length, 100);
+  list = await loadNextNotifications(list.items, server.all);
+  assert.deepEqual(idsOf(list.items), idsOf(server.rows));
+  assert.equal(list.hasMore, false);
+});
+
+test("loadNextNotifications skips nothing after rows were read or received meanwhile", async () => {
+  // Reading rows of the unread list moves the later ones forward on the server.
+  const read = notificationServer(200);
+  let list = await loadNextNotifications([], read.unread);
+  for (const row of read.rows.slice(0, 30)) row.is_read = true;
+  list = await loadNextNotifications(list.items.slice(30), read.unread);
+  assert.deepEqual(idsOf(list.items), idsOf(read.rows.slice(30, 130)));
+
+  // New ones push every row back; they show up on top once a loaded page holds them.
+  const received = notificationServer(120);
+  list = await loadNextNotifications([], received.all);
+  received.receive("new-1");
+  while (list.hasMore) list = await loadNextNotifications(list.items, received.all);
+  assert.deepEqual(idsOf(list.items), idsOf(received.rows.slice(1)));
+
+  const both = notificationServer(60);
+  list = await loadNextNotifications([], both.unread);
+  both.rows[0].is_read = true;
+  both.receive("new-1");
+  list = await loadNextNotifications(list.items.slice(1), both.unread);
+  assert.deepEqual(idsOf(list.items), ["new-1", ...idsOf(both.rows.slice(2))]);
+  assert.equal(list.hasMore, false);
 });
 
 test("normalizeProductReviewSummary and normalizeAutoReplyConfig handle ready and insufficient payloads", () => {
@@ -944,7 +998,7 @@ test("SellerShell listens to SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT and SellerIn
   );
   assert.ok(interactionSrc.includes("{ detail: { unreadNotifications } }"));
 
-  const refreshStart = interactionSrc.indexOf("const handleRefreshNotifications = async () =>");
+  const refreshStart = interactionSrc.indexOf("const handleRefreshNotifications = async (");
   const markStart = interactionSrc.indexOf("const handleMarkNotificationRead = async (");
   const markEnd = interactionSrc.indexOf("return (", markStart);
   assert.ok(refreshStart > 0 && markStart > refreshStart && markEnd > markStart);
@@ -961,4 +1015,13 @@ test("SellerShell listens to SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT and SellerIn
   const markCatch = markBlock.indexOf("catch (err)");
   assert.ok(markBlock.slice(0, markCatch).includes("dispatchNotificationsUnreadSync("));
   assert.equal(markBlock.slice(markCatch).includes("dispatchNotificationsUnreadSync("), false);
+
+  // The list is only the loaded part, so its length must not stand in for the server's counts.
+  assert.ok(interactionSrc.includes("loadNextNotifications("));
+  assert.ok(
+    interactionSrc.includes("unread_only=true"),
+    "unread filter covers older notifications"
+  );
+  assert.ok(interactionSrc.includes("Xem thêm thông báo"));
+  assert.equal(interactionSrc.includes("formatInt(filteredNotifications.length)"), false);
 });

@@ -44,13 +44,13 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { getSellerProductStatusMeta, type GwSellerProduct } from "@/features/seller/sellerApiTypes";
 import {
+  NOTIFICATION_PAGE_SIZE,
   SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
   extractServerNotificationUnreadCount,
   getNotificationCategoryLabel,
+  loadNextNotifications,
   normalizeProductReviewSummary,
-  normalizeSellerNotifications,
   parseUiStateParam,
-  summarizeNotifications,
   type SellerNotification,
   type SellerNotificationsUnreadSyncEventDetail,
   type SellerProductReviewSummary,
@@ -67,6 +67,7 @@ import {
 
 type InteractionTab = SellerInteractionTab;
 type NotifFilter = "all" | "unread";
+export type SellerNotificationList = Awaited<ReturnType<typeof loadNextNotifications>>;
 
 interface ProductSummaryState {
   loading: boolean;
@@ -78,7 +79,7 @@ export interface SellerInteractionClientProps {
   initialTab?: InteractionTab;
   products: GwSellerProduct[];
   productsError: string | null;
-  initialNotifications: SellerNotification[];
+  initialNotifications: SellerNotificationList;
   notificationsError: string | null;
 }
 
@@ -116,10 +117,11 @@ function SellerInteractionContent({
   const [summaryMap, setSummaryMap] = useState<Record<string, ProductSummaryState>>({});
 
   // Tab 2: Notifications & Browser Web Push (UC-B14)
-  const [notifications, setNotifications] = useState<SellerNotification[]>(initialNotifications);
+  const [notifList, setNotifList] = useState<SellerNotificationList>(initialNotifications);
   const [notifError, setNotifError] = useState<string | null>(notificationsError);
   const [notifFilter, setNotifFilter] = useState<NotifFilter>("all");
   const [notifBusy, setNotifBusy] = useState(false);
+  const [notifLoadingMore, setNotifLoadingMore] = useState(false);
   const [pushConfig, setPushConfig] = useState<PushConfigDTO | null>(null);
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -236,11 +238,13 @@ function SellerInteractionContent({
     [products, productQuery]
   );
 
-  const notifSummary = useMemo(() => summarizeNotifications(notifications), [notifications]);
   const filteredNotifications = useMemo(
-    () => (notifFilter === "unread" ? notifications.filter((n) => !n.is_read) : notifications),
-    [notifications, notifFilter]
+    () => (notifFilter === "unread" ? notifList.items.filter((n) => !n.is_read) : notifList.items),
+    [notifList.items, notifFilter]
   );
+  // The list holds the pages loaded so far; the numbers on this tab are the server's.
+  const notifCount = notifFilter === "unread" ? notifList.unreadCount : notifList.total;
+  const canLoadMoreNotifications = notifList.hasMore && filteredNotifications.length < notifCount;
 
   const handleLoadReviewSummary = async (productId: string) => {
     setSummaryMap((prev) => ({
@@ -280,19 +284,40 @@ function SellerInteractionContent({
     );
   };
 
-  const handleRefreshNotifications = async () => {
+  /** Loads what follows `shown` (none = the first page) and returns the server's unread count. */
+  const loadNotifications = async (filter: NotifFilter, shown: SellerNotification[]) => {
+    const unreadOnly = filter === "unread" ? "&unread_only=true" : "";
+    const next = await loadNextNotifications(shown, (page) =>
+      api<unknown>(
+        `/api/seller/notifications?page=${page}&page_size=${NOTIFICATION_PAGE_SIZE}${unreadOnly}`
+      )
+    );
+    setNotifList((prev) => ({ ...next, total: unreadOnly ? prev.total : next.total }));
+    return next.unreadCount;
+  };
+
+  const handleLoadMoreNotifications = async () => {
+    if (notifBusy) return;
+    setNotifBusy(true);
+    setNotifLoadingMore(true);
+    try {
+      dispatchNotificationsUnreadSync(await loadNotifications(notifFilter, filteredNotifications));
+    } catch (err) {
+      showToast(getErrorMessage(err, "Không thể tải thêm thông báo. Vui lòng thử lại."));
+    } finally {
+      setNotifLoadingMore(false);
+      setNotifBusy(false);
+    }
+  };
+
+  const handleRefreshNotifications = async (filter = notifFilter) => {
     if (notifBusy) return;
     setNotifBusy(true);
     setNotifError(null);
+    setNotifFilter(filter);
     try {
-      const raw = await api<unknown>("/api/seller/notifications?page=1&page_size=50");
-      const normalized = normalizeSellerNotifications(raw);
-      setNotifications(normalized.items);
-      const serverUnread = extractServerNotificationUnreadCount(raw);
-      if (serverUnread !== null) {
-        dispatchNotificationsUnreadSync(serverUnread);
-      }
-      showToast("Đã làm mới thông báo.");
+      dispatchNotificationsUnreadSync(await loadNotifications(filter, []));
+      if (filter === notifFilter) showToast("Đã làm mới thông báo.");
     } catch (err) {
       setNotifError(
         err instanceof ApiError ? err.message : "Không thể tải thông báo. Vui lòng thử lại."
@@ -314,10 +339,12 @@ function SellerInteractionContent({
         }
       );
       const idSet = new Set(ids);
-      setNotifications((prev) =>
-        prev.map((n) => (markAll || idSet.has(n.id) ? { ...n, is_read: true } : n))
-      );
       const serverUnread = extractServerNotificationUnreadCount(res);
+      setNotifList((prev) => ({
+        ...prev,
+        items: prev.items.map((n) => (markAll || idSet.has(n.id) ? { ...n, is_read: true } : n)),
+        unreadCount: serverUnread ?? prev.unreadCount,
+      }));
       if (serverUnread !== null) {
         dispatchNotificationsUnreadSync(serverUnread);
       }
@@ -367,7 +394,7 @@ function SellerInteractionContent({
             <Button
               type="button"
               size="sm"
-              disabled={notifBusy || notifSummary.unread === 0}
+              disabled={notifBusy || notifList.unreadCount === 0}
               onClick={() => void handleMarkNotificationRead([], true)}
             >
               <Check className="size-4" aria-hidden="true" />
@@ -420,7 +447,7 @@ function SellerInteractionContent({
             <TabsTrigger value="notifications" className="gap-1.5">
               <span>Thông báo</span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatInt(notifSummary.unread)}
+                {formatInt(notifList.unreadCount)}
               </span>
             </TabsTrigger>
           </TabsList>
@@ -685,9 +712,7 @@ function SellerInteractionContent({
 
             <Card aria-labelledby="notif-heading" className="gap-0 overflow-hidden py-0">
               <CardHeader className="flex-col gap-3 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle id="notif-heading">
-                  Thông báo ({formatInt(filteredNotifications.length)})
-                </CardTitle>
+                <CardTitle id="notif-heading">Thông báo ({formatInt(notifCount)})</CardTitle>
                 <CardAction>
                   <div
                     role="tablist"
@@ -696,8 +721,8 @@ function SellerInteractionContent({
                   >
                     {(
                       [
-                        ["all", `Tất cả (${formatInt(notifSummary.total)})`],
-                        ["unread", `Chưa đọc (${formatInt(notifSummary.unread)})`],
+                        ["all", `Tất cả (${formatInt(notifList.total)})`],
+                        ["unread", `Chưa đọc (${formatInt(notifList.unreadCount)})`],
                       ] as const
                     ).map(([k, lbl]) => (
                       <Button
@@ -707,7 +732,8 @@ function SellerInteractionContent({
                         aria-selected={notifFilter === k}
                         size="xs"
                         variant={notifFilter === k ? "default" : "ghost"}
-                        onClick={() => setNotifFilter(k)}
+                        disabled={notifBusy}
+                        onClick={() => void handleRefreshNotifications(k)}
                       >
                         {lbl}
                       </Button>
@@ -725,7 +751,7 @@ function SellerInteractionContent({
                       onRetry={() => void handleRefreshNotifications()}
                     />
                   </div>
-                ) : filteredNotifications.length === 0 ? (
+                ) : filteredNotifications.length === 0 && !canLoadMoreNotifications ? (
                   <p className="px-6 py-10 text-center text-sm text-muted-foreground">
                     {notifFilter === "unread"
                       ? "Không còn thông báo chưa đọc."
@@ -803,6 +829,21 @@ function SellerInteractionContent({
                 )}
               </CardContent>
             </Card>
+
+            {canLoadMoreNotifications && !notifError ? (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 sm:min-h-9"
+                  disabled={notifBusy}
+                  onClick={() => void handleLoadMoreNotifications()}
+                >
+                  {notifLoadingMore ? "Đang tải thêm..." : "Xem thêm thông báo"}
+                </Button>
+              </div>
+            ) : null}
           </TabsContent>
         </Tabs>
       ) : null}

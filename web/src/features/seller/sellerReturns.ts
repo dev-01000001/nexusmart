@@ -62,18 +62,6 @@ export interface SellerNotificationListResult {
   total: number;
 }
 
-export interface SellerNotificationSummary {
-  total: number;
-  unread: number;
-  read: number;
-  byCategory: {
-    order: number;
-    promotion: number;
-    system: number;
-    other: number;
-  };
-}
-
 export interface SellerAddress {
   id: string;
   user_id: string;
@@ -395,39 +383,31 @@ export function normalizeSellerNotifications(payload: unknown): SellerNotificati
   return { items, unreadCount, total };
 }
 
-/** Summarize notification read state and category breakdown. */
-export function summarizeNotifications(
-  items: ReadonlyArray<Pick<SellerNotification, "is_read" | "category">> | null | undefined
-): SellerNotificationSummary {
-  const byCategory = { order: 0, promotion: 0, system: 0, other: 0 };
-  if (!Array.isArray(items)) {
-    return { total: 0, unread: 0, read: 0, byCategory };
-  }
+export const NOTIFICATION_PAGE_SIZE = 50;
 
-  let unread = 0;
-  let read = 0;
-  for (const item of items) {
-    if (item.is_read) {
-      read += 1;
-    } else {
-      unread += 1;
-    }
-    switch ((item.category || "").trim().toUpperCase()) {
-      case "ORDER":
-        byCategory.order += 1;
-        break;
-      case "PROMOTION":
-        byCategory.promotion += 1;
-        break;
-      case "SYSTEM":
-        byCategory.system += 1;
-        break;
-      default:
-        byCategory.other += 1;
-        break;
-    }
-  }
-  return { total: items.length, unread, read, byCategory };
+/**
+ * Adds the next page to the notifications shown (none = the first page). The server pages by
+ * position, which moves when notifications are read or arrive in the meantime, so this starts at the
+ * page the next one should be on and goes on until a page full of new ones, or the end.
+ */
+export async function loadNextNotifications(
+  shown: readonly SellerNotification[],
+  fetchPage: (page: number) => Promise<unknown>
+): Promise<SellerNotificationListResult & { hasMore: boolean }> {
+  const byId = new Map(shown.map((n) => [n.id, n]));
+  let page = Math.floor(shown.length / NOTIFICATION_PAGE_SIZE);
+  let next: SellerNotificationListResult;
+  let hasMore: boolean;
+  do {
+    page += 1;
+    next = normalizeSellerNotifications(await fetchPage(page));
+    for (const n of next.items) byId.set(n.id, n);
+    hasMore = page * NOTIFICATION_PAGE_SIZE < next.total;
+  } while (hasMore && byId.size < shown.length + NOTIFICATION_PAGE_SIZE);
+  const items = [...byId.values()].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
+  );
+  return { ...next, items, hasMore };
 }
 
 export function getNotificationCategoryLabel(category: string): string {
