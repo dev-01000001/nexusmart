@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Headset,
@@ -98,6 +98,7 @@ export function AdminSupportTicketsClient({
   loadError: initialLoadError,
 }: AdminSupportTicketsClientProps) {
   const { user, showToast } = useAdminContext();
+  const router = useRouter();
   const canWrite = roleHasCapability(user.role, "support_tickets.write");
   const canReadShops = roleHasCapability(user.role, "shops.read");
   const linkedTicketId = parseSupportTicketId(useSearchParams().get("ticket_id"));
@@ -389,6 +390,8 @@ export function AdminSupportTicketsClient({
       setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
       showToast(`Đã cập nhật phiếu ${updated.ticket_code || ticket.ticket_code}.`);
       void fetchTickets(statusTab, page);
+      // The sidebar's ticket count is read in the server layout.
+      router.refresh();
     } catch (err) {
       setFormError(getErrorMessage(err));
     } finally {
