@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const customPage = await loadPublicSitePageByHostServer(ctx.siteHost, "about");
   if (customPage) {
     return buildSitePageMetadata({
-      config: ctx.payload.config,
+      config: ctx.templateConfig,
       page: customPage,
       siteOrigin: ctx.siteOrigin,
       pathname: "/about",
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return buildSiteMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     pageTitle: "Giới thiệu",
     description:
       ctx.templateConfig.theme.tagline ||

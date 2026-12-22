@@ -2823,10 +2823,13 @@ export function SellerSiteEditorClient({
         {/* MODE 2c: SEO trang chủ */}
         <TabsContent value="seo">
           <SiteSeoEditor
-            seo={config.seo}
-            brandName={config.theme.brand_name || activeShop?.name || ""}
-            tagline={config.theme.tagline || activeShop?.description || ""}
+            config={config}
+            shopName={activeShop?.name ?? ""}
+            shopDescription={activeShop?.description ?? ""}
             hostDisplay={activeHostDisplay}
+            published={isPublished}
+            pages={sitePages}
+            products={products}
             onChange={(nextSeo) => {
               pushConfig((prev) => ({ ...prev, seo: nextSeo }), "seo");
               setFormError(null);

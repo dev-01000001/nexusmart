@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         ? "/policies"
         : `/pages/${encodeURIComponent(page.slug)}`;
   return buildSitePageMetadata({
-    config: ctx.payload.config,
+    config: ctx.templateConfig,
     page,
     siteOrigin: ctx.siteOrigin,
     pathname: canonicalPath,

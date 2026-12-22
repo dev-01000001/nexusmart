@@ -23,17 +23,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       robots: { index: false, follow: false },
     };
   }
-  const base = buildSiteMetadata({
-    config: ctx.payload.config,
+  return buildSiteMetadata({
+    config: ctx.templateConfig,
     pageTitle: "Đặt lại mật khẩu",
     description: `Đặt lại mật khẩu tài khoản tại ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,
     pathname: "/reset-password",
   });
-  return {
-    ...base,
-    robots: { index: false, follow: false },
-  };
 }
 
 export default async function SiteResetPasswordPage({ params }: PageProps) {

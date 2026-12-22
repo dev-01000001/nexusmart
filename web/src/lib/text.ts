@@ -17,3 +17,12 @@ export function slugifyVietnamese(input: string, maxLength = Infinity): string {
     .slice(0, maxLength)
     .replace(/-+$/, "");
 }
+
+/** Joins the text on one line and cuts it at a whole word, with "…", when it is too long. */
+export function clipAtWord(input: string, maxLength: number): string {
+  const chars = Array.from(input.replace(/\s+/g, " ").trim());
+  if (chars.length <= maxLength) return chars.join("");
+  const cut = chars.slice(0, maxLength - 1).join("");
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${cut.slice(0, lastSpace > 0 ? lastSpace : undefined).replace(/[\s,;:.–—-]+$/, "")}…`;
+}

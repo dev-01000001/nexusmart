@@ -187,7 +187,7 @@ func (s *Service) cleanSeoInput(ctx context.Context, cc tools.CallContext, subje
 			return clean, err
 		}
 		if blocked, terms := s.bannedTerms(ctx, cc.SellerShopID, suggestSeoEndpoint, "keywords", keyword); blocked {
-			return clean, newDomainErr(ErrInvalidArgument, "BANNED_CONTENT", "keywords contain banned terms: "+strings.Join(terms, ", "), 0)
+			return clean, newDomainErr(ErrInvalidArgument, "BANNED_CONTENT", "search terms contain banned keywords: "+strings.Join(terms, ", "), 0)
 		}
 		clean.Keywords = append(clean.Keywords, keyword)
 	}

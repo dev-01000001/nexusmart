@@ -7,11 +7,14 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { buildFlashSlots } from "@/lib/catalog-map";
 import { loadPublicSiteProduct, loadShopLiveFlashSales } from "@/lib/server/sites";
+import { DEFAULT_PRODUCT_FALLBACK_IMAGE } from "@/lib/product-image";
 import { buildSiteNotFoundMetadata, buildSiteProductMetadata } from "@/lib/site/seo";
 import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
+import { JsonLd } from "@/features/site/JsonLd";
 import { SitePdpView } from "@/features/site/SitePdpView";
 import { SiteProductCard } from "@/features/site/SiteProductCard";
 import { loadProductSkuAttributes, loadSiteContext } from "@/features/site/siteContext.server";
+import { productJsonLd } from "@/features/site/structuredData";
 
 interface PageProps {
   params: Promise<{ host: string; slug: string }>;
@@ -41,10 +44,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return buildSiteProductMetadata({
-    config: data.bundle.payload.config,
+    config: ctx.templateConfig,
     productName: data.product.name,
     productSlug: data.product.slug,
     productDescription: data.product.description,
+    productImage:
+      data.product.image === DEFAULT_PRODUCT_FALLBACK_IMAGE ? undefined : data.product.image,
     siteOrigin: ctx.siteOrigin,
   });
 }
@@ -142,25 +147,38 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
   );
 
   return (
-    <SitePdpView
-      brandName={brandName}
-      product={product}
-      skuAttributesById={skuAttributesById}
-      shopVouchers={vouchers}
-      relatedProducts={enrichedRelatedProducts}
-      categories={bundle.categories}
-      liveFlashItem={liveFlashItem}
-      initialReviews={initialReviews}
-      activeShopDiscountBySkuId={activeShopDiscountBySkuId}
-      giftPrograms={giftPrograms}
-      provinces={provinces}
-      pageConfig={ctx.templateConfig.pages.pdp}
-      templateConfig={ctx.templateConfig}
-      shop={payload.shop}
-      shopVacation={ctx.vacation}
-      initialSkuId={typeof sp.sku === "string" ? sp.sku : undefined}
-      initialColor={typeof sp.color === "string" ? sp.color : undefined}
-      initialSize={typeof sp.size === "string" ? sp.size : undefined}
-    />
+    <>
+      <JsonLd
+        data={productJsonLd({
+          product,
+          siteOrigin: ctx.siteOrigin,
+          storeName: brandName,
+          liveFlashItem,
+          activeShopDiscountBySkuId,
+          reviews: initialReviews,
+          open: !ctx.vacation.isOnVacation,
+        })}
+      />
+      <SitePdpView
+        brandName={brandName}
+        product={product}
+        skuAttributesById={skuAttributesById}
+        shopVouchers={vouchers}
+        relatedProducts={enrichedRelatedProducts}
+        categories={bundle.categories}
+        liveFlashItem={liveFlashItem}
+        initialReviews={initialReviews}
+        activeShopDiscountBySkuId={activeShopDiscountBySkuId}
+        giftPrograms={giftPrograms}
+        provinces={provinces}
+        pageConfig={ctx.templateConfig.pages.pdp}
+        templateConfig={ctx.templateConfig}
+        shop={payload.shop}
+        shopVacation={ctx.vacation}
+        initialSkuId={typeof sp.sku === "string" ? sp.sku : undefined}
+        initialColor={typeof sp.color === "string" ? sp.color : undefined}
+        initialSize={typeof sp.size === "string" ? sp.size : undefined}
+      />
+    </>
   );
 }
