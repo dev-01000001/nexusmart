@@ -1375,8 +1375,7 @@ function ReturnsWorkspace({
                             setExchangeOutOfStock(false);
                           }}
                           placeholder={
-                            exchangeSkuDisplay?.placeholder ??
-                            "Nhập mã phân loại cùng cửa hàng để tạo đơn thay thế 0₫"
+                            exchangeSkuDisplay?.placeholder ?? "Nhập mã phân loại thay thế"
                           }
                           className="bg-card text-xs"
                         />

@@ -695,7 +695,7 @@ function ModerationContent({
                   setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }));
                   if (productErrorId === item.id) setProductErrorId(null);
                 }}
-                placeholder="Nhập ghi chú duyệt hoặc lý do từ chối gửi cửa hàng..."
+                placeholder="Nội dung gửi cửa hàng"
               />
               {productErrorId === item.id && (
                 <FieldError>Vui lòng nhập lý do cụ thể trước khi từ chối sản phẩm.</FieldError>

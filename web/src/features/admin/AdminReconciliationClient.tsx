@@ -2408,7 +2408,7 @@ function ReconciliationContent({
                     type="search"
                     value={queueSearch}
                     onChange={(e) => setQueueSearch(e.target.value)}
-                    placeholder="Tìm số tiền, số điện thoại, mã đơn gần đúng..."
+                    placeholder="Tìm số tiền, mã đơn"
                     aria-label="Tìm giao dịch không khớp theo số tiền, số điện thoại hoặc mã đơn"
                     className="h-9 bg-card pl-8"
                   />
@@ -4027,7 +4027,7 @@ function ReconciliationContent({
                                           setQueuePaymentId(e.target.value);
                                           setQueueFormError(null);
                                         }}
-                                        placeholder="Nhập hoặc chọn từ danh sách đơn ở trên..."
+                                        placeholder="Nhập hoặc chọn đơn ở trên"
                                         className="bg-card"
                                       />
                                     </Field>

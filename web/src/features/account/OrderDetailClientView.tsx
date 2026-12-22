@@ -1553,7 +1553,7 @@ function OrderDetailInner({
                   type="text"
                   value={redeliveryNote}
                   onChange={(e) => setRedeliveryNote(e.target.value)}
-                  placeholder="Ví dụ: Giao trong giờ hành chính, gọi trước 15 phút"
+                  placeholder="Ví dụ: Gọi trước 15 phút"
                   disabled={submittingRedelivery}
                   className="h-10 bg-card"
                 />

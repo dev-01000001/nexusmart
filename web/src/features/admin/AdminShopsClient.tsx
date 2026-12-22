@@ -1144,7 +1144,7 @@ function ShopApprovalContent({
                   setReasonDrafts((prev) => ({ ...prev, [shop.id]: e.target.value }));
                   if (showReasonError) setReasonErrorId(null);
                 }}
-                placeholder="Bắt buộc nhập lý do khi từ chối hoặc yêu cầu bổ sung..."
+                placeholder="Bắt buộc khi từ chối, yêu cầu bổ sung"
               />
               {showReasonError && (
                 <FieldError>
@@ -1369,7 +1369,7 @@ function ShopApprovalContent({
                               [shop.id]: e.target.value,
                             }))
                           }
-                          placeholder="Bắt buộc nhập lý do khi từ chối tài khoản ngân hàng..."
+                          placeholder="Bắt buộc khi từ chối"
                         />
                       </Field>
                       <div className="flex flex-wrap items-center gap-2">

@@ -173,11 +173,7 @@ export function SectionEditorPanel({
             type="text"
             value={value}
             onChange={(e) => onUpdate(e.target.value)}
-            placeholder={
-              kind === "image"
-                ? "/banners/campaign-everyday.jpg hoặc /media/shops/..."
-                : "/products"
-            }
+            placeholder={kind === "image" ? "/banners/... hoặc /media/shops/..." : "/products"}
             maxLength={500}
             aria-invalid={Boolean(err)}
             className="h-8 bg-card text-sm"

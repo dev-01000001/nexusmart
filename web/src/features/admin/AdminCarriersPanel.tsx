@@ -337,7 +337,7 @@ export function AdminCarriersPanel() {
                         }
                         placeholder={
                           carrier.token_configured
-                            ? "Đã cấu hình — để trống để giữ nguyên"
+                            ? "Để trống để giữ khóa hiện tại"
                             : "Nhập khóa API đối tác..."
                         }
                         disabled={!canWrite || isSaving}

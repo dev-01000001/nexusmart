@@ -2143,7 +2143,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                         type="text"
                         value={attachUrl}
                         onChange={(e) => setAttachUrl(e.target.value)}
-                        placeholder="Liên kết ảnh (/products/... hoặc https://...)"
+                        placeholder="Liên kết ảnh, ví dụ: https://..."
                         aria-label="Liên kết ảnh cần gửi"
                         className="h-8 min-w-44 flex-1 bg-card text-xs"
                       />

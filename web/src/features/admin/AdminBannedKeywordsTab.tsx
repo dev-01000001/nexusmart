@@ -419,7 +419,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                     setNewTerm(e.target.value);
                     if (formError) setFormError(null);
                   }}
-                  placeholder="Ví dụ: hàng giả, zalo riêng, chuyển khoản ngoài..."
+                  placeholder="Ví dụ: chuyển khoản ngoài"
                   maxLength={120}
                 />
               </Field>

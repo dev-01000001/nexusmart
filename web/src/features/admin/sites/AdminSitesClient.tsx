@@ -553,11 +553,7 @@ function AdminSitesContent({
                     setReasonDrafts((prev) => ({ ...prev, [site.id]: e.target.value }));
                     if (showReasonError) setReasonErrorId(null);
                   }}
-                  placeholder={
-                    isSuspended
-                      ? "Nhập ghi chú mở khóa cho nhật ký hoạt động..."
-                      : "Nhập lý do cụ thể trước khi tạm khóa..."
-                  }
+                  placeholder={isSuspended ? "Nhập ghi chú mở khóa..." : "Nhập lý do tạm khóa..."}
                 />
                 {showReasonError && (
                   <FieldError>Vui lòng nhập lý do cụ thể trước khi tạm khóa website.</FieldError>

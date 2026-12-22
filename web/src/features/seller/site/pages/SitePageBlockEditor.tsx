@@ -266,7 +266,7 @@ export function SitePageBlockEditor({
                               props: { ...block.props, text: e.target.value },
                             })
                           }
-                          placeholder="Ví dụ: Quy trình làm sạch và bảo quản sản phẩm"
+                          placeholder="Ví dụ: Cách bảo quản sản phẩm"
                           className="bg-card"
                         />
                         {errors[`${prefix}.text`] ? (
@@ -650,7 +650,7 @@ export function SitePageBlockEditor({
                                     props: { ...block.props, items: nextItems },
                                   });
                                 }}
-                                placeholder="Ví dụ: Sản phẩm có dùng được với máy rửa bát không?"
+                                placeholder="Ví dụ: Có dùng được máy rửa bát?"
                                 className="h-8 bg-card text-sm"
                               />
                               {errors[`${prefix}.items.${faqIdx}.question`] ? (

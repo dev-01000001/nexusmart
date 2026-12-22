@@ -787,7 +787,7 @@ export function AssistantSettingsTab({
                             <Input
                               value={prompt}
                               onChange={(e) => handleUpdateStarterPrompt(idx, e.target.value)}
-                              placeholder={`Câu hỏi gợi ý ${idx + 1} (ví dụ: Bảng kích cỡ áo thun)`}
+                              placeholder="Ví dụ: Bảng kích cỡ áo thun"
                               aria-label={`Câu hỏi gợi ý số ${idx + 1}`}
                               aria-invalid={Boolean(errMsg)}
                               className="min-h-10 flex-1 bg-card"
@@ -971,7 +971,7 @@ export function AssistantSettingsTab({
                             onChange={(e) =>
                               handleUpdateKnowledgeItem(idx, { question: e.target.value })
                             }
-                            placeholder="Ví dụ: Cửa hàng có hỗ trợ đổi kích cỡ tận nhà không?"
+                            placeholder="Ví dụ: Có đổi kích cỡ tận nhà không?"
                             aria-invalid={Boolean(fieldErrors[qPath])}
                             className="bg-card"
                           />
@@ -1124,7 +1124,7 @@ export function AssistantSettingsTab({
                             <Input
                               value={topic}
                               onChange={(e) => handleUpdateCustomTopic(idx, e.target.value)}
-                              placeholder="Ví dụ: Xuất hóa đơn giá trị gia tăng cho doanh nghiệp"
+                              placeholder="Ví dụ: Hóa đơn cho doanh nghiệp"
                               aria-label={`Chủ đề chuyển cho nhân viên cửa hàng số ${idx + 1}`}
                               aria-invalid={Boolean(errMsg)}
                               className="min-h-10 flex-1 bg-card"

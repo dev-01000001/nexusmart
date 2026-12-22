@@ -1721,7 +1721,7 @@ export function SellerSiteEditorClient({
                           value={config.theme.tagline ?? ""}
                           maxLength={160}
                           onChange={(e) => updateTheme({ tagline: e.target.value })}
-                          placeholder="Sản phẩm chính hãng, giao nhanh toàn quốc"
+                          placeholder="Hàng chính hãng, giao toàn quốc"
                           className="h-8 bg-card text-sm"
                         />
                         {taglineUnsafe ? (
@@ -2011,7 +2011,7 @@ export function SellerSiteEditorClient({
                               value={config.layout.announcement_text ?? ""}
                               maxLength={140}
                               onChange={(e) => updateLayout({ announcement_text: e.target.value })}
-                              placeholder="Giao toàn quốc 1-3 ngày, hỗ trợ đổi trả minh bạch"
+                              placeholder="Giao toàn quốc trong 1–3 ngày"
                               className="h-8 bg-card text-sm"
                             />
                             {announceUnsafe ? (
@@ -3122,7 +3122,7 @@ export function SellerSiteEditorClient({
                   value={rollbackNote}
                   maxLength={300}
                   onChange={(e) => setRollbackNote(e.target.value)}
-                  placeholder="Ví dụ: Quay lại bố cục trước chiến dịch cuối tuần"
+                  placeholder="Ví dụ: Quay lại bố cục tuần trước"
                 />
               </Field>
 

@@ -695,7 +695,7 @@ export function SellerShopOnboarding({
                           type="text"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="Ví dụ: Gốm Sứ Bát Tràng, Tiệm Cà Phê Mộc"
+                          placeholder="Ví dụ: Gốm Sứ Bát Tràng"
                           maxLength={120}
                           required
                         />
@@ -735,7 +735,7 @@ export function SellerShopOnboarding({
                           type="text"
                           value={businessLicenseDoc}
                           onChange={(e) => setBusinessLicenseDoc(e.target.value)}
-                          placeholder="Mã số đăng ký kinh doanh hoặc ghi chú hồ sơ"
+                          placeholder="Mã số hoặc ghi chú hồ sơ"
                           maxLength={500}
                           required={kycDocKeys.length === 0}
                         />

@@ -243,7 +243,7 @@ function ConfigWorkspace({
                           type="search"
                           value={voucherQuery}
                           onChange={(e) => setVoucherQuery(e.target.value)}
-                          placeholder="Tìm mã hoặc tên chương trình giảm giá..."
+                          placeholder="Tìm mã, tên chương trình"
                           aria-label="Tìm lịch sử mã giảm giá của nền tảng"
                           className="h-9 bg-card pl-8"
                         />

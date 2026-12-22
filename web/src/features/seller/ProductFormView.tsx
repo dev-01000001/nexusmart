@@ -1266,7 +1266,7 @@ export function ProductFormView({
                         <p className="text-xs text-muted-foreground">
                           Để trống nếu sản phẩm chỉ có 1 biến thể mặc định, hoặc tự đặt tên tùy chọn
                           như &ldquo;Màu men&rdquo;, &ldquo;Quy cách&rdquo;, &ldquo;Dung
-                          tích&rdquo;.
+                          tích&rdquo;. Nhập nhiều giá trị thì ngăn cách bằng dấu phẩy.
                         </p>
                       </div>
                       {options.length < MAX_VARIANT_OPTIONS && (
@@ -1319,7 +1319,7 @@ export function ProductFormView({
                                   type="text"
                                   value={opt.name}
                                   onChange={(e) => handleUpdateOptionName(opt.id, e.target.value)}
-                                  placeholder="Ví dụ: Màu men, Quy cách, Dung tích..."
+                                  placeholder="Ví dụ: Màu men, Dung tích"
                                   className="h-8 text-xs"
                                 />
                               </Field>
@@ -1352,7 +1352,7 @@ export function ProductFormView({
                                       handleAddOptionValues(opt.id);
                                     }
                                   }}
-                                  placeholder="Nhập giá trị (ngăn cách bằng dấu phẩy, ví dụ: Men lam, Men ngọc)"
+                                  placeholder="Ví dụ: Men lam, Men ngọc"
                                   aria-label={`Giá trị cho tùy chọn ${opt.name || optIdx + 1}`}
                                   className="h-8 flex-1 text-xs"
                                 />

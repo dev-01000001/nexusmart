@@ -369,7 +369,7 @@ export function AdminFeesPanel() {
                             type="text"
                             value={catNote}
                             onChange={(e) => setCatNote(e.target.value)}
-                            placeholder="Ví dụ: Điều chỉnh biểu phí ngành hàng quý 4..."
+                            placeholder="Ví dụ: Điều chỉnh biểu phí quý 4"
                             className="bg-card"
                           />
                         </Field>
@@ -571,7 +571,7 @@ export function AdminFeesPanel() {
                             type="text"
                             value={payNote}
                             onChange={(e) => setPayNote(e.target.value)}
-                            placeholder="Ví dụ: Biểu phí xử lý giao dịch ngân hàng..."
+                            placeholder="Ví dụ: Phí giao dịch ngân hàng"
                             className="bg-card"
                           />
                         </Field>
