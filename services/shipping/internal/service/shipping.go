@@ -2209,8 +2209,19 @@ func (s *ShippingService) pollSingleShipment(ctx context.Context, sh store.Shipm
 		)
 		return
 	}
-	if st == nil || !st.Changed || st.Status == "" || st.Status == sh.Status {
+	if st == nil || !st.Changed || st.Status == "" {
 		return
+	}
+	exceptionKind := carrier.ExceptionKind(st.RawStatus)
+	if st.Status == sh.Status {
+		if exceptionKind == "" {
+			return
+		}
+		// The parcel had already failed and is now lost or damaged: record that once.
+		evs, evErr := s.repo.ListShipmentEvents(shipCtx, sh.ID)
+		if evErr != nil || ShipmentExceptionKind(&sh, evs) == exceptionKind {
+			return
+		}
 	}
 	occurredAt := st.OccurredAt.UTC()
 	if occurredAt.IsZero() {
@@ -2221,6 +2232,9 @@ func (s *ShippingService) pollSingleShipment(ctx context.Context, sh store.Shipm
 		rawStatus = st.Status
 	}
 	eventID := fmt.Sprintf("poll:%s:%s:%d", sh.TrackingCode, st.Status, occurredAt.Unix())
+	if exceptionKind != "" {
+		eventID += ":" + exceptionKind
+	}
 	if _, _, err := s.HandleWebhook(shipCtx, WebhookInput{
 		EventID:      eventID,
 		CarrierCode:  sh.CarrierCode,
