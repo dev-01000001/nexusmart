@@ -543,10 +543,11 @@ func toProtoShipment(sh *store.Shipment) *shippingv1.Shipment {
 		ReturnRequestId: sh.ReturnRequestID,
 		RedeliveryCount: sh.RedeliveryCount,
 	}
-	// A failed attempt or a requested redelivery moves the date to one we do not know.
+	// A failed attempt or a requested redelivery moves the date to one we do not know,
+	// and nobody waits for a delivery date of a parcel on its way back to the shop.
 	switch sh.Status {
 	case carrier.StatusCreated, carrier.StatusPicking, carrier.StatusDelivering:
-		if sh.RedeliveryCount == 0 {
+		if sh.RedeliveryCount == 0 && store.NormalizeDirection(sh.Direction) == store.DirectionForward {
 			days := carrier.EstimatedDeliveryDays(sh.ServiceCode, sh.FromProvinceCode, sh.ToProvinceCode)
 			out.EstimatedDeliveryAt = timestamppb.New(sh.CreatedAt.AddDate(0, 0, int(days)))
 		}

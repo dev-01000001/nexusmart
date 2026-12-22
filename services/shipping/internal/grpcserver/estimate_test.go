@@ -28,4 +28,8 @@ func TestShipmentEstimateOnlyBeforeFirstAttemptFails(t *testing.T) {
 	if got := toProtoShipment(&sh).GetEstimatedDeliveryAt(); got != nil {
 		t.Errorf("redelivery: estimate = %v, want none", got)
 	}
+	sh.RedeliveryCount, sh.Direction = 0, store.DirectionReturn
+	if got := toProtoShipment(&sh).GetEstimatedDeliveryAt(); got != nil {
+		t.Errorf("return parcel: estimate = %v, want none", got)
+	}
 }
