@@ -753,6 +753,11 @@ test("robots.ts and sitemap.ts return safe content on transient error and never 
     assert.ok(sitemapOnErr.length >= 4);
     assert.equal(sitemapOnErr[0].url, "http://bach-dang.nexusmart.localhost/");
 
+    // The root host keeps its own pages when the shop directory cannot be read.
+    globalThis.__testNextHeaders = new Headers({ host: "nexusmart.localhost" });
+    assert.ok((await sitemap()).some((entry) => entry.url.endsWith("/about")));
+    globalThis.__testNextHeaders = new Headers({ host: "bach-dang.nexusmart.localhost" });
+
     // 2. Confirmed 404 not_found -> robots returns Disallow: "/" and sitemap returns [].
     globalThis.fetch = async () =>
       jsonRes({ error: { code: "NOT_FOUND", message: "not found" } }, 404);

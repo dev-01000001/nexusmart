@@ -143,7 +143,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const dirCtx = directoryContextFromHeaders(h, `${proto}://${rawHost}`);
-  const sites = await loadAllDirectorySites(20, dirCtx);
+  const sites = await loadAllDirectorySites(20, dirCtx).catch(() => []);
   for (const site of sites) {
     entries.push({
       url: `${site.origin}/`,

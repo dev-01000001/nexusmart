@@ -65,7 +65,10 @@ export async function loadSiteDirectory(
   }
 }
 
-/** Every PUBLISHED site (bounded), for the root sitemap and legacy URL lookups. */
+/**
+ * Every PUBLISHED site (bounded), for the root sitemap and legacy URL lookups.
+ * Throws when a page cannot be loaded, so a lookup never takes a busy gateway for a missing shop.
+ */
 export async function loadAllDirectorySites(
   maxPages = 20,
   explicitCtx?: DirectoryContext
@@ -74,7 +77,7 @@ export async function loadAllDirectorySites(
   const all: DirectoryPage["sites"] = [];
   for (let page = 1; page <= maxPages; page++) {
     const res = await loadSiteDirectory(page, DIRECTORY_MAX_PAGE_SIZE, ctx);
-    if (!res.ok) break;
+    if (!res.ok) throw new GatewayError("unavailable");
     all.push(...res.sites);
     if (page >= res.totalPages || res.sites.length === 0) break;
   }
