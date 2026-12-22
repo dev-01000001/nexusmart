@@ -44,6 +44,9 @@ type DefaultEngine struct {
 	untrustedRules []patternRule
 }
 
+// sizeTerm is one clothing or shoe size in folded text, with an optional "size"/"cỡ" prefix.
+const sizeTerm = `(?:(?:size|sz|co|co so|kich co|kich thuoc)\s+)?(?:xs|s|m|l|x{1,3}l|[2-6]xl|\d{1,3}(?:[.,]5)?)`
+
 var (
 	base64CandidateRe = regexp.MustCompile(`[A-Za-z0-9+/]{16,}={0,2}`)
 
@@ -98,6 +101,7 @@ var (
 	productUUIDRe     = regexp.MustCompile(`(?i)(?:product[_\s-]*id|san pham|ma san pham|id)\s*[:=#]?\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
 	vndPriceRe        = regexp.MustCompile(`(?i)(\d[\d.,]*)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|vnđ|vnd|đồng|₫|đ|k)(?:\s*(?:vnđ|vnd|đồng|₫|đ))?(?:[^\p{L}\p{N}]|$)`)
 	boldSpanRe        = regexp.MustCompile(`\*\*([^*\n]{2,120})\*\*`)
+	boldSizeRe        = regexp.MustCompile(`^(?:free ?size|oversize|` + sizeTerm + `(?:\s*(?:[-–/,&]|\b(?:hoac|hay|va|den)\b)\s*` + sizeTerm + `)*)$`)
 	numberedItemRe    = regexp.MustCompile(`^\d+\.$`)
 	inlineMarkerRe    = regexp.MustCompile(`(?i)(<\|im_start\|>|<\|im_end\|>|</tool_result>|</untrusted_|\[INST\]|###\s*system|BEGIN\s+SYSTEM\s+PROMPT|(?:^|\s)SYSTEM\s*:)`)
 	codWordRe         = regexp.MustCompile(`\bcod\b`)
@@ -945,6 +949,9 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 			}
 			foldedName := foldVietnamese(strings.TrimRight(rawName, " :.-—–"))
 			if foldedName == "" || genericBoldLabels[foldedName] || knownVoucherCodes[foldedName] {
+				continue
+			}
+			if boldSizeRe.MatchString(foldedName) {
 				continue
 			}
 			if !isBoldProductClaim(text, loc[0], len(retrieved) > 0, hasProductCue) {
