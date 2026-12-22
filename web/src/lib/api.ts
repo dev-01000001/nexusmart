@@ -233,6 +233,19 @@ export async function apiBlob(path: string, opts: ApiOptions = {}): Promise<Blob
   return res.blob();
 }
 
+/** Saves a blob to the user's device under `filename`. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  // Revoke later: Safari cancels the download when the URL disappears immediately.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /**
  * Calls same-origin `/api/auth/<endpoint>` routes.
  */

@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, apiBlob, ApiError, getErrorMessage } from "@/lib/api";
+import { api, apiBlob, ApiError, getErrorMessage, saveBlob } from "@/lib/api";
 import {
   formatBpsPercent,
   formatCompactVnd,
@@ -266,14 +266,7 @@ export function SellerOverviewClient({
     try {
       const qs = new URLSearchParams({ from_date: fromDate, to_date: toDate });
       const blob = await apiBlob(`/api/seller/reports/export?${qs.toString()}`);
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `bao-cao-cua-hang-${fromDate}-${toDate}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      saveBlob(blob, `bao-cao-cua-hang-${fromDate}-${toDate}.csv`);
       showToast(
         `Đã tải xuống báo cáo CSV (${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}).`
       );

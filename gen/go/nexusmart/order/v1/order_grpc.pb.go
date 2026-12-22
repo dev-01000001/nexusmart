@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	OrderService_CreateCheckout_FullMethodName          = "/nexusmart.order.v1.OrderService/CreateCheckout"
 	OrderService_GetOrder_FullMethodName                = "/nexusmart.order.v1.OrderService/GetOrder"
+	OrderService_GetOrderInvoice_FullMethodName         = "/nexusmart.order.v1.OrderService/GetOrderInvoice"
 	OrderService_ListOrders_FullMethodName              = "/nexusmart.order.v1.OrderService/ListOrders"
 	OrderService_CancelOrder_FullMethodName             = "/nexusmart.order.v1.OrderService/CancelOrder"
 	OrderService_SellerConfirmOrder_FullMethodName      = "/nexusmart.order.v1.OrderService/SellerConfirmOrder"
@@ -59,6 +60,7 @@ const (
 type OrderServiceClient interface {
 	CreateCheckout(ctx context.Context, in *CreateCheckoutRequest, opts ...grpc.CallOption) (*CreateCheckoutResponse, error)
 	GetOrder(ctx context.Context, in *GetOrderRequest, opts ...grpc.CallOption) (*GetOrderResponse, error)
+	GetOrderInvoice(ctx context.Context, in *GetOrderInvoiceRequest, opts ...grpc.CallOption) (*GetOrderInvoiceResponse, error)
 	ListOrders(ctx context.Context, in *ListOrdersRequest, opts ...grpc.CallOption) (*ListOrdersResponse, error)
 	CancelOrder(ctx context.Context, in *CancelOrderRequest, opts ...grpc.CallOption) (*CancelOrderResponse, error)
 	SellerConfirmOrder(ctx context.Context, in *SellerConfirmOrderRequest, opts ...grpc.CallOption) (*SellerConfirmOrderResponse, error)
@@ -113,6 +115,16 @@ func (c *orderServiceClient) GetOrder(ctx context.Context, in *GetOrderRequest, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetOrderResponse)
 	err := c.cc.Invoke(ctx, OrderService_GetOrder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *orderServiceClient) GetOrderInvoice(ctx context.Context, in *GetOrderInvoiceRequest, opts ...grpc.CallOption) (*GetOrderInvoiceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetOrderInvoiceResponse)
+	err := c.cc.Invoke(ctx, OrderService_GetOrderInvoice_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +437,7 @@ func (c *orderServiceClient) HasBuyerOrders(ctx context.Context, in *HasBuyerOrd
 type OrderServiceServer interface {
 	CreateCheckout(context.Context, *CreateCheckoutRequest) (*CreateCheckoutResponse, error)
 	GetOrder(context.Context, *GetOrderRequest) (*GetOrderResponse, error)
+	GetOrderInvoice(context.Context, *GetOrderInvoiceRequest) (*GetOrderInvoiceResponse, error)
 	ListOrders(context.Context, *ListOrdersRequest) (*ListOrdersResponse, error)
 	CancelOrder(context.Context, *CancelOrderRequest) (*CancelOrderResponse, error)
 	SellerConfirmOrder(context.Context, *SellerConfirmOrderRequest) (*SellerConfirmOrderResponse, error)
@@ -470,6 +483,9 @@ func (UnimplementedOrderServiceServer) CreateCheckout(context.Context, *CreateCh
 }
 func (UnimplementedOrderServiceServer) GetOrder(context.Context, *GetOrderRequest) (*GetOrderResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetOrder not implemented")
+}
+func (UnimplementedOrderServiceServer) GetOrderInvoice(context.Context, *GetOrderInvoiceRequest) (*GetOrderInvoiceResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetOrderInvoice not implemented")
 }
 func (UnimplementedOrderServiceServer) ListOrders(context.Context, *ListOrdersRequest) (*ListOrdersResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListOrders not implemented")
@@ -614,6 +630,24 @@ func _OrderService_GetOrder_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OrderServiceServer).GetOrder(ctx, req.(*GetOrderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrderService_GetOrderInvoice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOrderInvoiceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).GetOrderInvoice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_GetOrderInvoice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).GetOrderInvoice(ctx, req.(*GetOrderInvoiceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1172,6 +1206,10 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetOrder",
 			Handler:    _OrderService_GetOrder_Handler,
+		},
+		{
+			MethodName: "GetOrderInvoice",
+			Handler:    _OrderService_GetOrderInvoice_Handler,
 		},
 		{
 			MethodName: "ListOrders",

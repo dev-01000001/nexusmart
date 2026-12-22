@@ -180,6 +180,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.order.v1.OrderService/HasBuyerOrders":          {"promotion-service"},
 	"/nexusmart.order.v1.OrderService/CreateCheckout":          nil,
 	"/nexusmart.order.v1.OrderService/GetOrder":                nil,
+	"/nexusmart.order.v1.OrderService/GetOrderInvoice":         nil,
 	"/nexusmart.order.v1.OrderService/ListOrders":              nil,
 	"/nexusmart.order.v1.OrderService/CancelOrder":             nil,
 	"/nexusmart.order.v1.OrderService/SellerConfirmOrder":      nil,

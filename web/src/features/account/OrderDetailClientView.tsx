@@ -52,6 +52,7 @@ import { useStore } from "@/context/StoreContext";
 import { DetailLayout } from "@/components/app/DetailLayout";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
+import { InvoiceDownloadButton } from "@/components/app/InvoiceDownloadButton";
 import { MediaUploader } from "@/components/app/MediaUploader";
 import { USER_MEDIA_UPLOAD_ENDPOINT } from "@/components/app/mediaUploadUtils";
 import { Money } from "@/components/app/Money";
@@ -185,6 +186,7 @@ import {
   getReturnFeeBearerLabel,
   getReturnStatusInfo,
   getShipmentStatusInfo,
+  hasOrderInvoice,
   hasPendingBankTransferRefund,
   isRefundOnlyReturn,
   isWalletRefund,
@@ -3263,6 +3265,14 @@ function OrderDetailInner({
             <span className="font-semibold text-foreground">Tổng thanh toán</span>
             <Money vnd={order.total} size="lg" />
           </div>
+          {hasOrderInvoice(order.backendStatus, order.paymentStatusRaw) && (
+            <InvoiceDownloadButton
+              endpoint={`/api/orders/${encodeURIComponent(order.id)}/invoice`}
+              orderCode={order.orderCode}
+              onError={showToast}
+              className="min-h-10 w-full sm:min-h-9"
+            />
+          )}
         </CardContent>
       </Card>
     </>

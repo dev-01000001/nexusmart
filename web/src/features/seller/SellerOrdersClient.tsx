@@ -64,7 +64,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, apiBlob, getErrorMessage } from "@/lib/api";
+import { api, apiBlob, getErrorMessage, saveBlob } from "@/lib/api";
 import {
   GATEWAY_ORDER_STATUS_LABELS,
   GATEWAY_PAYMENT_METHOD_LABELS,
@@ -910,16 +910,7 @@ export function SellerOrdersClient({
         },
         body: JSON.stringify({ tracking_codes: selectedTrackingCodes }),
       });
-      const pdfBlob =
-        blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
-      const url = URL.createObjectURL(pdfBlob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `phieu-van-don-gop-${selectedTrackingCodes.length}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveBlob(blob, `phieu-van-don-gop-${selectedTrackingCodes.length}.pdf`);
       showToast(
         `Đã tải phiếu vận đơn gộp PDF cho ${formatInt(selectedTrackingCodes.length)} vận đơn.`
       );

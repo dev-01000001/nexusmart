@@ -37,7 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, apiBlob, getErrorMessage } from "@/lib/api";
+import { api, apiBlob, getErrorMessage, saveBlob } from "@/lib/api";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import {
   buildVnPastDays,
@@ -461,14 +461,7 @@ function AdminOverviewContent({
         to_date: reportTo,
       });
       const blob = await apiBlob(`/api/admin/reports/export?${qs.toString()}`);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `nexusmart-report-${reportFrom}-to-${reportTo}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      saveBlob(blob, `nexusmart-report-${reportFrom}-to-${reportTo}.csv`);
       showToast("Đã xuất tệp CSV báo cáo nền tảng.");
     } catch (err) {
       showToast(getErrorMessage(err, "Không thể xuất tệp CSV báo cáo. Vui lòng thử lại."));

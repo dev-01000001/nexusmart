@@ -228,6 +228,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"CART_LIMIT_EXCEEDED",
 			"INVALID_PRICE",
 			"PROVIDER_UNSUPPORTED",
+			"INVOICE_NOT_AVAILABLE",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}

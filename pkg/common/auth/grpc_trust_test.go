@@ -372,6 +372,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		// OrderService
 		"/nexusmart.order.v1.OrderService/CreateCheckout",
 		"/nexusmart.order.v1.OrderService/GetOrder",
+		"/nexusmart.order.v1.OrderService/GetOrderInvoice",
 		"/nexusmart.order.v1.OrderService/ListOrders",
 		"/nexusmart.order.v1.OrderService/CancelOrder",
 		"/nexusmart.order.v1.OrderService/SellerConfirmOrder",

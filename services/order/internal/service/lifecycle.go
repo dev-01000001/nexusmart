@@ -20,6 +20,7 @@ import (
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
+	"github.com/nexusmart/core/services/order/internal/invoicepdf"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
@@ -50,6 +51,52 @@ func (s *OrderService) GetOrder(ctx context.Context, req *orderv1.GetOrderReques
 	return &orderv1.GetOrderResponse{
 		Order: aggregateToProtoForCaller(*agg, caller),
 	}, nil
+}
+
+// GetOrderInvoice renders the order's A4 invoice for its buyer, the owning seller, or order staff
+// (UC-PAY08). Cancelled orders that were never paid have nothing to invoice.
+// ponytail: rendered on every request (about 40 KB, no storage); add a cache if downloads get heavy.
+func (s *OrderService) GetOrderInvoice(ctx context.Context, req *orderv1.GetOrderInvoiceRequest) (*orderv1.GetOrderInvoiceResponse, error) {
+	caller, err := requireAuthenticatedCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orderID := strings.TrimSpace(req.GetOrderId())
+	if orderID == "" {
+		return nil, status.Error(codes.InvalidArgument, "order_id is required")
+	}
+	agg, err := s.store.GetOrderWithDetails(ctx, orderID)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	if !canViewOrder(caller, agg.Order) {
+		return nil, status.Error(codes.PermissionDenied, "access denied to this order")
+	}
+	ord := aggregateToProtoForCaller(*agg, caller)
+	if ord.GetStatus() == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && agg.Order.RefundedVND == 0 &&
+		!strings.EqualFold(agg.Order.PaymentStatus, "SUCCEEDED") && !strings.EqualFold(agg.Order.PaymentStatus, "REFUNDED") {
+		return nil, status.Error(codes.FailedPrecondition, "INVOICE_NOT_AVAILABLE: order was cancelled before payment")
+	}
+	if !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
+		maskOrderRecipientPhone(ord)
+	}
+
+	if s.clients == nil || s.clients.User == nil {
+		return nil, status.Error(codes.Unavailable, "user service unavailable")
+	}
+	shop, err := s.clients.User.GetShopInternal(clients.WithInternalAdminContext(ctx), &userv1.GetShopInternalRequest{ShopId: agg.Order.ShopID})
+	if err != nil {
+		return nil, fmt.Errorf("load shop %s for invoice: %w", agg.Order.ShopID, err)
+	}
+	pdf, err := invoicepdf.Render(invoicepdf.Invoice{
+		Order:       ord,
+		ShopName:    shop.GetShop().GetName(),
+		RefundedVND: agg.Order.RefundedVND,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &orderv1.GetOrderInvoiceResponse{Pdf: pdf, Filename: "hoa-don-" + ord.GetOrderCode() + ".pdf"}, nil
 }
 
 // GetOrderTimeline fetches an order's timeline events with object-level RBAC.

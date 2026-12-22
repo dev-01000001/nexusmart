@@ -359,6 +359,7 @@ func New(deps Dependencies) http.Handler {
 				authed.Post("/checkout", h.handleCheckout)
 				authed.Get("/orders", h.handleListBuyerOrders)
 				authed.Get("/orders/{id}", h.handleGetOrder)
+				authed.Get("/orders/{id}/invoice", h.handleGetOrderInvoice)
 				authed.Patch("/orders/{id}/address", h.handleUpdateOrderAddress)
 				authed.Get("/orders/{id}/timeline", h.handleGetOrderTimeline)
 				authed.Post("/orders/{id}/cancel", h.handleCancelOrder)

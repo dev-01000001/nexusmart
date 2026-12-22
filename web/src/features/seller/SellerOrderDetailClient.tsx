@@ -17,6 +17,7 @@ import {
   DetailLayout,
   EmptyState,
   ErrorState,
+  InvoiceDownloadButton,
   Money,
   PageContainer,
   PageHeader,
@@ -48,6 +49,7 @@ import {
   getReturnStatusInfo,
   getShipmentStatusInfo,
   getTimelineEventTitle,
+  hasOrderInvoice,
   isAddressUpdatedTimelineNote,
   localizeTimelineNote,
 } from "@/features/account/orderMeta";
@@ -469,6 +471,14 @@ export function SellerOrderDetailClient({
                   <span>In vận đơn</span>
                 </a>
               </Button>
+            ) : null}
+            {hasOrderInvoice(order.status, order.payment_status) ? (
+              <InvoiceDownloadButton
+                endpoint={`/api/seller/orders/${encodeURIComponent(order.id)}/invoice`}
+                orderCode={order.order_code}
+                onError={showToast}
+                variant="secondary"
+              />
             ) : null}
           </>
         }

@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"sort"
 	"strconv"
@@ -723,6 +724,24 @@ func (h *handler) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"order": mapOrderForCaller(r.Context(), resp.GetOrder())})
+}
+
+// handleGetOrderInvoice returns the A4 invoice PDF (UC-PAY08). The order service authorises the
+// buyer, the owning seller, and staff holding orders.read, so one route serves every order page.
+func (h *handler) handleGetOrderInvoice(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Order.GetOrderInvoice(ctx, &orderv1.GetOrderInvoiceRequest{OrderId: chi.URLParam(r, "id")})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": resp.GetFilename()}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(resp.GetPdf())
 }
 
 func (h *handler) handleGetOrderTimeline(w http.ResponseWriter, r *http.Request) {
