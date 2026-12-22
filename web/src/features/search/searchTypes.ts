@@ -80,6 +80,8 @@ export interface SearchResultItem {
   colors?: string[];
   sizes?: string[];
   isFlashSale?: boolean;
+  /** "Mua 2 tặng 1" when the product is in a running gift program. */
+  giftLabel?: string;
   fabric?: string;
   gsm?: number;
   score?: number;

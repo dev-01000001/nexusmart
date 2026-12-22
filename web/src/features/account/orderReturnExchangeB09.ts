@@ -100,6 +100,7 @@ export interface ExchangeOrderItemInput {
   skuCode?: string | null;
   unitPrice?: number | null;
   quantity?: number | null;
+  isGift?: boolean | null;
 }
 
 export interface ExchangeOrderInput {
@@ -419,6 +420,8 @@ export function buildExchangeSkuOptionsForOrder(
     const prodId = (product.id ?? "").trim();
     const matchingItems = prodId ? itemsByProductId.get(prodId) : undefined;
     if (!prodId || !matchingItems || matchingItems.length === 0) continue;
+    // A product that only came as a gift cannot be exchanged on its own (validateExchangeSKU).
+    if (matchingItems.every(({ item }) => item.isGift)) continue;
 
     const productShopId = (product.shop_id ?? "").trim();
     if (orderShopId && productShopId && productShopId !== orderShopId) continue;

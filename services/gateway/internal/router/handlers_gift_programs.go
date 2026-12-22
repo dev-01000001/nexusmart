@@ -28,6 +28,7 @@ type giftItemDTO struct {
 	ShortageReason   string `json:"shortage_reason"`
 	MissingQuantity  int32  `json:"missing_quantity"`
 	MissingOrderVND  int64  `json:"missing_order_vnd"`
+	SameSKU          bool   `json:"same_sku"`
 }
 
 type giftProductDTO struct {
@@ -83,6 +84,7 @@ func mapGiftItems(gifts []*promotionv1.GiftItem) []giftItemDTO {
 			ShortageReason:   g.GetShortageReason(),
 			MissingQuantity:  g.GetMissingQuantity(),
 			MissingOrderVND:  g.GetMissingOrderVnd(),
+			SameSKU:          g.GetSameSku(),
 		})
 	}
 	return out

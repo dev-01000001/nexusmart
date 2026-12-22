@@ -567,6 +567,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                               {item.product_name}
                             </p>
                             <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                              {item.is_gift && <StatusBadge tone="success">Quà tặng</StatusBadge>}
                               {item.sku_name && !/^default$/i.test(item.sku_name.trim()) ? (
                                 <span>{item.sku_name}</span>
                               ) : null}

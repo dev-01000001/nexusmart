@@ -97,6 +97,8 @@ import {
   isNewUserOnlyVoucher,
   resolvePdpVoucherButtonState,
 } from "./pdpVoucherHelpers";
+import type { GwGiftProgram } from "@/features/commerce/gifts";
+import { PdpGiftOffer } from "./PdpGiftOffer";
 import { useSitePathname } from "./SiteChrome";
 import type { ShopVacationState } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
@@ -130,6 +132,7 @@ export interface SitePdpViewProps {
   liveFlashItem?: FlashSaleItem | SiteFlashSaleItem | null;
   initialReviews?: GatewayProductReviewsResponse | null;
   activeShopDiscountBySkuId?: Record<string, GatewayActiveShopDiscount>;
+  giftPrograms?: GwGiftProgram[];
   provinces?: GatewayProvince[];
   pageConfig?: PdpPageConfig;
   templateConfig?: SiteTemplateConfig;
@@ -154,6 +157,7 @@ export function SitePdpView({
   liveFlashItem = null,
   initialReviews = null,
   activeShopDiscountBySkuId = {},
+  giftPrograms = [],
   provinces = [],
   pageConfig,
   templateConfig,
@@ -1786,6 +1790,14 @@ export function SitePdpView({
           </span>
         )}
       </div>
+
+      <PdpGiftOffer
+        programs={giftPrograms}
+        skuId={isIncompleteSelection ? "" : skuId}
+        quantity={clampedQty}
+        stock={maxStock}
+        isFlashPrice={effectivePromo.kind === "flash"}
+      />
 
       {showVouchers && validShopVouchers.length > 0 && (
         <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3.5">

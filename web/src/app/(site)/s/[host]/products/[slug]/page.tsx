@@ -121,6 +121,7 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
     liveFlashItem,
     initialReviews,
     activeShopDiscountBySkuId,
+    giftPrograms,
     provinces,
   } = data;
   const { payload, vouchers } = bundle;
@@ -151,6 +152,7 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
       liveFlashItem={liveFlashItem}
       initialReviews={initialReviews}
       activeShopDiscountBySkuId={activeShopDiscountBySkuId}
+      giftPrograms={giftPrograms}
       provinces={provinces}
       pageConfig={ctx.templateConfig.pages.pdp}
       templateConfig={ctx.templateConfig}

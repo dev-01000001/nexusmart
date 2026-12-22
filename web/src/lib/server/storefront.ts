@@ -475,6 +475,7 @@ export async function executeSiteOrderLookup(opts: {
             sku_name: it.sku_name,
             quantity: Math.trunc(it.quantity ?? 0),
             line_total_vnd: Math.trunc(it.line_total_vnd ?? 0),
+            ...(it.is_gift && { is_gift: true }),
           }))
         : [],
       timeline: Array.isArray(ord.timeline)

@@ -678,11 +678,16 @@ export function SellerOrderDetailClient({
                         >
                           {item.product_name}
                         </Link>
-                        {item.sku_name ? (
-                          <Badge variant="secondary" className="rounded-md">
-                            {item.sku_name}
-                          </Badge>
-                        ) : null}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.gift_program_id ? (
+                            <StatusBadge tone="success">Quà tặng</StatusBadge>
+                          ) : null}
+                          {item.sku_name ? (
+                            <Badge variant="secondary" className="rounded-md">
+                              {item.sku_name}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-baseline justify-between gap-4 text-sm tabular-nums sm:flex-col sm:items-end sm:gap-0.5">
                         <span className="text-xs text-muted-foreground">

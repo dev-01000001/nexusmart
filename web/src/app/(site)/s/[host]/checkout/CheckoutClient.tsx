@@ -114,6 +114,8 @@ import {
   summarizeCheckoutUnavailableItems,
 } from "@/features/commerce/cartEnrich";
 import { isCartItemSelected, resolveCheckoutCartGate } from "@/features/commerce/cartSelection";
+import { GiftLines } from "@/features/commerce/GiftLines";
+import { toExpectedGifts } from "@/features/commerce/gifts";
 import type { ShopVacationState } from "@/features/site/shopTrustSignals";
 import type {
   GwAddress,
@@ -1339,6 +1341,10 @@ export function CheckoutClient({
     if (selectedCarrier) {
       checkoutRequestBody.shipping_choice = selectedCarrier;
     }
+    const expectedGifts = toExpectedGifts(shopBreakdown?.gifts);
+    if (expectedGifts.length > 0) {
+      checkoutRequestBody.expected_gifts = expectedGifts;
+    }
     if (flashItems.length > 0) {
       const admission = readActiveFlashAdmissionToken();
       if (admission?.token) {
@@ -1478,6 +1484,12 @@ export function CheckoutClient({
         }
         if (err.code.startsWith("VOUCHER_")) {
           void loadCheckoutMeta();
+        }
+        if (err.code === "GIFT_CHANGED") {
+          // Show the gifts that are really left before the buyer orders again.
+          previewStateRef.current = null;
+          setPreviewState(null);
+          setPreviewRetryNonce((n) => n + 1);
         }
       } else {
         setFormError(AMBIGUOUS_CHECKOUT_MESSAGE);
@@ -1772,6 +1784,16 @@ export function CheckoutClient({
           );
         })}
       </div>
+
+      {!previewError && (
+        <GiftLines
+          gifts={previewState?.breakdown?.shops?.[0]?.gifts}
+          className={cn(
+            "border-t border-border pt-3 transition-opacity",
+            !breakdown && "opacity-60"
+          )}
+        />
+      )}
 
       {renderUnavailableItemsAlert()}
 

@@ -134,6 +134,10 @@ func TestGrantGifts(t *testing.T) {
 				if (want{g.SkuId, g.Quantity, g.EntitledQuantity, g.ShortageReason, g.MissingQuantity, g.MissingOrderVnd}) != w {
 					t.Errorf("gift %d = %v, want %+v", i, g, w)
 				}
+				// "g" is the only fixed gift in this table; every other row gives more of the bought SKU.
+				if g.SameSku != (g.SkuId != "g") {
+					t.Errorf("gift %d same_sku = %v", i, g.SameSku)
+				}
 			}
 			var paid int64
 			for _, l := range tc.lines {

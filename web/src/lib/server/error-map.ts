@@ -121,6 +121,10 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "GUARDRAIL_BLOCKED",
   "SHOP_BUDGET_EXCEEDED",
   "INVOICE_NOT_AVAILABLE",
+  "GIFT_CHANGED",
+  "INVALID_GIFT_PROGRAM",
+  "GIFT_PROGRAM_OVERLAP",
+  "GIFT_PROGRAM_ENDED",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -236,6 +240,25 @@ function resolveSpecificVietnameseMessage(
   rawCodeLower = ""
 ): string | null {
   const lower = rawMessage.toLowerCase();
+
+  // "Mua X tặng Y" programs (services/promotion/internal/service/gifts.go)
+  switch (code) {
+    case "GIFT_CHANGED":
+      return "Quà tặng của đơn vừa thay đổi. Vui lòng xem lại quà rồi đặt hàng lại.";
+    case "GIFT_PROGRAM_OVERLAP":
+      return "Có sản phẩm đang thuộc một chương trình Mua X tặng Y khác trong cùng thời gian. Vui lòng bỏ sản phẩm đó hoặc đổi thời gian.";
+    case "GIFT_PROGRAM_ENDED":
+      return "Chương trình đã kết thúc nên không thể chỉnh sửa.";
+    case "INVALID_GIFT_PROGRAM":
+      // The service writes this reason in Vietnamese for the seller; it holds no internal detail.
+      return (
+        rawMessage
+          .replace(/^INVALID_GIFT_PROGRAM:/, "")
+          .replace(CONTROL_CHAR_RE, " ")
+          .trim()
+          .slice(0, 200) || null
+      );
+  }
 
   // Seller AI assistant guardrail blocks (services/assistant/internal/service/seller.go)
   const isGuardrailCode = code === "GUARDRAIL_BLOCKED" || /^guardrail_blocked\b/.test(lower.trim());

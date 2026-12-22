@@ -2,10 +2,8 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Package, PackageSearch } from "lucide-react";
 import type { Product } from "@/data/products";
-import { useStore } from "@/context/StoreContext";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
 import { Money } from "@/components/app/Money";
@@ -38,6 +36,7 @@ import {
   paymentStatusTone,
   splitDateTimeVi,
 } from "./ui/siteStatus";
+import { useReorder } from "./useReorder";
 
 const ORDERS_PAGE_SIZE = 10;
 
@@ -93,12 +92,10 @@ function OrdersClientInner({
   suggestedProducts,
   initialError = null,
 }: OrdersClientViewProps) {
-  const router = useRouter();
   const viewState = usePageStateParam();
-  const { addToCart, showToast } = useStore();
+  const { reorder, reorderingId } = useReorder();
   const [activeTab, setActiveTab] = useState<BuyerOrderFilterKey>("");
   const [page, setPage] = useState(1);
-  const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   const counts = useMemo(() => countOrdersByBackendStatus(initialOrders), [initialOrders]);
 
@@ -118,36 +115,6 @@ function OrdersClientInner({
     const next = (value === "ALL" ? "" : value) as BuyerOrderFilterKey;
     setActiveTab(next);
     setPage(1);
-  };
-
-  const handleReorder = async (order: OrderView) => {
-    setReorderingId(order.id);
-    let added = 0;
-    try {
-      for (const item of order.items) {
-        const skuId = order.itemSkuIds[item.skuCode];
-        if (!skuId) continue;
-        const res = await addToCart({
-          skuId,
-          quantity: item.quantity,
-          productName: item.productName,
-          size: item.size || undefined,
-        });
-        if (res.unauthenticated) {
-          router.push("/login?next=%2Forders");
-          return;
-        }
-        if (res.ok) added += 1;
-      }
-      if (added > 0) {
-        showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
-        router.push("/cart");
-      } else {
-        showToast("Sản phẩm trong đơn hàng hiện đã hết hàng.");
-      }
-    } finally {
-      setReorderingId(null);
-    }
   };
 
   const renderHeader = () => (
@@ -292,9 +259,9 @@ function OrdersClientInner({
                 >
                   <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
                     <div className="flex items-center gap-2">
-                      {visibleThumbs.map((item) => (
+                      {visibleThumbs.map((item, idx) => (
                         <Link
-                          key={item.skuCode}
+                          key={`${item.skuCode}-${idx}`}
                           href={`/orders/${order.id}`}
                           className={cn(
                             "block shrink-0 overflow-hidden rounded-md border border-border bg-muted",
@@ -348,17 +315,20 @@ function OrdersClientInner({
                       </div>
 
                       <ul className="space-y-1">
-                        {order.items.map((item) => {
+                        {order.items.map((item, idx) => {
                           const variantText =
                             item.variantLabel ||
                             [item.colorName, item.size].filter(Boolean).join(" · ");
                           return (
                             <li
-                              key={item.skuCode}
+                              key={`${item.skuCode}-${idx}`}
                               className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm"
                             >
-                              <span className="min-w-0 truncate font-medium text-foreground">
-                                {item.productName}
+                              <span className="flex min-w-0 items-baseline gap-1.5">
+                                <span className="min-w-0 truncate font-medium text-foreground">
+                                  {item.productName}
+                                </span>
+                                {item.isGift && <StatusBadge tone="success">Quà tặng</StatusBadge>}
                               </span>
                               <span className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
                                 {variantText ? (
@@ -410,7 +380,7 @@ function OrdersClientInner({
                           variant="secondary"
                           size="sm"
                           disabled={reorderingId === order.id}
-                          onClick={() => void handleReorder(order)}
+                          onClick={() => void reorder(order, "/orders")}
                           className="min-h-10 sm:min-h-8"
                         >
                           {reorderingId === order.id ? "Đang thêm..." : "Mua lại"}

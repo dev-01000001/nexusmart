@@ -41,6 +41,7 @@ import {
 import { mergeFlashSaleWindows } from "./promotionsHelpers";
 import { normalizeShopViolationsPage, type ShopViolationsPage } from "./sellerKycHelpers";
 import type { SellerAddress } from "./sellerReturns";
+import type { GwGiftProgram } from "@/features/commerce/gifts";
 import type { GwSellerShellResponse } from "./sellerShellData";
 import { isValidResourceId } from "./sellerValidation";
 
@@ -501,6 +502,17 @@ export async function loadSellerFlashSaleItems(): Promise<LoadResult<GwFlashSale
 export async function loadSellerDiscountPrograms(): Promise<LoadResult<GwShopDiscountProgram[]>> {
   try {
     const res = await gw<{ items: GwShopDiscountProgram[] }>("/api/v1/seller/discount-programs", {
+      query: { page: 1, page_size: 50 },
+    });
+    return { data: res.items ?? [], error: null };
+  } catch (err) {
+    return { data: null, error: safeLoadError(err) };
+  }
+}
+
+export async function loadSellerGiftPrograms(): Promise<LoadResult<GwGiftProgram[]>> {
+  try {
+    const res = await gw<{ items: GwGiftProgram[] }>("/api/v1/seller/gift-programs", {
       query: { page: 1, page_size: 50 },
     });
     return { data: res.items ?? [], error: null };

@@ -72,6 +72,7 @@ func (in GiftInput) grantGifts(shopID string, counted map[string]int64, goodsVND
 				ProgramName:   p.Name,
 				BuyQuantity:   p.BuyQuantity,
 				GiftQuantity:  p.GiftQuantity,
+				SameSku:       p.GiftSKUID == "",
 			}
 			entitled := min(paid/int64(p.BuyQuantity)*int64(p.GiftQuantity), orderLeft)
 			if entitled == 0 || goodsVND < p.MinOrderVND {

@@ -172,6 +172,8 @@ message GiftItem {
   string sku_name = 14;
   string image_url = 15;
   int64 unit_price_vnd = 16;
+  // True when the program gives more of the bought SKU, so only units of sku_id count towards the gift.
+  bool same_sku = 17;
 }
 
 message GiftProgramSKU {

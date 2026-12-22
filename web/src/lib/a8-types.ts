@@ -44,6 +44,7 @@ export interface PublicOrderItem {
   sku_name: string;
   quantity: number;
   line_total_vnd: number;
+  is_gift?: boolean;
 }
 
 export interface PublicOrderTimelineEvent {

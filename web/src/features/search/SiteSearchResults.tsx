@@ -139,17 +139,22 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
             className="absolute inset-0 block size-full scale-105 object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
           />
         )}
-        {(item.isFlashSale || (hasDiscount && item.originalPriceVnd)) && (
-          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10">
+        {(item.isFlashSale || (hasDiscount && item.originalPriceVnd) || item.giftLabel) && (
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
             {item.isFlashSale ? (
               <Badge variant="warning" className="font-semibold">
                 Flash Sale một số phân loại
               </Badge>
-            ) : item.originalPriceVnd ? (
+            ) : hasDiscount && item.originalPriceVnd ? (
               <Badge variant="default" className="font-semibold tabular-nums">
                 {formatDiscountPercent(item.originalPriceVnd, item.priceVnd)}
               </Badge>
             ) : null}
+            {item.giftLabel && (
+              <Badge variant="success" className="font-semibold tabular-nums">
+                {item.giftLabel}
+              </Badge>
+            )}
           </div>
         )}
       </Link>

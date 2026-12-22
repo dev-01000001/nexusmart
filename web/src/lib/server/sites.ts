@@ -57,8 +57,10 @@ import {
   type CatalogSortKey,
 } from "@/features/site/catalog/catalogHelpers";
 import { GATEWAY_TIMEOUT_MS, GATEWAY_URL, getSiteRootDomain } from "./config";
+import { withGiftLabels, type GwGiftProgram } from "@/features/commerce/gifts";
 import { GatewayError, logServer } from "./errors";
 import { gw, type GwOptions } from "./gateway";
+import { loadActiveGiftPrograms } from "./giftPrograms";
 import { resolveForwardedClientIp, resolveRequestHost } from "./http";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "./siteLookup";
 import {
@@ -467,6 +469,7 @@ export async function loadShopSiteRenderData(
         tags: tags.length > 0 ? tags : undefined,
       };
 
+  const giftProgramsPromise = loadActiveGiftPrograms(shop.id);
   const [catsRes, productsRes, vouchersRes, flashRes, shopDiscountsRes] = await Promise.allSettled([
     gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
       auth: "none",
@@ -568,6 +571,7 @@ export async function loadShopSiteRenderData(
   if (activeShopDiscounts.length > 0) {
     products = applyActiveShopDiscountsToProducts(products, activeShopDiscounts, shop.id);
   }
+  products = withGiftLabels(products, await giftProgramsPromise);
 
   // Defense in depth: keep ONLY `SHOP`-scoped vouchers belonging to `shop.id`
   const rawShopVouchers =
@@ -645,6 +649,8 @@ export type PublicSiteProductResult =
       liveFlashItem: SiteFlashSaleItem | null;
       initialReviews: GatewayProductReviewsResponse | null;
       activeShopDiscountBySkuId: Record<string, GatewayActiveShopDiscount>;
+      /** Running "Mua X tặng Y" programs that include at least one SKU of this product. */
+      giftPrograms: GwGiftProgram[];
       provinces: GatewayProvince[];
     };
 
@@ -766,6 +772,9 @@ export async function loadPublicSiteProduct(
     { slugOrId, product: freshProduct },
     4
   );
+  const giftPrograms = (await loadActiveGiftPrograms(shopId)).filter((p) =>
+    p.skus.some((s) => s.product_id === backendProductId)
+  );
 
   return {
     discontinued: false,
@@ -775,6 +784,7 @@ export async function loadPublicSiteProduct(
     liveFlashItem,
     initialReviews,
     activeShopDiscountBySkuId,
+    giftPrograms,
     provinces,
   };
 }
@@ -958,6 +968,7 @@ export async function loadShopCatalogPage(
     ? fetchProductsViaSearch().catch(() => fetchProductsViaCatalogApi())
     : fetchProductsViaCatalogApi();
 
+  const giftProgramsPromise = loadActiveGiftPrograms(shop.id);
   const [catsRes, productsRes, liveFlashRes, facetRes, shopDiscountsRes] = await Promise.allSettled(
     [
       gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
@@ -1110,7 +1121,7 @@ export async function loadShopCatalogPage(
   }
 
   return {
-    items,
+    items: withGiftLabels(items, await giftProgramsPromise),
     page: safePage,
     pageSize: safePageSize,
     total,

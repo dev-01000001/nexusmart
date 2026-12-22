@@ -81,6 +81,8 @@ export interface ActiveShopDiscountLike {
 export type ProductWithFlashPreview = Product & {
   flashSalePreview?: ProductFlashSalePreview;
   shopDiscountPreview?: ProductShopDiscountPreview;
+  /** "Mua 2 tặng 1" when the product is in a running gift program. */
+  giftLabel?: string;
 };
 
 export interface HomeLiveFlashCardItem {

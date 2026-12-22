@@ -135,7 +135,12 @@ import {
   resolveReturnRequest,
   resolveReturnWizardSubmitAction,
 } from "./orderReturnSync";
-import { buildOrderDetailNextPath, shouldPromptAutoReorder } from "./orderReorderHelpers";
+import {
+  buildOrderDetailNextPath,
+  reorderLines,
+  shouldPromptAutoReorder,
+} from "./orderReorderHelpers";
+import { useReorder } from "./useReorder";
 import {
   CONFIRM_RECEIVED_DIALOG_COPY,
   canCloseConfirmReceivedDialog,
@@ -342,7 +347,9 @@ function OrderDetailInner({
 }: OrderDetailClientViewProps) {
   const router = useRouter();
   const viewState = usePageStateParam();
-  const { addToCart, showToast } = useStore();
+  const { showToast } = useStore();
+  const { reorder, reorderingId } = useReorder();
+  const reordering = reorderingId !== null;
 
   const [order, setOrder] = useState<OrderView | null>(initialOrder);
   const [shipment, setShipment] = useState<GatewayShipment | null>(initialShipment);
@@ -458,7 +465,6 @@ function OrderDetailInner({
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmReceivedOpen, setConfirmReceivedOpen] = useState(false);
-  const [reordering, setReordering] = useState(false);
   const [reorderConfirmOpen, setReorderConfirmOpen] = useState(false);
   const promptedReorderKeyRef = useRef<string | null>(null);
 
@@ -613,36 +619,7 @@ function OrderDetailInner({
   };
 
   const handleReorder = async () => {
-    if (!order) return;
-    setReordering(true);
-    let added = 0;
-    try {
-      for (const item of order.items) {
-        const skuId = order.itemSkuIds[item.skuCode];
-        if (!skuId) continue;
-        const res = await addToCart({
-          skuId,
-          quantity: item.quantity,
-          productName: item.productName,
-          size: item.size || undefined,
-        });
-        if (res.unauthenticated) {
-          router.push(
-            `/login?next=${encodeURIComponent(buildOrderDetailNextPath(order.id, autoReorder))}`
-          );
-          return;
-        }
-        if (res.ok) added += 1;
-      }
-      if (added > 0) {
-        showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
-        router.push("/cart");
-      } else {
-        showToast("Sản phẩm trong đơn hàng hiện đã hết hàng.");
-      }
-    } finally {
-      setReordering(false);
-    }
+    if (order) await reorder(order, buildOrderDetailNextPath(order.id, autoReorder));
   };
 
   const handleCancelSubmit = async (e: React.FormEvent) => {
@@ -1528,6 +1505,8 @@ function OrderDetailInner({
       })
     : null;
   const canRedeliver = canRequestRedelivery(shipment);
+  const reviewableItems = order.items.filter((item) => !item.isGift);
+  const hasGifts = reviewableItems.length < order.items.length;
   const canReview = canReviewOrderStatus(order.backendStatus);
   const canUpdateAddress = canBuyerUpdateOrderAddressB26({
     status: order.backendStatus,
@@ -1682,10 +1661,13 @@ function OrderDetailInner({
           </CardAction>
         </CardHeader>
         <CardContent className="divide-y divide-border">
-          {order.items.map((item) => {
+          {order.items.map((item, idx) => {
             const productHref = `/products/${item.productSlug || item.productId}`;
             return (
-              <div key={item.skuCode} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+              <div
+                key={`${item.skuCode}-${idx}`}
+                className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+              >
                 <Link
                   href={productHref}
                   className="block h-20 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
@@ -1706,6 +1688,7 @@ function OrderDetailInner({
                     {item.productName}
                   </Link>
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {item.isGift && <StatusBadge tone="success">Quà tặng</StatusBadge>}
                     {splitVariantParts(
                       item.variantLabel || [item.colorName, item.size].filter(Boolean).join(" · ")
                     ).map((part) => (
@@ -1718,11 +1701,16 @@ function OrderDetailInner({
                       </Badge>
                     ))}
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatVnd(item.unitPrice)} × {item.quantity}
+                      {item.isGift ? "" : `${formatVnd(item.unitPrice)} `}× {item.quantity}
                     </span>
                   </div>
                 </div>
-                <Money vnd={item.lineTotal} size="sm" className="shrink-0 pt-0.5" />
+                <Money
+                  vnd={item.lineTotal}
+                  compareAtVnd={item.isGift ? item.unitPrice * item.quantity : undefined}
+                  size="sm"
+                  className="shrink-0 justify-end pt-0.5"
+                />
               </div>
             );
           })}
@@ -2515,12 +2503,12 @@ function OrderDetailInner({
             <CardTitle>Đánh giá sản phẩm</CardTitle>
             <CardAction>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {reviews.length}/{order.items.length}
+                {reviews.length}/{reviewableItems.length}
               </span>
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-4">
-            {order.items.map((item) => {
+            {reviewableItems.map((item) => {
               const orderItemId = order.itemOrderIds[item.skuCode] || "";
               if (!orderItemId) return null;
               const alreadyReviewed = isOrderItemReviewed(orderItemId, reviews);
@@ -3744,6 +3732,11 @@ function OrderDetailInner({
                           ? `${brandName} có 3 ngày phản hồi. Khi được duyệt đổi hàng, hệ thống sẽ tạo đơn thay thế với phân loại bạn đã chọn.`
                           : `${brandName} có 3 ngày phản hồi. Sau khi được duyệt, bạn bàn giao hàng hoàn theo vận đơn trong 5 ngày và nhận hoàn tiền sau khi cửa hàng kiểm tra xong.`}
                       </p>
+                      {hasGifts && (
+                        <p className="mt-1">
+                          Đơn này có quà tặng. Khi gửi trả hàng, bạn gửi kèm cả quà tặng.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -3864,8 +3857,8 @@ function OrderDetailInner({
             <AlertDialogDescription>
               Đơn hàng này đã hủy. Chọn{" "}
               <strong className="font-semibold text-foreground">Mua lại</strong> để thêm{" "}
-              <span className="tabular-nums">{order.items.length}</span> sản phẩm vào giỏ hàng và
-              đặt hàng mới.
+              <span className="tabular-nums">{reorderLines(order).length}</span> sản phẩm vào giỏ
+              hàng và đặt hàng mới.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

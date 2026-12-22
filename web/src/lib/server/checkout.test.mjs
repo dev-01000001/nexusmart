@@ -170,3 +170,22 @@ test("buildStorefrontCheckoutPayload accepts ZALOPAY and enforces STOREFRONT ten
     assert.equal(res.payload.storefront_shop_id, "shop-a");
   }
 });
+
+test("buildStorefrontCheckoutPayload forwards only complete expected gifts", () => {
+  const build = (expected_gifts) =>
+    buildStorefrontCheckoutPayload(
+      { address_id: "addr-1", payment_method: "COD", expected_gifts },
+      "shop-a"
+    ).payload;
+  assert.deepEqual(
+    build([
+      { gift_program_id: " gp-1 ", sku_id: "sku-1", quantity: 2, unit_price_vnd: 9 },
+      { gift_program_id: "gp-2", sku_id: "", quantity: 1 },
+      { gift_program_id: "gp-3", sku_id: "sku-3", quantity: 0 },
+      null,
+    ]).expected_gifts,
+    [{ gift_program_id: "gp-1", sku_id: "sku-1", quantity: 2 }]
+  );
+  assert.equal("expected_gifts" in build(undefined), false);
+  assert.equal("expected_gifts" in build("x"), false);
+});

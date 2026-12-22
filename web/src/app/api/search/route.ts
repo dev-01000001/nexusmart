@@ -1,3 +1,5 @@
+import { withGiftLabels } from "@/features/commerce/gifts";
+import { loadActiveGiftPrograms } from "@/lib/server/giftPrograms";
 import { apiRoute } from "@/lib/server/http";
 import { searchShopProductsWithFallback } from "@/lib/server/shopSearch";
 import { requireRequestSite } from "@/lib/server/sites";
@@ -25,6 +27,7 @@ export const GET = apiRoute(
     // Host isolation: always lock shop_id to the site resolved from Host, ignoring client shop_id.
     // Forward optional buyer JWT so signed-in searches record server search history; fall back to
     // anonymous search if a stale session cookie fails refresh so public search never breaks.
+    const giftProgramsPromise = loadActiveGiftPrograms(site.shopId);
     const normalized = await searchShopProductsWithFallback({
       shopId: site.shopId,
       q: parsed.q,
@@ -39,9 +42,10 @@ export const GET = apiRoute(
       authMode: "optional-user",
     });
 
-    return Response.json(normalized, {
-      headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json(
+      { ...normalized, items: withGiftLabels(normalized.items, await giftProgramsPromise) },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   },
   {
     messages: {
