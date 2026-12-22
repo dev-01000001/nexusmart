@@ -1,0 +1,35 @@
+# Public entry point: Cloudflare Tunnel -> web and gateway. up.sh builds the Secret from ~/nexusmart-prod/cloudflared.
+# Every connector of a tunnel gets a share of the traffic: never run this next to another connector with other data.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloudflared, namespace: nexusmart-production, labels: {app.kubernetes.io/name: cloudflared, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  replicas: 1
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  selector: {matchLabels: {app.kubernetes.io/name: cloudflared}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: cloudflared, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.11.2
+          imagePullPolicy: IfNotPresent
+          args: [tunnel, --no-autoupdate, --metrics, "0.0.0.0:2000", --config, /etc/cloudflared/config.yml, run]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          readinessProbe: {httpGet: {path: /ready, port: 2000}, periodSeconds: 5, timeoutSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+          volumeMounts: [{name: config, mountPath: /etc/cloudflared, readOnly: true}]
+      volumes: [{name: config, secret: {secretName: cloudflared, defaultMode: 0440}}]
+---
+# The gateway chart admits only web and monitoring; api.<domain> chat WebSockets reach it straight from the tunnel.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tunnel-access, namespace: nexusmart-production}
+spec:
+  podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [web, gateway]}]}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {matchLabels: {app.kubernetes.io/name: cloudflared}}}]}]

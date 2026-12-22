@@ -98,6 +98,17 @@ See `tools/backup/daily-backup.cron`. Create `/var/backups/nexusmart` and `/var/
 
 ## Running a Restore Drill
 
+### k3s production
+
+Set `KUBE_NAMESPACE` to back up pods instead of Docker containers. Defaults: `postgres-0`, `search-postgres-0`, `seaweedfs-0`, and the SeaweedFS NodePort on the `k3d-nexusmart` network for media.
+
+```bash
+KUBECONFIG=~/nexusmart-prod/k3s/kubeconfig KUBE_NAMESPACE=nexusmart-production REQUIRE_MEDIA=true REQUIRE_SEARCH_DB=true \
+  ./tools/backup/backup.sh --backup-dir ~/nexusmart-prod-backups/daily --retention-days 3 --verify
+```
+
+Always pass `--verify`: `kubectl exec` can cut a stream short without an error, and only the restore drill notices.
+
 `restore-drill.sh` never touches or mutates the live `nexusmart-postgres-1` container. It spins up an isolated `f-test-restore-pg` container with no published host ports and removes it automatically via `trap` on exit.
 
 ```bash

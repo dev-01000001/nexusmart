@@ -5,6 +5,7 @@ Pods get exactly the environment compose gives the containers: the charts load t
 ConfigMap, so these values win. The output holds secrets: pipe it into kubectl, never to a file or terminal.
   --rehearsal   run against a copy of the data: no real email, no real LLM calls.
 """
+import base64
 import json
 import os
 import sys
@@ -58,7 +59,8 @@ def build(compose, aiops_token, rehearsal=False):
                 "namespace": MON if name in MON_SERVICES else APP,
                 "labels": {"app.kubernetes.io/part-of": "nexusmart"},
             },
-            "stringData": values,
+            # Not stringData: server-side apply would keep keys that were removed from .env.
+            "data": {k: base64.b64encode(v.encode()).decode() for k, v in values.items()},
         }
         for name, values in env.items() if values
     ]}

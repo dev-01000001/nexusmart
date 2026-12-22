@@ -319,6 +319,50 @@ class CheckDockerTests(unittest.TestCase):
         self.assertIn("cannot connect to daemon", errors2[0])
 
 
+class CheckK8sTests(unittest.TestCase):
+    def _run(self, passes: list[Any], prev: dict[str, int] | None = None) -> tuple[list[str], dict[str, int], list[float]]:
+        """Each pass is (ready replicas of web, restart count of web) or an stderr text for a failing kubectl."""
+        calls: list[int] = []
+        slept: list[float] = []
+
+        def runner(cmd: Any, *, cwd: Any = None, timeout: float = 0) -> subprocess.CompletedProcess[str]:
+            state = passes[min(len(calls) // len(hc.K8S_NAMESPACES), len(passes) - 1)]
+            calls.append(1)
+            if isinstance(state, str):
+                return subprocess.CompletedProcess(cmd, 1, "", state)
+            if "monitoring" in cmd:
+                items = [{"kind": "DaemonSet", "metadata": {"name": "promtail"}, "spec": {},
+                          "status": {"desiredNumberScheduled": 1, "numberReady": 1}}]
+            else:
+                items = [
+                    {"kind": "Deployment", "metadata": {"name": "web"}, "spec": {"replicas": 1},
+                     "status": {"readyReplicas": state[0]}},
+                    {"kind": "Pod", "metadata": {"name": "web-1"},
+                     "status": {"containerStatuses": [{"name": "web", "restartCount": state[1]}]}},
+                ]
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"items": items}), "")
+
+        new: dict[str, int] = {}
+        errors = hc.check_k8s(Path("/k"), prev, new_restarts=new, runner=runner, sleep_fn=slept.append)
+        return errors, new, slept
+
+    def test_ready_workloads_pass_without_waiting(self) -> None:
+        self.assertEqual(self._run([(1, 2)], {"k8s/web": 2}), ([], {"k8s/web": 2}, []))
+
+    def test_short_outage_is_ignored_and_lasting_one_reported(self) -> None:
+        self.assertEqual(self._run([(0, 0), (1, 0)])[0], [])
+        self.assertEqual(self._run([(0, 0)])[0], ["k8s web: sẵn sàng 0/1"])
+
+    def test_restart_increase_and_replaced_pod(self) -> None:
+        self.assertEqual(self._run([(1, 3)], {"k8s/web": 2})[0], ["k8s/web: RestartCount tăng (2 -> 3)"])
+        self.assertEqual(self._run([(1, 0)], {"k8s/web": 5})[0], [])
+
+    def test_unreachable_cluster_is_an_error(self) -> None:
+        errors = self._run(["connection refused"])[0]
+        self.assertEqual(len(errors), len(hc.K8S_NAMESPACES))
+        self.assertIn("connection refused", errors[0])
+
+
 class CheckDiskAndEnvTests(unittest.TestCase):
     def test_disk_ok_and_low(self) -> None:
         self.assertEqual(

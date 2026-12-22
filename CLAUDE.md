@@ -14,7 +14,7 @@ Không thêm `Co-Authored-By` hay dòng "Generated with Claude Code" vào commit
 
 **Push `main` là deploy prod** (chủ dự án yêu cầu 2026-12-12).
 
-- **Cơ chế:** prod nexusmartai.store chạy trên `ssh dev@100.93.43.5`. Cron ở đó chạy `~/nexusmart-prod/auto-deploy.sh` mỗi phút, kéo `origin/main`. Khi có commit mới, nó chụp DB, build từng service trên máy đó (khoảng 17 phút), đổi bản và kiểm health. Không healthy thì tự quay về bản trước.
+- **Cơ chế:** prod nexusmartai.store chạy trên `ssh dev@100.93.43.5`. Cron ở đó chạy `~/nexusmart-prod/auto-deploy.sh` mỗi phút, kéo `origin/main`. Khi có commit mới, nó chụp DB, build từng service trên máy đó (khoảng 20 phút), đưa lên cụm k3s bằng `deploy/k3s/up.sh` và kiểm tra. Bản mới không chạy được thì tự quay về bản trước. Prod chạy trên k3s từ 2026-12-22, không còn dùng Docker Compose; xem `deploy/k3s/README.md`.
 - **Bỏ qua:** commit chỉ đổi `docs/`, `bao-cao-do-an/`, `.agents/`, `.claude/`, `_ledgers/` hoặc `.md` ở gốc repo thì không deploy.
 - **Mỗi sha chỉ thử một lần.** Muốn deploy lại sha cũ thì push commit mới.
 - **Quy tắc push:** chỉ push `main` khi đã nghiệm thu và chủ dự án đồng ý.

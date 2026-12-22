@@ -16,9 +16,10 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressControllerNamespace | default "traefik" | quote }}
+        # web is the BFF; assistant tools and chat call the gateway REST API.
         - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: web
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [web, assistant, chat]}
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.networkPolicy.monitoringNamespace | default "monitoring" | quote }}

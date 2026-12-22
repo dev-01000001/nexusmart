@@ -7,3 +7,7 @@ resources:
   limits: {cpu: "2", memory: 512Mi}
 hpa: {minReplicas: 1, maxReplicas: 3, targetMemoryUtilizationPercentage: 400}
 networkPolicy: {enabled: true, monitoringNamespace: monitoring}
+# Requests can take seconds while images build on the shared disk. The chart defaults (3 s, 3 failures) restart healthy pods then.
+probes:
+  readiness: {timeoutSeconds: 10, failureThreshold: 6}
+  liveness: {timeoutSeconds: 10, failureThreshold: 10}

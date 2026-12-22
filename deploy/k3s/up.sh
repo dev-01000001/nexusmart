@@ -1,46 +1,71 @@
 #!/usr/bin/env bash
 # Deploys the current images and .env of a compose checkout to the single-node k3s cluster "nexusmart". Safe to re-run.
-#   up.sh [--rehearsal] [cluster|images|secrets|infra|apps|monitoring ...]     (no step = all of them)
-# --rehearsal  run against a copy of the data: no real email, no real LLM calls.
+#   up.sh [--rehearsal] [cluster|images|secrets|infra|apps|monitoring|tunnel|prune ...]     (no step = all but prune)
+# --rehearsal  run against a copy of the data: no real email, no real LLM calls, no public tunnel.
 # K3S_STATE    kubeconfig, aiops token and data directory (default ~/nexusmart-prod/k3s)
 # COMPOSE_DIR  checkout with .env and docker-compose.yml (default: this repository)
+# TUNNEL_DIR   cloudflared config.yml and credentials (default ~/nexusmart-prod/cloudflared)
 set -euo pipefail
 C="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$C/../.." && pwd)"
 K="${K3S_STATE:-$HOME/nexusmart-prod/k3s}"; export KUBECONFIG="$K/kubeconfig"
-APP=nexusmart-production
+APP=nexusmart-production; NODE=k3d-nexusmart-server-0
 APPS="user product cart promotion payment shipping notification order search chat assistant gateway web"
 flag=""; if [ "${1:-}" = --rehearsal ]; then flag=--rehearsal; shift; fi
-steps=${*:-cluster images secrets infra apps monitoring}
+all="cluster images secrets infra apps monitoring"; [ -n "$flag" ] || all="$all tunnel"
+steps=${*:-$all}
 cd "${COMPOSE_DIR:-$REPO}"
 sha=$(cat .deployed-sha 2>/dev/null || git rev-parse --short HEAD)
-cm() { kubectl -n "$1" create configmap "$2" "${@:3}" --dry-run=client -o yaml | kubectl apply --server-side --force-conflicts -f -; }
+
+apply() { kubectl apply --server-side --force-conflicts -f -; }
+cm() { kubectl -n "$1" create configmap "$2" "${@:3}" --dry-run=client -o yaml | apply; }
+api() { timeout 600 sh -c 'until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 3; done' || { echo "the k3s API does not answer" >&2; return 1; }; }
+versions() { kubectl -n "$1" get "${@:2}" --no-headers -o custom-columns=:.metadata.resourceVersion | tr '\n' -; }
+stamp() { # <namespace> <workload> <configmaps and secrets it reads>: restarts the workload only when one of them changed
+  local v; v=$(versions "$1" "${@:3}")
+  kubectl -n "$1" patch "$2" -p "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"nexusmart/config\":\"$v\"}}}}}"
+}
 helm_up() { # <service> <namespace> [helm args]
   helm upgrade --install "$1" "$REPO/deploy/helm/$1" -n "$2" -f "$C/values-k3s.yaml" \
-    --set "image.repository=docker.io/library/nexusmart-prod-$1" --set-string "image.tag=$sha" --timeout 5m "${@:3}" >/dev/null
+    --set "image.repository=docker.io/library/nexusmart-prod-$1" --set-string "image.tag=$sha" \
+    --set-string "podAnnotations.nexusmart/config=$(versions "$2" "secret/nexusmart-$1-secret")" --timeout 5m --force-conflicts "${@:3}" >/dev/null
+}
+ready() { # <namespace> <workload> <timeout>
+  kubectl -n "$1" rollout status "$2" --timeout="$3" && return
+  kubectl -n "$1" get pods -l "app.kubernetes.io/name=${2#*/}" -o wide >&2; kubectl -n "$1" logs "$2" --all-containers --tail=30 >&2 || true
+  return 1
 }
 
-for step in $steps; do echo "== $step ($sha${flag:+, rehearsal})"; case $step in
+for step in $steps; do echo "== $step ($sha${flag:+, rehearsal})"; [ "$step" = cluster ] || api; case $step in
 cluster)
   mkdir -p "$K/data"
   k3d cluster get nexusmart >/dev/null 2>&1 || k3d cluster create --config "$C/k3d.yaml" --volume "$K/data:/var/lib/rancher/k3s/storage@server:0"
-  (umask 077; k3d kubeconfig get nexusmart > "$K/kubeconfig") ;;
+  (umask 077; k3d kubeconfig get nexusmart > "$K/kubeconfig.new"); mv "$K/kubeconfig.new" "$K/kubeconfig" ;;   # its certificate lasts a year
 images)
-  # Tag by commit so `helm rollback` finds the previous image.
-  imgs=""; for s in $APPS aiops; do docker tag "nexusmart-prod-$s:latest" "nexusmart-prod-$s:$sha"; imgs="$imgs nexusmart-prod-$s:$sha"; done
-  docker tag nexusmart-prod-telegram-relay:latest nexusmart-prod-telegram-relay:k3s
-  # shellcheck disable=SC2086
-  k3d image import -c nexusmart $imgs nexusmart-prod-telegram-relay:k3s ;;
+  # One image at a time through a pipe: `k3d image import` writes all of them to the shared disk at once, and stalls everything else on it.
+  for s in $APPS aiops telegram-relay; do
+    i="nexusmart-prod-$s:$sha"; rc=0; docker tag "nexusmart-prod-$s:latest" "$i"
+    docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
+    docker rmi "$i" >/dev/null
+    # Pods never pull these images, so a missing one must stop the deploy here.
+    if [ $rc != 0 ] || ! docker exec $NODE crictl inspecti -q "docker.io/library/$i" >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
+  done ;;
 secrets)
+  for n in $APP monitoring; do kubectl get namespace $n >/dev/null 2>&1 || kubectl create namespace $n; done
   [ -s "$K/aiops-token" ] || (umask 077; openssl rand -hex 32 > "$K/aiops-token")
-  docker compose --profile obs config --format json | AIOPS_API_TOKEN=$(cat "$K/aiops-token") python3 "$C/gen_secrets.py" $flag \
-    | kubectl apply --server-side --force-conflicts -f - ;;
+  docker compose --profile obs config --format json | AIOPS_API_TOKEN=$(cat "$K/aiops-token") python3 "$C/gen_secrets.py" $flag | apply ;;
 infra)
   cm $APP otel-collector-config --from-literal=otel-collector-config.yaml="$(sed 's/endpoint: tempo:4317/endpoint: tempo.monitoring:4317/' "$REPO/infra/otel-collector-config.yaml")"
-  kubectl apply -f "$C/infra.yaml"
-  for s in postgres search-postgres meilisearch redis nats mailpit seaweedfs otel-collector; do kubectl -n $APP rollout status "sts/$s" --timeout=600s; done ;;
+  v=(-e "s/CONFIG-otel-collector/$(versions $APP cm/otel-collector-config)/")
+  for s in postgres search-postgres meilisearch redis seaweedfs; do v+=(-e "s/CONFIG-$s/$(versions $APP "secret/nexusmart-$s-secret")/"); done
+  sed "${v[@]}" "$C/infra.yaml" | kubectl apply -f -
+  for s in postgres search-postgres meilisearch redis nats mailpit seaweedfs otel-collector; do ready $APP "sts/$s" 600s; done ;;
 apps)
+  # A deploy that was killed leaves its release "pending", and helm refuses to upgrade that.
+  for r in $(helm -n $APP list --pending -q); do helm -n $APP rollback "$r" >/dev/null || helm -n $APP uninstall "$r"; done
   for s in $APPS; do if [ -f "$C/values-$s.yaml" ]; then helm_up "$s" $APP -f "$C/values-$s.yaml"; else helm_up "$s" $APP; fi; done
-  for s in $APPS; do kubectl -n $APP rollout status "deploy/$s" --timeout=300s; done ;;
+  # provision-prod.sh points these at Mailpit for a moment; when it was killed they are still there.
+  kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- >/dev/null
+  for s in $APPS; do ready $APP "deploy/$s" 300s; done ;;
 monitoring)
   O="$REPO/deploy/observability"
   cm monitoring prometheus-config --from-file="$C/prometheus.yml"
@@ -54,9 +79,30 @@ monitoring)
   cm monitoring grafana-datasources --from-file="$O/grafana/provisioning/datasources/datasources.yml"
   cm monitoring grafana-providers --from-file="$O/grafana/provisioning/dashboards/dashboards.yml"
   cm monitoring grafana-dashboards --from-file="$O/grafana/dashboards"
-  kubectl apply -f "$C/monitoring.yaml"
+  sed "s#nexusmart-prod-telegram-relay:SHA#nexusmart-prod-telegram-relay:$sha#" "$C/monitoring.yaml" | kubectl apply -f -
+  stamp monitoring deploy/prometheus cm/prometheus-config cm/prometheus-rules
+  stamp monitoring deploy/alertmanager cm/alertmanager-config secret/nexusmart-aiops-secret
+  stamp monitoring deploy/telegram-relay secret/nexusmart-telegram-relay-secret
+  stamp monitoring deploy/loki cm/loki-config
+  stamp monitoring deploy/tempo cm/tempo-config
+  stamp monitoring deploy/grafana cm/grafana-datasources cm/grafana-providers cm/grafana-dashboards secret/nexusmart-grafana-secret
+  stamp monitoring ds/promtail cm/promtail-config
   helm_up aiops monitoring -f "$C/values-aiops.yaml"
-  for s in prometheus alertmanager telegram-relay loki tempo grafana aiops; do kubectl -n monitoring rollout status "deploy/$s" --timeout=600s; done
-  kubectl -n monitoring rollout status ds/promtail --timeout=120s ;;
+  for s in prometheus alertmanager telegram-relay loki tempo grafana aiops; do ready monitoring "deploy/$s" 600s; done
+  ready monitoring ds/promtail 120s ;;
+tunnel)
+  if [ -n "$flag" ]; then echo "the tunnel carries public traffic: not available in a rehearsal" >&2; exit 2; fi
+  # The directory belongs to uid 1001 (mode 700), so a container reads it. The files go straight into the Secret.
+  docker run --rm --user 1001:1001 -v "${TUNNEL_DIR:-$HOME/nexusmart-prod/cloudflared}:/c:ro" alpine:3.20 sh -euc '
+    cd /c; test -s config.yml
+    printf "apiVersion: v1\nkind: Secret\nmetadata: {name: cloudflared, namespace: nexusmart-production}\ndata:\n"
+    for f in *; do printf "  \"%s\": %s\n" "$f" "$(base64 -w0 "$f")"; done' | apply
+  kubectl apply -f "$C/tunnel.yaml"
+  stamp $APP deploy/cloudflared secret/cloudflared
+  ready $APP deploy/cloudflared 120s ;;
+prune)
+  # Drops images no container uses. Works by image id: removing single tags could take an image a running service shares.
+  # The pause image is in every pod but in no container; without the pin, new pods would depend on Docker Hub.
+  docker exec $NODE sh -ec 'for i in $(ctr -n k8s.io images ls -q | grep mirrored-pause); do ctr -n k8s.io images label "$i" io.cri-containerd.pinned=pinned >/dev/null; done; crictl rmi --prune >/dev/null' ;;
 *) echo "unknown step: $step" >&2; exit 2 ;;
 esac; done
