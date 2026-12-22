@@ -115,4 +115,9 @@ describe("UC-OPS07 SLO Prometheus rules & error ratio dashboard", () => {
       "NexusMartServiceNoData must monitor web"
     );
   });
+
+  it("judges memory per container, so the old and new pods of a rollout are not added up", () => {
+    const expr = sloText.match(/alert: NexusMartHighMemory\s+expr: (.+)/)?.[1] ?? "";
+    assert.match(expr, /^max by \(service\) \(container_memory_working_set_bytes\{/);
+  });
 });
