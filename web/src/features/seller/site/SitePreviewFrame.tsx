@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { prefersReducedMotion } from "@/features/commerce/formFeedback";
 import { cn } from "@/lib/utils";
 import { previewFindSelectableId, previewSelectionCss } from "./previewSectionSelect";
 import { stripPreviewJsClass } from "./siteEditorUtils";
@@ -21,6 +22,9 @@ export interface SitePreviewFrameProps {
   onSelectSection?: (sectionId: string) => void;
   children: React.ReactNode;
 }
+
+/** Room for the site's sticky header above a section scrolled into view. */
+const SITE_HEADER_HEIGHT = 96;
 
 const IFRAME_SRC_DOC =
   '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /></head><body><div id="nm-preview-root"></div></body></html>';
@@ -340,6 +344,20 @@ export function SitePreviewFrame({
     if (!resetScrollKey) return;
     iframeRef.current?.contentWindow?.scrollTo(0, 0);
   }, [resetScrollKey]);
+
+  // Show the section being edited: after it is picked in the list, moved, or drawn at another width.
+  const sectionOrder = selectableSectionIds?.join(" ");
+  useEffect(() => {
+    const section = selectedSectionId && mountNode?.ownerDocument.getElementById(selectedSectionId);
+    const view = mountNode?.ownerDocument.defaultView;
+    if (!section || !view) return;
+    const { top, bottom } = section.getBoundingClientRect();
+    if (top < view.innerHeight * 0.6 && bottom > view.innerHeight * 0.4) return;
+    view.scrollTo({
+      top: view.scrollY + top - SITE_HEADER_HEIGHT,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, [mountNode, selectedSectionId, sectionOrder, resetScrollKey]);
 
   const targetWidth = Number(device);
   const scale = stageWidth > 0 ? Math.min(1, stageWidth / targetWidth) : 1;

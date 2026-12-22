@@ -12,6 +12,7 @@ import {
   resolvePrimaryFlashSaleSku,
   resolveProductCardFlashDisplay,
   selectHomeLiveFlashSale,
+  selectHomeGiftProducts,
   selectHomeTodayRecommendations,
   selectRelatedSiteProducts,
 } from "./homeDiscovery.ts";
@@ -164,6 +165,28 @@ test("selectHomeLiveFlashSale returns live shop flash items and returns null whe
     live.items.map((x) => x.product.id),
     ["p-1", "p-2"]
   );
+});
+
+test("gift products fill their own home block from four up, otherwise they lead the recommendations", () => {
+  const gift = (id, extra) => makeProduct({ id, giftLabel: "Mua 1 tặng 1", ...extra });
+  const soldOut = [{ skuCode: "S0", colorCode: "W", size: "M", stock: 0, price: 200000 }];
+  const topRated = makeProduct({ id: "top", ratingAvgX100: 500 });
+  const three = [topRated, gift("a"), gift("b"), gift("c"), gift("gone", { skus: soldOut })];
+  assert.deepEqual(selectHomeGiftProducts(three, new Set()), []);
+  assert.deepEqual(
+    selectHomeTodayRecommendations(three).map((p) => p.id),
+    ["a", "b", "c", "top", "gone"]
+  );
+
+  const four = [...three, gift("d")];
+  assert.deepEqual(
+    selectHomeGiftProducts(four, new Set()).map((p) => p.id),
+    ["a", "b", "c", "d"]
+  );
+  assert.deepEqual(selectHomeGiftProducts(four, new Set(["a"])), []);
+  const many = (n) => Array.from({ length: n }, (_, i) => gift(`g${i}`));
+  assert.equal(selectHomeGiftProducts(many(7), new Set()).length, 4);
+  assert.equal(selectHomeGiftProducts(many(9), new Set()).length, 8);
 });
 
 test("selectHomeTodayRecommendations ranks in-stock top-rated/new products first and returns empty for empty catalog", () => {

@@ -723,6 +723,23 @@ export function selectHomeLiveFlashSale(
   return null;
 }
 
+const HOME_ROW = 4;
+
+/**
+ * Products for the "Mua hàng nhận quà" block of the home page: in stock and with a running gift
+ * program, in one or two full rows. The others lead "Gợi ý hôm nay".
+ */
+export function selectHomeGiftProducts(
+  products: readonly ProductWithFlashPreview[],
+  excludeProductIds: ReadonlySet<string>
+): Product[] {
+  const items = products.filter(
+    (p) => p.giftLabel && !excludeProductIds.has(p.id) && getProductTotalStock(p) > 0
+  );
+  const rows = Math.min(2, Math.floor(items.length / HOME_ROW));
+  return items.slice(0, rows * HOME_ROW);
+}
+
 /**
  * Selects real products of this shop for the homepage "Gợi ý hôm nay" block without adding
  * any new backend route: in-stock items first, then top-rated / bestselling / newest.
@@ -736,15 +753,16 @@ export function selectHomeTodayRecommendations(
   const cap = Math.max(1, Math.min(12, opts.limit ?? 8));
   const exclude = opts.excludeProductIds;
 
-  const scoreProduct = (p: Product): number => {
+  const scoreProduct = (p: ProductWithFlashPreview): number => {
     const inStock = getProductTotalStock(p) > 0 ? 1 : 0;
+    const giftBoost = p.giftLabel ? 1000 : 0;
     const rating =
       typeof p.ratingAvgX100 === "number" && p.ratingAvgX100 > 0
         ? Math.min(500, p.ratingAvgX100)
         : 0;
     const badgeBoost = p.badges?.includes("ban-chay") ? 20 : p.isNew ? 10 : 0;
     const rankBoost = p.salesRank && p.salesRank > 0 ? Math.max(0, 50 - p.salesRank) : 0;
-    return inStock * 10000 + rating + badgeBoost + rankBoost;
+    return inStock * 10000 + giftBoost + rating + badgeBoost + rankBoost;
   };
 
   const sorted = [...products].sort((a, b) => {

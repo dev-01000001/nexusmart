@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Eye, X } from "lucide-react";
 import { StatusBadge } from "@/components/app";
 import {
@@ -25,8 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cloneTemplateConfigForShop } from "@/features/site/templateCatalog";
-import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
-import { isDarkHex } from "@/lib/site/theme";
 import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import type { PlatformTemplateDTO, SiteTemplateConfig, TemplatePageKey } from "./siteEditorTypes";
@@ -48,18 +46,6 @@ export interface TemplateGalleryTabProps {
   onApplyTemplate: (template: PlatformTemplateDTO) => Promise<void>;
 }
 
-/** Distinct real storefront/atmosphere photographs for each of the 8 platform templates. */
-const TEMPLATE_GALLERY_PHOTOS: Record<string, string> = {
-  "minimal-fashion": "/banners/campaign-everyday.jpg",
-  editorial: "/banners/campaign-office.jpg",
-  "dense-grid": "/banners/campaign-green-fiber.jpg",
-  "craft-atelier": "/banners/vietnam-workshop.jpg",
-  "sport-active": "/banners/campaign-running.jpg",
-  "luxury-maison": "/banners/fabric-closeup.jpg",
-  "one-page-launch": "/atmosphere/cotton-twill-slate.jpg",
-  "multi-sku-catalog": "/atmosphere/jacquard-loom-poster.jpg",
-};
-
 /** Crisp one-line summaries when template description is empty. */
 const TEMPLATE_SHORT_NOTES: Record<string, string> = {
   "minimal-fashion": "Lưới 3 cột so le, chữ tinh gọn",
@@ -79,17 +65,37 @@ function labelOf<T extends string>(
   return options.find((o) => o.value === val)?.label ?? val;
 }
 
-function getTemplatePhoto(tpl: PlatformTemplateDTO): string {
-  return (
-    sanitizeSafeImageUrl(TEMPLATE_GALLERY_PHOTOS[tpl.id]) ||
-    sanitizeSafeImageUrl(tpl.preview_image_url) ||
-    sanitizeSafeImageUrl(tpl.config.theme.banner_url) ||
-    "/banners/campaign-everyday.jpg"
-  );
-}
-
 function getTemplateDescription(tpl: PlatformTemplateDTO): string {
   return (tpl.description || "").trim() || TEMPLATE_SHORT_NOTES[tpl.id] || "";
+}
+
+/** The template's own home page, drawn small once its card scrolls into view. */
+function TemplateThumbnail({ name, children }: { name: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setSeen(true);
+        observer.disconnect();
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} inert className="h-64 rounded-xl bg-muted">
+      {seen && (
+        <SitePreviewFrame device="1440" title={`Trang chủ theo mẫu ${name}`} viewportHeight={254}>
+          {children}
+        </SitePreviewFrame>
+      )}
+    </div>
+  );
 }
 
 export function TemplateGalleryTab({
@@ -106,14 +112,37 @@ export function TemplateGalleryTab({
   const [previewDevice, setPreviewDevice] = useState<DevicePreviewWidth>("1440");
   const [confirmTemplate, setConfirmTemplate] = useState<PlatformTemplateDTO | null>(null);
 
-  const previewConfig = useMemo(() => {
-    if (!previewTemplate) return null;
-    return cloneTemplateConfigForShop(previewTemplate, {
-      brandName: currentConfig.theme.brand_name || previewDataset.shop.name,
-      tagline: currentConfig.theme.tagline || previewDataset.shop.description,
-      logoUrl: currentConfig.theme.logo_url || "",
-    });
-  }, [previewTemplate, currentConfig.theme, previewDataset.shop]);
+  const shopConfigs = useMemo(
+    () =>
+      new Map(
+        templates.map((tpl) => [
+          tpl.id,
+          cloneTemplateConfigForShop(tpl, {
+            brandName: currentConfig.theme.brand_name || previewDataset.shop.name,
+            tagline: currentConfig.theme.tagline || previewDataset.shop.description,
+            logoUrl: currentConfig.theme.logo_url || "",
+          }),
+        ])
+      ),
+    [templates, currentConfig.theme, previewDataset.shop]
+  );
+
+  const renderTemplatePage = (templateId: string, page: TemplatePageKey) => {
+    const config = shopConfigs.get(templateId);
+    return config ? (
+      <SitePreviewContent
+        config={config}
+        page={page}
+        shop={previewDataset.shop}
+        products={previewDataset.products}
+        categories={previewDataset.categories}
+        vouchers={previewDataset.vouchers}
+        skuAttributesById={previewDataset.skuAttributesById}
+        platformOrigin={platformOrigin}
+        hasFlashSale={previewDataset.hasFlashSale}
+      />
+    ) : null;
+  };
 
   const handleConfirmApply = async (tpl: PlatformTemplateDTO) => {
     await onApplyTemplate(tpl);
@@ -130,9 +159,7 @@ export function TemplateGalleryTab({
           const isActive = currentTemplateId === tpl.id;
           const isApplying = applyingTemplateId === tpl.id;
           const theme = tpl.config.theme;
-          const isDarkTheme = isDarkHex(theme.bg_color);
           const fontLabel = SITE_FONT_LABELS[theme.font_family] ?? theme.font_family;
-          const photoUrl = getTemplatePhoto(tpl);
           const description = getTemplateDescription(tpl);
           const features =
             tpl.tags && tpl.tags.length > 0
@@ -152,7 +179,6 @@ export function TemplateGalleryTab({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isActive ? <StatusBadge tone="info">Đang dùng</StatusBadge> : null}
                     <Badge variant="neutral">{labelOf(ARCHETYPE_OPTIONS, tpl.archetype)}</Badge>
-                    <Badge variant="neutral">{isDarkTheme ? "Nền tối" : "Nền sáng"}</Badge>
                   </div>
                   <span
                     className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
@@ -175,15 +201,9 @@ export function TemplateGalleryTab({
               </CardHeader>
 
               <CardContent className="flex flex-1 flex-col gap-4">
-                <div className="overflow-hidden rounded-xl border border-border bg-muted">
-                  <img
-                    src={photoUrl}
-                    alt={`Ảnh minh họa mẫu ${tpl.name}`}
-                    width={640}
-                    height={400}
-                    className="aspect-[16/10] w-full object-cover"
-                  />
-                </div>
+                <TemplateThumbnail name={tpl.name}>
+                  {renderTemplatePage(tpl.id, "home")}
+                </TemplateThumbnail>
 
                 <div className="space-y-2">
                   <Button
@@ -234,7 +254,7 @@ export function TemplateGalleryTab({
 
       {/* Large Preview Dialog */}
       <Dialog
-        open={Boolean(previewTemplate && previewConfig)}
+        open={Boolean(previewTemplate)}
         onOpenChange={(open) => {
           if (!open) setPreviewTemplate(null);
         }}
@@ -243,7 +263,7 @@ export function TemplateGalleryTab({
           showCloseButton={false}
           className="flex h-11/12 max-h-220 w-11/12 flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl"
         >
-          {previewTemplate && previewConfig ? (
+          {previewTemplate ? (
             <>
               <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-left sm:px-5">
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -297,17 +317,7 @@ export function TemplateGalleryTab({
                   viewportHeight={620}
                   onEscape={() => setPreviewTemplate(null)}
                 >
-                  <SitePreviewContent
-                    config={previewConfig}
-                    page={previewPage}
-                    shop={previewDataset.shop}
-                    products={previewDataset.products}
-                    categories={previewDataset.categories}
-                    vouchers={previewDataset.vouchers}
-                    skuAttributesById={previewDataset.skuAttributesById}
-                    platformOrigin={platformOrigin}
-                    hasFlashSale={previewDataset.hasFlashSale}
-                  />
+                  {renderTemplatePage(previewTemplate.id, previewPage)}
                 </SitePreviewFrame>
               </div>
             </>

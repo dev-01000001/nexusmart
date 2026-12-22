@@ -541,6 +541,7 @@ export const SECTION_VARIANT_LABELS: Record<string, string> = {
   grid: "Lưới cột",
   timeline: "Dòng thời gian từng bước",
   "compact-list": "Danh sách gọn",
+  faq: "Hỏi đáp, bấm để mở",
   "asym-3": "Bất đối xứng 1 lớn + 2 nhỏ",
   "duo-split": "Song song 2 khung",
   "strip-4": "Dải 4 khung ảnh",

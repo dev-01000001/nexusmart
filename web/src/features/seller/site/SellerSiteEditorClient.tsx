@@ -1501,7 +1501,7 @@ export function SellerSiteEditorClient({
         {/* MODE 2: Tuỳ chỉnh — Left 360px Accordion Inspector + Right Live Preview */}
         <TabsContent value="customize">
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-            <Card className="py-2 md:py-2">
+            <Card className="py-2">
               <CardContent className="px-4">
                 <Accordion type="multiple" value={openAccordions} onValueChange={setOpenAccordions}>
                   {/* Group 1: Accent Color & Contrast */}

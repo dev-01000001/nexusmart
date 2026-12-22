@@ -171,7 +171,7 @@ export const SECTION_VARIANTS_BY_TYPE: Record<SiteSectionV2Type, readonly string
   text: ["", "split", "centered", "pullquote", "monograph"],
   banner: ["", "band", "split-image", "framed", "compact"],
   voucher_strip: ["", "grid", "compact-bar", "cards"],
-  policies: ["", "grid", "timeline", "compact-list", "cards"],
+  policies: ["", "grid", "timeline", "compact-list", "cards", "faq"],
   lookbook: ["", "asym-3", "duo-split", "strip-4"],
   metrics_strip: ["", "bar-4", "cards-3", "telemetry"],
   sku_matrix: ["", "compact-table", "grouped"],
