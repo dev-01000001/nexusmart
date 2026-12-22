@@ -16,5 +16,12 @@ test("the support dock opens the chat for ?chat= and a signed-out shopper return
   );
 
   const widget = read("../chat/SiteChatWidget.tsx");
-  assert.ok(widget.includes("encodeURIComponent(`${pathname || \"/\"}?chat=1`)"));
+  assert.ok(widget.includes('encodeURIComponent(`${pathname || "/"}?chat=1`)'));
+});
+
+test("chat pictures hold their height while they load, so an opened chat ends at the newest message", () => {
+  const widget = read("../chat/SiteChatWidget.tsx");
+  assert.match(widget, /alt="Ảnh đính kèm trong trò chuyện"\s+className="h-52 /);
+  const inbox = read("../../app/(seller)/seller/chat/SellerChatClient.tsx");
+  assert.match(inbox, /alt="Ảnh đính kèm trong hội thoại"\s+className="h-60 /);
 });

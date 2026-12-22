@@ -1907,7 +1907,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                     <img
                                       src={safeImg}
                                       alt="Ảnh đính kèm trong hội thoại"
-                                      className="max-h-60 max-w-60 rounded-md object-cover"
+                                      className="h-60 max-w-60 rounded-md object-cover"
                                     />
                                   </a>
                                 );

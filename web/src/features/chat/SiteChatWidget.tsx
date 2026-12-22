@@ -900,7 +900,7 @@ export function SiteChatWidget({
                                   <img
                                     src={safeImg}
                                     alt="Ảnh đính kèm trong trò chuyện"
-                                    className="max-h-52 w-full rounded-xl object-cover"
+                                    className="h-52 w-full rounded-xl object-cover"
                                   />
                                 </a>
                               );
