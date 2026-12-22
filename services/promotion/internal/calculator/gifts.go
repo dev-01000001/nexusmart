@@ -62,6 +62,7 @@ func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, g
 		userLeft := unitsLeft(p.PerUserLimit, in.UserUsed[p.ID])
 		totalLeft := unitsLeft(p.TotalLimit, p.GiftedCount)
 
+		var items []*promotionv1.GiftItem
 		for _, giftSKU := range giftSKUs {
 			if orderLeft == 0 {
 				break
@@ -79,14 +80,19 @@ func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, g
 			}
 			entitled := min(paid/int64(p.BuyQuantity)*int64(p.GiftQuantity), orderLeft)
 			if entitled == 0 || goodsVND < p.MinOrderVND {
-				if giveable == 0 {
+				var missing int64
+				if entitled == 0 {
+					missing = int64(p.BuyQuantity) - paid
+				}
+				if p.GiftSKUID == "" { // The units still to buy come out of the same stock as the gift.
+					giveable = min(giveable, stockLeft[giftSKU]-missing)
+				}
+				if giveable <= 0 {
 					continue // Nothing left to promise, so no "buy more" hint either.
 				}
-				if entitled == 0 {
-					item.MissingQuantity = int32(int64(p.BuyQuantity) - paid)
-				}
+				item.MissingQuantity = int32(missing)
 				item.MissingOrderVnd = max(p.MinOrderVND-goodsVND, 0)
-				out = append(out, item)
+				items = append(items, item)
 				continue
 			}
 
@@ -103,7 +109,20 @@ func (in GiftInput) grantGifts(shopID string, counted, price map[string]int64, g
 			userLeft -= granted
 			totalLeft -= granted
 			stockLeft[giftSKU] -= granted
-			out = append(out, item)
+			items = append(items, item)
+		}
+
+		// An order that got all the gifts one order can get lost nothing, whichever SKU ran out, and buying
+		// more earns nothing once any limit is used up.
+		orderFull := orderLeft == 0
+		limitUsedUp := min(orderLeft, userLeft, totalLeft) == 0
+		for _, item := range items {
+			if orderFull {
+				item.EntitledQuantity, item.ShortageReason = item.Quantity, ""
+			}
+			if item.EntitledQuantity > 0 || !limitUsedUp {
+				out = append(out, item)
+			}
 		}
 	}
 	return out

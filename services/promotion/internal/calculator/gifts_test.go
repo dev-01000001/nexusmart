@@ -68,7 +68,27 @@ func TestGrantGifts(t *testing.T) {
 			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.BuyQuantity, p.MaxGiftsPerOrder = 2, 1 })},
 			lines:     []LineItemInput{line("a", 2), line("b", 2)},
 			available: map[string]int32{"a": 2, "b": 9},
-			want:      []want{{sku: "a", entitled: 1, reason: GiftShortageOutOfGifts}, {sku: "b", qty: 1, entitled: 1}},
+			want:      []want{{sku: "b", qty: 1, entitled: 1}},
+		},
+		{
+			name:      "an order that got all the gifts one order can get is not told that any ran out",
+			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.MaxGiftsPerOrder = 2 })},
+			lines:     []LineItemInput{line("a", 2), line("b", 2)},
+			available: map[string]int32{"a": 3, "b": 9},
+			want:      []want{{sku: "a", qty: 1, entitled: 1}, {sku: "b", qty: 1, entitled: 1}},
+		},
+		{
+			name:      "below the per-order cap the buyer does learn that a gift ran out",
+			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.MaxGiftsPerOrder = 3 })},
+			lines:     []LineItemInput{line("a", 2), line("b", 1)},
+			available: map[string]int32{"a": 2, "b": 9},
+			want:      []want{{sku: "a", entitled: 2, reason: GiftShortageOutOfGifts}, {sku: "b", qty: 1, entitled: 1}},
+		},
+		{
+			name:     "no hint to buy more once the buyer's limit is used up",
+			programs: []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.BuyQuantity, p.PerUserLimit = 2, 1 })},
+			lines:    []LineItemInput{line("a", 1), line("b", 2)},
+			want:     []want{{sku: "b", qty: 1, entitled: 1}},
 		},
 		{
 			name:     "above the per-order cap the cheaper gift is given first",
@@ -122,6 +142,13 @@ func TestGrantGifts(t *testing.T) {
 			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.BuyQuantity, p.GiftSKUID = 2, "g" })},
 			lines:     []LineItemInput{line("a", 1)},
 			available: map[string]int32{"g": 0},
+		},
+		{
+			name:      "no hint when the units still to buy would take the last gift",
+			programs:  []domain.GiftProgram{program(func(p *domain.GiftProgram) { p.BuyQuantity = 2 })},
+			lines:     []LineItemInput{line("a", 1), line("b", 1)},
+			available: map[string]int32{"a": 2, "b": 3},
+			want:      []want{{sku: "b", missingQty: 1}},
 		},
 		{
 			name:     "programs of other shops are ignored",

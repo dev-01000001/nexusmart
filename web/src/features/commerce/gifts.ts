@@ -129,6 +129,19 @@ export function giftsForQuantity(p: GwGiftProgram, quantity: number, stock: numb
   return gifts;
 }
 
+/** What the gift box says about the chosen SKU and quantity. */
+export function giftOfferStatus(
+  p: GwGiftProgram,
+  { quantity, stock, isFlashPrice }: { quantity: number; stock: number; isFlashPrice: boolean }
+): string {
+  if (isFlashPrice) return "Không áp dụng khi mua với giá Flash Sale.";
+  const gifts = giftsForQuantity(p, Math.max(quantity, p.buy_quantity), stock);
+  if (gifts <= 0) return "Phân loại này không còn đủ hàng để tặng.";
+  return quantity >= p.buy_quantity
+    ? `Mua ${formatInt(quantity)}, bạn được tặng ${formatInt(gifts)}.`
+    : `Chọn thêm ${formatInt(p.buy_quantity - quantity)} sản phẩm để được tặng ${formatInt(gifts)}.`;
+}
+
 /** The cart line of `skuId` as the gift box needs it; null when no program covers this SKU. */
 export function cartLineGiftOffer(
   programs: readonly GwGiftProgram[],

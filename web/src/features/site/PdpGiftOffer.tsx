@@ -1,6 +1,6 @@
 import React from "react";
 import { Gift } from "lucide-react";
-import { giftRuleLabel, giftsForQuantity, type GwGiftProgram } from "@/features/commerce/gifts";
+import { giftOfferStatus, giftRuleLabel, type GwGiftProgram } from "@/features/commerce/gifts";
 import { formatDateVi, formatInt, formatVnd } from "@/lib/format";
 import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
@@ -13,14 +13,6 @@ export interface PdpGiftOfferProps {
   stock: number;
   /** The chosen SKU currently sells at the Flash Sale price, which earns no gift. */
   isFlashPrice: boolean;
-}
-
-function offerStatus(p: GwGiftProgram, { quantity, stock, isFlashPrice }: PdpGiftOfferProps) {
-  if (isFlashPrice) return "Không áp dụng khi mua với giá Flash Sale.";
-  const gifts = giftsForQuantity(p, quantity, stock);
-  if (gifts > 0) return `Mua ${formatInt(quantity)}, bạn được tặng ${formatInt(gifts)}.`;
-  if (quantity >= p.buy_quantity) return "Phân loại này không còn đủ hàng để tặng.";
-  return `Chọn thêm ${formatInt(p.buy_quantity - quantity)} sản phẩm để được tặng ${formatInt(p.gift_quantity)}.`;
 }
 
 /** "Mua X tặng Y" box of the product page. The cart preview has the final word on what is given. */
@@ -65,7 +57,7 @@ export function PdpGiftOffer(props: PdpGiftOfferProps) {
         <p className="font-semibold text-badge-success-ink">{giftRuleLabel(program)}</p>
         {skuId ? (
           <p className="text-foreground" role="status">
-            {offerStatus(program, props)}
+            {giftOfferStatus(program, props)}
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground tabular-nums">{conditions.join(" · ")}</p>

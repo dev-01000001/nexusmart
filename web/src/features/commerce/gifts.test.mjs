@@ -5,6 +5,7 @@ import {
   cartLineGiftOffer,
   giftNotice,
   giftRuleLabel,
+  giftOfferStatus,
   giftsForQuantity,
   toExpectedGifts,
   withGiftLabels,
@@ -95,6 +96,18 @@ test("product page estimate respects the order cap and what stock is left to giv
   assert.equal(giftsForQuantity(program, 9, 100), 2, "capped per order");
   assert.equal(giftsForQuantity(program, 4, 5), 1, "only one unit left after the paid ones");
   assert.equal(giftsForQuantity({ ...program, gift: { sku_id: "g" } }, 4, 4), 2);
+});
+
+test("the product page only promises gifts that stock allows", () => {
+  const program = { buy_quantity: 2, gift_quantity: 1, max_gifts_per_order: 0, gift: null };
+  const status = (quantity, stock, over = {}, isFlashPrice = false) =>
+    giftOfferStatus({ ...program, ...over }, { quantity, stock, isFlashPrice });
+  assert.equal(status(1, 3), "Chọn thêm 1 sản phẩm để được tặng 1.");
+  assert.equal(status(1, 2), "Phân loại này không còn đủ hàng để tặng.", "2 to buy, none to give");
+  assert.equal(status(2, 3), "Mua 2, bạn được tặng 1.");
+  assert.equal(status(2, 2), "Phân loại này không còn đủ hàng để tặng.");
+  assert.equal(status(1, 2, { gift: { sku_id: "g" } }), "Chọn thêm 1 sản phẩm để được tặng 1.");
+  assert.match(status(2, 9, {}, true), /Flash Sale/);
 });
 
 test("card labels follow the backend product id", () => {
