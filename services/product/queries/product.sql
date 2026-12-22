@@ -561,9 +561,10 @@ OFFSET sqlc.arg(offset_val)::int;
 -- name: CreateSKU :one
 INSERT INTO skus (
     id, product_id, sku_code, name, attributes, price_vnd, stock,
-    reserved_stock, flash_sale_reserved_stock, version, weight_grams, image_url, status
+    reserved_stock, flash_sale_reserved_stock, version, weight_grams, image_url, status, created_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, 1, $8, $9, $10)
+-- clock_timestamp(), not the transaction's NOW(): variants are listed in the order they were typed.
+VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, 1, $8, $9, $10, clock_timestamp())
 RETURNING id, product_id, sku_code, name, attributes, price_vnd, stock,
           reserved_stock, version, weight_grams, image_url, status, created_at, updated_at, flash_sale_reserved_stock;
 
@@ -661,7 +662,14 @@ JOIN products p ON p.id = s.product_id
 JOIN categories c ON c.id = p.category_id
 WHERE s.product_id = ANY(sqlc.arg(product_ids)::text[])
   AND s.status <> 'INACTIVE'
-ORDER BY s.created_at ASC, s.id ASC;
+-- Older products share one created_at; for them colour, then clothing size, is the readable order.
+ORDER BY s.created_at ASC,
+    s.attributes->>'color' ASC,
+    array_position(
+        ARRAY['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL'],
+        upper(s.attributes->>'size')
+    ) ASC,
+    s.name ASC, s.id ASC;
 
 -- name: ListModerationSKUsByProductIDs :many
 SELECT product_id, name, attributes

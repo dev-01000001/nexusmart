@@ -879,9 +879,9 @@ const createSKU = `-- name: CreateSKU :one
 
 INSERT INTO skus (
     id, product_id, sku_code, name, attributes, price_vnd, stock,
-    reserved_stock, flash_sale_reserved_stock, version, weight_grams, image_url, status
+    reserved_stock, flash_sale_reserved_stock, version, weight_grams, image_url, status, created_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, 1, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, 1, $8, $9, $10, clock_timestamp())
 RETURNING id, product_id, sku_code, name, attributes, price_vnd, stock,
           reserved_stock, version, weight_grams, image_url, status, created_at, updated_at, flash_sale_reserved_stock
 `
@@ -900,6 +900,7 @@ type CreateSKUParams struct {
 }
 
 // SKUs
+// clock_timestamp(), not the transaction's NOW(): variants are listed in the order they were typed.
 func (q *Queries) CreateSKU(ctx context.Context, arg CreateSKUParams) (Sku, error) {
 	row := q.db.QueryRow(ctx, createSKU,
 		arg.ID,
@@ -3593,7 +3594,13 @@ JOIN products p ON p.id = s.product_id
 JOIN categories c ON c.id = p.category_id
 WHERE s.product_id = ANY($3::text[])
   AND s.status <> 'INACTIVE'
-ORDER BY s.created_at ASC, s.id ASC
+ORDER BY s.created_at ASC,
+    s.attributes->>'color' ASC,
+    array_position(
+        ARRAY['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', 'XXXL', '4XL', '5XL'],
+        upper(s.attributes->>'size')
+    ) ASC,
+    s.name ASC, s.id ASC
 `
 
 type ListSKUsByProductIDsParams struct {
@@ -3626,6 +3633,7 @@ type ListSKUsByProductIDsRow struct {
 	ProductShopSuspended   bool
 }
 
+// Older products share one created_at; for them colour, then clothing size, is the readable order.
 func (q *Queries) ListSKUsByProductIDs(ctx context.Context, arg ListSKUsByProductIDsParams) ([]ListSKUsByProductIDsRow, error) {
 	rows, err := q.db.Query(ctx, listSKUsByProductIDs, arg.AsOf, arg.Cutoff30d, arg.ProductIds)
 	if err != nil {
