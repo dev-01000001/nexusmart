@@ -798,6 +798,8 @@ export type SellerChatMessageActor = "buyer" | "auto_reply" | "seller_human";
  *   but does NOT clear seller unread count or resolve an unreplied buyer thread.
  * - `seller_human`: real human seller reply — clears unread count and removes the thread from "Chưa trả lời".
  * - `buyer`: customer message — increments unread count and keeps/adds the thread in "Chưa trả lời".
+ *   Messages from NexusMart support land here too: unread for the shop, but the service, which the inbox
+ *   asks again after each of these, leaves the thread out of "Chưa trả lời".
  */
 export function classifySellerChatMessage(
   msg: {

@@ -105,6 +105,18 @@ describe("chatTypes normalizers & mergeMessages", () => {
     assert.equal(parseOrderRefCard(legacyOrderMsg).orderCode, "NM-20261202-5CAB4A7B");
   });
 
+  it("keeps who wrote a message, NexusMart support included, and drops unknown roles", () => {
+    const roleOf = (sender_role) =>
+      normalizeMessage({ id: "m-1", sender_id: "u-1", sender_role, body: "Chào bạn" })?.sender_role;
+    assert.deepEqual(["buyer", "seller", "support", "system", "robot"].map(roleOf), [
+      "buyer",
+      "seller",
+      "support",
+      "system",
+      undefined,
+    ]);
+  });
+
   it("merges messages, dedupes by id, reconciles client_msg_id, and sorts ascending", () => {
     const existing = [
       {

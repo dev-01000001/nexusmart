@@ -20,8 +20,11 @@ export {
 } from "./chatEvents.ts";
 
 export type ChatMessageKind = "text" | "image" | "product" | "order" | "voucher";
-export type ChatSenderRole = "buyer" | "seller" | "system";
+const CHAT_SENDER_ROLES = ["buyer", "seller", "support", "system"] as const;
+export type ChatSenderRole = (typeof CHAT_SENDER_ROLES)[number];
 export type ChatConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "offline";
+
+export const SUPPORT_STAFF_SENDER_LABEL = "Nhân viên hỗ trợ NexusMart";
 
 export const ALLOWED_CHAT_MESSAGE_KINDS: readonly ChatMessageKind[] = [
   "text",
@@ -194,8 +197,7 @@ export function normalizeMessageKind(raw: unknown): ChatMessageKind {
 function normalizeSenderRole(raw: unknown): ChatSenderRole | undefined {
   if (typeof raw !== "string") return undefined;
   const clean = raw.trim().toLowerCase();
-  if (clean === "buyer" || clean === "seller" || clean === "system") return clean;
-  return undefined;
+  return CHAT_SENDER_ROLES.find((role) => role === clean);
 }
 
 export function normalizeMessage(raw: unknown): ChatMessageDTO | null {

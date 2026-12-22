@@ -1,3 +1,5 @@
+import type { ChatMessageDTO } from "../chat/chatTypes.ts";
+
 export type SuggestReplyOutcome = "accepted" | "edited" | "dismissed";
 
 export interface SellerSuggestReplyOption {
@@ -77,6 +79,20 @@ function readOutcome(raw: unknown): SuggestReplyOutcome | "" {
   if (typeof raw !== "string") return "";
   const trimmed = raw.trim() as SuggestReplyOutcome;
   return VALID_OUTCOMES.has(trimmed) ? trimmed : "";
+}
+
+/**
+ * The newest messages as the suggestion AI reads them: the customer asks, the shop and NexusMart
+ * support both answer (the assistant service counts support staff on the shop's side too).
+ */
+export function buildSuggestReplyMessages(
+  messages: readonly ChatMessageDTO[],
+  isSellerMessage: (msg: ChatMessageDTO) => boolean
+): Array<{ role: "user" | "assistant"; content: string }> {
+  return messages.slice(-8).map((m) => ({
+    role: isSellerMessage(m) || m.sender_role === "support" ? "assistant" : "user",
+    content: m.body,
+  }));
 }
 
 export function normalizeSellerSuggestReplyResponse(raw: unknown): SellerSuggestReplyResponse {

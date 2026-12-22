@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSuggestReplyFeedbackOnSend,
+  buildSuggestReplyMessages,
   formatAdoptionRatePct,
   isSuggestReplyDisabledError,
   normalizeSellerSuggestReplyResponse,
@@ -280,6 +281,34 @@ describe("resolveSuggestReplyOutcome & buildSuggestReplyFeedbackOnSend", () => {
         outcome: "edited",
       }
     );
+  });
+});
+
+describe("buildSuggestReplyMessages", () => {
+  it("does not pass NexusMart support's words off as the customer's", () => {
+    const said = (sender_role, body) => ({ id: body, sender_id: "u", sender_role, body });
+    const isSeller = (m) => m.sender_role === "seller";
+    assert.deepEqual(
+      buildSuggestReplyMessages(
+        [
+          said("buyer", "Đơn của mình tới đâu rồi?"),
+          said("support", "Nhân viên hỗ trợ đang kiểm tra."),
+          said("seller", "Shop đã gửi hàng ạ."),
+        ],
+        isSeller
+      ),
+      [
+        { role: "user", content: "Đơn của mình tới đâu rồi?" },
+        { role: "assistant", content: "Nhân viên hỗ trợ đang kiểm tra." },
+        { role: "assistant", content: "Shop đã gửi hàng ạ." },
+      ]
+    );
+  });
+
+  it("sends the 8 newest messages only", () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ sender_role: "buyer", body: `${i}` }));
+    const sent = buildSuggestReplyMessages(many, () => false);
+    assert.deepEqual([sent.length, sent[0].content, sent[7].content], [8, "2", "9"]);
   });
 });
 

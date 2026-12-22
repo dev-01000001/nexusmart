@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { createChatSocketManager, type ChatSocketManager } from "./chatClient";
 import {
   OPEN_SITE_CHAT_EVENT,
+  SUPPORT_STAFF_SENDER_LABEL,
   applyReadReceiptCursor,
   buildChatUploadedImagePayload,
   detectOffPlatformContact,
@@ -669,8 +670,7 @@ export function SiteChatWidget({
 
   const isOwnMessage = useCallback(
     (msg: ChatMessageDTO): boolean => {
-      if (msg.sender_role === "buyer") return true;
-      if (msg.sender_role === "seller" || msg.sender_role === "system") return false;
+      if (msg.sender_role) return msg.sender_role === "buyer";
       return Boolean(user && msg.sender_id === user.id);
     },
     [user]
@@ -1038,6 +1038,7 @@ export function SiteChatWidget({
                         </div>
                         <span className="px-1 text-xs text-muted-foreground tabular-nums">
                           {msg.is_auto_reply ? "Tự động, " : ""}
+                          {msg.sender_role === "support" ? `${SUPPORT_STAFF_SENDER_LABEL}, ` : ""}
                           {formatDateTimeVi(msg.created_at)}
                           {own && msg.id === lastSeenOwnMessageId ? " · Đã xem" : ""}
                         </span>

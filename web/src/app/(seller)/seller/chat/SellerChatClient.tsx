@@ -76,6 +76,7 @@ import {
 } from "@/features/seller/sellerChatReadReceipts";
 import {
   buildSuggestReplyFeedbackOnSend,
+  buildSuggestReplyMessages,
   isSuggestReplyDisabledError,
   normalizeSellerSuggestReplyResponse,
   normalizeSuggestReplySettings,
@@ -112,6 +113,7 @@ import {
 } from "@/features/seller/sellerChatHelpers";
 import { createChatSocketManager, type ChatSocketManager } from "@/features/chat/chatClient";
 import {
+  SUPPORT_STAFF_SENDER_LABEL,
   detectOffPlatformContact,
   mergeMessages,
   normalizeConversation,
@@ -281,8 +283,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
   const isSellerMessage = useCallback(
     (msg: ChatMessageDTO): boolean => {
-      if (msg.sender_role === "seller") return true;
-      if (msg.sender_role === "buyer") return false;
+      if (msg.sender_role) return msg.sender_role === "seller";
       return Boolean(currentSellerId && msg.sender_id === currentSellerId);
     },
     [currentSellerId]
@@ -1004,18 +1005,12 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     setAiLoading(true);
     setAiError(null);
     try {
-      const recent = activeMessages.slice(-8).map((m) => ({
-        role: isSellerMessage(m) ? "assistant" : "user",
-        sender_role: isSellerMessage(m) ? "seller" : "buyer",
-        content: m.body,
-        body: m.body,
-      }));
       const latestProduct = extractLatestProductContextFromMessages(activeMessages);
       const res = await api<unknown>("/api/seller/assistant/suggest-reply", {
         method: "POST",
         body: {
           conversation_id: activeConv.id,
-          messages: recent,
+          messages: buildSuggestReplyMessages(activeMessages, isSellerMessage),
           shop_name: shopDisplayName,
           ...(latestProduct
             ? {
@@ -2011,7 +2006,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                               ? msg.is_auto_reply
                                 ? "Trả lời tự động"
                                 : shopDisplayName
-                              : activeConv.buyer_name}
+                              : msg.sender_role === "support"
+                                ? SUPPORT_STAFF_SENDER_LABEL
+                                : activeConv.buyer_name}
                             , {formatDateTimeVi(msg.created_at)}
                             {sellerSent && msg.id === lastSeenSellerMessageId ? " · Đã xem" : ""}
                           </span>

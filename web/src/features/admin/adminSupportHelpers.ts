@@ -1,6 +1,7 @@
 // Pure validation and display helpers for Admin CSKH Support Tickets (/admin/support, UC-AI12).
 // Zero I/O, zero DOM — safe for server components, BFF routes, client components, and Node tests.
 import type { StatusTone } from "../../components/app/statusTone.ts";
+import { SUPPORT_STAFF_SENDER_LABEL } from "../chat/chatTypes.ts";
 import type {
   GatewaySupportTicket,
   GatewayUpdateSupportTicketRequest,
@@ -145,7 +146,7 @@ export function filterSupportTicketsLocally(
   });
 }
 
-export const SUPPORT_STAFF_SENDER_LABEL = "Nhân viên hỗ trợ NexusMart";
+export { SUPPORT_STAFF_SENDER_LABEL };
 const MAX_SUPPORT_MESSAGE_RUNES = 2000;
 
 export interface AdminSupportChatMessage {
