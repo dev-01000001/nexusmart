@@ -556,6 +556,8 @@ func (s *OrderService) aggregateToProtoForCaller(agg store.OrderAggregate, calle
 		PaymentFeeVnd:                 payFeeVND,
 		PaymentFeeBps:                 payFeeBPS,
 		TotalPayableVnd:               ord.TotalPayableVND,
+		VatBps:                        ord.VATBPS,
+		VatVnd:                        VATIncluded(ord.TotalPayableVND, ord.VATBPS),
 		CarrierCode:                   ord.CarrierCode,
 		ServiceCode:                   ord.ServiceCode,
 		TrackingCode:                  ord.TrackingCode,

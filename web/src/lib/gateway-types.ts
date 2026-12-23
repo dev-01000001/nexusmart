@@ -493,6 +493,8 @@ export interface GatewayOrder {
   payment_fee_bps?: number;
   needs_manual_review?: boolean;
   total_payable_vnd: number;
+  vat_bps?: number;
+  vat_vnd?: number;
   carrier_code: string;
   service_code: string;
   tracking_code: string;
@@ -1223,6 +1225,20 @@ export interface GatewayPaymentFeeConfigItem {
 export interface GatewayPaymentFeeConfigResponse {
   active_configs?: GatewayPaymentFeeConfigItem[];
   history?: GatewayPaymentFeeConfigItem[];
+}
+
+export interface GatewayVatRate {
+  id: string;
+  vat_bps: number;
+  effective_from: string;
+  created_by?: string;
+  note?: string;
+  created_at?: string;
+}
+
+export interface GatewayVatConfigResponse {
+  current_vat_bps: number;
+  history: GatewayVatRate[];
 }
 
 export interface GatewayOrderStatusCount {

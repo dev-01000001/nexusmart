@@ -134,6 +134,7 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   payment_method_config: "Phương thức thanh toán",
   category_fee_schedule: "Biểu phí ngành hàng",
   payment_fee_config: "Cấu hình phí thanh toán",
+  vat_rate: "Mức thuế GTGT",
   search_reindex: "Dựng lại chỉ mục tìm kiếm",
   admin: "Trang quản trị",
 };

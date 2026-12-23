@@ -17,6 +17,7 @@ import {
   validateCategoryFeeScheduleInput,
   validateCreateStaffInput,
   validatePaymentFeeConfigInput,
+  validateVatRateInput,
   validatePaymentMethodConfigInput,
   validateSearchReindexInput,
   validateShopBankReviewInput,
@@ -246,6 +247,23 @@ describe("AdminConfigValidators — shop review, bank review, config & fees", ()
       is_prohibited: "yes",
     });
     assert.equal(badFlag.ok, false);
+  });
+
+  test("validateVatRateInput accepts 0–2000 bps and an empty start time", () => {
+    assert.deepEqual(validateVatRateInput({ vat_bps: 800, effective_from: "", note: " x " }), {
+      ok: true,
+      value: { vat_bps: 800, effective_from: "", note: "x" },
+    });
+    for (const bad of [
+      {},
+      { vat_bps: 2001 },
+      { vat_bps: -1 },
+      { vat_bps: 8.5 },
+      { vat_bps: "8" },
+    ]) {
+      assert.equal(validateVatRateInput(bad).ok, false, JSON.stringify(bad));
+    }
+    assert.equal(validateVatRateInput({ vat_bps: 800, effective_from: "mai" }).ok, false);
   });
 
   test("validateCategoryFeeScheduleInput, validatePaymentFeeConfigInput, and validateCarrierUpdateInput enforce bounds", () => {

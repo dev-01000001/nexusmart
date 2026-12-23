@@ -209,7 +209,7 @@ func (w *writer) totals(inv Invoice) {
 	lines := summaryLines(o)
 	const rowH = 5.6
 	// Keep the whole summary together so a total never lands alone on the next page.
-	if w.y+float64(len(lines)+4)*rowH+14 > footerY {
+	if w.y+float64(len(lines)+5)*rowH+14 > footerY {
 		w.newPage()
 	}
 	w.y += 1.5
@@ -226,6 +226,9 @@ func (w *writer) totals(inv Invoice) {
 	w.rule(sumX, totalX+totalW-sumX, 0.3, ink)
 	w.y += 2.4
 	row(bold, 11.5, amountLine{"Tổng thanh toán", o.GetTotalPayableVnd()})
+	if o.GetVatVnd() > 0 {
+		row(regular, 9.5, amountLine{vatLabel(o.GetVatBps()), o.GetVatVnd()})
+	}
 	if inv.RefundedVND > 0 {
 		w.y += 1.5
 		row(regular, 9.5, amountLine{"Đã hoàn tiền", -inv.RefundedVND})
@@ -268,6 +271,12 @@ func summaryLines(o *orderv1.Order) []amountLine {
 	add("NexusMart hỗ trợ phí vận chuyển", -o.GetFreeshipDiscountVnd())
 	add("Trừ Xu NexusMart", -o.GetCoinsDiscountVnd())
 	return lines
+}
+
+// vatLabel names the VAT already inside the total: 800 is "8%", 850 is "8,5%".
+func vatLabel(bps int32) string {
+	percent := strconv.FormatFloat(float64(bps)/100, 'f', -1, 64)
+	return "Đã gồm thuế GTGT (" + strings.Replace(percent, ".", ",", 1) + "%)"
 }
 
 // unitPrice is the list price, or 0 for a gift: gifts are not part of the goods total.

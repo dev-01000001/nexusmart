@@ -37,6 +37,7 @@ func sampleOrder(items int) *orderv1.Order {
 	}
 	o.Items = append(o.Items, &orderv1.OrderItem{ProductName: "Áo thun cotton cổ tròn", SkuName: "Trắng / Size M", UnitPriceVnd: 199_000, Quantity: 1, GiftProgramId: "gp-1"})
 	o.TotalPayableVnd = o.SubtotalVnd - 20_000 - 15_000 - 30_000 + 32_000
+	o.VatBps, o.VatVnd = 800, (o.TotalPayableVnd*800+5_400)/10_800
 	return o
 }
 
@@ -57,6 +58,14 @@ func TestSummaryLinesAddUpToTotal(t *testing.T) {
 	}
 	if rows != o.SubtotalVnd {
 		t.Fatalf("item rows add up to %d, goods total is %d", rows, o.SubtotalVnd)
+	}
+}
+
+func TestVATLabel(t *testing.T) {
+	for bps, want := range map[int32]string{800: "8%", 1000: "10%", 850: "8,5%", 825: "8,25%"} {
+		if got := vatLabel(bps); got != "Đã gồm thuế GTGT ("+want+")" {
+			t.Errorf("vatLabel(%d) = %q", bps, got)
+		}
 	}
 }
 

@@ -44,6 +44,7 @@ import { FEE_SCHEDULE_STATUS_META, resolveFeeScheduleStatuses } from "./AdminFee
 import { EMPTY_DASH, localVnInputToIso } from "./adminMeta";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
+import { AdminVatSection } from "./AdminVatSection";
 import { FilterSelect, TableLoadingSkeleton } from "./config/adminUiHelpers";
 
 function defaultTomorrowVnLocal(): string {
@@ -675,6 +676,13 @@ export function AdminFeesPanel() {
             </IndexTable>
           )}
         </section>
+      ) : null}
+
+      {canReadPayFees ? (
+        <>
+          <Separator />
+          <AdminVatSection canWrite={canWritePayFees} />
+        </>
       ) : null}
     </div>
   );

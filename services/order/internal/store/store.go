@@ -1373,6 +1373,8 @@ type SaveReturnRefundLegsParams struct {
 
 // Store defines the persistence contract for OrderService (Postgres in prod, Memory in unit tests).
 type Store interface {
+	VATStore
+
 	GetCheckoutGroupForIdempotency(ctx context.Context, buyerID, idempotencyKey string) (*CheckoutGroupLookup, error)
 	GetCheckoutGroupByID(ctx context.Context, id string) (*db.CheckoutGroup, error)
 	GetCheckoutGroupByPaymentID(ctx context.Context, paymentID string) (*db.CheckoutGroup, error)

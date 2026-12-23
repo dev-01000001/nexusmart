@@ -46,6 +46,7 @@ type MemoryStore struct {
 	addressChanges       map[string]db.OrderAddressChange
 	dailyRollups         map[string][]db.ReportPlatformRollupDailyRow
 	dailyRollupDays      map[string]bool
+	vatRates             []db.VatRate
 }
 
 // NewMemoryStore initializes an empty MemoryStore.
@@ -452,6 +453,7 @@ func (m *MemoryStore) PersistCheckoutBatch(_ context.Context, batch CheckoutBatc
 			PickupProvinceCode:         rec.Order.PickupProvinceCode,
 			PickupWardCode:             rec.Order.PickupWardCode,
 			ReplacementForOrderID:      rec.Order.ReplacementForOrderID,
+			VATBPS:                     rec.Order.VATBPS,
 			CreatedAt:                  now,
 			UpdatedAt:                  now,
 		}

@@ -411,6 +411,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.order.v1.OrderService/GetShopCustomer",
 		"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM",
 		"/nexusmart.order.v1.OrderService/GetFlashSaleOrderStats",
+		"/nexusmart.order.v1.OrderService/SetVatRate",
 		// ShippingService
 		"/nexusmart.shipping.v1.ShippingService/RequestRedelivery",
 		"/nexusmart.shipping.v1.ShippingService/UpdateShopShippingSettings",
@@ -500,6 +501,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/GetPublicSitePageByHost",
 		"/nexusmart.user.v1.UserService/ListPublicSitePagesByHost",
 		"/nexusmart.order.v1.OrderService/LookupOrder",
+		"/nexusmart.order.v1.OrderService/GetVatConfig",
 		"/nexusmart.shipping.v1.ShippingService/ListProvinces",
 		"/nexusmart.shipping.v1.ShippingService/ListWards",
 		"/nexusmart.shipping.v1.ShippingService/MapLegacyAddress",

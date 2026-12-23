@@ -88,6 +88,8 @@ export interface GwOrder {
   coins_discount_vnd: number;
   shipping_fee_vnd: number;
   total_payable_vnd: number;
+  vat_bps?: number;
+  vat_vnd?: number;
   carrier_code: string;
   tracking_code: string;
   shipment_job_status?: string;
@@ -146,6 +148,8 @@ export interface OrderView extends Omit<Order, "carrier" | "items"> {
   pendingAddressChangePaymentId?: string;
   shopProgramDiscount: number;
   shopFreeshipDiscount: number;
+  vatBps: number;
+  vatVnd: number;
   hasFlashSaleItem: boolean;
   shipmentJobStatus: string;
   salesChannel: SalesChannel;
@@ -613,6 +617,8 @@ export function mapGatewayOrder(
     freeshipDiscount: o.freeship_discount_vnd,
     coinDiscount: o.coins_discount_vnd,
     total: o.total_payable_vnd,
+    vatBps: o.vat_bps ?? 0,
+    vatVnd: o.vat_vnd ?? 0,
     trackingCode: o.tracking_code || undefined,
     shipmentJobStatus: o.shipment_job_status ?? "",
     cancelReason:

@@ -161,6 +161,8 @@ export interface GwSellerOrder {
   /** Optional server-computed net receivable; preferred over client arithmetic when present. */
   seller_net_receivable_vnd?: number;
   total_payable_vnd: number;
+  vat_bps?: number;
+  vat_vnd?: number;
   carrier_code: string;
   service_code?: string;
   tracking_code: string;

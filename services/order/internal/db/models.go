@@ -113,6 +113,7 @@ type Order struct {
 	ReplacementForOrderID           string     `json:"replacement_for_order_id"`
 	PendingAddressChangePaymentID   string     `json:"pending_address_change_payment_id"`
 	CompensationRefundLegsJSON      []byte     `json:"compensation_refund_legs_json"`
+	VATBPS                          int32      `json:"vat_bps"`
 }
 
 type OrderAddressChange struct {
@@ -313,4 +314,14 @@ type ShopCustomerNote struct {
 	Note      string    `json:"note"`
 	Tags      []string  `json:"tags"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type VatRate struct {
+	ID            string    `json:"id"`
+	Seq           int64     `json:"seq"`
+	VATBPS        int32     `json:"vat_bps"`
+	EffectiveFrom time.Time `json:"effective_from"`
+	CreatedBy     string    `json:"created_by"`
+	Note          string    `json:"note"`
+	CreatedAt     time.Time `json:"created_at"`
 }

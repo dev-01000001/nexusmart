@@ -695,6 +695,38 @@ export function validatePaymentFeeConfigInput(
   };
 }
 
+/** Empty `effective_from` means effective immediately (the server clock decides). */
+export function validateVatRateInput(
+  input: unknown
+): ValidationResult<{ vat_bps: number; effective_from: string; note: string }> {
+  const rec = asRecord(input);
+  if (
+    typeof rec.vat_bps !== "number" ||
+    !Number.isInteger(rec.vat_bps) ||
+    rec.vat_bps < 0 ||
+    rec.vat_bps > 2000
+  ) {
+    return { ok: false, code: "INVALID_VAT_RATE", message: "Mức thuế phải từ 0 đến 20%." };
+  }
+  const rawEff = asTrimmedString(rec.effective_from);
+  const effMs = Date.parse(rawEff);
+  if (rawEff && Number.isNaN(effMs)) {
+    return {
+      ok: false,
+      code: "INVALID_EFFECTIVE_FROM",
+      message: "Thời điểm bắt đầu hiệu lực không hợp lệ.",
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      vat_bps: rec.vat_bps,
+      effective_from: rawEff ? new Date(effMs).toISOString() : "",
+      note: asTrimmedString(rec.note).slice(0, 500),
+    },
+  };
+}
+
 export interface ValidatedCarrierFallbackRate {
   region: AdminShippingRegion;
   base_fee_vnd: number;

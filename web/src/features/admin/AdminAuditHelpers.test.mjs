@@ -137,6 +137,7 @@ test("ADMIN_AUDIT_TARGET_TYPE_LABELS matches real gateway auditTargetType and se
     "shop_bank_account",
     "category_fee_schedule",
     "payment_fee_config",
+    "vat_rate",
     "search_reindex",
     "admin",
   ];

@@ -186,7 +186,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.promotion.v1.PromotionService/GetFlashSaleCampaignReport": nil,
 	"/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue":         nil,
 	"/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus":    nil,
-	// OrderService (public: LookupOrder)
+	// OrderService (public: LookupOrder, GetVatConfig)
 	"/nexusmart.order.v1.OrderService/MarkPaymentResult":       {"payment-service"},
 	"/nexusmart.order.v1.OrderService/HasBuyerOrders":          {"promotion-service"},
 	"/nexusmart.order.v1.OrderService/CreateCheckout":          nil,
@@ -219,6 +219,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.order.v1.OrderService/GetShopCustomer":         nil,
 	"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM":   nil,
 	"/nexusmart.order.v1.OrderService/GetFlashSaleOrderStats":  nil,
+	"/nexusmart.order.v1.OrderService/SetVatRate":              nil,
 	// ShippingService (public: ListProvinces, ListWards, MapLegacyAddress, CalculateFee)
 	"/nexusmart.shipping.v1.ShippingService/GetShipment":                {"order-service"},
 	"/nexusmart.shipping.v1.ShippingService/CancelShipment":             {"order-service"},
@@ -331,6 +332,7 @@ var publicRPCs = map[string]bool{
 	"/nexusmart.promotion.v1.PromotionService/ListActiveShopDiscounts":   true,
 	"/nexusmart.promotion.v1.PromotionService/ListActiveGiftPrograms":    true,
 	"/nexusmart.order.v1.OrderService/LookupOrder":                       true,
+	"/nexusmart.order.v1.OrderService/GetVatConfig":                      true,
 	"/nexusmart.shipping.v1.ShippingService/ListProvinces":               true,
 	"/nexusmart.shipping.v1.ShippingService/ListWards":                   true,
 	"/nexusmart.shipping.v1.ShippingService/MapLegacyAddress":            true,

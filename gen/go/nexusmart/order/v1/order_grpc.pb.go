@@ -52,6 +52,8 @@ const (
 	OrderService_UpdateShopCustomerCRM_FullMethodName   = "/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM"
 	OrderService_GetFlashSaleOrderStats_FullMethodName  = "/nexusmart.order.v1.OrderService/GetFlashSaleOrderStats"
 	OrderService_HasBuyerOrders_FullMethodName          = "/nexusmart.order.v1.OrderService/HasBuyerOrders"
+	OrderService_GetVatConfig_FullMethodName            = "/nexusmart.order.v1.OrderService/GetVatConfig"
+	OrderService_SetVatRate_FullMethodName              = "/nexusmart.order.v1.OrderService/SetVatRate"
 )
 
 // OrderServiceClient is the client API for OrderService service.
@@ -91,6 +93,8 @@ type OrderServiceClient interface {
 	UpdateShopCustomerCRM(ctx context.Context, in *UpdateShopCustomerCRMRequest, opts ...grpc.CallOption) (*UpdateShopCustomerCRMResponse, error)
 	GetFlashSaleOrderStats(ctx context.Context, in *GetFlashSaleOrderStatsRequest, opts ...grpc.CallOption) (*GetFlashSaleOrderStatsResponse, error)
 	HasBuyerOrders(ctx context.Context, in *HasBuyerOrdersRequest, opts ...grpc.CallOption) (*HasBuyerOrdersResponse, error)
+	GetVatConfig(ctx context.Context, in *GetVatConfigRequest, opts ...grpc.CallOption) (*GetVatConfigResponse, error)
+	SetVatRate(ctx context.Context, in *SetVatRateRequest, opts ...grpc.CallOption) (*SetVatRateResponse, error)
 }
 
 type orderServiceClient struct {
@@ -431,6 +435,26 @@ func (c *orderServiceClient) HasBuyerOrders(ctx context.Context, in *HasBuyerOrd
 	return out, nil
 }
 
+func (c *orderServiceClient) GetVatConfig(ctx context.Context, in *GetVatConfigRequest, opts ...grpc.CallOption) (*GetVatConfigResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetVatConfigResponse)
+	err := c.cc.Invoke(ctx, OrderService_GetVatConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *orderServiceClient) SetVatRate(ctx context.Context, in *SetVatRateRequest, opts ...grpc.CallOption) (*SetVatRateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetVatRateResponse)
+	err := c.cc.Invoke(ctx, OrderService_SetVatRate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrderServiceServer is the server API for OrderService service.
 // All implementations must embed UnimplementedOrderServiceServer
 // for forward compatibility.
@@ -468,6 +492,8 @@ type OrderServiceServer interface {
 	UpdateShopCustomerCRM(context.Context, *UpdateShopCustomerCRMRequest) (*UpdateShopCustomerCRMResponse, error)
 	GetFlashSaleOrderStats(context.Context, *GetFlashSaleOrderStatsRequest) (*GetFlashSaleOrderStatsResponse, error)
 	HasBuyerOrders(context.Context, *HasBuyerOrdersRequest) (*HasBuyerOrdersResponse, error)
+	GetVatConfig(context.Context, *GetVatConfigRequest) (*GetVatConfigResponse, error)
+	SetVatRate(context.Context, *SetVatRateRequest) (*SetVatRateResponse, error)
 	mustEmbedUnimplementedOrderServiceServer()
 }
 
@@ -576,6 +602,12 @@ func (UnimplementedOrderServiceServer) GetFlashSaleOrderStats(context.Context, *
 }
 func (UnimplementedOrderServiceServer) HasBuyerOrders(context.Context, *HasBuyerOrdersRequest) (*HasBuyerOrdersResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method HasBuyerOrders not implemented")
+}
+func (UnimplementedOrderServiceServer) GetVatConfig(context.Context, *GetVatConfigRequest) (*GetVatConfigResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVatConfig not implemented")
+}
+func (UnimplementedOrderServiceServer) SetVatRate(context.Context, *SetVatRateRequest) (*SetVatRateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetVatRate not implemented")
 }
 func (UnimplementedOrderServiceServer) mustEmbedUnimplementedOrderServiceServer() {}
 func (UnimplementedOrderServiceServer) testEmbeddedByValue()                      {}
@@ -1192,6 +1224,42 @@ func _OrderService_HasBuyerOrders_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OrderService_GetVatConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVatConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).GetVatConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_GetVatConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).GetVatConfig(ctx, req.(*GetVatConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrderService_SetVatRate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetVatRateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).SetVatRate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_SetVatRate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).SetVatRate(ctx, req.(*SetVatRateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OrderService_ServiceDesc is the grpc.ServiceDesc for OrderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1330,6 +1398,14 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HasBuyerOrders",
 			Handler:    _OrderService_HasBuyerOrders_Handler,
+		},
+		{
+			MethodName: "GetVatConfig",
+			Handler:    _OrderService_GetVatConfig_Handler,
+		},
+		{
+			MethodName: "SetVatRate",
+			Handler:    _OrderService_SetVatRate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

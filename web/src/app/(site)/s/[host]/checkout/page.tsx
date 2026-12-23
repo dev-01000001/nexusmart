@@ -69,7 +69,7 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
   let initialShopDiscounts: GatewayActiveShopDiscount[] = [];
   let initialFlashSales: GatewayFlashSale[] = [];
 
-  const [pmRes, sdRes, fsRes, skuAttrsRes] = await Promise.allSettled([
+  const [pmRes, sdRes, fsRes, skuAttrsRes, vatRes] = await Promise.allSettled([
     gw<{ methods?: GatewayPaymentMethodConfig[] }>("/api/v1/payment-methods", {
       auth: "none",
       query: { shop_id: shopId },
@@ -80,7 +80,10 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
     }),
     loadShopLiveFlashSales(shopId, { auth: "user" }),
     loadShopSkuAttributesMap(shopId),
+    gw<{ vat_bps?: number }>("/api/v1/vat-rate", { auth: "none" }),
   ]);
+  // Display only: without a rate the VAT line is hidden and checkout still works.
+  const vatBps = vatRes.status === "fulfilled" ? (vatRes.value.vat_bps ?? 0) : 0;
   const skuAttributesById = skuAttrsRes.status === "fulfilled" ? skuAttrsRes.value : {};
   if (pmRes.status === "fulfilled" && Array.isArray(pmRes.value.methods)) {
     initialPaymentMethods = pmRes.value.methods;
@@ -124,6 +127,7 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
       initialAddresses={initialAddresses}
       initialVouchers={initialVouchers}
       initialPaymentMethods={initialPaymentMethods}
+      vatBps={vatBps}
       initialShopDiscounts={initialShopDiscounts}
       initialFlashSales={initialFlashSales}
       shopVacation={ctx.vacation}

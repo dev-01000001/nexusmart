@@ -33,6 +33,7 @@ import {
   formatVnd,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { vatIncludedVnd, vatLabel } from "@/lib/vat";
 import { useStore } from "@/context/StoreContext";
 import { useSession, type SessionUser } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -184,6 +185,7 @@ export interface CheckoutClientProps {
   initialAddresses: GwAddress[];
   initialVouchers: GwVoucher[];
   initialPaymentMethods?: GatewayPaymentMethodConfig[];
+  vatBps?: number;
   initialShopDiscounts?: GatewayActiveShopDiscount[];
   initialFlashSales?: GatewayFlashSale[];
   shopVacation?: ShopVacationState | null;
@@ -211,6 +213,7 @@ export function CheckoutClient({
   initialAddresses,
   initialVouchers,
   initialPaymentMethods = [],
+  vatBps = 0,
   initialShopDiscounts = [],
   initialFlashSales = [],
   shopVacation = null,
@@ -955,6 +958,7 @@ export function CheckoutClient({
     nonCodBaseline: nonCodQuoteBaseline,
   });
   const finalPayable = breakdown?.final_payable_vnd ?? subtotal + shippingFeeTotal;
+  const vatVnd = vatIncludedVnd(finalPayable, vatBps);
   const totalQty = cartItems.reduce((sum, it) => sum + it.raw.quantity, 0);
   const codAreaSupported = activeQuote ? activeQuote.cod_supported !== false : undefined;
   const shopBreakdown = breakdown?.shops?.[0] ?? null;
@@ -1995,6 +1999,12 @@ export function CheckoutClient({
           </span>
         )}
       </div>
+      {!isCalculating && vatVnd > 0 && (
+        <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+          <span>{vatLabel(vatBps)}</span>
+          <span className="tabular-nums">{formatVnd(vatVnd)}</span>
+        </div>
+      )}
 
       {submitGuard.keyUncertainty !== "none" && !formError && (
         <Alert

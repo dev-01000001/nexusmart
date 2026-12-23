@@ -528,6 +528,18 @@ func (o *w3b2OrderClient) ResolveOrderReview(_ context.Context, in *orderv1.Reso
 	return &orderv1.ResolveOrderReviewResponse{Order: &orderv1.Order{Id: in.GetOrderId()}}, nil
 }
 
+func (o *w3b2OrderClient) GetVatConfig(_ context.Context, in *orderv1.GetVatConfigRequest, _ ...grpc.CallOption) (*orderv1.GetVatConfigResponse, error) {
+	resp := &orderv1.GetVatConfigResponse{CurrentVatBps: 800}
+	if in.GetIncludeHistory() {
+		resp.History = []*orderv1.VatRateItem{{Id: "vat-1", VatBps: 800, CreatedBy: "admin-1", Note: "nội bộ"}}
+	}
+	return resp, nil
+}
+
+func (o *w3b2OrderClient) SetVatRate(_ context.Context, in *orderv1.SetVatRateRequest, _ ...grpc.CallOption) (*orderv1.SetVatRateResponse, error) {
+	return &orderv1.SetVatRateResponse{Rate: &orderv1.VatRateItem{Id: "vat-2", VatBps: in.GetVatBps(), Note: in.GetNote()}}, nil
+}
+
 func (o *w3b2OrderClient) GetFlashSaleOrderStats(_ context.Context, in *orderv1.GetFlashSaleOrderStatsRequest, _ ...grpc.CallOption) (*orderv1.GetFlashSaleOrderStatsResponse, error) {
 	return &orderv1.GetFlashSaleOrderStatsResponse{FlashSaleId: in.GetFlashSaleId()}, nil
 }
@@ -1177,6 +1189,8 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodPut, "/api/v1/admin/payment-methods/{method}", "/api/v1/admin/payment-methods/ZALOPAY", auth.CapPaymentMethodsWrite, "", `{"enabled":true,"min_order_vnd":10000,"max_order_vnd":50000000,"expiry_minutes":15,"expected_version":3}`, nil},
 		{http.MethodGet, "/api/v1/admin/fees/payment", "/api/v1/admin/fees/payment", auth.CapFeesPaymentRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/fees/payment", "/api/v1/admin/fees/payment", auth.CapFeesPaymentWrite, "", `{"payment_method":"ZALOPAY","fee_bps":180}`, nil},
+		{http.MethodGet, "/api/v1/admin/fees/vat", "/api/v1/admin/fees/vat", auth.CapFeesPaymentRead, "", "", nil},
+		{http.MethodPost, "/api/v1/admin/fees/vat", "/api/v1/admin/fees/vat", auth.CapFeesPaymentWrite, "", `{"vat_bps":800}`, nil},
 		{http.MethodGet, "/api/v1/admin/ledger/summary", "/api/v1/admin/ledger/summary", auth.CapLedgerRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/payments/{id}/refund", "/api/v1/admin/payments/pay-1/refund", auth.CapRefundsCreate, "", `{"order_id":"ord-1","amount_vnd":100000,"reason":"refund"}`, idemHdr},
 		{http.MethodGet, "/api/v1/admin/refunds", "/api/v1/admin/refunds", auth.CapRefundsRead, "", "", nil},

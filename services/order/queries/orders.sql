@@ -181,7 +181,7 @@ INSERT INTO orders (
     shipping_address_json, payment_expires_at, confirmed_at,
     sales_channel, storefront_shop_id,
     pickup_province_code, pickup_ward_code,
-    replacement_for_order_id
+    replacement_for_order_id, vat_bps
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9,
@@ -193,7 +193,7 @@ INSERT INTO orders (
     $28, $29, $30,
     $31, $32,
     $33, $34,
-    $35
+    $35, $36
 )
 RETURNING *;
 
@@ -1778,3 +1778,24 @@ WHERE report_date >= sqlc.arg(from_date)::text::date
   AND report_date <= sqlc.arg(to_date)::text::date
 GROUP BY report_date
 ORDER BY report_date ASC;
+
+-- name: InsertVATRate :one
+INSERT INTO vat_rates (id, vat_bps, effective_from, created_by, note)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: ListVATRates :many
+SELECT *
+FROM vat_rates
+ORDER BY effective_from DESC, seq DESC
+LIMIT 100;
+
+-- name: GetVATBPSAt :one
+-- 0 when no rate is in force yet.
+SELECT COALESCE((
+    SELECT vat_bps
+    FROM vat_rates
+    WHERE effective_from <= sqlc.arg(at_time)::timestamptz
+    ORDER BY effective_from DESC, seq DESC
+    LIMIT 1
+), 0)::int AS vat_bps;

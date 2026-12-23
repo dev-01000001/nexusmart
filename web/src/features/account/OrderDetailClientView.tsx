@@ -120,6 +120,7 @@ import {
   type ReviewDraft,
 } from "@/features/product/reviewHelpers";
 import { cn } from "@/lib/utils";
+import { vatLabel } from "@/lib/vat";
 import {
   shouldAutoOpenNewAddressForm,
   upsertOrderAddressOption,
@@ -3081,6 +3082,12 @@ function OrderDetailInner({
             <span className="font-semibold text-foreground">Tổng thanh toán</span>
             <Money vnd={order.total} size="lg" />
           </div>
+          {order.vatVnd > 0 && (
+            <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+              <span>{vatLabel(order.vatBps)}</span>
+              <Money vnd={order.vatVnd} />
+            </div>
+          )}
           {hasOrderInvoice(order.backendStatus, order.paymentStatusRaw) && (
             <InvoiceDownloadButton
               endpoint={`/api/orders/${encodeURIComponent(order.id)}/invoice`}

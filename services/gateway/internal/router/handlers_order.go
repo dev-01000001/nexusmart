@@ -89,6 +89,8 @@ type orderDTO struct {
 	NeedsManualReview             bool                     `json:"needs_manual_review"`
 	ShipmentJobStatus             string                   `json:"shipment_job_status,omitempty"`
 	TotalPayableVND               int64                    `json:"total_payable_vnd"`
+	VATBps                        int32                    `json:"vat_bps"`
+	VATVND                        int64                    `json:"vat_vnd"`
 	CarrierCode                   string                   `json:"carrier_code"`
 	ServiceCode                   string                   `json:"service_code"`
 	TrackingCode                  string                   `json:"tracking_code"`
@@ -274,6 +276,8 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 		NeedsManualReview:             isAdmin && o.GetNeedsManualReview(),
 		ShipmentJobStatus:             shipmentJobStatus,
 		TotalPayableVND:               o.GetTotalPayableVnd(),
+		VATBps:                        o.GetVatBps(),
+		VATVND:                        o.GetVatVnd(),
 		CarrierCode:                   o.GetCarrierCode(),
 		ServiceCode:                   o.GetServiceCode(),
 		TrackingCode:                  o.GetTrackingCode(),

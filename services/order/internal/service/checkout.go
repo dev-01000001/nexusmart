@@ -393,6 +393,11 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		failGroupBeforePersist("PAYMENT_FEE_CONFIG_FAILED")
 		return nil, err
 	}
+	vatBPS, err := s.store.VATBPSAt(ctx, checkNow)
+	if err != nil {
+		failGroupBeforePersist("VAT_RATE_FAILED")
+		return nil, status.Errorf(codes.Unavailable, "VAT_RATE_UNAVAILABLE: load VAT rate: %v", err)
+	}
 
 	// Step D: Early payment method bounds (F6) and COD risk checks (UC-PAY02 / E19) before any stock or promotion reservation.
 	hasPromotions := len(req.GetShopVoucherIds()) > 0 ||
@@ -547,6 +552,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		paymentExpiresAt,
 		addrJSON,
 		plans,
+		vatBPS,
 		salesChannel,
 		storefrontShopID,
 		now,
@@ -2399,6 +2405,7 @@ func buildCheckoutBatch(
 	paymentExpiresAt *time.Time,
 	addrJSON []byte,
 	plans []*shopCheckoutPlan,
+	vatBPS int32,
 	salesChannel, storefrontShopID string,
 	now time.Time,
 	traceID, traceparent string,
@@ -2457,6 +2464,7 @@ func buildCheckoutBatch(
 			StorefrontShopID:           storefrontShopID,
 			PickupProvinceCode:         p.pickupProvinceCode,
 			PickupWardCode:             p.pickupWardCode,
+			VATBPS:                     vatBPS,
 		}
 
 		itemParams := make([]db.InsertOrderItemParams, 0, len(p.items)+len(p.gifts))

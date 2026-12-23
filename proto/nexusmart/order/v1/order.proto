@@ -165,6 +165,10 @@ message Order {
   // When the seller must act before the order is cancelled automatically: confirm a CONFIRMED order, or hand
   // a PREPARING order without a tracking code to a carrier. Set only for the owning seller and admins.
   google.protobuf.Timestamp action_deadline_at = 43;
+  // Platform VAT rate copied when the order was placed. Prices already include VAT; 0 means none is shown.
+  int32 vat_bps = 44;
+  // VAT portion already inside total_payable_vnd, derived from vat_bps. Display only; never added to a total.
+  int64 vat_vnd = 45;
 }
 
 message ReturnEvent {
@@ -910,6 +914,40 @@ message HasBuyerOrdersResponse {
   bool has_orders = 1;
 }
 
+// One entry of the append-only platform VAT schedule. The entry in force is the latest effective_from <= now.
+message VatRateItem {
+  string id = 1;
+  int32 vat_bps = 2;
+  google.protobuf.Timestamp effective_from = 3;
+  string created_by = 4;
+  string note = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message GetVatConfigRequest {
+  // Requires fees.payment.read; the current rate alone is public.
+  bool include_history = 1;
+}
+
+message GetVatConfigResponse {
+  // 0 until an admin sets a rate.
+  int32 current_vat_bps = 1;
+  // Past, current and scheduled entries, newest effective_from first.
+  repeated VatRateItem history = 2;
+}
+
+message SetVatRateRequest {
+  // 0..2000 (0%..20%).
+  int32 vat_bps = 1;
+  // Empty means effective immediately.
+  google.protobuf.Timestamp effective_from = 2;
+  string note = 3;
+}
+
+message SetVatRateResponse {
+  VatRateItem rate = 1;
+}
+
 service OrderService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
@@ -944,4 +982,6 @@ service OrderService {
   rpc UpdateShopCustomerCRM(UpdateShopCustomerCRMRequest) returns (UpdateShopCustomerCRMResponse);
   rpc GetFlashSaleOrderStats(GetFlashSaleOrderStatsRequest) returns (GetFlashSaleOrderStatsResponse);
   rpc HasBuyerOrders(HasBuyerOrdersRequest) returns (HasBuyerOrdersResponse);
+  rpc GetVatConfig(GetVatConfigRequest) returns (GetVatConfigResponse);
+  rpc SetVatRate(SetVatRateRequest) returns (SetVatRateResponse);
 }

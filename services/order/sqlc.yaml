@@ -46,6 +46,7 @@ sql:
           commission_vnd: "CommissionVND"
           payment_fee_vnd: "PaymentFeeVND"
           payment_fee_bps: "PaymentFeeBPS"
+          vat_bps: "VATBPS"
           total_payable_vnd: "TotalPayableVND"
           refunded_vnd: "RefundedVND"
           settlement_refunded_vnd: "SettlementRefundedVND"

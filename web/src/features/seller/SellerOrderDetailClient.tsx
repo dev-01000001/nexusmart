@@ -45,6 +45,7 @@ import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatCarrierLabel, formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import { getSalesChannelMeta, normalizeSalesChannel } from "@/lib/salesChannel";
+import { vatLabel } from "@/lib/vat";
 import { describeDeliveryEstimate } from "@/features/account/deliveryEstimate";
 import {
   buildShippingLabelHref,
@@ -919,6 +920,12 @@ export function SellerOrderDetailClient({
                     {formatVnd(order.total_payable_vnd)}
                   </span>
                 </div>
+                {(order.vat_vnd ?? 0) > 0 ? (
+                  <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+                    <span>{vatLabel(order.vat_bps ?? 0)}</span>
+                    <span>{formatVnd(order.vat_vnd ?? 0)}</span>
+                  </div>
+                ) : null}
                 {shipment && shipment.cod_amount_vnd > 0 ? (
                   <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                     <span>Thu hộ COD</span>
