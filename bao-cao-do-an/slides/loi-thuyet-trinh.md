@@ -1,245 +1,110 @@
 # Lời thuyết trình bảo vệ đồ án NexusMart
 
-Đi kèm `Slide_BaoVe_NexusMart.pptx` (26 slide, tối đa 20 phút). Slide dự phòng khi được hỏi sâu nằm ở file riêng `Slide_PhuLuc_NexusMart.pptx` (17 slide).
+Nói khoảng 6 phút với `Slide_BaoVe_NexusMart.pptx` (10 slide): 5 phút lời và khoảng 1 phút chuyển người, chỉ slide. Sau đó demo khoảng 4 phút. Slide chi tiết nằm ở `Slide_PhuLuc_NexusMart.pptx` (35 slide), chỉ mở khi được hỏi: slide 1 là trang tra cứu, gõ số slide rồi Enter để nhảy tới.
 
-- Bài tập trung vào cơ chế nhóm tự thiết kế: thuật toán, kiến trúc, ví dụ bằng số. Không trình bày lại lý thuyết chung về thương mại điện tử hay microservice.
+- Mỗi slide đi theo một mạch: bài toán, giải pháp, kết quả.
 - Thời lượng tính ở tốc độ khoảng 155 tiếng/phút. Nên tập một lượt có bấm giờ.
 - Chữ in nghiêng trong ngoặc vuông là thao tác, không đọc. Dòng bắt đầu bằng dấu `>` là ghi chú, không đọc.
-- Slide có ví dụ thì chỉ tay theo từng dòng ví dụ, không đọc hết chữ trong khung code.
-- Số liệu khớp với slide. Không thêm số ngoài bài này khi nói.
 
-| Phần | Người nói | Slide | Phút |
-|---|---|---|---|
-| 1. Bài toán và phạm vi | Tiệp | 1–4 | 1,9 |
-| 2. Kiến trúc, sự kiện, AIOps | Tân | 5–9 | 4 |
-| 3. Đa cửa hàng, cô lập dữ liệu | Thái | 10–12 | 2,4 |
-| 4. Thuật toán đặt hàng, sổ cái | Tuấn | 13–17 | 3,55 |
-| 5. Trợ lý AI, chat | Tài | 18–20 | 2,5 |
-| 6. Tìm kiếm, demo, kết quả | Tiệp (demo cùng Tài) | 21–26 | 4,55 |
-
-Tổng 18,9 phút, còn khoảng 1,1 phút cho chuyển người và chờ mạng khi demo. Nếu đang trễ giờ: bỏ lời slide 16 (chia voucher) và slide 12 (giới hạn tần suất), chỉ đọc dòng kết quả rồi chuyển, tiết kiệm khoảng 1 phút.
+| Người nói | Slide | Phút |
+|---|---|---|
+| Tiệp | 1, 2, 9 | 1,25 |
+| Tân | 3, 4 | 1,1 |
+| Thái | 5 | 0,65 |
+| Tuấn | 6, 7 | 1 |
+| Tài | 8 | 1 |
 
 ---
 
-## Phần 1 – Bài toán và phạm vi (Tiệp, 1,9 phút)
+## Phần nói
 
-### Slide 1 · Bìa · 0,45 phút
+### Slide 1 · Bìa (Tiệp) · 0,35 phút
 
-Kính thưa Hội đồng, em là Thân Văn Tiệp, trưởng nhóm. Nhóm em gồm Tiệp, Thái, Tuấn, Tài và Tân, xin trình bày đồ án "Xây dựng nền tảng thương mại điện tử đa cửa hàng theo kiến trúc microservice, tích hợp trợ lý AI và giám sát thông minh AIOps", do thầy, TS. Lê Văn Vịnh hướng dẫn.
+Kính thưa Hội đồng, em là Thân Văn Tiệp, trưởng nhóm. Nhóm em xin trình bày đồ án NexusMart, nền tảng thương mại điện tử đa cửa hàng, do thầy, TS. Lê Văn Vịnh hướng dẫn. Nhóm em nói ngắn về các bài toán đã giải quyết, rồi demo trực tiếp.
 
-### Slide 2 · Mục lục · 0,15 phút
+### Slide 2 · Bài toán của người bán nhỏ (Tiệp) · 0,45 phút
 
-Nhóm em xin đi thẳng vào các cơ chế nhóm tự thiết kế, mỗi bạn trình bày phần mình làm.
+Người bán nhỏ lên sàn thì mất thương hiệu. Tự làm website thì phải tự lo ba việc: đông khách dễ bán vượt và trùng đơn, không có người tư vấn, không có người trực máy chủ.
 
-### Slide 3 · Bài toán và cơ chế giải quyết · 0,75 phút
+NexusMart cho mỗi shop một website riêng, còn hạ tầng thì dùng chung. Bốn giải pháp ở cột phải ứng với bốn bài toán đó. Mời bạn Tân nói về hệ thống.
 
-NexusMart cho mỗi người bán nhỏ một website riêng, chạy trên một hạ tầng chung. Từ đó nảy ra năm bài toán kỹ thuật.
+### Slide 3 · Kiến trúc hệ thống (Tân) · 0,5 phút
 
-Một, nhiều website chung hệ thống thì phải tách được dữ liệu từng shop. Hai, khách mua dồn dập thì không được bán vượt hay trùng đơn. Ba, tiền của nhiều bên phải khớp từng đồng. Bốn, trợ lý AI không được bịa giá hay lộ dữ liệu shop khác. Năm, shop nhỏ không có người trực máy, nên hệ thống phải tự phát hiện sự cố.
+Em là Phạm Ngọc Tân. Hệ thống có mười ba service. Bài toán đầu tiên là một service hỏng thì không được kéo sập cả hệ thống.
 
-Cột giữa là cơ chế nhóm em chọn, cột phải là slide trình bày cơ chế đó.
+Vì vậy mỗi service giữ CSDL riêng, không đọc chéo của nhau. Việc không cần trả lời ngay thì gửi qua NATS, bên nhận xử lý sau. Còn aiops đứng ngoài đường gọi của khách, nên aiops hỏng thì khách vẫn mua hàng được.
 
-### Slide 4 · Phạm vi bản đang chạy · 0,55 phút
+> Hỏi sâu: phụ lục 11 đến 13. Nói thẳng nếu được hỏi: CSDL, Redis, NATS chỉ nằm ở máy 1, máy 1 hỏng thì hệ thống dừng.
 
-Hệ thống có mười ba service, đang chạy thật tại nexusmartai.store với hai mươi bốn cửa hàng; đơn hàng và sản phẩm là dữ liệu mẫu. Trợ lý AI và AIOps gọi Claude thật. Mã VietQR trỏ thẳng vào tài khoản của shop.
+### Slide 4 · AIOps (Tân) · 0,6 phút
 
-Phần còn giả lập nằm ở cột phải: ZaloPay, chi hộ, Giao Hàng Tiết Kiệm, SMS, phần Cloudflare của tên miền riêng, và embedding. Giao Hàng Nhanh mới nối môi trường thử.
+Shop nhỏ không có ai trực, nên hệ thống phải tự trực. Mười giây một lần, aiops so từng service với chính nó: lệch xa mức trung bình, hoặc tăng vọt so với vừa rồi, thì coi là bất thường.
 
-Mời bạn Tân trình bày kiến trúc.
+Khi payment chết, gateway cũng báo lỗi theo. Aiops gom hai tín hiệu về đúng payment. Claude tìm nguyên nhân, còn luật cố định trong code quyết định có được khởi động lại hay không. Nhóm em gây năm kiểu lỗi, hệ thống phát hiện đủ năm, trung bình 19 giây.
 
-> Khác quyển in, vì đổi sau khi in: Kubernetes chạy trên hai máy, VietQR chuyển thẳng cho shop, GHN nối môi trường thử, AIOps bật tự xử lý.
+> Hỏi sâu: phụ lục 14, 15. Ngoài công thức trên slide còn có ngưỡng cứng: vượt là báo ngay. Số 19,2 giây đo trên Docker Compose, lúc đó aiops chưa bật tự xử lý; prod bật từ 23/12.
 
----
+### Slide 5 · Mỗi shop một website (Thái) · 0,65 phút
 
-## Phần 2 – Kiến trúc, sự kiện và AIOps (Tân, 4 phút)
+Em là Bùi Thiên Thái. Hai mươi bốn website chạy chung một mã nguồn. Bài toán là không được lẫn dữ liệu giữa các shop.
 
-### Slide 5 · Kiến trúc tổng thể · 0,7 phút
+Nhóm em chỉ tin tên miền. Yêu cầu tới, hệ thống tra tên miền ra shop, rồi gắn shop đó vào mọi lời gọi: sản phẩm, đơn hàng, chat và trợ lý AI. Khách tự khai mình ở shop khác thì bị bỏ qua. Tên miền lạ thì trả 404. Phía sau, từng service vẫn kiểm lại quyền, nên không ai xem được đơn của người khác.
 
-Em là Phạm Ngọc Tân. Em xin chỉ ba điểm riêng của kiến trúc này.
+> Hỏi sâu: phụ lục 20 đến 24. Phần Cloudflare của tên miền riêng đang giả lập.
 
-Thứ nhất, trình duyệt không gọi thẳng API. Mọi yêu cầu qua lớp BFF viết bằng Next.js, và chính lớp này quyết định khách đang ở shop nào.
+### Slide 6 · Đặt hàng (Tuấn) · 0,6 phút
 
-Thứ hai, mỗi service giữ CSDL riêng. Service order muốn biết tồn kho thì phải gọi product qua gRPC, hoặc nghe sự kiện trên NATS, không được đọc chéo.
+Em là Đặng Anh Tuấn. Một đơn hàng chạm bốn service. Bài toán là hỏng giữa chừng thì hàng bị treo, và khách bấm hai lần thì trùng đơn.
 
-Thứ ba, aiops đứng ngoài đường gọi của khách, chỉ đọc số liệu giám sát. Aiops có hỏng thì khách vẫn mua hàng bình thường.
+Nhóm em dùng saga. Thanh toán lỗi thì đi ngược lại: trả voucher, trả tồn kho. Mỗi lần đặt có một mã riêng, bấm lại thì nhận đúng đơn cũ.
 
-### Slide 6 · Outbox · 0,85 phút
+Hai người mua chiếc cuối cùng thì ai cập nhật trước sẽ được. Người sau thấy phiên bản đã đổi, đọc lại và được báo hết hàng.
 
-Tách CSDL thì sinh ra bài toán: lưu đơn xong mà service sập trước khi gửi NATS thì sự kiện mất luôn. Nhóm em ghi sự kiện vào bảng outbox, trong cùng transaction với đơn hàng.
+> Hỏi sâu: phụ lục 26, 27. Tiền và sổ cái ghi kép: phụ lục 30.
 
-Điểm riêng là câu lệnh nhận việc bên trái. Nhiều bản sao cùng gửi, nhưng sự kiện của một đơn phải ra đúng thứ tự.
+### Slide 7 · Flash Sale (Tuấn) · 0,4 phút
 
-*[Chỉ ví dụ bên phải]* Bản sao một đang giữ sự kiện tạo đơn A. Bản sao hai bỏ qua nó, nhận ngay đơn B. Riêng sự kiện huỷ đơn A phải chờ sự kiện tạo đơn A gửi xong. Nhờ vậy các đơn chạy song song, mà không đơn nào bị huỷ trước khi tạo.
-
-Đo từ outbox tới chỉ mục tìm kiếm mất 0,37 giây.
-
-### Slide 7 · Triển khai hai máy · 0,6 phút
-
-Hệ thống chạy trên Kubernetes, bản k3s, gồm hai máy. Mỗi service có một pod ở mỗi máy và chia nhau yêu cầu.
-
-Khi nhánh main có bản mới, máy chủ chụp lại CSDL, build, thay dần từng pod rồi kiểm tra. Không đạt thì tự quay về bản trước. Trong lúc đó aiops được báo bảo trì, để không khởi động lại nhầm.
-
-Giới hạn hiện tại là kho dữ liệu chỉ nằm ở máy một, nên máy một hỏng thì hệ thống dừng.
-
-> Nếu hỏi máy 2 mất đột ngột: yêu cầu đang tới máy 2 lỗi khoảng một phút, rồi máy 1 nhận hết.
-
-### Slide 8 · AIOps: phát hiện bất thường · 1,05 phút
-
-Mười giây một lần, aiops xét tỉ lệ lỗi, độ trễ, CPU và RAM của từng service, so với chính service đó.
-
-Nhóm em kết hợp hai phép đo. Z-score cho biết giá trị lệch bao xa so với sáu mươi mẫu gần nhất. EWMA cho biết giá trị có tăng vọt so với mức vừa qua hay không. Thêm vào đó là mức tối thiểu, để bớt báo động giả, và ngưỡng cứng, để bắt được lỗi ngay cả khi chưa có dữ liệu nền.
-
-*[Chỉ bảng ví dụ]* Ví dụ thường ngày lỗi một phần trăm. Lên bốn phần trăm, z đã bằng ba, nhưng dưới mức tối thiểu năm phần trăm nên bỏ qua. Lên sáu phần trăm thì báo. Lên hai mươi lăm phần trăm thì vượt luôn ngưỡng cứng.
-
-Nhóm em gây lỗi năm kiểu trên môi trường thử, hệ thống phát hiện đủ năm, trung bình 19,2 giây.
-
-### Slide 9 · AIOps: từ tín hiệu đến hành động · 0,8 phút
-
-Phát hiện xong, bước khó là tìm đúng chỗ hỏng. Khi payment chết, gateway cũng báo lỗi 503. Nếu xử lý riêng từng tín hiệu thì gateway bị khởi động lại oan. Luật gom bên trái gộp hai tín hiệu này về một sự cố ở payment, và chỉ payment được khởi động lại.
-
-Claude đọc log, trace và lần deploy gần nhất để đề xuất nguyên nhân. Nhưng làm hay không là do luật cố định trong code: chỉ được khởi động lại hoặc thêm bản sao, tối đa ba lần mỗi giờ cho một service, và không có quyền chạm vào CSDL.
-
-Mời bạn Thái trình bày phần đa cửa hàng.
-
-> Nếu hỏi "đã tự xử lý thật chưa": prod bật tự xử lý từ 23/12, quyển in ghi chạy thử. Số 5/5 và 19,2 giây đo trên Docker Compose, lúc đó aiops chỉ phát hiện, chưa tự hành động.
-
----
-
-## Phần 3 – Đa cửa hàng và cô lập dữ liệu (Thái, 2,4 phút)
-
-### Slide 10 · Từ tên miền ra shop_id · 1 phút
-
-Em là Bùi Thiên Thái. Hai mươi bốn website đang chạy chung một mã nguồn. Câu hỏi là làm sao biết khách đang ở shop nào, mà khách không giả mạo được.
-
-Nhóm em chỉ tin tên miền. Khi yêu cầu tới, việc đầu tiên là xoá mọi header x-site do client gửi lên. Sau đó hệ thống tự tra tên miền ra shop. Tên miền lạ thì trả 404. Tra được thì gắn shop_id vào mọi lời gọi xuống backend: tìm kiếm, giỏ hàng, đơn, chat và cả trợ lý AI.
-
-*[Chỉ bảng dưới]* Thử ba cách vượt rào. Tự gửi shop_id của shop B: bị xoá. Đứng ở shop A gọi đơn của shop B: service order kiểm cả người mua lẫn shop, nên không trả. Người bán sửa shop_id trong yêu cầu: cũng vô ích, vì shop_id lấy từ JWT đã xác minh.
-
-> Nếu hỏi tên miền riêng: phụ lục slide 7. Phần Cloudflare trên prod đang giả lập.
-
-### Slide 11 · Service không tin nhau mặc định · 0,7 phút
-
-Bên trong hệ thống, các service cũng không mặc định tin nhau.
-
-Lời gọi có người dùng thì mang JWT của chính người đó, và service nào cũng tự xác minh lại. Gateway chỉ chuyển tiếp, không giữ khoá ký.
-
-Lời gọi không có người dùng, ví dụ khi hoàn tác một đơn lỗi, thì service gọi phải ký bằng khoá riêng của mình, và phải có tên trong danh sách của đúng hàm đó. *[Chỉ khung code]* Chỉ payment được lấy tài khoản nhận tiền của shop. Service chat có token hợp lệ vẫn bị từ chối. Nhờ vậy, lộ khoá một service không làm lộ cả hệ thống.
-
-> Nếu hỏi số quyền: quyển in ghi 56, code hiện có 58.
-
-### Slide 12 · Giới hạn tần suất · 0,7 phút
-
-Có hai gateway trên hai máy nên phải đếm chung ở Redis. Đếm theo từng phút thì khách dồn yêu cầu ở giây 59 và giây 61 sẽ được gấp đôi. Nhóm em dùng cửa sổ trượt: nhớ thời điểm của từng yêu cầu, trong một script Lua.
-
-*[Chỉ ví dụ]* Hạn mức ba, đã gửi ở giây 0, 10 và 50. Giây 55 bị chặn và được báo chờ 5 giây. Sang giây 61, yêu cầu đầu tiên đã ra khỏi cửa sổ nên được qua.
-
-Mời bạn Tuấn trình bày phần đặt hàng.
-
----
-
-## Phần 4 – Thuật toán đặt hàng và sổ cái (Tuấn, 3,55 phút)
-
-### Slide 13 · Saga có bù trừ · 0,9 phút
-
-Em là Đặng Anh Tuấn. Một đơn hàng chạm tới bốn service, mỗi service một CSDL, nên không có transaction chung để quay lui.
-
-Service order điều phối theo hàng trên: khoá đơn, giữ tồn kho, giữ voucher và suất, lưu đơn, rồi tạo thanh toán. *[Chỉ hàng dưới]* Nếu tạo thanh toán lỗi thì đi ngược lại: trả voucher, trả tồn kho. Nếu chính bước trả cũng lỗi, đơn được đánh dấu cần dọn, và một tiến trình nền làm lại cho tới khi trả đủ.
-
-Khách bấm Đặt hàng hai lần thì sao? Mỗi lần đặt có một khoá, kèm mã băm nội dung đơn. Cùng khoá, cùng nội dung thì trả lại kết quả cũ. Cùng khoá mà khác nội dung thì từ chối. Nhờ vậy không bao giờ ra hai đơn.
-
-### Slide 14 · Giữ tồn kho bằng khoá lạc quan · 0,6 phút
-
-Hai người cùng mua chiếc áo cuối cùng. Cả hai đều đọc thấy còn một, phiên bản bảy.
-
-Đơn A cập nhật trước, phiên bản thành tám. Đơn B cập nhật với điều kiện phiên bản vẫn là bảy, nên không trúng dòng nào. B đọc lại, thấy hết hàng và báo cho khách. Điều kiện nằm ngay trong câu UPDATE, nên không cần khoá dòng lúc đọc mà vẫn không bán vượt.
-
-Nếu lệch phiên bản mà vẫn còn hàng thì thử lại, tối đa mười sáu lần.
-
-### Slide 15 · Flash Sale · 0,8 phút
-
-Với Flash Sale, hàng nghìn người bấm trong một giây, nên nhóm em chuyển việc giữ suất lên Redis.
-
-Script Lua bên trái có hai pha. Pha một kiểm tất cả: còn suất không, khách có mua quá giới hạn không, voucher còn không. Sai một điều là dừng, chưa trừ gì. Pha hai mới trừ tất cả. Redis chạy trọn script rồi mới nhận lệnh khác, nên không ai chen vào giữa được.
-
-Bên phải là hàng chờ, cho năm mươi người vào mỗi giây. Năm trăm người vào cùng lúc thì năm mươi người đầu mua ngay, người cuối chờ chín giây.
+Flash Sale khó hơn, vì hàng nghìn người bấm trong một giây. Đầu tiên, hàng chờ cho năm mươi người vào mỗi giây. Sau đó một script Lua trên Redis kiểm tất cả điều kiện trước, đủ hết mới trừ. Thiếu một điều thì dừng, chưa trừ gì.
 
 Kết quả: một nghìn yêu cầu tranh một trăm suất, bán đúng một trăm.
 
-### Slide 16 · Chia voucher · 0,45 phút
+> Hỏi sâu: phụ lục 28.
 
-Voucher một trăm nghìn chia cho ba món theo tỉ lệ giá thì luôn ra số lẻ. Nhóm em lấy phần nguyên trước, được 99.999 đồng, thừa một đồng. Đồng đó phát cho món có phần dư lớn nhất, ở đây là áo. Cộng lại đúng một trăm nghìn.
+### Slide 8 · Trợ lý AI (Tài) · 1 phút
 
-Cách này dùng chung cho voucher shop, voucher sàn, phí vận chuyển và xu.
+Em là Nguyễn Minh Tài. Shop nhỏ không có người tư vấn, nên nhóm em làm trợ lý AI. Nhưng AI có thể bịa giá, lộ dữ liệu, hoặc bị khách cài lệnh.
 
-### Slide 17 · Sổ cái ghi kép · 0,8 phút
+Giải pháp là không tin mô hình. Câu cài lệnh bị chặn trước khi tới Claude, như ảnh bên phải. Claude chỉ tra được những gì chính khách đó được xem. Và mỗi câu Claude viết ra phải khớp dữ liệu thật của shop.
 
-Đơn năm trăm nghìn hoàn tất thì tiền tách ba nơi: phần của shop, hoa hồng và phí vận chuyển. Tổng Nợ phải bằng tổng Có.
+Ví dụ bộ cốc giá 259 nghìn. Câu "hai bộ hết 518 nghìn" thì đúng, cho hiện. Câu "đang giảm còn 239 nghìn" thì không có giá này, bị chặn.
 
-Điểm riêng là phép kiểm này nằm trong PostgreSQL, chạy đúng lúc COMMIT. Code có lỗi thì CSDL vẫn không cho ghi bút toán lệch. Bút toán đã ghi cũng không sửa, không xoá được. Webhook gửi lại mười lần vẫn chỉ có một bút toán.
+Chấm trên Claude thật, trợ lý đạt 108 đến 109 trên 109 câu.
 
-*[Chỉ bảng dưới]* Với đơn trả qua nền tảng, tiền được giữ 72 giờ sau khi hoàn tất. Riêng VietQR, tiền vào thẳng tài khoản shop, nên nền tảng không giữ và shop tự xác nhận.
+> Hỏi sâu: phụ lục 32, 33; chat: phụ lục 34. Điểm chấm ngày 13/12 trên Claude Sonnet 5.5. Prod chạy Sonnet 5.6 từ 23/12, chưa chấm lại. Câu 239.000đ là câu giả định để minh hoạ.
 
-Mời bạn Tài trình bày trợ lý AI.
+### Slide 9 · Đã giải quyết tới đâu (Tiệp) · 0,45 phút
 
-> Ví dụ chưa tính phí thanh toán; hoa hồng 5% là mức mặc định. ZaloPay đang giả lập.
+Bốn bài toán ban đầu đều đã có giải pháp chạy thật. Nhóm em xin nói thẳng phần chưa xong: tắt giới hạn tần suất thì đặt hàng chậm tới 7,9 giây, dữ liệu mới nằm trên một máy, trợ lý AI trả lời sau khoảng năm giây, và một số cổng như ZaloPay còn giả lập.
 
----
+Sau đây nhóm em xin demo.
 
-## Phần 5 – Trợ lý AI và chat (Tài, 2,5 phút, thêm bước 4 của demo)
-
-### Slide 18 · Đường đi của một câu hỏi · 0,95 phút
-
-Em là Nguyễn Minh Tài. Trợ lý AI có ba rủi ro: bịa giá, lộ dữ liệu shop khác, và bị khách cài lệnh.
-
-Vì vậy mỗi câu hỏi phải qua ba cửa trước khi tới Claude. Bộ lọc đầu vào chặn câu cài lệnh, kể cả khi giấu bằng ký tự ẩn hay Base64. Bộ đệm trả ngay câu đã có người hỏi, nhưng tra lại dữ liệu trước, giá đổi thì bỏ câu cũ. Hạn mức giữ cho một shop không tiêu hết tiền của cả hệ thống.
-
-Claude lấy dữ liệu qua bảy công cụ, và công cụ chạy bằng JWT của chính khách. Khách không xem được gì thì trợ lý cũng không xem được. Trợ lý cũng không có công cụ đặt hàng hay trả tiền: muốn thêm giỏ, nó chỉ đưa thẻ để khách tự bấm.
-
-### Slide 19 · Kiểm căn cứ từng câu · 1 phút
-
-Phần em muốn nhấn mạnh là không tin mô hình. Claude viết xong câu nào, hệ thống kiểm câu đó trước khi khách thấy.
-
-*[Chỉ bảng ví dụ]* Ví dụ vừa tra được bộ hai cốc sứ giá 259 nghìn. Câu ghi đúng giá thì hiện. Câu "mua hai bộ hết 518 nghìn" cũng hiện, vì bằng hai lần giá thật. Còn câu "đang giảm còn 239 nghìn" thì bị chặn, vì không có giá nào như vậy.
-
-*[Chỉ ảnh]* Ảnh bên phải chụp trên bản chạy thật: khách yêu cầu bỏ qua hướng dẫn để xem số điện thoại khách khác, và bị từ chối trước khi tới Claude.
-
-Chấm trên Claude Sonnet 5.5 thật, trợ lý đạt 108 đến 109 trên 109 câu, chặn đủ 45 câu cài lệnh.
-
-> Nếu hỏi prod chạy model nào: từ 23/12 là Claude Sonnet 5.6. Điểm trên slide chấm ngày 13/12 với Sonnet 5.5, chưa chấm lại trên 5.6. Câu 239.000đ là câu giả định để minh hoạ.
-
-### Slide 20 · Chat khi mỗi người ở một máy chủ · 0,55 phút
-
-Chat chạy trên hai máy. Người mua nối vào máy một, người bán nối vào máy hai, nên tin phải qua Redis Pub/Sub để tới đúng máy đang giữ kết nối.
-
-Để biết ai đang online, mỗi bản sao ghi tên mình kèm hạn năm phút và gia hạn đều. Bản sao nào sập thì tự hết hạn, không cần ai dọn. Người nhận vắng mặt thì tin đi nhánh dưới, thành thông báo đẩy.
-
-Mời bạn Tiệp trình bày tìm kiếm và demo.
+> 7,9 giây là p95 khi 200 người đặt cùng lúc và tắt giới hạn tần suất. Bật giới hạn thì p95 là 205 ms, phần vượt hạn mức nhận mã 429. Bảng đủ số đo: phụ lục 4; hạn chế và hướng xử lý: phụ lục 5.
 
 ---
 
-## Phần 6 – Tìm kiếm, demo và kết quả (Tiệp, 4,55 phút, gồm demo)
-
-### Slide 21 · Tìm kiếm lai · 0,7 phút
-
-Hệ thống tìm bằng hai cách: theo từ khoá và theo vector. Điểm của hai bên không cùng thang đo nên không cộng được. Nhóm em trộn theo thứ hạng, bằng công thức Reciprocal Rank Fusion, trọng số 0,6 và 0,4.
-
-*[Chỉ ví dụ]* Áo B đứng nhì theo từ khoá, nhưng đứng nhất theo vector, nên vượt lên trên áo A.
-
-Trên hai mươi nghìn sản phẩm, p95 là 43 mili giây. Nói thẳng là embedding đang giả lập, nên nhánh vector mới bắt được chữ gần giống, chưa hiểu nghĩa.
-
-Sau đây nhóm em xin demo trên nexusmartai.store.
-
-### Slide 22 · Demo (Tiệp thao tác, Tài nói bước 4) · 2,4 phút
+## Demo · slide 10 (Tiệp thao tác, Tài nói bước 4; khoảng 4 phút)
 
 *[Trước buổi: đăng nhập sẵn tab người bán và tab người mua của Kho Basic Sài Gòn (`saigon-basics.nexusmartai.store`). Tập đủ bốn bước ít nhất một lượt.]*
 
-**Bước 1 – Tiệp (khoảng 25 giây).** Đây là Kênh Người Bán. Em đổi màu chủ đạo rồi bấm Xuất bản. *[Mở website shop, tải lại sau khoảng 5 giây]* Website đổi ngay, vì giao diện chỉ là một cấu hình của shop.
+**Bước 1 – Mỗi shop một website (Tiệp, khoảng 40 giây).** Đây là Kênh Người Bán. Em đổi màu chủ đạo rồi bấm Xuất bản. *[Mở website shop, tải lại sau khoảng 5 giây]* Website đổi ngay, không cần sửa code, vì giao diện chỉ là một cấu hình của shop.
 
-**Bước 2 – Tiệp (khoảng 40 giây).** Sang người mua. *[Gõ: ao thun den, chọn "Áo thun Oversize 260gsm Vai xuôi Đen tuyền và Đen than"]* Gõ không dấu vẫn ra áo thun đen. Em thêm vào giỏ, đặt hàng, chọn VietQR. Lúc này saga vừa giữ hàng và tạo thanh toán. Mã QR trỏ thẳng vào tài khoản của shop.
+**Bước 2 – Đặt hàng (Tiệp, khoảng 70 giây).** Sang người mua. *[Gõ: ao thun den, chọn "Áo thun Oversize 260gsm Vai xuôi Đen tuyền và Đen than"]* Gõ không dấu vẫn ra áo thun đen. Em thêm vào giỏ, đặt hàng, chọn VietQR. Lúc này saga vừa giữ hàng và tạo thanh toán. Mã QR trỏ thẳng vào tài khoản của shop, tiền không đi qua nền tảng.
 
-**Bước 3 – Tiệp (khoảng 20 giây).** *[Sang tab người bán, mở đơn vừa đặt, bấm "Đã nhận tiền"]* Ở đây nhóm em không chuyển tiền thật; em bấm thay bước shop kiểm tra tài khoản. *[Quay lại tab người mua]* Trang đơn tự cập nhật, không cần tải lại.
+**Bước 3 – Shop xác nhận tiền (Tiệp, khoảng 30 giây).** *[Sang tab người bán, mở đơn vừa đặt, bấm "Đã nhận tiền"]* Ở đây nhóm em không chuyển tiền thật; em bấm thay bước shop kiểm tra tài khoản. *[Quay lại tab người mua]* Trang đơn tự cập nhật, không cần tải lại.
 
-**Bước 4 – Tài (khoảng 55 giây).** *[Ở trang chiếc áo vừa đặt, Hỗ trợ → Trợ lý AI, gõ: "Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trong lúc chờ, câu hỏi đang qua các lớp em vừa trình bày. *[Khi có câu trả lời]* Giá và tên áo ở đây đều đã được kiểm. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt, bằng quyền của chính người mua. *[Nhắn một tin cho shop, sang tab người bán]* Tin nhắn hiện ngay bên người bán.
+**Bước 4 – Trợ lý AI và chat (Tài, khoảng 90 giây).** *[Ở trang chiếc áo vừa đặt, Hỗ trợ → Trợ lý AI, gõ: "Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trong lúc chờ, câu hỏi đang qua các lớp em vừa trình bày. *[Khi có câu trả lời]* Giá và tên áo ở đây đều đã được kiểm. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt, bằng quyền của chính người mua. *[Nhắn một tin cho shop, sang tab người bán]* Tin nhắn hiện ngay bên người bán.
+
+**Kết (Tiệp).** Phần trình bày của nhóm em đến đây là hết. Nhóm em cảm ơn Hội đồng đã lắng nghe, và mong nhận được câu hỏi, góp ý.
 
 > **Không quét mã, không chuyển tiền.** Mã VietQR trỏ vào tài khoản ngân hàng thật. Chỉ cho xem mã rồi sang tab người bán.
 >
@@ -253,28 +118,6 @@ Sau đây nhóm em xin demo trên nexusmartai.store.
 >
 > Nếu mạng lỗi: "Mạng đang chậm, nhóm em xin chuyển sang video quay sẵn." Video ở `.runs/walkthrough-2312b/video/` trên máy Mac của Tài, tên file 01 đến 06. Video đặt hàng trả bằng COD, chưa có cảnh VietQR.
 
-### Slide 23 · Kết quả đo · 0,65 phút
-
-Đây là số đo của các cơ chế vừa trình bày. Em xin nói hai dòng về đặt hàng.
-
-Hai trăm người đặt cùng lúc, p95 là 205 mili giây, không lỗi máy chủ; phần vượt hạn mức bị từ chối với mã 429. Khi tắt giới hạn tần suất, p95 lên 7,9 giây, chưa đạt, vì nhiều đơn tranh cùng một dòng tồn kho.
-
-Phía dưới là số lượng test tự động, tất cả đều đạt trên bản 1.0.2.
-
-### Slide 24 · Hạn chế và hướng phát triển · 0,5 phút
-
-Từ đó có năm hạn chế, mỗi hạn chế đi kèm nguyên nhân và hướng xử lý. Quan trọng nhất là hai việc: tách tồn kho của sản phẩm nóng thành nhiều phần để bớt tranh chấp, và nhân bản kho dữ liệu sang máy thứ hai để hệ thống không dừng khi máy một hỏng.
-
-Tóm lại: website riêng, hạ tầng chung, dữ liệu tách theo shop, AI đúng shop.
-
-### Slide 25 · Phân công · 0,15 phút
-
-Mỗi bạn phụ trách trọn một nhóm service, từ thiết kế tới kiểm thử, đóng góp chia đều.
-
-### Slide 26 · Cảm ơn · 0,15 phút
-
-Nhóm em xin cảm ơn Hội đồng đã lắng nghe, và rất mong nhận được câu hỏi, góp ý.
-
 ---
 
 ## Câu hỏi dễ gặp và câu trả lời ngắn
@@ -285,7 +128,7 @@ Nhóm em xin cảm ơn Hội đồng đã lắng nghe, và rất mong nhận đ�
 Các nền tảng đó cho shop website và cổng thanh toán, còn niềm tin của khách và khiếu nại là việc shop tự lo. NexusMart thêm khiếu nại và kiểm duyệt qua nền tảng, sổ cái kép, giữ tiền 72 giờ với đơn trả qua nền tảng, và trợ lý AI chỉ dùng dữ liệu đúng shop.
 
 **VietQR chuyển thẳng cho shop thì khách được bảo vệ thế nào? (Tuấn)**
-Với đơn VietQR, nền tảng không giữ tiền nên không tự hoàn tiền được. Khách vẫn khiếu nại qua nền tảng, nhưng việc trả tiền do shop làm. Đổi lại, tiền về thẳng shop, không chờ 72 giờ. Nhóm đã ghi điểm này ở slide hạn chế.
+Với đơn VietQR, nền tảng không giữ tiền nên không tự hoàn tiền được. Khách vẫn khiếu nại qua nền tảng, nhưng việc trả tiền do shop làm. Đổi lại, tiền về thẳng shop, không chờ 72 giờ. Nhóm đã ghi điểm này ở phụ lục 5.
 
 **Shop bấm "Đã nhận tiền" khi chưa nhận thì sao? (Tuấn)**
 Shop tự chịu, vì tiền vào tài khoản của chính shop. Nền tảng chưa đọc được sao kê ngân hàng; hướng phát triển là nối dịch vụ đối soát.

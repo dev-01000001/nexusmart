@@ -2,7 +2,7 @@
 Dựng slide bảo vệ đồ án (tối đa 20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (26 slide, khoảng 18,9 phút nói và demo) và slides/Slide_PhuLuc_NexusMart.pptx (17 slide, mở khi được hỏi).
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (10 slide, nói khoảng 6 phút tính cả chuyển người, rồi demo) và slides/Slide_PhuLuc_NexusMart.pptx (slide chi tiết, mở khi được hỏi).
 Tái sử dụng class Deck và tiện ích của build_slides.py; mute_red() đổi tông đỏ của template sang xám.
 Ảnh trong slides/img/ chụp trên prod ngày 23/12 (trợ lý AI là Claude Sonnet 5.6 thật).
 """
@@ -243,12 +243,16 @@ def note(who, minutes, body):
     return f"[{who} · {minutes} phút]\n{body}"
 
 
+def ask(who, body):
+    return f"[Phụ lục · chỉ mở khi được hỏi]\n{who}: {body}"
+
+
 def build():
+    """Slide chính: ít chữ, nói khoảng 6 phút rồi demo."""
     d = DefenseDeck()
-    cover, toc = d.tpl_slides[0], d.tpl_slides[1]
+    cover = d.tpl_slides[0]
     half = (W0 - 0.3) / 2
 
-    # ============================================ 1 · BÀI TOÁN (Tiệp)
     for sh in cover.placeholders:
         idx = sh.placeholder_format.idx
         if idx == 1:
@@ -267,50 +271,202 @@ def build():
                 member_ps = sh.text_frame.paragraphs[2:]
             for p, (sid, name, _) in zip(member_ps, MEMBERS):
                 set_para(p, f"{sid}\t{name}")
-    d.notes(cover, note(TIEP, "0,45", "Chào Hội đồng, giới thiệu đề tài, GVHD và 5 thành viên."))
+    d.notes(cover, note(TIEP, "0,35", "Chào Hội đồng, giới thiệu đề tài và nhóm."))
 
-    toc_items = [
-        "Bài toán và phạm vi (Tiệp)",
-        "Kiến trúc, sự kiện và AIOps (Tân)",
-        "Đa cửa hàng và cô lập dữ liệu (Thái)",
-        "Thuật toán đặt hàng và sổ cái (Tuấn)",
-        "Trợ lý AI và chat (Tài)",
-        "Tìm kiếm, demo và kết quả (Tiệp)",
-    ]
-    groups = [sh for sh in toc.shapes if sh.shape_type == 6]
-    for g, txt in zip(groups, toc_items):
-        t = [sh for sh in g.shapes if sh.has_text_frame and not sh.text_frame.text.strip().isdigit()][0]
-        set_text(t, txt)
-    for sh in toc.placeholders:
-        if sh.placeholder_format.idx == 14:
-            set_text(sh, DATE_TEXT)
-        elif sh.placeholder_format.idx == 15:
-            set_text(sh, FOOTER_TEXT)
-    d.notes(toc, note(TIEP, "0,15", "Nói rõ: nhóm đi thẳng vào cơ chế tự thiết kế, không nhắc lại lý thuyết chung."))
+    s = d.slide("Bài toán của người bán nhỏ", notes=note(TIEP, "0,45", "Bốn bài toán kỹ thuật, mỗi bài toán một cơ chế."))
+    rows = [("Lên sàn thì mất thương hiệu", "Website riêng cho từng shop"),
+            ("Đông khách: bán vượt, trùng đơn", "Saga và script Lua"),
+            ("Không có người tư vấn", "Trợ lý AI có kiểm căn cứ"),
+            ("Không có người trực máy chủ", "AIOps tự xử lý sự cố")]
+    d.text(s, X0, 0.98, 4.2, 0.45, "Bài toán", size=18, bold=True, align=PP_ALIGN.CENTER)
+    d.text(s, X0 + W0 - 4.4, 0.98, 4.4, 0.45, "Giải pháp", size=18, bold=True, align=PP_ALIGN.CENTER)
+    for i, (a, b) in enumerate(rows):
+        y = 1.5 + i * 1.15
+        box(s, X0, y, 4.2, 0.9, a, size=18)
+        arrow(s, X0 + 4.2, y + 0.45, X0 + W0 - 4.4, y + 0.45, lw=2)
+        box(s, X0 + W0 - 4.4, y, 4.4, 0.9, b, size=18, special=True)
+    big(d, s, "Riêng ở mặt tiền, chung ở hạ tầng", "")
 
-    s = d.slide("Bài toán và cơ chế giải quyết", notes=note(TIEP, "0,75", (
-        "Đi từng dòng: vấn đề của người bán nhỏ, rồi cơ chế tương ứng. Mỗi cơ chế có slide riêng phía sau. "
-        "Nếu hỏi 'khác gì Haravan, Sapo, Shopify?': họ cho website và cổng thanh toán, niềm tin shop tự lo; NexusMart thêm "
-        "giữ tiền 72 giờ với đơn trả qua nền tảng, khiếu nại qua nền tảng, sổ cái kép. Đơn VietQR chuyển thẳng cho shop thì "
-        "nền tảng KHÔNG giữ tiền: nói thẳng nếu được hỏi.")))
-    d.table(s, X0, 1.1, W0, [
-        ["Người bán nhỏ gặp", "Cơ chế trong NexusMart", "Slide"],
-        ["Lên sàn thì mất thương hiệu, không giữ được khách",
-         "Mỗi shop một website, một tên miền; dữ liệu tách theo shop_id lấy từ Host", "10–12"],
-        ["Đông khách một lúc dễ bán vượt, trùng đơn",
-         "Saga có bù trừ, khoá lạc quan theo SKU, Lua nguyên tử trên Redis", "13–15"],
-        ["Tiền của khách, shop và nền tảng dễ lệch nhau",
-         "Chia tiền không lệch một đồng, sổ cái ghi kép cân ngay trong CSDL", "16–17"],
-        ["Không có người trực tư vấn",
-         "Trợ lý AI chỉ dùng dữ liệu của shop, kiểm căn cứ từng câu", "18–20"],
-        ["Không có người trực máy chủ",
-         "AIOps tự phát hiện, tìm nguyên nhân và xử lý trong giới hạn", "8–9"],
-    ], [3.4, 5.1, 0.95], size=15, row_h=0.78)
-    result(d, s, "Website riêng – Hạ tầng chung – Dữ liệu tách theo shop – AI đúng shop", y=6.1)
+    s = d.slide("Kiến trúc hệ thống", notes=note(TAN, "0,5", (
+        "Chỉ ba ô màu: BFF biết khách đang ở shop nào; mỗi service một CSDL; aiops đứng ngoài đường gọi của khách. "
+        "Hỏi sâu: mở phụ lục phần Tân.")))
+    problem(d, s, "một service hỏng không được kéo sập cả hệ thống")
+    fr = box(s, X0, 1.55, W0, 3.35, "", fill="FFFFFF"); fr.line.width = Pt(1)
+    bw = 1.95
+    xs = [X0 + 0.2 + i * (bw + 0.4) for i in range(4)]
+    for i, (t, l) in enumerate([("Trình duyệt", []), ("Next.js BFF", ["biết đang ở shop nào"]),
+                                ("API Gateway", ["kiểm quyền"]), ("11 service", ["gọi nhau bằng gRPC"])]):
+        box(s, xs[i], 1.75, bw, 1.05, t, l, size=17, sub=13, special=i == 1)
+        if i:
+            arrow(s, xs[i] - 0.4, 2.28, xs[i], 2.28, lw=2)
+    box(s, xs[2] - 0.5, 3.6, bw + 0.45, 1.05, "Mỗi service một CSDL", size=17, special=True)
+    box(s, xs[3], 3.6, bw, 1.05, "NATS", ["sự kiện"], size=17, sub=13)
+    arrow(s, xs[3] + 0.4, 2.8, xs[2] + 0.9, 3.6, lw=2, both=True)
+    arrow(s, xs[3] + bw / 2, 2.8, xs[3] + bw / 2, 3.6, lw=2, both=True)
+    box(s, X0, 5.35, W0, 0.7, "aiops: đứng ngoài đường gọi của khách", size=17, special=True)
+    arrow(s, 5.0, 4.9, 5.0, 5.35, dashed=True, lw=2)
+    big(d, s, "13 service tự viết, chạy trên hai máy", "")
 
-    s = d.slide("Phạm vi bản đang chạy", notes=note(TIEP, "0,55", (
+    s = d.slide("AIOps: tự phát hiện và xử lý sự cố", notes=note(TAN, "0,6", (
+        "Thêm ngưỡng cứng: vượt là báo ngay, kể cả khi chưa có dữ liệu nền. 19,2 giây đo trên Docker Compose. "
+        "Prod bật tự xử lý từ 23/12.")))
+    problem(d, s, "shop nhỏ không có ai trực khi hệ thống lỗi")
+    flow = [("Quét", ["10 giây một lần"]), ("Gom", ["về service gốc"]), ("Claude", ["tìm nguyên nhân"]),
+            ("Kiểm luật", ["được làm không"]), ("Xử lý", ["khởi động lại"])]
+    for i, (t, l) in enumerate(flow):
+        x = X0 + i * 1.92
+        box(s, x, 1.75, 1.68, 1.15, t, l, size=17, sub=13, special=i in (1, 3))
+        if i:
+            arrow(s, x - 0.24, 2.325, x, 2.325, lw=2)
+    code(s, X0, 3.5, W0, [
+        "z = (x − trung bình 60 mẫu) / độ lệch chuẩn",
+        "d = (x − EWMA) / EWMA",
+        "",
+        "!bất thường khi  x ≥ mức tối thiểu",
+        "!           và  (z ≥ 3  hoặc  d ≥ 2,5)",
+    ], size=18, title="Khi nào coi là bất thường")
+    big(d, s, "gây 5 kiểu lỗi, phát hiện đủ 5, trung bình 19,2 giây")
+
+    s = d.slide("Mỗi shop một website, dữ liệu tách riêng", notes=note(THAI, "0,65", (
+        "Khách không được tự khai mình ở shop nào. Hỏi sâu: mở phụ lục phần Thái.")))
+    problem(d, s, "nhiều shop chung hệ thống mà không lẫn dữ liệu")
+    for i, t in enumerate(["shop-a.nexusmartai.store", "shop-b.nexusmartai.store", "tên miền lạ"]):
+        box(s, X0, 1.65 + i * 0.95, 2.9, 0.75, t, size=15)
+        arrow(s, X0 + 2.9, 2.025 + i * 0.95, 3.75, 2.975, lw=2)
+    box(s, 3.75, 2.35, 2.3, 1.25, "Tra tên miền", ["ra shop_id"], size=18, sub=16, special=True)
+    for i, t in enumerate(["Giao diện", "Sản phẩm, đơn hàng", "Chat, trợ lý AI"]):
+        box(s, 6.9, 1.65 + i * 0.95, X0 + W0 - 6.9, 0.75, t, size=16)
+        arrow(s, 6.05, 2.975, 6.9, 2.025 + i * 0.95, lw=2)
+    d.bullets(s, X0, 4.65, W0, 1.6, [
+        "Khách tự khai shop: bỏ qua",
+        "Tên miền lạ: trả 404",
+        "Từng service kiểm lại quyền",
+    ], size=20, spacing=1.15)
+    big(d, s, "24 website riêng chạy chung một mã nguồn")
+
+    s = d.slide("Đặt hàng: hỏng ở đâu, trả lại từ đó", notes=note(TUAN, "0,6", (
+        "Bấm Đặt hàng hai lần: cùng Idempotency-Key và cùng nội dung thì trả lại đơn cũ. Hỏi sâu: mở phụ lục phần Tuấn.")))
+    problem(d, s, "đơn hỏng giữa chừng thì treo hàng; bấm hai lần thì trùng đơn")
+    st = [("Khoá đơn", "order"), ("Giữ tồn", "product"), ("Giữ voucher", "promotion"), ("Lưu đơn", "order"),
+          ("Thanh toán", "payment")]
+    for i, (t, l) in enumerate(st):
+        x = X0 + i * 1.92
+        box(s, x, 1.6, 1.68, 1.0, t, [l], size=16, sub=13)
+        if i:
+            arrow(s, x - 0.24, 2.1, x, 2.1, lw=2)
+    acc = rgb(ACCENT)
+    xb = [X0 + 1.92, X0 + 3.84, X0 + 7.68]
+    for x, t in zip(xb, ["Trả tồn", "Trả voucher", "Lỗi"]):
+        box(s, x, 3.2, 1.68, 0.75, t, size=16, special=t != "Lỗi")
+    arrow(s, xb[2] + 0.84, 2.6, xb[2] + 0.84, 3.2, color=acc, lw=2)
+    arrow(s, xb[2], 3.575, xb[1] + 1.68, 3.575, color=acc, lw=2)
+    arrow(s, xb[1], 3.575, xb[0] + 1.68, 3.575, color=acc, lw=2)
+    code(s, X0, 4.45, W0, [
+        "UPDATE skus SET ..., version = version + 1",
+        "!WHERE version = bản_đã_đọc AND còn đủ hàng",
+    ], size=18, title="Hai người mua chiếc cuối cùng")
+    big(d, s, "không treo hàng, bấm hai lần vẫn chỉ một đơn")
+
+    s = d.slide("Flash Sale: kiểm hết rồi mới trừ", notes=note(TUAN, "0,4", (
+        "Redis chạy trọn script rồi mới nhận lệnh khác. Người thứ 500 chờ (500 − 50) / 50 = 9 giây.")))
+    problem(d, s, "hàng nghìn người tranh vài suất trong một giây")
+    for i, (t, l) in enumerate([("Hàng chờ", ["50 người mỗi giây"]),
+                                ("Pha 1: kiểm tất cả", ["suất, giới hạn, voucher"]),
+                                ("Pha 2: trừ tất cả", ["cùng một lúc"])]):
+        x = X0 + i * 3.26
+        box(s, x, 2.05, 2.88, 1.25, t, l, size=18, sub=15, special=i > 0)
+        if i:
+            arrow(s, x - 0.38, 2.675, x, 2.675, lw=2)
+    d.text(s, X0 + 3.26, 1.58, 6.14, 0.4, "một script Lua trên Redis", size=16, italic=True, align=PP_ALIGN.CENTER)
+    arrow(s, X0 + 4.7, 3.3, X0 + 4.7, 3.85, color=acc, lw=2)
+    box(s, X0 + 3.26, 3.85, 2.88, 0.75, "Thiếu một điều: dừng", size=16)
+    d.text(s, X0, 5.1, W0, 0.6, "1.000 yêu cầu tranh 100 suất", size=26, align=PP_ALIGN.CENTER)
+    d.text(s, X0, 5.7, W0, 0.9, "Bán đúng 100", size=34, bold=True, color=RGBColor(0xC0, 0, 0), align=PP_ALIGN.CENTER)
+
+    s = d.slide("Trợ lý AI: kiểm từng câu trước khi hiện", notes=note(TAI, "1", (
+        "Câu 239.000đ là câu giả định để minh hoạ. Điểm chấm ngày 13/12 trên Claude Sonnet 5.5; prod nay chạy 5.6, chưa chấm lại. "
+        "Hỏi sâu: mở phụ lục phần Tài.")))
+    problem(d, s, "AI có thể bịa giá, lộ dữ liệu, bị khách cài lệnh")
+    for i, (t, l) in enumerate([("Lọc câu hỏi", ["chặn cài lệnh"]), ("Claude", ["dùng quyền của khách"]),
+                                ("Kiểm từng câu", ["giá, tên, mã"]), ("Khách", [])]):
+        x = X0 + i * 2.44
+        box(s, x, 1.55, 2.08, 1.05, t, l, size=17, sub=13, special=i in (0, 2))
+        if i:
+            arrow(s, x - 0.36, 2.075, x, 2.075, lw=2)
+    d.text(s, X0, 2.95, 6.3, 0.45, "Shop bán bộ 2 cốc sứ giá 259.000đ", size=18, bold=True)
+    d.table(s, X0, 3.5, 6.3, [
+        ["Claude viết", "Hệ thống"],
+        ["“2 bộ hết 518.000đ”", "Cho hiện"],
+        ["“Đang giảm còn 239.000đ”", "Chặn"],
+    ], [4.2, 2.1], size=18, row_h=0.72)
+    _, (ix, iy, iw, ih) = d.image(s, IMG / "ai_chan_injection.png", 7.07, 2.8, 2.65, 3.1, border=True)
+    d.caption(s, 6.95, iy + ih + 0.02, 2.85, "Từ chối câu cài lệnh (prod)")
+    big(d, s, "đạt 108–109/109 câu, chặn 45/45 câu cài lệnh")
+
+    s = d.slide("Đã giải quyết tới đâu", notes=note(TIEP, "0,45", (
+        "Nói luôn phần chưa đạt. 7,9 giây là p95 với 200 người đặt cùng lúc khi tắt giới hạn tần suất; bật thì 205 ms, phần vượt hạn mức nhận 429. Bảng đủ số đo và hạn chế ở phụ lục slide 4, 5.")))
+    d.banner(s, X0, 1.25, half, "Đã giải quyết", [
+        "Thương hiệu: 24 website riêng",
+        "Bán vượt: 100 suất, bán đúng 100",
+        "Tư vấn: AI trả lời có căn cứ",
+        "Trực máy: phát hiện 5/5 kiểu lỗi",
+    ], size=18, body_h=3.3)
+    d.banner(s, X0 + half + 0.3, 1.25, half, "Chưa giải quyết xong", [
+        "Tắt giới hạn tần suất: 7,9 giây",
+        "Dữ liệu chỉ nằm ở một máy",
+        "Trợ lý AI trả lời sau khoảng 5 giây",
+        "ZaloPay, SMS, embedding còn giả lập",
+    ], size=18, body_h=3.3)
+    big(d, s, "Riêng ở mặt tiền, chung ở hạ tầng", "")
+
+    s = d.slide("Demo: nexusmartai.store", notes=note(f"{TIEP} thao tác, {TAI} nói bước 4", "4", (
+        "Dùng shop Kho Basic Sài Gòn (saigon-basics), không dùng Bạch Đằng. Đăng nhập sẵn tab người bán và tab người mua. "
+        "VietQR là tài khoản thật: KHÔNG chuyển tiền. Mạng lỗi: video trong .runs/walkthrough-2312b/video.")))
+    for i, t in enumerate(["Đổi giao diện website", "Tìm áo, đặt hàng, trả VietQR", "Shop xác nhận tiền",
+                           "Hỏi trợ lý AI, chat với shop"], 1):
+        d.numbered(s, 1.5 + (i - 1) * 1.2, i, t, size=24)
+
+    d.drop_template_slides(keep_ids={id(cover)})
+    mute_red(d.prs)
+    d.prs.save(OUT)
+    print("saved", OUT, len(d.prs.slides), "slides")
+
+
+def problem(d, s, txt):
+    d.text(s, X0, 0.98, W0, 0.45, "Bài toán: " + txt, size=18)
+
+
+def big(d, s, txt, prefix="Kết quả: "):
+    """Một câu chốt cỡ lớn cuối slide chính."""
+    d.text(s, X0, 6.3, W0, 0.5, prefix + txt, size=20, bold=True, color=RGBColor(0xC0, 0, 0), align=PP_ALIGN.CENTER)
+
+
+def add_index(d):
+    """Xếp phụ lục theo người trả lời rồi thêm trang tra cứu ở đầu."""
+    ids = d.prs.slides._sldIdLst
+    tpl = {id(t) for t in d.tpl_slides}
+    pairs = [(el, sl) for el, sl in zip(list(ids), d.prs.slides) if sl.has_notes_slide and id(sl) not in tpl
+             and sl.notes_slide.notes_text_frame.text.startswith("[Phụ lục")]
+    order = [TIEP, TAN, THAI, TUAN, TAI]
+    who = lambda sl: sl.notes_slide.notes_text_frame.text.split("\n", 1)[1].split(":", 1)[0]
+    pairs.sort(key=lambda p: order.index(who(p[1])))
+    for el, _ in pairs:
+        ids.remove(el); ids.append(el)
+    lines = {w: [] for w in order}
+    for n, (_, sl) in enumerate(pairs, 2):
+        lines[who(sl)].append(f"{n}. {sl.shapes.title.text_frame.text}".replace(" ", "\u00a0"))
+    s = d.slide("Tra cứu phụ lục", notes="Gõ số slide rồi Enter để nhảy tới khi đang trình chiếu.")
+    d.table(s, X0, 1.0, W0, [["Người trả lời", "Slide"]] + [[w, "   ".join(v)] for w, v in lines.items()],
+            [1.3, 8.1], size=13, row_h=0.9)
+    el = list(ids)[-1]
+    ids.remove(el); ids.insert(list(ids).index(pairs[0][0]), el)
+
+
+def detail_slides(d, half):
+    """Slide chi tiết từng cơ chế, mở khi Hội đồng hỏi sâu."""
+    s = d.slide("Phạm vi bản đang chạy", notes=ask(TIEP, (
         "Nói thẳng phần nào thật, phần nào giả lập. Khác quyển in: k3s hai máy, VietQR chuyển thẳng cho shop, GHN môi trường thử, "
-        "AIOps bật tự xử lý đều có sau khi in. Chuyển lời cho Tân.")))
+        "AIOps bật tự xử lý đều có sau khi in.")))
     d.banner(s, X0, 1.15, half, "Đang chạy thật tại nexusmartai.store", [
         "13 service tự viết: 11 Go, 2 Rust",
         "24 cửa hàng, hơn 900 sản phẩm, hơn 600 đơn (dữ liệu mẫu)",
@@ -328,7 +484,7 @@ def build():
     result(d, s, "100 Use Case: 65 đủ, 27 một phần, 8 chưa làm (đều mức Thấp)", y=6.2)
 
     # ============================================ 2 · KIẾN TRÚC, SỰ KIỆN, AIOPS (Tân)
-    s = d.slide("Kiến trúc tổng thể", notes=note(TAN, "0,7", (
+    s = d.slide("Kiến trúc tổng thể", notes=ask(TAN, (
         "Chỉ theo ba ô màu: BFF quyết định đang ở shop nào; mỗi service một CSDL nên muốn dữ liệu của nhau phải gọi gRPC hoặc nghe "
         "sự kiện; aiops đứng ngoài đường gọi nên hỏng cũng không ảnh hưởng người mua. 11 CSDL PostgreSQL: 10 trên máy chủ postgres, "
         "search_db riêng có pgvector.")))
@@ -360,7 +516,7 @@ def build():
         "Tiền là số nguyên VND trong mọi service, không dùng số thực",
     ], size=14, spacing=1.0)
 
-    s = d.slide("Outbox: không mất sự kiện, không sai thứ tự", notes=note(TAN, "0,85", (
+    s = d.slide("Outbox: không mất sự kiện, không sai thứ tự", notes=ask(TAN, (
         "Vấn đề: lưu đơn xong mà sập trước khi gửi NATS thì mất sự kiện. Cách làm: ghi sự kiện vào outbox trong cùng transaction. "
         "Điểm riêng là câu lệnh nhận việc: nhiều bản sao cùng chạy nhưng sự kiện của MỘT đơn luôn ra đúng thứ tự. "
         "Đi theo ví dụ bên phải. Code: services/order/queries/orders.sql (ClaimPendingOutboxEvents), "
@@ -398,7 +554,7 @@ def build():
     ], size=15, spacing=1.0)
     result(d, s, "Từ outbox tới chỉ mục tìm kiếm: 0,37 giây (chỉ tiêu dưới 5 giây)", y=6.1)
 
-    s = d.slide("Triển khai trên hai máy, tự quay lại khi lỗi", notes=note(TAN, "0,6", (
+    s = d.slide("Triển khai trên hai máy, tự quay lại khi lỗi", notes=ask(TAN, (
         "Hai máy chạy từ 23/12, sau khi in quyển. Nói thẳng: CSDL, Redis, NATS, tunnel, giám sát chỉ ở máy 1, nên máy 1 hỏng thì "
         "hệ thống dừng. Máy 2 mất đột ngột thì yêu cầu đang tới nó lỗi khoảng một phút (deploy/k3s/README.md).")))
     box(s, 0.3, 1.2, 1.55, 1.0, "Internet", ["Cloudflare Tunnel"], sub=11)
@@ -429,7 +585,7 @@ def build():
         "Giới hạn hiện tại: kho dữ liệu chỉ nằm trên máy 1, chưa có bản dự phòng",
     ], size=16, spacing=1.1)
 
-    s = d.slide("AIOps: phát hiện bất thường", notes=note(TAN, "1,05", (
+    s = d.slide("AIOps: phát hiện bất thường", notes=ask(TAN, (
         "Không cần huấn luyện: mỗi cặp service – chỉ số có nền riêng, nạp sẵn từ lịch sử Prometheus. Đọc ví dụ tỉ lệ lỗi. "
         "Dòng 4%: z đủ 3 nhưng dưới mức tối thiểu 5% nên bỏ qua, nhờ vậy ít báo động giả. Sàn độ lệch chuẩn tránh chia cho số gần 0 "
         "khi hệ thống quá ổn định. Code: services/aiops/src/detector.rs (observe, evaluate_metric); tham số ở config.rs.")))
@@ -459,11 +615,11 @@ def build():
     ], [2.0, 2.4, 1.0, 4.0], size=14, row_h=0.44)
     result(d, s, "Gây lỗi 5 kiểu trên môi trường thử: phát hiện đủ 5, trung bình 19,2 giây", y=6.3)
 
-    s = d.slide("AIOps: từ tín hiệu đến hành động", notes=note(TAN, "0,8", (
+    s = d.slide("AIOps: từ tín hiệu đến hành động", notes=ask(TAN, (
         "Bước gom là phần quan trọng: một lỗi ở payment làm gateway cũng báo lỗi, nếu xử lý riêng thì khởi động lại nhầm. "
         "Claude chỉ đề xuất; máy kiểm chính sách trước khi làm. Prod bật tự xử lý từ 23/12 (quyển in ghi chạy thử). "
         "Số 5/5 và 19,2 giây đo trên Docker Compose, lúc đó chưa bật tự xử lý. "
-        "Code: engine.rs (correlate_anomalies), remediator.rs. Chuyển lời cho Thái.")))
+        "Code: engine.rs (correlate_anomalies), remediator.rs.")))
     flow = [("1. Gom tín hiệu", ["về một service gốc"]), ("2. Tìm nguyên nhân", ["Claude đọc log,", "trace, lần deploy"]),
             ("3. Kiểm chính sách", ["được làm hay không"]), ("4. Hành động", ["khởi động lại", "hoặc thêm bản sao"]),
             ("5. Tự đóng", ["2 lần quét liền", "bình thường"])]
@@ -495,7 +651,7 @@ def build():
     result(d, s, "Claude đề xuất, luật cố định trong code quyết định có được làm hay không", y=6.45)
 
     # ============================================ 3 · ĐA CỬA HÀNG (Thái)
-    s = d.slide("Đa cửa hàng: từ tên miền ra shop_id", notes=note(THAI, "1", (
+    s = d.slide("Đa cửa hàng: từ tên miền ra shop_id", notes=ask(THAI, (
         "Điểm mấu chốt: trình duyệt không bao giờ được tự khai đang ở shop nào. Middleware xoá các header x-site-* do client gửi, "
         "rồi tự tra Host. Tên miền lạ hoặc site chưa xuất bản trả 404 trước mọi bước khác. Đăng nhập: cookie chỉ gắn đúng tên miền; "
         "link đặt lại mật khẩu luôn về tên miền nền tảng. Phần Cloudflare trên prod đang giả lập. Code: web/src/middleware.ts.")))
@@ -528,7 +684,7 @@ def build():
     ], [4.2, 5.2], size=14, row_h=0.47)
     result(d, s, "Đang chạy: 24 website, 8 mẫu giao diện, một mã nguồn", y=6.3)
 
-    s = d.slide("Service không tin nhau mặc định", notes=note(THAI, "0,7", (
+    s = d.slide("Service không tin nhau mặc định", notes=ask(THAI, (
         "Mỗi service có cặp khoá Ed25519 riêng. Danh sách cho phép ghi theo từng RPC: ai được gọi. RPC không có tên trong bản đồ, "
         "hoặc danh sách rỗng, thì không token service nào gọi được. Lộ khoá một service chỉ mất phần service đó được phép. "
         "Code: pkg/common/auth/auth.go (internalRPCs), services/payment/src/auth.rs. Con người: Argon2id, access token 15 phút, "
@@ -554,10 +710,10 @@ def build():
     ], [4.9, 4.5], size=14, row_h=0.42)
     result(d, s, "Quản trị: 6 vai trò, 58 quyền, khoá shop cần hai người duyệt", y=6.4)
 
-    s = d.slide("Giới hạn tần suất bằng cửa sổ trượt", notes=note(THAI, "0,7", (
+    s = d.slide("Giới hạn tần suất bằng cửa sổ trượt", notes=ask(THAI, (
         "Đếm theo phút đồng hồ thì khách gửi dồn ở giây 59 và giây 61 được gấp đôi. Cửa sổ trượt nhớ thời điểm từng yêu cầu trong "
         "sorted set. Cả bốn lệnh nằm trong một script Lua nên hai gateway trên hai máy vẫn đếm chung, không đếm sót. Ví dụ dùng hạn mức 3 "
-        "cho dễ tính. Code: services/gateway/internal/middleware/ratelimit.go. Chuyển lời cho Tuấn.")))
+        "cho dễ tính. Code: services/gateway/internal/middleware/ratelimit.go.")))
     lead(d, s, "Hai gateway trên hai máy phải đếm chung, và không cho gửi dồn ở ranh giới phút.")
     code(s, X0, 1.5, 5.45, [
         "-- một script Lua, Redis chạy trọn vẹn",
@@ -584,7 +740,7 @@ def build():
     result(d, s, "200 người đặt cùng lúc: p95 204,95 ms, 0 lỗi 5xx, phần vượt hạn mức nhận 429", y=5.95)
 
     # ============================================ 4 · ĐẶT HÀNG, TIỀN (Tuấn)
-    s = d.slide("Đặt hàng: saga có bù trừ", notes=note(TUAN, "0,9", (
+    s = d.slide("Đặt hàng: saga có bù trừ", notes=ask(TUAN, (
         "Đi theo hàng trên, rồi chỉ hàng dưới: hỏng ở bước nào thì trả lại những gì đã giữ. Nếu lời gọi bị timeout, không biết promotion "
         "đã giữ hay chưa thì vẫn gọi trả, vì lệnh trả là idempotent. Bù trừ cũng lỗi thì đánh dấu needs_cleanup, watchdog làm lại. "
         "SHA-256 tính trên nội dung đã chuẩn hoá: sắp xếp món hàng trước khi băm. Code: services/order/internal/service/checkout.go.")))
@@ -613,7 +769,7 @@ def build():
     d.bullets(s, X0, 5.95, W0, 0.5, ["Bù trừ cũng lỗi: đánh dấu cần dọn, watchdog quét lại cho tới khi trả đủ"], size=15, spacing=1.0)
     result(d, s, "Không giữ treo hàng, không trùng đơn", y=6.45)
 
-    s = d.slide("Giữ tồn kho bằng khoá lạc quan", notes=note(TUAN, "0,6", (
+    s = d.slide("Giữ tồn kho bằng khoá lạc quan", notes=ask(TUAN, (
         "Không khoá dòng trong lúc đọc. Điều kiện version và điều kiện đủ hàng nằm ngay trong câu UPDATE nên PostgreSQL bảo đảm chỉ một "
         "người thắng. Sắp SKU trước khi giữ để hai đơn không khoá chéo nhau. Lệnh trả hàng tới trước lệnh giữ thì ghi dấu, lệnh giữ tới sau bị từ chối. "
         "Đây cũng là chỗ nghẽn khi tắt giới hạn tần suất. Code: services/product/queries/product.sql, internal/server/server.go (ReserveStock).")))
@@ -639,7 +795,7 @@ def build():
     ], size=15, spacing=1.0)
     result(d, s, "Không cần khoá dòng khi đọc, vẫn không bán vượt", y=6.45)
 
-    s = d.slide("Flash Sale: Lua hai pha và hàng chờ", notes=note(TUAN, "0,8", (
+    s = d.slide("Flash Sale: Lua hai pha và hàng chờ", notes=ask(TUAN, (
         "Bên trái: kiểm hết rồi mới trừ, nên không có cảnh trừ suất xong mới biết voucher hết. Redis chạy một script tại một thời điểm. "
         "Bên phải: token bucket trong sorted set, 50 người mỗi giây. 500 người cùng vào: 50 người vào ngay, người cuối còn 450 lượt, "
         "450/50 = 9 giây. Tắt trình duyệt thì mất chỗ sau 60 giây. Code: services/promotion/internal/lua/reserve_atomic.lua, flash_queue_atomic.lua.")))
@@ -677,7 +833,7 @@ def build():
     ], size=15, spacing=1.0)
     result(d, s, "1.000 yêu cầu tranh 100 suất: bán đúng 100", y=6.35)
 
-    s = d.slide("Chia voucher không lệch một đồng", notes=note(TUAN, "0,45", (
+    s = d.slide("Chia voucher không lệch một đồng", notes=ask(TUAN, (
         "Tiền là số nguyên nên chia tỉ lệ luôn còn dư vài đồng. Phương pháp số dư lớn nhất: lấy phần nguyên trước, rồi phát từng đồng "
         "còn thừa cho dòng có phần lẻ lớn nhất. Dùng lại cho cả bốn chỗ chia: voucher shop theo dòng hàng, voucher sàn, freeship, xu theo shop. "
         "Code: services/promotion/internal/calculator/calculator.go (allocateProportional).")))
@@ -701,11 +857,11 @@ def build():
             arrow(s, x - 0.2, 6.03, x, 6.03)
     result(d, s, "Mỗi khoản giảm ghi rõ ai chịu: shop hay nền tảng", y=6.5)
 
-    s = d.slide("Sổ cái ghi kép, cân ngay trong CSDL", notes=note(TUAN, "0,8", (
+    s = d.slide("Sổ cái ghi kép, cân ngay trong CSDL", notes=ask(TUAN, (
         "Ví dụ chưa tính phí thanh toán, hoa hồng 5% là mức mặc định của ngành hàng. Điểm riêng: việc cân Nợ – Có không chỉ kiểm trong code Rust "
         "mà là trigger của PostgreSQL, kiểm lúc COMMIT; code có lỗi cũng không ghi được bút toán lệch. Bút toán không sửa, không xoá. "
         "VietQR từ 23/12 chuyển thẳng cho shop nên nền tảng không giữ tiền; giữ 72 giờ áp dụng cho đơn trả qua nền tảng (ZaloPay giả lập, COD). "
-        "Code: services/payment/migrations/0001_init.sql, src/ledger.rs. Chuyển lời cho Tài.")))
+        "Code: services/payment/migrations/0001_init.sql, src/ledger.rs.")))
     lead(d, s, "Đơn 500.000đ hoàn tất: tiền tách ra ba nơi, không được thừa hay thiếu.")
     d.table(s, X0, 1.5, 5.3, [
         ["Tài khoản", "Nợ", "Có"],
@@ -733,7 +889,7 @@ def build():
     result(d, s, "Webhook gửi lại 10 lần chỉ ghi 1 bút toán, tổng Nợ luôn bằng tổng Có", y=6.3)
 
     # ============================================ 5 · TRỢ LÝ AI, CHAT (Tài)
-    s = d.slide("Trợ lý AI: đường đi của một câu hỏi", notes=note(TAI, "0,95", (
+    s = d.slide("Trợ lý AI: đường đi của một câu hỏi", notes=ask(TAI, (
         "Nhấn hai điểm: ba bước đầu chạy trước khi tốn tiền gọi Claude; và trợ lý không có quyền riêng, công cụ chạy bằng JWT của khách. "
         "Bộ đệm không trả câu cũ khi giá hay tồn kho đã đổi: nó chạy lại phép tra và so mã băm. Hạn mức theo người là mức mặc định, "
         "prod nới lên 1.000.000 token để demo. Prod chạy Claude Sonnet 5.6, dự phòng Haiku 5.5. "
@@ -766,7 +922,7 @@ def build():
     ], [4.2, 5.2], size=14, row_h=0.4)
     result(d, s, "Không có công cụ đặt hàng, trả tiền, huỷ đơn hay chạy SQL", y=6.42)
 
-    s = d.slide("Kiểm căn cứ từng câu trước khi hiện ra", notes=note(TAI, "1", (
+    s = d.slide("Kiểm căn cứ từng câu trước khi hiện ra", notes=ask(TAI, (
         "Đây là phần riêng nhất của trợ lý. Không tin mô hình: giá, tên, mã trong câu trả lời phải có trong dữ liệu vừa tra của đúng shop. "
         "Ví dụ là hàng thật của Gốm Men Lam Bát Tràng; câu 239.000đ là câu giả định để minh hoạ. Điểm yếu: tên bị viết tắt cũng có thể bị chặn. "
         "Ảnh: câu cài lệnh bị chặn trước khi tới Claude. Điểm chấm: bộ tự động chạy LLM giả lập 109/109 và 51/51; Claude Sonnet 5.5 thật ngày 13/12 "
@@ -798,11 +954,11 @@ def build():
         ["Claude Sonnet 5.5 thật (13/12)", "108–109/109", "45/45"],
     ], [4.0, 2.7, 2.7], size=14, row_h=0.4)
 
-    s = d.slide("Chat khi mỗi người ở một máy chủ", notes=note(TAI, "0,55", (
+    s = d.slide("Chat khi mỗi người ở một máy chủ", notes=ask(TAI, (
         "Từ 23/12 chat chạy hai bản sao trên hai máy, nên phần này dùng thật. Người mua nối vào bản sao 1, người bán bản sao 2. "
         "Biết ai online: mỗi bản sao tự ghi tên mình kèm hạn 5 phút, 2 phút gia hạn một lần; bản sao chết thì tự hết hạn, không cần dọn. "
         "Offline: sự kiện nằm cùng transaction với tin nhắn. 1.000 kết nối đo trên một bản sao. "
-        "Code: services/chat/internal/hub/hub.go. Chuyển lời cho Tiệp.")))
+        "Code: services/chat/internal/hub/hub.go.")))
     lead(d, s, "Người mua nối vào máy 1, người bán nối vào máy 2. Tin nhắn vẫn phải tới ngay.")
     box(s, 0.3, 1.6, 1.5, 0.8, "Người mua")
     box(s, 2.3, 1.6, 1.75, 0.8, "chat, máy 1", ["giữ WebSocket"], sub=11)
@@ -832,7 +988,7 @@ def build():
     result(d, s, "1.000 kết nối WebSocket trên một bản sao: không lỗi", y=6.2)
 
     # ============================================ 6 · TÌM KIẾM, DEMO, KẾT QUẢ (Tiệp)
-    s = d.slide("Tìm kiếm lai: trộn hai bảng xếp hạng", notes=note(TIEP, "0,7", (
+    s = d.slide("Tìm kiếm lai: trộn hai bảng xếp hạng", notes=ask(TIEP, (
         "Điểm của Meilisearch và khoảng cách vector không cùng thang nên không cộng thẳng được; RRF chỉ dùng thứ hạng. "
         "Đọc ví dụ: áo B đứng nhì theo từ khoá nhưng nhất theo vector nên vượt áo A. Nói thẳng: embedding trên prod đang giả lập, là vector băm theo từ, "
         "cặp từ và cụm 3 ký tự, bắt được chữ gần giống chứ chưa hiểu nghĩa. Code: services/search/internal/service/search.go (fuseRRF).")))
@@ -854,24 +1010,7 @@ def build():
     ], size=15, spacing=1.0)
     result(d, s, "20.021 sản phẩm: p95 42,97 ms (chỉ tiêu dưới 200 ms)", y=6.15)
 
-    s = d.slide("Demo trên nexusmartai.store", notes=note(f"{TIEP} thao tác, {TAI} nói phần AI", "2,4", (
-        "Dùng shop Kho Basic Sài Gòn (saigon-basics), không dùng Bạch Đằng. Đăng nhập sẵn tab người bán và tab người mua. VietQR trên prod nay là tài khoản thật của shop: KHÔNG chuyển tiền, chỉ cho xem mã rồi "
-        "sang tab người bán bấm Đã nhận tiền; trang đơn người mua tự cập nhật. Phải tập trước bước này. "
-        "Câu hỏi AI ở trang áo thun: “Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?”, rồi “Đơn hàng gần nhất của mình "
-        "đang tới đâu rồi?”. Mạng lỗi: video trong .runs/walkthrough-2312b/video.")))
-    demo = [
-        ("Người bán đổi giao diện, bấm Xuất bản", "Cùng mã nguồn, website đổi ngay (slide 10)"),
-        ("Người mua tìm “ao thun den”, đặt hàng, chọn VietQR", "Tìm kiếm lai, saga (slide 13, 21)"),
-        ("Người bán bấm Đã nhận tiền", "Trang đơn của người mua tự cập nhật (slide 17)"),
-        ("Người mua hỏi trợ lý AI, rồi nhắn cho shop", "Kiểm căn cứ, chat hai máy (slide 18–20)"),
-    ]
-    y = 1.35
-    for i, (t, why) in enumerate(demo, 1):
-        d.numbered(s, y, i, t, size=18)
-        d.text(s, X0 + 0.55, y + 0.43, W0 - 0.55, 0.4, why, size=15, italic=True)
-        y += 1.2
-
-    s = d.slide("Kết quả đo", notes=note(TIEP, "0,65", (
+    s = d.slide("Kết quả đo", notes=ask(TIEP, (
         "Chỉ đọc các dòng gắn với thuật toán vừa trình bày. Nói luôn dòng chưa đạt. Số liệu đo trên bản v1.0.2; AIOps đo trên Docker Compose.")))
     d.table(s, X0, 1.1, W0, [
         ["Cơ chế", "Phép thử", "Kết quả"],
@@ -886,7 +1025,7 @@ def build():
     ], [2.9, 3.2, 3.4], size=14, row_h=0.55)
     d.caption(s, X0, 6.2, W0, "Test tự động: 122 gói Go, 399 test Rust, 481 E2E backend, 97 E2E web, 1.617 unit web · đo trên bản v1.0.2")
 
-    s = d.slide("Hạn chế và hướng phát triển", notes=note(TIEP, "0,5", (
+    s = d.slide("Hạn chế và hướng phát triển", notes=ask(TIEP, (
         "Nói hạn chế theo đúng nguyên nhân kỹ thuật, rồi hướng xử lý tương ứng.")))
     d.table(s, X0, 1.1, W0, [
         ["Hạn chế", "Nguyên nhân", "Hướng xử lý"],
@@ -901,28 +1040,12 @@ def build():
     ], [3.0, 3.4, 3.1], size=14, row_h=0.8)
     result(d, s, "Website riêng – Hạ tầng chung – Dữ liệu tách theo shop – AI đúng shop", y=6.15)
 
-    s = d.slide("Phân công công việc", notes=note(TIEP, "0,15", (
+    s = d.slide("Phân công công việc", notes=ask(TIEP, (
         "Mỗi người phụ trách trọn một nhóm service, từ thiết kế, code đến kiểm thử. Đóng góp chia đều 20%.")))
     d.table(s, X0, 1.15, W0,
             [["STT", "Họ và tên", "Mã SV", "Phụ trách", "Đóng góp"]] +
             [[str(i + 1), n, sid, r, "20%"] for i, (sid, n, r) in enumerate(MEMBERS)],
             [0.55, 2.3, 1.55, 3.8, 1.25], size=14, row_h=0.9)
-
-    s = d.prs.slides.add_slide(d.layout["Cover"])
-    for sh in list(s.placeholders):
-        idx = sh.placeholder_format.idx
-        if idx == 0:
-            set_text(sh, "Xin cảm ơn Hội đồng!")
-        elif idx == 1:
-            set_text(sh, "Nhóm rất mong nhận được câu hỏi và góp ý của Hội đồng.")
-        elif idx in (10, 11):
-            sh._element.getparent().remove(sh._element)
-    d.notes(s, note(TIEP, "0,15", "Cảm ơn và mời Hội đồng đặt câu hỏi."))
-
-    d.drop_template_slides(keep_ids={id(cover), id(toc)})
-    mute_red(d.prs)
-    d.prs.save(OUT)
-    print("saved", OUT, len(d.prs.slides), "slides")
 
 
 def build_appendix():
@@ -930,30 +1053,11 @@ def build_appendix():
     d = DefenseDeck()
     gap = 0.3
     half = (W0 - gap) / 2
-    ask = "[Phụ lục · chỉ mở khi được hỏi]\n"
+    detail_slides(d, half)
 
     # ---- Tài
-    s = d.slide("Phụ lục – Một câu hỏi đi qua trợ lý AI", notes=ask + (
-        f"{TAI}: sơ đồ tuần tự trong quyển (Hình 2.11), bản đầy đủ của slide 18. Code: chat.go, hàm StreamChat."))
-    b = d.figure(s, "fig_2_11_seq_ai_rag.png", 1.0, 4.35)
-    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
-        "Lọc đầu vào và kiểm hạn mức trước khi gọi Claude",
-        "Giá, tên, mã sản phẩm phải có trong dữ liệu của đúng shop, không thì câu đó bị chặn",
-        "Claude lỗi: chuyển mô hình dự phòng, rồi trả lời theo từ khoá",
-    ], size=16, spacing=1.0)
-
-    s = d.slide("Phụ lục – Chat và thông báo khi người nhận offline", notes=ask + (
-        f"{TAI}: sơ đồ tuần tự trong quyển (Hình 2.12), bản đầy đủ của slide 20. Notification chống gửi trùng bằng dedup_key UNIQUE, "
-        "lỗi quá 5 lần thì vào DLQ."))
-    b = d.figure(s, "fig_2_12_seq_chat_offline.png", 1.0, 4.35)
-    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
-        "Tin đẩy qua Redis Pub/Sub, chạy nhiều bản sao vẫn tới đúng người",
-        "Người nhận offline: outbox → NATS → thông báo trong ứng dụng và Web Push",
-        "1.000 kết nối WebSocket trên một bản sao: 0 lỗi",
-    ], size=16, spacing=1.0)
-
-    s = d.slide("Phụ lục – Trợ lý AI ngoài khung hỏi đáp", notes=ask + (
-        f"{TAI}: ảnh trái là tóm tắt đánh giá do AI viết, chỉ hiện khi sản phẩm có từ 10 đánh giá. Ảnh phải là phiếu khách nhờ gặp "
+    s = d.slide("Trợ lý AI ngoài khung hỏi đáp", notes=ask(TAI,
+        f"ảnh trái là tóm tắt đánh giá do AI viết, chỉ hiện khi sản phẩm có từ 10 đánh giá. Ảnh phải là phiếu khách nhờ gặp "
         "nhân viên, kèm tóm tắt hội thoại, CSKH tiếp nhận ở Trang quản trị. Dữ liệu trong ảnh là dữ liệu mẫu."))
     b1 = d.shot(s, "review_summary.jpg", X0, 1.2, half, "Tóm tắt đánh giá trên trang sản phẩm")
     d.shot(s, "a_support.jpg", X0 + half + gap, 1.2, half, "Phiếu chuyển nhân viên ở Trang quản trị")
@@ -964,22 +1068,8 @@ def build_appendix():
     ], size=16, spacing=1.15)
 
     # ---- Tuấn
-    s = d.slide("Phụ lục – Saga đặt hàng, từng lời gọi", notes=ask + (
-        f"{TUAN}: sơ đồ tuần tự trong quyển (Hình 2.9), bản đầy đủ của slide 13."))
-    d.figure(s, "fig_2_9_seq_checkout_saga.png", 1.0, 5.6, caption="Hình 2.9 trong quyển")
-
-    s = d.slide("Phụ lục – Webhook thanh toán và sổ cái", notes=ask + (
-        f"{TUAN}: sơ đồ tuần tự trong quyển (Hình 2.10). Hình vẽ cho đường có webhook; từ 23/12 VietQR trên prod chuyển thẳng cho shop, "
-        "shop tự xác nhận nên không qua webhook."))
-    b = d.figure(s, "fig_2_10_seq_webhook_ledger.png", 1.0, 4.5)
-    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
-        "provider_tx_id là duy nhất: gửi lại 10 lần chỉ ghi 1 bút toán",
-        "Giao dịch lệch khi đối soát được đưa cho kế toán xử lý",
-        "VietQR trên prod nay không qua đường này: shop bấm Đã nhận tiền",
-    ], size=16, spacing=1.0)
-
-    s = d.slide("Phụ lục – Máy trạng thái đơn hàng", notes=ask + (
-        f"{TUAN}: trạng thái đơn chỉ đổi theo bảng chuyển cho phép trong services/order/internal/statemachine; "
+    s = d.slide("Máy trạng thái đơn hàng", notes=ask(TUAN,
+        f"trạng thái đơn chỉ đổi theo bảng chuyển cho phép trong services/order/internal/statemachine; "
         "chuyển sai bị từ chối. Đã giao thì sang Hoàn tất, hoặc yêu cầu trả hàng trong 7 ngày."))
     b = d.figure(s, "fig_3_4_order_statemachine.png", 1.0, 3.8)
     d.bullets(s, X0, b + 0.3, W0, Y_END - b - 0.4, [
@@ -989,8 +1079,8 @@ def build_appendix():
     ], size=16, spacing=1.1)
 
     # ---- Thái
-    s = d.slide("Phụ lục – Gắn tên miền riêng", notes=ask + (
-        f"{THAI}: đi qua 4 bước. Dùng Cloudflare Custom Hostname nên chứng chỉ TLS được cấp tự động sau khi xác minh DNS. "
+    s = d.slide("Gắn tên miền riêng", notes=ask(THAI,
+        f"đi qua 4 bước. Dùng Cloudflare Custom Hostname nên chứng chỉ TLS được cấp tự động sau khi xác minh DNS. "
         "Trên bản demo, phần Cloudflare chạy giả lập."))
     steps = [
         ("Mặc định có tên miền phụ", "<tên-shop>.nexusmartai.store"),
@@ -1010,8 +1100,8 @@ def build_appendix():
     d.text(s, X0, 6.75, W0, 0.3, "Bản demo đang giả lập phần Cloudflare", size=12, italic=True,
            color=RGBColor(0x59, 0x59, 0x59), align=PP_ALIGN.RIGHT)
 
-    s = d.slide("Phụ lục – Bảo mật và phân quyền", notes=ask + (
-        f"{THAI}: kiểm quyền ở cả gateway và từng service, có kiểm theo đối tượng. Quyển ghi 56 quyền là lúc in, code hiện có 58."))
+    s = d.slide("Bảo mật và phân quyền", notes=ask(THAI,
+        f"kiểm quyền ở cả gateway và từng service, có kiểm theo đối tượng. Quyển ghi 56 quyền là lúc in, code hiện có 58."))
     d.banner(s, X0, 1.15, half, "Xác thực", [
         "Mật khẩu băm Argon2id",
         "JWT EdDSA 15 phút, refresh token xoay vòng",
@@ -1026,8 +1116,8 @@ def build_appendix():
     ], size=18, body_h=4.1)
     result(d, s, "6 lượt rà bảo mật, 3 lượt làm cứng: không còn lỗi mức P0/P1", y=6.0)
 
-    s = d.slide("Phụ lục – Ví dụ API và xử lý lỗi", notes=ask + (
-        f"{THAI}/{TUAN}: Idempotency-Key bắt buộc khi đặt hàng; gửi lại cùng key trả kết quả cũ (200) thay vì tạo đơn mới (201). "
+    s = d.slide("Ví dụ API và xử lý lỗi", notes=ask(THAI,
+        f"Hỏi cả {TUAN}. Idempotency-Key bắt buộc khi đặt hàng; gửi lại cùng key trả kết quả cũ (200) thay vì tạo đơn mới (201). "
         "Lỗi trả theo mã nghiệp vụ, BFF đổi sang thông báo tiếng Việt."))
     y = code(s, X0, 1.2, W0, [
         "POST /api/v1/checkout",
@@ -1046,8 +1136,8 @@ def build_appendix():
     ], size=16, spacing=1.1)
 
     # ---- Tân
-    s = d.slide("Phụ lục – 13 service", notes=ask + (
-        f"{TAN}: tách theo miền nghiệp vụ. payment và aiops viết bằng Rust: tính tiền chính xác, chạy nền nhẹ. "
+    s = d.slide("13 service", notes=ask(TAN,
+        f"tách theo miền nghiệp vụ. payment và aiops viết bằng Rust: tính tiền chính xác, chạy nền nhẹ. "
         "11 CSDL PostgreSQL: 10 trên postgres, search_db riêng có pgvector."))
     d.table(s, X0, 1.1, W0, [
         ["Service", "Ngôn ngữ", "Phụ trách"],
@@ -1062,7 +1152,7 @@ def build_appendix():
     ], [3.2, 1.3, 4.9], size=14, row_h=0.6)
     d.caption(s, X0, 6.6, W0, "11 CSDL PostgreSQL · gateway và cart dùng Redis")
 
-    s = d.slide("Phụ lục – Công nghệ", notes=ask + f"{TAN}: chỉ mở khi được hỏi dùng công nghệ gì.")
+    s = d.slide("Công nghệ", notes=ask(TAN, "chỉ mở khi được hỏi dùng công nghệ gì."))
     d.table(s, X0, 1.1, W0, [
         ["Lớp", "Công nghệ"],
         ["Giao diện", "Next.js 15, TypeScript, Tailwind CSS v4, shadcn/ui"],
@@ -1073,14 +1163,14 @@ def build_appendix():
         ["Giám sát", "OpenTelemetry, Prometheus, Loki, Tempo, Grafana, k6"],
     ], [2.0, 7.4], size=15, row_h=0.75)
 
-    s = d.slide("Phụ lục – Thiết kế dữ liệu", notes=ask + (
-        f"{TAN}: mỗi service sở hữu CSDL riêng, muốn lấy dữ liệu của service khác phải gọi gRPC hoặc nghe sự kiện. "
+    s = d.slide("Thiết kế dữ liệu", notes=ask(TAN,
+        f"mỗi service sở hữu CSDL riêng, muốn lấy dữ liệu của service khác phải gọi gRPC hoặc nghe sự kiện. "
         "Nét liền là khoá ngoại trong cùng CSDL, nét đứt là tham chiếu giữa service (không JOIN chéo CSDL)."))
     d.figure(s, "fig_3_3_domain_erd.png", 1.0, 5.55,
              caption="11 CSDL PostgreSQL tách riêng · tiền là số nguyên VND · shop_id lấy từ JWT đã xác minh")
 
-    s = d.slide("Phụ lục – Kiểm thử tải và độ tin cậy", notes=ask + (
-        f"{TAN}: có cả kịch bản chưa đạt. 200 người khi tắt giới hạn tần suất, mỗi service 1 bản sao: p95 7.946 ms, "
+    s = d.slide("Kiểm thử tải và độ tin cậy", notes=ask(TAN,
+        f"có cả kịch bản chưa đạt. 200 người khi tắt giới hạn tần suất, mỗi service 1 bản sao: p95 7.946 ms, "
         "0,23% lỗi 5xx, do tranh chấp khoá trên SKU nóng; bật giới hạn thì p95 204,95 ms, 0 lỗi 5xx. Đo trước khi có máy thứ hai."))
     d.table(s, X0, 1.1, W0, [
         ["Hạng mục", "Chỉ tiêu", "Kết quả"],
@@ -1094,8 +1184,8 @@ def build_appendix():
     ], [3.6, 2.2, 3.6], size=14, row_h=0.64)
 
     # ---- Tiệp
-    s = d.slide("Phụ lục – Giao diện website cửa hàng", notes=ask + (
-        f"{TIEP}: hai cửa hàng khác nhau, cùng một mã nguồn; giao diện sinh từ cấu hình JSON của từng shop."))
+    s = d.slide("Giao diện website cửa hàng", notes=ask(TIEP,
+        f"hai cửa hàng khác nhau, cùng một mã nguồn; giao diện sinh từ cấu hình JSON của từng shop."))
     b1 = d.shot(s, "s_home.jpg", X0, 1.2, half, "Gốm Men Lam Bát Tràng – nền sáng")
     d.shot(s, "s_home3.jpg", X0 + half + gap, 1.2, half, "Dã Ngoại Fansipan – nền tối")
     d.bullets(s, X0, b1 + 0.35, W0, Y_END - b1 - 0.45, [
@@ -1104,8 +1194,8 @@ def build_appendix():
         "Người mua tìm kiếm, đặt hàng, theo dõi đơn ngay trên website của shop",
     ], size=16, spacing=1.15)
 
-    s = d.slide("Phụ lục – Đối tượng sử dụng và nghiệp vụ chính", notes=ask + (
-        f"{TIEP}: ba nhóm người dùng chính và các hệ thống bên ngoài. "
+    s = d.slide("Đối tượng sử dụng và nghiệp vụ chính", notes=ask(TIEP,
+        f"ba nhóm người dùng chính và các hệ thống bên ngoài. "
         "Quản trị nền tảng chia 6 vai trò với 58 quyền, không phải một tài khoản admin chung."))
     d.table(s, X0, 1.15, W0, [
         ["Tác nhân", "Nghiệp vụ chính"],
@@ -1118,14 +1208,14 @@ def build_appendix():
         ["Hệ thống ngoài", "Cổng thanh toán, hãng vận chuyển, LLM, Cloudflare (DNS, tên miền)"],
     ], [2.5, 6.9], size=15, row_h=1.05)
 
-    s = d.slide("Phụ lục – Quy trình nghiệp vụ tổng quan", notes=ask + (
-        f"{TIEP}: người bán đăng ký, quản trị duyệt, người bán dựng website và đăng sản phẩm, người mua đặt hàng và thanh toán, "
+    s = d.slide("Quy trình nghiệp vụ tổng quan", notes=ask(TIEP,
+        f"người bán đăng ký, quản trị duyệt, người bán dựng website và đăng sản phẩm, người mua đặt hàng và thanh toán, "
         "đơn được giao, rồi chi trả cho người bán. Phần giữ tiền 72 giờ không áp dụng cho VietQR chuyển thẳng."))
     d.figure(s, "fig_1_1_business_flow.png", 1.05, 5.55,
              caption="Từ đăng ký cửa hàng đến vận hành và chi trả cho người bán")
 
-    s = d.slide("Phụ lục – Kênh Người Bán và Trang quản trị", notes=ask + (
-        f"{TIEP}: hai ảnh trên là Kênh Người Bán (thiết kế website, quản lý sản phẩm); hai ảnh dưới là Trang quản trị "
+    s = d.slide("Kênh Người Bán và Trang quản trị", notes=ask(TIEP,
+        f"hai ảnh trên là Kênh Người Bán (thiết kế website, quản lý sản phẩm); hai ảnh dưới là Trang quản trị "
         "(tổng quan vận hành, kiểm duyệt sản phẩm). Menu hiện theo vai trò."))
     w2 = 3.9  # 2 hàng ảnh + chú thích vừa vùng nội dung, không đè footer
     xl = X0 + (W0 - 2 * w2 - gap) / 2
@@ -1134,6 +1224,7 @@ def build_appendix():
     d.shot(s, "a_overview.jpg", xl, y2 + 0.1, w2, "Quản trị – tổng quan vận hành")
     d.shot(s, "a_moderation.jpg", xl + w2 + gap, y2 + 0.1, w2, "Quản trị – kiểm duyệt sản phẩm")
 
+    add_index(d)
     d.drop_template_slides(keep_ids=set())
     mute_red(d.prs)
     d.prs.save(OUT_APPENDIX)
