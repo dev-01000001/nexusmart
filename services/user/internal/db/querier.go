@@ -129,6 +129,7 @@ type Querier interface {
 	ListLatestPageReviews(ctx context.Context, shopID string) ([]SitePublishReview, error)
 	ListPublicSitePagesByHost(ctx context.Context, host string) ([]ListPublicSitePagesByHostRow, error)
 	// Public directory: only PUBLISHED sites of ACTIVE shops, fields from the published snapshot only.
+	// `thu-nghiem` is the automated-test shop (tools/test-agent): reachable by host, never listed.
 	ListPublishedSites(ctx context.Context, arg ListPublishedSitesParams) ([]ListPublishedSitesRow, error)
 	ListShopSuspensionApprovals(ctx context.Context, arg ListShopSuspensionApprovalsParams) ([]ListShopSuspensionApprovalsRow, error)
 	ListShopViolations(ctx context.Context, arg ListShopViolationsParams) ([]ShopViolation, error)

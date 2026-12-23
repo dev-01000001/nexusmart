@@ -69,6 +69,27 @@ export const ROOT_LEGACY_PATH_RULES: readonly LegacyPathRule[] = [
   { from: "/admin/cau-hinh", to: "/admin/settings" },
 ];
 
+/**
+ * Shop subdomains renamed on 2026-12-16 (old -> new). Middleware 308s an old name only when no live
+ * site answers on it, so a shop that registers the name later wins.
+ */
+export const RENAMED_SITE_SUBDOMAINS: ReadonlyMap<string, string> = new Map([
+  ["bach-dang", "bachdang-cotton"],
+  ["sai-gon", "saigon-basics"],
+  ["da-nang", "danang-naturals"],
+  ["ha-noi", "hanoi-knit"],
+  ["tra-ca-phe-cao-nguyen", "caonguyen-coffee"],
+  ["gom-men-lam", "menlam-ceramics"],
+  ["do-go-dong-ky", "dongky-woodworks"],
+  ["bep-nho-tien-ich", "bepnho-kitchen"],
+  ["linh-kien-so-pho-hue", "phohue-tech"],
+  ["nha-co-be", "nhacobe-kids"],
+  ["may-tre-phu-vinh", "phuvinh-rattan"],
+  ["moc-lan-thao-moc", "moclan-botanics"],
+  ["dac-san-miet-vuon", "mietvuon-pantry"],
+  ["giay-do-so-tay-hue", "hue-paperworks"],
+]);
+
 /** Local checkout path prefixes allowed by `validateSafePayUrl` (canonical + legacy DB rows). */
 export const ALLOWED_LOCAL_CHECKOUT_PREFIXES = ["/checkout/", "/thanh-toan/"] as const;
 

@@ -380,6 +380,7 @@ ORDER BY created_at ASC;
 
 -- name: ListPublishedSites :many
 -- Public directory: only PUBLISHED sites of ACTIVE shops, fields from the published snapshot only.
+-- `thu-nghiem` is the automated-test shop (tools/test-agent): reachable by host, never listed.
 SELECT
     s.id,
     s.shop_id,
@@ -397,6 +398,7 @@ LEFT JOIN domains pd ON pd.site_id = s.id AND pd.is_primary = TRUE AND pd.status
 WHERE s.status = 'PUBLISHED'
   AND s.published_version_id IS NOT NULL
   AND sh.status = 'ACTIVE'
+  AND s.subdomain <> 'thu-nghiem'
 ORDER BY s.published_at DESC NULLS LAST, s.id
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
@@ -406,4 +408,5 @@ FROM sites s
 JOIN shops sh ON sh.id = s.shop_id
 WHERE s.status = 'PUBLISHED'
   AND s.published_version_id IS NOT NULL
-  AND sh.status = 'ACTIVE';
+  AND sh.status = 'ACTIVE'
+  AND s.subdomain <> 'thu-nghiem';
