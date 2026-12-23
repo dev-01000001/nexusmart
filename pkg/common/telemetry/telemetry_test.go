@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/resolver"
 )
 
 // After a deploy replaced a service, a caller that had been idle kept the dead connection until its next
@@ -50,6 +51,33 @@ func TestIdleClientReconnectsWithoutARequest(t *testing.T) {
 	replacement, _ := serve(addr)
 	defer replacement.Stop()
 	waitUntil(true)
+}
+
+type countingResolver struct{ lookups, closed chan struct{} }
+
+func (r countingResolver) ResolveNow(resolver.ResolveNowOptions) { r.lookups <- struct{}{} }
+func (r countingResolver) Close()                                { close(r.closed) }
+
+func TestNamesAreLookedUpAgainUntilClosed(t *testing.T) {
+	r := countingResolver{make(chan struct{}), make(chan struct{})}
+	f := refresh(r, time.Millisecond)
+	for range 2 {
+		select {
+		case <-r.lookups:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the name was not looked up again")
+		}
+	}
+	go func() { // a lookup may be on its way while the connection closes
+		for range r.lookups {
+		}
+	}()
+	f.Close()
+	select {
+	case <-r.closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the resolver of gRPC stayed open")
+	}
 }
 
 func TestHTTPAndGRPCTracePropagation(t *testing.T) {

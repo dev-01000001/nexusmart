@@ -5,7 +5,7 @@ import unittest
 from gen_secrets import build
 
 COMPOSE = {"services": {
-    "gateway": {"environment": {"TRUSTED_PROXIES": "172.31.250.0/28", "UNSET": None}},
+    "gateway": {"environment": {"TRUSTED_PROXIES": "172.31.250.0/28", "UNSET": None, "USER_GRPC_ADDR": "user:50051"}},
     "notification": {"environment": {"SMTP_HOST": "smtp.example.com", "SMTP_PASSWORD": "real", "SMS_MODE": "http"}},
     "assistant": {"environment": {"LLM_MODE": "anthropic"}},
     "aiops": {"environment": {
@@ -29,7 +29,7 @@ class GenSecretsTest(unittest.TestCase):
         self.assertEqual(set(s), {f"nexusmart-{n}-secret" for n in ("gateway", "notification", "assistant", "aiops")})
         self.assertEqual(s["nexusmart-notification-secret"]["env"]["SMTP_HOST"], "smtp.example.com")
         self.assertEqual(s["nexusmart-notification-secret"]["env"]["SMS_MODE"], "http")
-        self.assertEqual(s["nexusmart-gateway-secret"]["env"], {"TRUSTED_PROXIES": "10.42.0.0/16"})
+        self.assertEqual(s["nexusmart-gateway-secret"]["env"], {"TRUSTED_PROXIES": "10.42.0.0/16", "USER_GRPC_ADDR": "user-pods:50051"})
 
     def test_env_decides_whether_aiops_calls_a_real_llm_and_acts_on_its_own(self):
         s = self.secrets()["nexusmart-aiops-secret"]

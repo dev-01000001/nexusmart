@@ -1,11 +1,24 @@
-# Overrides shared by every deploy/helm/<service> chart on the single-node cluster, on top of the chart's values.yaml.
-# values-production.yaml is not used: it needs 2-3 replicas per service and live payment and carrier credentials.
-replicaCount: 1
+# Overrides shared by every deploy/helm/<service> chart, on top of the chart's values.yaml.
+# values-production.yaml is not used: it needs live payment and carrier credentials.
+# One pod per machine. The first one stays on the machine with the databases; the next one goes to the second machine, when that is up and has the images.
+replicaCount: 2
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - {weight: 100, preference: {matchExpressions: [{key: nexusmart.io/remote, operator: DoesNotExist}]}}
+tolerations: [{key: nexusmart.io/remote, operator: Exists, effect: NoSchedule}]
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor  # a machine that is off or has no images does not count
+    matchLabelKeys: [app.kubernetes.io/name, pod-template-hash]
+    labelSelector: {matchLabels: {app.kubernetes.io/part-of: nexusmart}}
 image: {pullPolicy: Never}
 resources:
   requests: {cpu: 100m, memory: 64Mi}
   limits: {cpu: "2", memory: 512Mi}
-hpa: {minReplicas: 1, maxReplicas: 3, targetMemoryUtilizationPercentage: 400}
+hpa: {minReplicas: 2, maxReplicas: 3, targetMemoryUtilizationPercentage: 400}
 networkPolicy: {enabled: true, monitoringNamespace: monitoring}
 # Requests can take seconds while images build on the shared disk. The chart defaults (3 s, 3 failures) restart healthy pods then.
 probes:
