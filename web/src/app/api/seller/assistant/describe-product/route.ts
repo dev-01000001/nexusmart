@@ -3,6 +3,7 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
 import { stripInternalDescribeAttributes } from "@/features/seller/ProductFormView.variants";
+import { SEO_KEYWORD_ATTRIBUTE } from "@/features/seller/productSeo";
 import {
   normalizeDescribeProduct,
   validateDescribeProductInput,
@@ -20,7 +21,9 @@ export const POST = apiRoute(
     }
 
     const cleanAttributes = stripInternalDescribeAttributes(validated.data.attributes);
-    if (!validated.data.category_name && Object.keys(cleanAttributes).length === 0) {
+    // The search phrase alone says nothing about the product.
+    const hasAttributes = Object.keys(cleanAttributes).some((key) => key !== SEO_KEYWORD_ATTRIBUTE);
+    if (!validated.data.category_name && !hasAttributes) {
       throw new GatewayError("invalid", "INSUFFICIENT_PRODUCT_INPUT");
     }
 

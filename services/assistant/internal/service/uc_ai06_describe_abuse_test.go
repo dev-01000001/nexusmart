@@ -35,7 +35,7 @@ func TestUCAI06_DescribeProductCheckAbuseBeforeCacheAndLLM(t *testing.T) {
 			Highlights:      []string{"Thoáng mát"},
 			AIGenerated:     true,
 		})
-		cacheKey := describeProductCacheKey("Áo khoác gió", "Thời trang", []string{"chat_lieu=Polyester"}, 350000, "chuyen_nghiep")
+		cacheKey := describeProductCacheKey("Áo khoác gió", "Thời trang", []string{"chat_lieu=Polyester"}, 350000, "chuyen_nghiep", "")
 		fq.cache[cacheKey] = cachedPayload
 
 		svc := New(Deps{

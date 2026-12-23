@@ -45,7 +45,7 @@ import {
 import { getSalesChannelMeta } from "@/lib/salesChannel";
 import type { SiteDomainDTO } from "@/lib/site/domains";
 import { cn } from "@/lib/utils";
-import { deriveSellerSetupSteps } from "./ops/sellerSetup";
+import { deriveSellerSetupSteps, type SellerSetupInput } from "./ops/sellerSetup";
 import { resolveSellerOrderTone } from "./ops/sellerTone";
 import {
   resolveWithdrawableHint,
@@ -133,6 +133,8 @@ export interface SellerOverviewClientProps {
   bankAccountError?: string | null;
   initialDomains?: SiteDomainDTO[];
   domainsError?: string | null;
+  initialSeo?: SellerSetupInput["seo"];
+  seoError?: string | null;
   initialReport: GwSellerReport | null;
   initialReportError?: string | null;
   initialFromDate: string;
@@ -154,6 +156,8 @@ export function SellerOverviewClient({
   bankAccountError = null,
   initialDomains = [],
   domainsError = null,
+  initialSeo = null,
+  seoError = null,
   initialReport,
   initialReportError = null,
   initialFromDate,
@@ -389,6 +393,8 @@ export function SellerOverviewClient({
       site,
       domains: initialDomains,
       domainsError,
+      seo: initialSeo,
+      seoError,
     });
 
     return descriptors.map((step) => {
@@ -439,6 +445,20 @@ export function SellerOverviewClient({
           },
         };
       }
+      if (step.id === "seo") {
+        return {
+          ...step,
+          primary: (
+            <Button size="sm" asChild>
+              <Link href="/seller/site?tab=seo">Xem và sửa</Link>
+            </Button>
+          ),
+          image: {
+            src: "/banners/fabric-closeup.jpg",
+            alt: "Tối ưu website cửa hàng để khách tìm thấy trên Google",
+          },
+        };
+      }
       return {
         ...step,
         primary: (
@@ -461,6 +481,8 @@ export function SellerOverviewClient({
     site,
     initialDomains,
     domainsError,
+    initialSeo,
+    seoError,
   ]);
 
   const handleQuickAction = async (order: GwSellerOrder) => {
