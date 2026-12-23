@@ -247,6 +247,7 @@ Dạ, phần này em chưa có số liệu chắc chắn, em xin phép ghi nhậ
 
 **Trước buổi demo**
 - Tập đủ bốn bước ít nhất một lượt. Chưa ai thử trên prod: đăng nhập người bán của Kho Basic Sài Gòn và hai câu hỏi AI ở shop này. Luồng đặt COD và xử lý đơn đã chạy được trên prod đêm 23/12, ở shop Bạch Đằng.
+- Ngay trước giờ demo, tải lại tab 2 và tab 3 để chắc cả hai còn đăng nhập, vì phiên có thể bị thoát giữa chừng. Người mua và người bán mở chung một trình duyệt được.
 - Trả bằng **COD**, không chọn VietQR: mã VietQR hiện tài khoản ngân hàng thật.
 - Dừng ở nút Chuẩn bị hàng, không bấm Tạo vận đơn: nút đó gọi sang Giao Hàng Nhanh nên phải chờ thêm.
 - Không dùng Xưởng Dệt Bạch Đằng: tài khoản người bán đã đổi email ngày 23/12.
