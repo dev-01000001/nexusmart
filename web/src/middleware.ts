@@ -26,11 +26,12 @@ import {
   setAuthCookies,
   type TokenPair,
 } from "@/lib/server/tokens";
-import { buildLegacyRedirectUrl } from "@/lib/legacyPaths";
+import { RENAMED_SITE_SUBDOMAINS, buildLegacyRedirectUrl } from "@/lib/legacyPaths";
 import { resolveTraceContext, type TraceContext } from "@/lib/server/trace";
 import {
   classifyHost,
   deriveMarketplaceOrigin,
+  deriveSiteOrigin,
   isApiPath,
   isBlockedSitePath,
   isBuyerApiPath,
@@ -278,6 +279,21 @@ export async function middleware(req: NextRequest) {
     if (lookup.status !== "found") {
       if (isApiPath(pathname) || isSiteMetadataPath(pathname) || isMediaPath(pathname)) {
         return notFoundResponse();
+      }
+      const renamedTo =
+        hostClass.kind === "site" && (req.method === "GET" || req.method === "HEAD")
+          ? RENAMED_SITE_SUBDOMAINS.get(hostClass.subdomain)
+          : undefined;
+      if (renamedTo) {
+        const origin = deriveSiteOrigin({
+          siteHost: `${renamedTo}.${rootDomain}`,
+          rawHost,
+          proto: resolveRequestProto(req.headers, req.url),
+        });
+        return NextResponse.redirect(`${origin}${pathname}${search}`, {
+          status: 308,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
       return siteUnavailableResponse(req, rawHost, rootDomain);
     }

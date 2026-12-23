@@ -303,3 +303,21 @@ func TestPagination_RejectsInt32OffsetOverflow(t *testing.T) {
 		})
 	}
 }
+
+func TestPG_ListPublishedSitesHidesTestShop(t *testing.T) {
+	srv, pool := newW2PGServer(t)
+	seedW2PublishedSite(t, srv, pool, "bachdang-cotton")
+	testShop := seedW2PublishedSite(t, srv, pool, "thu-nghiem")
+
+	res, err := srv.ListPublishedSites(context.Background(), &userv1.ListPublishedSitesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.GetTotal() != 1 || len(res.GetSites()) != 1 || res.GetSites()[0].GetSubdomain() != "bachdang-cotton" {
+		t.Fatalf("directory must list only bachdang-cotton, got total=%d sites=%v", res.GetTotal(), res.GetSites())
+	}
+	// Hidden from the directory only: the site itself stays reachable.
+	if _, err := srv.GetSiteByShop(context.Background(), &userv1.GetSiteByShopRequest{ShopId: testShop.shopID}); err != nil {
+		t.Fatalf("test shop site must stay public: %v", err)
+	}
+}

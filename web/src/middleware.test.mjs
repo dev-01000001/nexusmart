@@ -1277,3 +1277,64 @@ test("middleware counts each request to a published shop site once, redirects in
     publishedSiteHostCache.clear();
   }
 });
+
+test("middleware 308-redirects renamed shop subdomains only when no live site owns the old name", async () => {
+  const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
+  const { RENAMED_SITE_SUBDOMAINS } = await import("./lib/legacyPaths.ts");
+  const origFetch = globalThis.fetch;
+  const live = new Set();
+  let upstreamDown = false;
+  globalThis.fetch = async (rawUrl) => {
+    if (upstreamDown) throw new TypeError("connect ECONNREFUSED");
+    const host = new URL(String(rawUrl)).searchParams.get("host");
+    if (!live.has(host)) return new Response("{}", { status: 404 });
+    return new Response(
+      JSON.stringify({
+        site: { id: "s1", shop_id: "sh1", status: "PUBLISHED", primary_host: host },
+        shop: { status: "ACTIVE" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const call = (host, path, method) => {
+    publishedSiteHostCache.clear();
+    return middleware(makeNextRequest(`http://${host}${path}`, host, method));
+  };
+
+  try {
+    assert.equal(RENAMED_SITE_SUBDOMAINS.size, 14);
+    for (const [from, to] of RENAMED_SITE_SUBDOMAINS) {
+      const res = await call(`${from}.nexusmart.localhost:3300`, "/products/ao?color=den");
+      assert.equal(res.status, 308, from);
+      assert.equal(
+        res.headers.get("location"),
+        `http://${to}.nexusmart.localhost:3300/products/ao?color=den`
+      );
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.ok(!RENAMED_SITE_SUBDOMAINS.has(to), `redirect chain: ${from} -> ${to}`);
+    }
+
+    // APIs, metadata and media on the old host stay 404.
+    for (const path of ["/api/cart", "/robots.txt", "/media/shops/a/b.webp"]) {
+      assert.equal((await call("bach-dang.nexusmart.localhost", path)).status, 404, path);
+    }
+    assert.equal((await call("bach-dang.nexusmart.localhost", "/cart", "POST")).status, 404);
+    // Seller/admin pages stay blocked; unknown names keep the unavailable page.
+    assert.equal((await call("bach-dang.nexusmart.localhost", "/seller")).status, 404);
+    assert.equal((await call("constructor.nexusmart.localhost", "/")).status, 404);
+
+    // A gateway outage is still 503, not a permanent redirect.
+    upstreamDown = true;
+    assert.equal((await call("bach-dang.nexusmart.localhost", "/about")).status, 503);
+    upstreamDown = false;
+
+    // A shop that registers the old name later wins over the redirect.
+    live.add("bach-dang.nexusmart.localhost");
+    const owned = await call("bach-dang.nexusmart.localhost", "/about");
+    assert.equal(owned.status, 200);
+    assert.equal(owned.headers.get("location"), null);
+  } finally {
+    globalThis.fetch = origFetch;
+    publishedSiteHostCache.clear();
+  }
+});

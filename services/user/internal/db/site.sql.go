@@ -17,6 +17,7 @@ JOIN shops sh ON sh.id = s.shop_id
 WHERE s.status = 'PUBLISHED'
   AND s.published_version_id IS NOT NULL
   AND sh.status = 'ACTIVE'
+  AND s.subdomain <> 'thu-nghiem'
 `
 
 func (q *Queries) CountPublishedSites(ctx context.Context) (int64, error) {
@@ -908,6 +909,7 @@ LEFT JOIN domains pd ON pd.site_id = s.id AND pd.is_primary = TRUE AND pd.status
 WHERE s.status = 'PUBLISHED'
   AND s.published_version_id IS NOT NULL
   AND sh.status = 'ACTIVE'
+  AND s.subdomain <> 'thu-nghiem'
 ORDER BY s.published_at DESC NULLS LAST, s.id
 LIMIT $2 OFFSET $1
 `
@@ -930,6 +932,7 @@ type ListPublishedSitesRow struct {
 }
 
 // Public directory: only PUBLISHED sites of ACTIVE shops, fields from the published snapshot only.
+// `thu-nghiem` is the automated-test shop (tools/test-agent): reachable by host, never listed.
 func (q *Queries) ListPublishedSites(ctx context.Context, arg ListPublishedSitesParams) ([]ListPublishedSitesRow, error) {
 	rows, err := q.db.Query(ctx, listPublishedSites, arg.PageOffset, arg.PageLimit)
 	if err != nil {

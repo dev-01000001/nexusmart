@@ -1153,7 +1153,7 @@ func normalizePublishedSitesPagination(page, pageSize int32) (int32, int32, erro
 
 // ListPublishedSites is PUBLIC (no JWT): the platform site directory. It returns only PUBLISHED
 // sites whose shop is ACTIVE, newest publish first, with card fields taken from the published
-// snapshot (never draft_config) and the public shop profile.
+// snapshot (never draft_config) and the public shop profile. The automated-test shop is not listed.
 func (s *Server) ListPublishedSites(ctx context.Context, req *userv1.ListPublishedSitesRequest) (*userv1.ListPublishedSitesResponse, error) {
 	page, pageSize, err := normalizePublishedSitesPagination(req.GetPage(), req.GetPageSize())
 	if err != nil {
