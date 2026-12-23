@@ -37,7 +37,40 @@ func init() {
 type redialingDNS struct{ resolver.Builder }
 
 func (b redialingDNS) Build(target resolver.Target, cc resolver.ClientConn, opts resolver.BuildOptions) (resolver.Resolver, error) {
-	return b.Builder.Build(target, roundRobinConn{cc}, opts)
+	r, err := b.Builder.Build(target, roundRobinConn{cc}, opts)
+	if err != nil {
+		return nil, err
+	}
+	return refresh(r, 15*time.Second), nil
+}
+
+// refreshing looks the name up again at a fixed interval. gRPC only does that when a connection breaks, so it
+// would never use a pod that was added, and would keep sending requests to a machine that died without a word.
+type refreshing struct {
+	resolver.Resolver
+	stop chan struct{}
+}
+
+func refresh(r resolver.Resolver, every time.Duration) refreshing {
+	f := refreshing{r, make(chan struct{})}
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				r.ResolveNow(resolver.ResolveNowOptions{})
+			case <-f.stop:
+				return
+			}
+		}
+	}()
+	return f
+}
+
+func (f refreshing) Close() {
+	close(f.stop)
+	f.Resolver.Close()
 }
 
 type roundRobinConn struct{ resolver.ClientConn }

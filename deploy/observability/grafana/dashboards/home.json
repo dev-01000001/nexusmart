@@ -3,7 +3,8 @@
   "title": "NexusMart — Trang chính",
   "tags": [
     "nexusmart",
-    "home"
+    "home",
+    "alerts"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -11,7 +12,7 @@
   "refresh": "30s",
   "editable": true,
   "time": {
-    "from": "now-6h",
+    "from": "now-24h",
     "to": "now"
   },
   "links": [
@@ -36,28 +37,15 @@
   "panels": [
     {
       "id": 1,
-      "type": "row",
-      "title": "Hiện tại",
-      "collapsed": false,
+      "type": "stat",
+      "title": "Số cảnh báo đang bật",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "Cảnh báo đang bật",
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 4,
+        "w": 6,
         "h": 4
       },
-      "description": "Xấu khi lớn hơn 0: xem bảng bên dưới để biết shop hoặc dịch vụ nào.",
+      "description": "Xấu khi lớn hơn 0: Nghiêm trọng cần xử lý ngay, Cảnh báo nên xem trong ngày; bảng bên dưới ghi rõ shop hoặc dịch vụ.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -65,7 +53,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\"}) or vector(0)",
+          "legendFormat": "Nghiêm trọng",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"warning\"}) or vector(0)",
+          "legendFormat": "Cảnh báo",
           "instant": true
         }
       ],
@@ -77,28 +72,71 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "text",
                 "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
               }
             ]
           },
-          "decimals": 0,
-          "links": [
-            {
-              "title": "Mở Cảnh báo và AIOps",
-              "url": "/d/nexusmart-alerts?${__url_time_range}"
-            }
-          ]
+          "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Nghiêm trọng"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cảnh báo"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -109,20 +147,22 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
       }
     },
     {
-      "id": 3,
+      "id": 2,
       "type": "stat",
-      "title": "Dịch vụ đang chạy (đủ là 14)",
+      "title": "Dịch vụ",
       "gridPos": {
-        "x": 4,
-        "y": 1,
-        "w": 4,
+        "x": 6,
+        "y": 0,
+        "w": 6,
         "h": 4
       },
-      "description": "Xấu khi nhỏ hơn 14: có dịch vụ không trả lời Prometheus.",
+      "description": "Xấu khi ít hơn 14 dịch vụ đang chạy, hoặc ngân sách lỗi dưới 25%: một dịch vụ đã dùng gần hết số lỗi cho phép trong 30 ngày.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -131,67 +171,19 @@
         {
           "refId": "A",
           "expr": "count(count by (service) (up{job=\"nexusmart-services\"} == 1)) or vector(0)",
+          "legendFormat": "Đang chạy (đủ là 14)",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "min(nexusmart:slo_error_budget_remaining_ratio)",
+          "legendFormat": "Ngân sách lỗi thấp nhất",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "noValue": "Chưa có dữ liệu",
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 14
-              }
-            ]
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 4,
-      "type": "stat",
-      "title": "Shop đang có khách",
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi bằng 0 vào giờ có khách; đếm shop có yêu cầu trong 5 phút qua.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count(nexusmart:shop_requests:rate5m{shop_id!=\"__other__\"} > 0) or count(nexusmart:shop_info{shop_id!=\"__other__\"}) * 0",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có số liệu theo shop",
           "unit": "none",
           "thresholds": {
             "mode": "absolute",
@@ -205,12 +197,69 @@
           "decimals": 0,
           "links": [
             {
-              "title": "Mở Toàn cảnh các shop",
-              "url": "/d/nexusmart-shops?${__url_time_range}"
+              "title": "Mở Dịch vụ, lưu lượng và log",
+              "url": "/d/nexusmart-traffic-logs?${__url_time_range}"
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đang chạy (đủ là 14)"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 14
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ngân sách lỗi thấp nhất"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.0001
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.25
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -221,20 +270,22 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
       }
     },
     {
-      "id": 5,
+      "id": 3,
       "type": "stat",
-      "title": "Đơn hàng hôm nay",
+      "title": "Kinh doanh hôm nay",
       "gridPos": {
         "x": 12,
-        "y": 1,
-        "w": 4,
+        "y": 0,
+        "w": 6,
         "h": 4
       },
-      "description": "Xấu khi thấp hơn hẳn cùng giờ hôm trước; đếm mọi đơn tạo từ 0 giờ, kể cả đơn đã hủy.",
+      "description": "Xấu khi thấp hơn hẳn cùng giờ hôm trước; tính từ 0 giờ, doanh thu không gồm đơn đã hủy.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -243,108 +294,13 @@
         {
           "refId": "A",
           "expr": "sum(nexusmart:shop_orders:today)",
+          "legendFormat": "Đơn hàng",
           "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có số liệu theo shop",
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 0
         },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Doanh thu hôm nay (đ)",
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi có đơn mà doanh thu bằng 0; tổng tiền phải trả của đơn tạo từ 0 giờ, không tính đơn đã hủy.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
         {
-          "refId": "A",
+          "refId": "B",
           "expr": "sum(nexusmart:shop_revenue_vnd:today)",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có số liệu theo shop",
-          "unit": "currencyVND",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 7,
-      "type": "stat",
-      "title": "Shop dùng từ 80% hạn mức AI",
-      "gridPos": {
-        "x": 20,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi lớn hơn 0: các shop này sắp hết hoặc đã hết hạn mức AI của hôm nay.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count(nexusmart:shop_ai_quota_used:ratio >= 0.8) or count(nexusmart:shop_ai_quota_used:ratio) * 0",
+          "legendFormat": "Doanh thu (đ)",
           "instant": true
         }
       ],
@@ -356,28 +312,49 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "text",
                 "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 5
               }
             ]
           },
           "decimals": 0,
           "links": [
             {
-              "title": "Mở AI theo shop",
-              "url": "/d/nexusmart-shop-ai?${__url_time_range}"
+              "title": "Mở Shop và kinh doanh",
+              "url": "/d/nexusmart-shops?${__url_time_range}"
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Doanh thu (đ)"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "currencyVND"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -388,20 +365,488 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
       }
     },
     {
-      "id": 8,
+      "id": 4,
       "type": "stat",
-      "title": "Chi phí AI 24 giờ qua (đ)",
+      "title": "Shop",
       "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 4,
+        "x": 18,
+        "y": 0,
+        "w": 6,
         "h": 4
       },
-      "description": "Xấu khi gần 500.000 đ, trần chi phí AI một ngày của cả nền tảng; tính theo 24 giờ gần nhất, giống cảnh báo.",
+      "description": "Xấu khi không shop nào có khách vào giờ có khách (đếm 5 phút qua), hoặc có đơn chờ người bán quá 1 ngày.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(nexusmart:shop_requests:rate5m{shop_id!=\"__other__\"} > 0) or count(nexusmart:shop_info{shop_id!=\"__other__\"}) * 0",
+          "legendFormat": "Đang có khách",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(nexusmart:shop_order_oldest_wait_seconds)",
+          "legendFormat": "Đơn chờ lâu nhất",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Chưa có số liệu theo shop",
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Mở Shop và kinh doanh",
+              "url": "/d/nexusmart-shops?${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đơn chờ lâu nhất"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 86400
+                    },
+                    {
+                      "color": "red",
+                      "value": 172800
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Hai máy chủ",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 5
+      },
+      "description": "Xấu khi trạng thái là Mất liên lạc hoặc ô có nền cam, đỏ; dấu – là máy không gửi số liệu. Máy 2 là máy dùng chung nên số liệu gồm cả việc của người khác.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "1 - avg by (node) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "1 - max by (node) (node_memory_MemAvailable_bytes) / max by (node) (node_memory_MemTotal_bytes)",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "expr": "min by (node) (node_filesystem_avail_bytes{mountpoint=\"/\"})",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Chưa có số liệu của máy chủ",
+          "custom": {
+            "align": "auto",
+            "filterable": false,
+            "minWidth": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "node"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Máy"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "k3d-nexusmart-server-0": {
+                        "index": 0,
+                        "text": "Máy chính"
+                      },
+                      "nexusmart-node2": {
+                        "index": 1,
+                        "text": "Máy 2 (nexusmart-node2)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Mở Máy chủ, database và AIOps",
+                    "url": "/d/nexusmart-k3s-aiops?${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Trạng thái"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "Đang chạy"
+                      },
+                      "0": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "Mất liên lạc"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "noValue",
+                "value": "Không rõ"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "CPU"
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Bộ nhớ"
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.8
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.95
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Đĩa trống"
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 10737418240
+                    },
+                    {
+                      "color": "transparent",
+                      "value": 32212254720
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": "",
+          "enablePagination": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Máy",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "node": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4
+            },
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "AI",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      },
+      "description": "Xấu khi chi phí gần 500.000 đ, trần một ngày của cả nền tảng, hoặc có shop sắp hết hạn mức AI của hôm nay.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -410,72 +855,20 @@
         {
           "refId": "A",
           "expr": "nexusmart:assistant_cost_vnd:increase24h",
+          "legendFormat": "Chi phí 24 giờ qua (đ)",
           "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có dữ liệu",
-          "unit": "currencyVND",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 400000
-              },
-              {
-                "color": "red",
-                "value": 500000
-              }
-            ]
-          },
-          "decimals": 1
         },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 9,
-      "type": "stat",
-      "title": "Chi phí AI của các shop hôm nay (đ)",
-      "gridPos": {
-        "x": 4,
-        "y": 5,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi tăng nhanh so với hôm trước; chỉ gồm lượt AI tính vào hạn mức của shop, từ 0 giờ.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
         {
-          "refId": "A",
-          "expr": "sum(nexusmart:shop_ai_cost_vnd:today)",
+          "refId": "B",
+          "expr": "count(nexusmart:shop_ai_quota_used:ratio >= 0.8) or count(nexusmart:shop_ai_quota_used:ratio) * 0",
+          "legendFormat": "Shop dùng từ 80% hạn mức",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "noValue": "Chưa có số liệu theo shop",
-          "unit": "currencyVND",
+          "unit": "none",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -485,127 +878,88 @@
               }
             ]
           },
-          "decimals": 1
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Mở AI: chi phí, hạn mức, chất lượng",
+              "url": "/d/nexusmart-assistant-llm?${__url_time_range}"
+            }
+          ]
         },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 10,
-      "type": "stat",
-      "title": "Đơn chờ người bán lâu nhất",
-      "gridPos": {
-        "x": 8,
-        "y": 5,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi quá 1 ngày: có shop chưa xử lý đơn của khách.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max(nexusmart:shop_order_oldest_wait_seconds)",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có số liệu theo shop",
-          "unit": "s",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Chi phí 24 giờ qua (đ)"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": null
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 400000
+                    },
+                    {
+                      "color": "red",
+                      "value": 500000
+                    }
+                  ]
+                }
               },
               {
-                "color": "orange",
-                "value": 86400
+                "id": "unit",
+                "value": "currencyVND"
               },
               {
-                "color": "red",
-                "value": 172800
+                "id": "decimals",
+                "value": 1
               }
             ]
           },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 11,
-      "type": "stat",
-      "title": "Đĩa còn trống",
-      "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi dưới 10 GiB: hết đĩa thì cả nền tảng dừng.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\",node=~\"k3d-.+\"})",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có dữ liệu",
-          "unit": "bytes",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Shop dùng từ 80% hạn mức"
+            },
+            "properties": [
               {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 10737418240
-              },
-              {
-                "color": "green",
-                "value": 32212254720
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 5
+                    }
+                  ]
+                }
               }
             ]
-          },
-          "decimals": 1
-        },
-        "overrides": []
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -616,136 +970,20 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "none"
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "vertical"
       }
     },
     {
-      "id": 12,
-      "type": "stat",
-      "title": "Bộ nhớ máy chủ đang dùng",
-      "gridPos": {
-        "x": 16,
-        "y": 5,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi trên 95%: máy chủ sắp phải tắt bớt container.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "1 - node_memory_MemAvailable_bytes{node=~\"k3d-.+\"} / node_memory_MemTotal_bytes",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có dữ liệu",
-          "unit": "percentunit",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 0.95
-              }
-            ]
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 13,
-      "type": "stat",
-      "title": "CPU máy chủ đang dùng",
-      "gridPos": {
-        "x": 20,
-        "y": 5,
-        "w": 4,
-        "h": 4
-      },
-      "description": "Xấu khi trên 90% kéo dài: mọi trang đều chậm đi.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\",node=~\"k3d-.+\"}[5m]))",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có dữ liệu",
-          "unit": "percentunit",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.7
-              },
-              {
-                "color": "red",
-                "value": 0.9
-              }
-            ]
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 14,
+      "id": 7,
       "type": "table",
       "title": "Cảnh báo đang bật",
       "gridPos": {
         "x": 0,
         "y": 9,
-        "w": 14,
-        "h": 11
+        "w": 13,
+        "h": 8
       },
       "description": "Xấu khi có dòng nào ở đây; giờ bật tính cả thời gian chờ xác nhận, Telegram nhận cùng danh sách này.",
       "datasource": {
@@ -765,7 +1003,8 @@
           "noValue": "Không có cảnh báo nào đang bật",
           "custom": {
             "align": "auto",
-            "filterable": false
+            "filterable": false,
+            "minWidth": 80
           }
         },
         "overrides": [
@@ -818,12 +1057,12 @@
                 }
               },
               {
-                "id": "custom.width",
-                "value": 130
-              },
-              {
                 "id": "noValue",
                 "value": "–"
+              },
+              {
+                "id": "custom.width",
+                "value": 110
               }
             ]
           },
@@ -857,14 +1096,18 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Mở chi tiết shop",
-                    "url": "/d/nexusmart-shop-detail?var-shop_id=${__data.fields.shop_id}&${__url_time_range}"
+                    "title": "Xem riêng shop này",
+                    "url": "/d/nexusmart-shops?var-shop_id=${__data.fields.shop_id}&${__url_time_range}"
                   }
                 ]
               },
               {
                 "id": "noValue",
                 "value": "–"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
               }
             ]
           },
@@ -881,6 +1124,10 @@
               {
                 "id": "noValue",
                 "value": "–"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
               }
             ]
           },
@@ -899,12 +1146,12 @@
                 "value": "dateTimeAsIso"
               },
               {
-                "id": "custom.width",
-                "value": 170
-              },
-              {
                 "id": "noValue",
                 "value": "–"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
               }
             ]
           },
@@ -960,81 +1207,28 @@
       ]
     },
     {
-      "id": 15,
-      "type": "bargauge",
-      "title": "Shop dùng nhiều hạn mức AI nhất",
+      "id": 8,
+      "type": "text",
+      "title": "Mở dashboard nào để xem gì",
       "gridPos": {
-        "x": 14,
+        "x": 13,
         "y": 9,
-        "w": 10,
-        "h": 11
+        "w": 11,
+        "h": 8
       },
-      "description": "Xấu khi tới 100%: AI của shop đó ngừng trả lời tới hết ngày.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sort_desc(topk(10, nexusmart:shop_ai_quota_used:ratio))",
-          "legendFormat": "{{shop}}",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "Chưa có số liệu theo shop",
-          "unit": "percentunit",
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#338ced",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.8
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "max": 1,
-          "decimals": 0,
-          "links": [
-            {
-              "title": "Mở chi tiết shop",
-              "url": "/d/nexusmart-shop-detail?var-shop_id=${__field.labels.shop_id}&${__url_time_range}"
-            }
-          ]
-        },
-        "overrides": []
-      },
+      "description": "Bốn dashboard còn lại và câu hỏi mà mỗi dashboard trả lời; dòng nào mở ra trang trống là xấu, vì dashboard đó chưa được nạp.",
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "mode": "markdown",
+        "content": "| Câu hỏi | Mở dashboard |\n|---|---|\n| Máy, đĩa hoặc database có ổn không? AIOps đã làm gì? | [Máy chủ, database và AIOps](/d/nexusmart-k3s-aiops) |\n| Dịch vụ hoặc trang nào chậm, lỗi? Log ghi gì? | [Dịch vụ, lưu lượng và log](/d/nexusmart-traffic-logs) |\n| Shop nào tải cao, lỗi, bán được? Đơn và tiền hôm nay? | [Shop và kinh doanh](/d/nexusmart-shops) |\n| AI tốn bao nhiêu? Shop nào hết hạn mức? AI trả lời tốt không? | [AI: chi phí, hạn mức, chất lượng](/d/nexusmart-assistant-llm) |\n"
       }
     },
     {
-      "id": 16,
+      "id": 9,
       "type": "timeseries",
       "title": "Yêu cầu tới trang của các shop (req/s)",
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -1058,7 +1252,8 @@
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 0,
-            "showPoints": "never"
+            "showPoints": "never",
+            "axisSoftMax": 0.1
           }
         },
         "overrides": [
@@ -1092,16 +1287,16 @@
       }
     },
     {
-      "id": 17,
+      "id": 10,
       "type": "timeseries",
       "title": "Tỷ lệ lỗi 5xx của trang web và cổng API",
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 17,
         "w": 12,
         "h": 8
       },
-      "description": "Xấu khi trên 1%: khách bắt đầu gặp trang lỗi.",
+      "description": "Xấu khi trên 1%: khách bắt đầu gặp trang lỗi; web là trang web, gateway là cổng API.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1109,13 +1304,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "nexusmart:http_error_ratio:5m{service=\"web\"}",
-          "legendFormat": "Trang web"
-        },
-        {
-          "refId": "B",
-          "expr": "nexusmart:http_error_ratio:5m{service=\"gateway\"}",
-          "legendFormat": "Cổng API"
+          "expr": "nexusmart:http_error_ratio:5m{service=~\"web|gateway\"}",
+          "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
@@ -1126,14 +1316,18 @@
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 0,
-            "showPoints": "never"
+            "showPoints": "never",
+            "axisSoftMax": 0.01
+          },
+          "color": {
+            "mode": "palette-classic"
           }
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "Trang web"
+              "id": "byRegexp",
+              "options": "/^web( |$)/"
             },
             "properties": [
               {
@@ -1147,8 +1341,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "Cổng API"
+              "id": "byRegexp",
+              "options": "/^gateway( |$)/"
             },
             "properties": [
               {
@@ -1175,33 +1369,290 @@
       }
     },
     {
-      "id": 18,
+      "id": 11,
       "type": "row",
-      "title": "Các dashboard",
-      "collapsed": false,
+      "title": "Lịch sử cảnh báo và ngân sách lỗi",
+      "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 25,
         "w": 24,
         "h": 1
       },
-      "panels": []
-    },
-    {
-      "id": 19,
-      "type": "text",
-      "title": "Mở dashboard nào để xem gì",
-      "gridPos": {
-        "x": 0,
-        "y": 29,
-        "w": 24,
-        "h": 15
-      },
-      "description": "Danh sách này luôn có; dòng nào mở ra trang trống là xấu, vì dashboard đó chưa được nạp.",
-      "options": {
-        "mode": "markdown",
-        "content": "| Dashboard | Dùng để xem |\n|---|---|\n| [Toàn cảnh các shop](/d/nexusmart-shops) | Shop nào tải cao, lỗi nhiều, bán nhiều, sắp hết AI |\n| [Chi tiết một shop](/d/nexusmart-shop-detail) | Mọi số liệu của một shop chọn theo tên |\n| [AI theo shop](/d/nexusmart-shop-ai) | Shop nào dùng AI, dùng bao nhiêu, shop nào đã hết hạn mức |\n| [Đơn hàng, doanh thu, thanh toán](/d/nexusmart-business) | Kinh doanh hôm nay của cả nền tảng |\n| [Cảnh báo và AIOps](/d/nexusmart-alerts) | Cảnh báo đang bật, lịch sử, việc AIOps đã làm |\n| [Lưu lượng, lỗi và log](/d/nexusmart-traffic-logs) | Dịch vụ và đường dẫn nào chậm hoặc lỗi, tìm trong log |\n| [PostgreSQL và hàng đợi](/d/nexusmart-postgres) | Kết nối, dung lượng, sự kiện bị kẹt |\n| [k3s, máy chủ và AIOps](/d/nexusmart-k3s-aiops) | CPU, bộ nhớ, đĩa của máy chủ và từng container |\n| [Dịch vụ: RED và SLO](/d/nexusmart-service-red) | Tải, lỗi, độ trễ và ngân sách lỗi của từng dịch vụ |\n| [Trợ lý AI](/d/nexusmart-assistant-llm) | Chi phí, token, độ trễ và bộ lọc của trợ lý AI |\n| [Luồng đặt hàng](/d/nexusmart-flow-checkout) | Giỏ hàng, đặt hàng, giao hàng |\n| [Luồng thanh toán](/d/nexusmart-flow-payment) | Thanh toán, webhook, sổ cái |\n| [Luồng flash sale](/d/nexusmart-flow-flash-sale) | Flash sale, voucher, tồn kho |\n"
-      }
+      "panels": [
+        {
+          "id": 12,
+          "type": "state-timeline",
+          "title": "Lịch sử cảnh báo",
+          "gridPos": {
+            "x": 0,
+            "y": 26,
+            "w": 24,
+            "h": 12
+          },
+          "description": "Xấu khi một dòng kéo dài hoặc bật tắt nhiều lần; đỏ là Nghiêm trọng, cam là Cảnh báo, mỗi dòng là một cảnh báo của một dịch vụ hoặc một shop.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "label_replace(max by (alertname, service, shop) (ALERTS{alertstate=\"firing\",severity=\"critical\"}) * 2 or max by (alertname, service, shop) (ALERTS{alertstate=\"firing\",severity=\"warning\"}), \"ten\", \"$1\", \"alertname\", \"NexusMart(?:Assistant)?(.+)\")",
+              "legendFormat": "  {{ten}} · {{service}} {{shop}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "Không có cảnh báo trong khoảng đang xem",
+              "custom": {
+                "lineWidth": 0,
+                "fillOpacity": 80,
+                "spanNulls": false
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "index": 0,
+                      "text": "Cảnh báo",
+                      "color": "orange"
+                    },
+                    "2": {
+                      "index": 1,
+                      "text": "Nghiêm trọng",
+                      "color": "red"
+                    }
+                  }
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "orange",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 2
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "mergeValues": true,
+            "showValue": "never",
+            "alignValue": "left",
+            "rowHeight": 0.8,
+            "perPage": 20,
+            "legend": {
+              "showLegend": false,
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        },
+        {
+          "id": 13,
+          "type": "bargauge",
+          "title": "Thời gian có cảnh báo theo shop (10 shop)",
+          "gridPos": {
+            "x": 0,
+            "y": 38,
+            "w": 8,
+            "h": 12
+          },
+          "description": "Xấu khi một shop chiếm nhiều phút; cộng mọi cảnh báo của shop trong khoảng đang xem.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sort_desc(topk(10, sum by (shop_id, shop) (count_over_time(ALERTS{alertstate=\"firing\",scope=\"shop\"}[$__range:1m]))))",
+              "legendFormat": "{{shop}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "Không shop nào có cảnh báo trong khoảng đang xem",
+              "unit": "m",
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#338ced",
+                    "value": null
+                  }
+                ]
+              },
+              "decimals": 0,
+              "links": [
+                {
+                  "title": "Xem riêng shop này",
+                  "url": "/d/nexusmart-shops?var-shop_id=${__field.labels.shop_id}&${__url_time_range}"
+                }
+              ],
+              "displayName": "${__field.labels.shop}"
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 32
+          }
+        },
+        {
+          "id": 14,
+          "type": "bargauge",
+          "title": "Thời gian có cảnh báo theo dịch vụ (10 dịch vụ)",
+          "gridPos": {
+            "x": 8,
+            "y": 38,
+            "w": 8,
+            "h": 12
+          },
+          "description": "Xấu khi một dịch vụ chiếm nhiều phút; cộng mọi cảnh báo của dịch vụ trong khoảng đang xem.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sort_desc(topk(10, sum by (service) (count_over_time(ALERTS{alertstate=\"firing\"}[$__range:1m]))))",
+              "legendFormat": "{{service}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "Không có cảnh báo trong khoảng đang xem",
+              "unit": "m",
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#338ced",
+                    "value": null
+                  }
+                ]
+              },
+              "decimals": 0,
+              "displayName": "${__field.labels.service}"
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 32
+          }
+        },
+        {
+          "id": 15,
+          "type": "bargauge",
+          "title": "Ngân sách lỗi còn lại (30 ngày, mục tiêu 99,5%)",
+          "gridPos": {
+            "x": 16,
+            "y": 38,
+            "w": 8,
+            "h": 12
+          },
+          "description": "Xấu khi dưới 25%; 0% là dịch vụ đã lỗi nhiều hơn mức cho phép.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sort(nexusmart:slo_error_budget_remaining_ratio)",
+              "legendFormat": "{{service}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "Chưa có dữ liệu",
+              "unit": "percentunit",
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.25
+                  },
+                  {
+                    "color": "#338ced",
+                    "value": 0.5
+                  }
+                ]
+              },
+              "max": 1,
+              "decimals": 0,
+              "displayName": "${__field.labels.service}"
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 32
+          }
+        }
+      ]
     }
   ]
 }

@@ -27,7 +27,7 @@ groups:
             1. Mở dashboard, xem cơ sở dữ liệu nào giữ nhiều kết nối nhất.
             2. Khởi động lại dịch vụ dùng cơ sở dữ liệu đó (order_db là của order)
             {{- with query `topk(1, sum by (db) (max by (db, state) (nexusmart_pg_connections{db=~".+_db"})))` }}: kubectl -n nexusmart-production rollout restart deploy/{{ first . | label "db" | reReplaceAll "_db$" "" }}{{ end }}
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       - alert: NexusMartPostgresLongTransaction
         expr: max by (db) (nexusmart_pg_longest_transaction_seconds) > 600
@@ -46,7 +46,7 @@ groups:
           action: |-
             1. Xem có việc dài đang chạy không (sao lưu, migration). Nếu có, chờ nó xong.
             2. Nếu không: khởi động lại dịch vụ {{ reReplaceAll "_db$" "" $labels.db }} để đóng giao dịch: kubectl -n nexusmart-production rollout restart deploy/{{ reReplaceAll "_db$" "" $labels.db }}
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # Every service owns the database with its name: order_db belongs to order.
       - alert: NexusMartOutboxStuck
@@ -69,7 +69,7 @@ groups:
           action: |-
             1. Nếu NATS không trả lời, sửa NATS trước: kubectl -n nexusmart-production get pods
             2. Nếu NATS đang chạy: xem log rồi khởi động lại dịch vụ: kubectl -n nexusmart-production rollout restart deploy/{{ reReplaceAll "_db$" "" $labels.db }}
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # min_over_time and not delta(): it also works when sql-exporter restarted in that hour.
       - alert: NexusMartDeadLetterEvents
@@ -90,7 +90,7 @@ groups:
           action: |-
             1. Xem cột error_message trong bảng dead_letter_events của {{ $labels.db }} và log của dịch vụ cùng thời điểm.
             2. Sửa nguyên nhân, rồi kiểm tra tay đơn hàng hoặc thanh toán liên quan: hệ thống không tự làm lại.
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # Down, or running without an answer from PostgreSQL.
       - alert: NexusMartMetricsExporterDown
@@ -109,7 +109,7 @@ groups:
           action: |-
             1. Xem pod và log: kubectl -n monitoring get pods, rồi kubectl -n monitoring logs deploy/sql-exporter
             2. Nếu PostgreSQL vẫn chạy: kubectl -n monitoring rollout restart deploy/sql-exporter
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # The metrics of a query that fails vanish, and an alert on them stays silent.
       - alert: NexusMartMetricsQueryFailing
@@ -132,4 +132,4 @@ groups:
           action: |-
             1. Xem lỗi: kubectl -n monitoring logs deploy/sql-exporter --tail=50
             2. Nếu bảng hoặc cột vừa đổi tên: sửa sql_exporter.yml và grants.sql trong deploy/observability/sql-exporter, rồi deploy lại.
-          dashboard: "/d/nexusmart-postgres"
+          dashboard: "/d/nexusmart-k3s-aiops"

@@ -135,6 +135,7 @@ secrets:
 extraEnv: []
 nodeSelector: {}
 tolerations: []
+topologySpreadConstraints: []
 affinity: {}
 
 networkPolicy:

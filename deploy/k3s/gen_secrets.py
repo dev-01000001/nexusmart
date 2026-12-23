@@ -27,6 +27,10 @@ def build(compose, aiops_token, rehearsal=False):
     # ponytail: trusts every pod in the cluster as a proxy; narrow it if unrelated workloads ever share the cluster.
     env["gateway"]["TRUSTED_PROXIES"] = "10.42.0.0/16"
 
+    # The gRPC clients take the pods behind a name in turn. The names of the charts have one address, these (infra step of up.sh) one per pod.
+    for values in env.values():
+        values.update({k: v.replace(":", "-pods:") for k, v in values.items() if k.endswith("_GRPC_ADDR")})
+
     aiops = env["aiops"]
     if "@postgres:" not in aiops["AIOPS_DATABASE_URL"]:
         raise ValueError("AIOPS_DATABASE_URL no longer points at the postgres service")

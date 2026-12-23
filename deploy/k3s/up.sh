@@ -55,7 +55,7 @@ images)
   for s in $APPS aiops telegram-relay; do
     i="nexusmart-prod-$s:$sha"; rc=0; docker tag "nexusmart-prod-$s:latest" "$i"
     docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
-    case $remote:$s in yes:gateway) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
+    case $remote:$s in yes:aiops|yes:telegram-relay) ;; yes:*) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
     docker rmi "$i" >/dev/null
     # Pods never pull these images, so a missing one must stop the deploy here.
     if [ $rc != 0 ] || ! docker exec $NODE crictl inspecti -q "docker.io/library/$i" >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
@@ -74,7 +74,12 @@ infra)
   v=(-e "s/CONFIG-otel-collector/$(versions $APP cm/otel-collector-config)/")
   for s in postgres search-postgres meilisearch redis seaweedfs; do v+=(-e "s/CONFIG-$s/$(versions $APP "secret/nexusmart-$s-secret")/"); done
   sed "${v[@]}" "$C/infra.yaml" | kubectl apply -f -
-  for s in postgres search-postgres meilisearch redis nats mailpit seaweedfs otel-collector; do ready $APP "sts/$s" 600s; done ;;
+  for s in $APPS; do printf '{"apiVersion": "v1", "kind": "Service", "metadata": {"name": "%s-pods"}, "spec": {"clusterIP": "None", "selector": {"app.kubernetes.io/name": "%s"}}}\n' "$s" "$s"; done | kubectl -n $APP apply -f -
+  for s in postgres search-postgres meilisearch redis nats mailpit seaweedfs otel-collector; do ready $APP "sts/$s" 600s; done
+  # A second machine that dies leaves its connections open, with their locks: Postgres drops them after 90 seconds, not after 2 hours.
+  for s in postgres search-postgres; do
+    kubectl -n $APP exec $s-0 -- sh -c 'psql -U "$POSTGRES_USER" -d postgres -Xqc "alter system set tcp_keepalives_idle=60" -c "alter system set tcp_keepalives_interval=10" -c "alter system set tcp_keepalives_count=3" -c "select pg_reload_conf()"' >/dev/null
+  done ;;
 apps)
   # A deploy that was killed leaves its release "pending", and helm refuses to upgrade that.
   for r in $(helm -n $APP list --pending -q); do helm -n $APP rollback "$r" >/dev/null || helm -n $APP uninstall "$r"; done

@@ -25,6 +25,22 @@ SERVICE_METRICS = (
     "payment_ledger_transactions_total",
     "nexusmart_dependency_up",
 )
+DASHBOARDS = (
+    "assistant-llm-ops.json",
+    "home.json",
+    "k3s-node-aiops.json",
+    "shops.json",
+    "traffic-logs.json",
+)
+
+
+def data_panels(dash: dict) -> list[dict]:
+    """All panels, also those inside collapsed rows, without the rows themselves."""
+    return [
+        panel
+        for top in dash["panels"]
+        for panel in (top.get("panels", []) if top["type"] == "row" else [top])
+    ]
 
 
 def extract_metric_selectors(expr: str, metric: str) -> list[str]:
@@ -65,14 +81,9 @@ class TestObservabilityO1(unittest.TestCase):
                             f"SLO rule {rule.get('record') or rule.get('alert')} metric {metric} missing job filter",
                         )
 
-        for name in (
-            "service-red-overview.json",
-            "flow-checkout.json",
-            "flow-flash-sale.json",
-            "flow-payment.json",
-        ):
+        for name in DASHBOARDS:
             dash = json.loads((DASHBOARDS_DIR / name).read_text(encoding="utf-8"))
-            for panel in dash["panels"]:
+            for panel in data_panels(dash):
                 for target in panel.get("targets", []):
                     expr = target.get("expr", "")
                     for metric in SERVICE_METRICS:
@@ -178,16 +189,14 @@ class TestObservabilityO1(unittest.TestCase):
         for rule in alerts:
             self.assertEqual(rule["labels"].get("scope"), "shop", rule["alert"])
 
+    def test_dashboard_directory_holds_exactly_the_five_dashboards(self) -> None:
+        self.assertEqual(sorted(p.name for p in DASHBOARDS_DIR.glob("*.json")), list(DASHBOARDS))
+
     def test_grafana_metric_panels_configure_no_value_label(self) -> None:
-        for name in (
-            "service-red-overview.json",
-            "flow-checkout.json",
-            "flow-flash-sale.json",
-            "flow-payment.json",
-        ):
+        for name in DASHBOARDS:
             dash = json.loads((DASHBOARDS_DIR / name).read_text(encoding="utf-8"))
-            for panel in dash["panels"]:
-                if panel.get("type") == "logs":
+            for panel in data_panels(dash):
+                if panel.get("type") in ("logs", "text"):
                     continue
                 defaults = panel.get("fieldConfig", {}).get("defaults", {})
                 self.assertTrue(
