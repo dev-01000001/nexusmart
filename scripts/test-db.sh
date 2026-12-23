@@ -175,7 +175,9 @@ run_rust_aiops_tests() {
 	echo "==> [test-db] cargo test services/aiops"
 	local aiops_log="$TMP_DIR/aiops.log"
 	# --nocapture ensures eprintln!("skipping ...: TEST_AIOPS_DB_URL not set") is visible even on ok tests.
-	if ! (cd "$ROOT_DIR/services/aiops" && cargo test -- --nocapture) >"$aiops_log" 2>&1; then
+	# live_rca_* is #[ignore]d on purpose (one paid LLM call). Skipping it by name counts it as "filtered out",
+	# so any other ignored test still fails the gate below.
+	if ! (cd "$ROOT_DIR/services/aiops" && cargo test -- --nocapture --exact --skip llm::tests::live_rca_returns_a_usable_answer) >"$aiops_log" 2>&1; then
 		cat "$aiops_log"
 		echo "ERROR: cargo test failed in services/aiops" >&2
 		return 1
@@ -343,8 +345,9 @@ run_go_pg_tests() {
 	local svc="$1"
 	local svc_dir="$ROOT_DIR/services/$svc"
 	local log_file="$TMP_DIR/${svc}.log"
-	local pkgs=()
-	mapfile -t pkgs < <(discover_go_pg_pkgs "$svc_dir")
+	local pkgs=() pkg
+	# No mapfile: macOS ships bash 3.2.
+	while IFS= read -r pkg; do pkgs+=("$pkg"); done < <(discover_go_pg_pkgs "$svc_dir")
 
 	if [[ "${#pkgs[@]}" -eq 0 ]]; then
 		echo "ERROR: no Go integration test packages found in services/$svc" >&2

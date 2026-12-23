@@ -956,6 +956,8 @@ async fn pg_f10_parallel_watchdogs_respect_cooldown_and_reopen_resets_late_sweep
     );
 
     // --- Part B: Reopening late sweep resets provider_check_attempts = 0 -> 60s backoff (not 3600s) ---
+    // The watchdog NetworkError above left the shared breaker open; wait out its 25ms open window.
+    tokio::time::sleep(Duration::from_millis(35)).await;
     let p_bo = svc
         .create_payment(expired_zalopay_input("f10-backoff", "buyer-f10-b", 380_000))
         .await
