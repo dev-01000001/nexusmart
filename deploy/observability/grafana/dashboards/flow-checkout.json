@@ -11,6 +11,22 @@
     "from": "now-1h",
     "to": "now"
   },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Các dashboard",
+      "tags": [
+        "nexusmart"
+      ],
+      "asDropdown": true,
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
   "panels": [
     {
       "id": 1,

@@ -348,9 +348,10 @@ jobs:
         run: |
           promtool check rules deploy/observability/prometheus/rules/*.yml
           promtool test rules deploy/observability/prometheus/kubernetes_rules.test.yml
+          promtool test rules deploy/observability/prometheus/shops_rules.test.yml
           promtool check config --syntax-only deploy/k3s/prometheus.yml
       - name: Run SLO rule invariant tests
-        run: node --test deploy/observability/prometheus/slo_rules.test.mjs
+        run: node --test deploy/observability/prometheus/slo_rules.test.mjs deploy/observability/telegram-relay/server.test.mjs
       - name: Verify SLO coverage for all services
         run: python3 deploy/observability/prometheus/check_slo_coverage.py
 

@@ -95,6 +95,13 @@ monitoring)
   [ -s "$K/prometheus-password" ] || (umask 077; openssl rand -hex 16 > "$K/prometheus-password")
   printf 'nexusmart:%s\n' "$(openssl passwd -6 -salt nexusmart -stdin < "$K/prometheus-password")" \
     | kubectl -n monitoring create secret generic prometheus-public --from-file=htpasswd=/dev/stdin --dry-run=client -o yaml | apply
+  # Read-only database login of sql-exporter. The password only travels through stdin. When this fails, metrics are missing but the deploy goes on.
+  [ -s "$K/metrics-db-password" ] || (umask 077; openssl rand -hex 16 > "$K/metrics-db-password")
+  { printf '%s\n' "\\set password '$(cat "$K/metrics-db-password")'"; cat "$O/sql-exporter/grants.sql"; } \
+    | kubectl -n $APP exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d postgres -Xq' \
+    || echo "sql-exporter: the database login is not complete, metrics will be missing" >&2
+  tr -d '\n' < "$K/metrics-db-password" | kubectl -n monitoring create secret generic sql-exporter --from-file=PGPASSWORD=/dev/stdin --dry-run=client -o yaml | apply
+  cm monitoring sql-exporter --from-file="$O/sql-exporter/sql_exporter.yml"
   sed "s#nexusmart-prod-telegram-relay:SHA#nexusmart-prod-telegram-relay:$sha#" "$C/monitoring.yaml" | kubectl apply -f -
   stamp monitoring deploy/prometheus cm/prometheus-config cm/prometheus-rules
   stamp monitoring deploy/prometheus-public cm/prometheus-public secret/prometheus-public
@@ -103,9 +110,10 @@ monitoring)
   stamp monitoring deploy/loki cm/loki-config
   stamp monitoring deploy/tempo cm/tempo-config
   stamp monitoring deploy/grafana cm/grafana-datasources cm/grafana-providers cm/grafana-dashboards secret/nexusmart-grafana-secret
+  stamp monitoring deploy/sql-exporter cm/sql-exporter secret/sql-exporter
   stamp monitoring ds/promtail cm/promtail-config
   helm_up aiops monitoring -f "$C/values-aiops.yaml"
-  for s in prometheus prometheus-public alertmanager telegram-relay loki tempo grafana kube-state-metrics aiops; do ready monitoring "deploy/$s" 600s; done
+  for s in prometheus prometheus-public alertmanager telegram-relay loki tempo grafana kube-state-metrics sql-exporter aiops; do ready monitoring "deploy/$s" 600s; done
   for s in promtail node-exporter; do ready monitoring "ds/$s" 120s; done ;;
 tunnel)
   if [ -n "$flag" ]; then echo "the tunnel carries public traffic: not available in a rehearsal" >&2; exit 2; fi

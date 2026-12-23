@@ -33,6 +33,8 @@ check "containers with CPU/memory metrics" "$(prom 'count(count by (service)(con
 check "containers with limits in kube-state-metrics" "$(prom 'count(kube_pod_container_resource_limits{resource="memory"})')" 20
 check "GiB free on the disk (node-exporter)" "$(prom 'floor(min(node_filesystem_avail_bytes{mountpoint="/"})/2^30)')" 10
 check "pods with network metrics" "$(prom 'count(count by (pod)(container_network_receive_bytes_total))')" 20
+check "database login of sql-exporter" "$(prom 'nexusmart_pg_up')" 1
+check "shops with metrics from the databases" "$(prom 'count(nexusmart_shop_info)')" 1
 check "containers with logs in Loki" "$(count 'loki:3100/proxy/loki/api/v1/label/service/values' data)" 15
 check "recent traces in Tempo" "$(count 'tempo:3200/proxy/api/search?limit=5' traces)" 1
 http "Alertmanager" http://127.0.0.1:9093/-/ready

@@ -13,8 +13,21 @@ groups:
           severity: critical
           component: kubernetes
         annotations:
-          summary: "No ready pod for {{ $labels.service }}"
-          description: "{{ $labels.namespace }}/{{ $labels.service }} has had no ready container for 3 minutes. See kubectl -n {{ $labels.namespace }} get pods."
+          summary: "{{ $labels.service }} không có pod nào sẵn sàng"
+          description: |-
+            {{ $labels.namespace }}/{{ $labels.service }} không có container nào sẵn sàng trong 3 phút.
+            {{- with printf `kube_pod_container_status_ready{namespace=%q,container=%q}` $labels.namespace $labels.service | query }}
+            Pod:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.pod }}{{ end }}.
+            {{- end }}
+            {{- with printf `kube_pod_container_status_waiting_reason{namespace=%q,container=%q} == 1` $labels.namespace $labels.service | query }}
+            Lý do đang chờ:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.reason }}{{ end }}.
+            {{- end }}
+          value: "0 pod sẵn sàng"
+          threshold: "không có pod sẵn sàng trong 3 phút"
+          action: |-
+            1. Xem trạng thái và sự kiện: kubectl -n {{ $labels.namespace }} describe pod {{ with printf `kube_pod_container_status_ready{namespace=%q,container=%q}` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }}
+            2. Xem log: kubectl -n {{ $labels.namespace }} logs {{ with printf `kube_pod_container_status_ready{namespace=%q,container=%q}` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }} --tail=100
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       - alert: NexusMartContainerRestarting
         expr: >-
@@ -24,8 +37,18 @@ groups:
           severity: warning
           component: kubernetes
         annotations:
-          summary: "{{ $labels.service }} keeps restarting"
-          description: "{{ $labels.namespace }}/{{ $labels.service }} restarted more than twice in 15 minutes. See kubectl -n {{ $labels.namespace }} describe pod."
+          summary: "{{ $labels.service }} khởi động lại liên tục"
+          description: |-
+            {{ $labels.namespace }}/{{ $labels.service }} khởi động lại {{ printf "%.0f" $value }} lần trong 15 phút qua.
+            {{- with printf `kube_pod_container_status_last_terminated_reason{namespace=%q,container=%q} == 1` $labels.namespace $labels.service | query }}
+            Lần dừng gần nhất:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.reason }}{{ if eq .Labels.reason "OOMKilled" }} (hết bộ nhớ){{ end }}{{ end }}.
+            {{- end }}
+          value: "{{ printf `%.0f` $value }} lần trong 15 phút"
+          threshold: "> 2 lần trong 15 phút"
+          action: |-
+            1. Xem log trước khi dừng: kubectl -n {{ $labels.namespace }} logs {{ with printf `topk(1, increase(kube_pod_container_status_restarts_total{namespace=%q,container=%q}[15m]))` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }} --previous --tail=100
+            2. Nếu lý do là OOMKilled, tăng giới hạn bộ nhớ của {{ $labels.service }}. Nếu vừa deploy, quay lại bản trước.
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # The disk is shared with other work on the machine. deploy.sh stops below 8 GiB, kubelet evicts pods below 1 GiB.
       - alert: NexusMartNodeDiskLow
@@ -36,8 +59,17 @@ groups:
           service: node
           component: kubernetes
         annotations:
-          summary: "Less than 10 GiB free on {{ $labels.node }}"
-          description: "{{ $value | humanize1024 }}B free on the disk that holds the databases. The site stops when it is full."
+          summary: "Máy {{ $labels.node }} sắp đầy ổ đĩa: trang web dừng khi ổ đầy"
+          description: |-
+            Ổ đĩa chứa cơ sở dữ liệu còn trống {{ humanize1024 $value | reReplaceAll `[.]` `,` }}B
+            {{- with printf `max(node_filesystem_size_bytes{node=%q,mountpoint="/"})` $labels.node | query }} trên tổng {{ first . | value | humanize1024 | reReplaceAll `[.]` `,` }}B{{ end }}.
+            Dưới 8 GiB thì không deploy được. Dưới 1 GiB thì Kubernetes tắt bớt pod.
+          value: "còn trống {{ humanize1024 $value | reReplaceAll `[.]` `,` }}B"
+          threshold: "< 10 GiB trong 5 phút"
+          action: |-
+            1. Tìm thư mục lớn: docker system df, rồi du -xh --max-depth=2 / | sort -h | tail
+            2. Xóa image cũ trong cụm: deploy/k3s/up.sh prune. Không xóa volume khi chưa có bản sao lưu.
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       - alert: NexusMartNodeMemoryLow
         expr: min by (node) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.05
@@ -47,5 +79,18 @@ groups:
           service: node
           component: kubernetes
         annotations:
-          summary: "Memory is almost used up on {{ $labels.node }}"
-          description: "{{ $value | humanizePercentage }} of the memory of the machine is available."
+          summary: "Máy {{ $labels.node }} sắp hết bộ nhớ"
+          description: |-
+            Bộ nhớ còn dùng được: {{ humanizePercentage $value | reReplaceAll `\.` `,` }}.
+            {{- with query `sort_desc(topk(5, sum by (service) (container_memory_working_set_bytes{service!=""})))` }}
+            Dịch vụ dùng nhiều bộ nhớ nhất:
+            {{- range . }}
+            • {{ .Labels.service }}: {{ humanize1024 .Value | reReplaceAll `[.]` `,` }}B
+            {{- end }}
+            {{- end }}
+          value: "còn {{ humanizePercentage $value | reReplaceAll `[.]` `,` }} bộ nhớ"
+          threshold: "< 5% trong 5 phút"
+          action: |-
+            1. Máy này chạy cả việc khác: xem tiến trình nào chiếm bộ nhớ bằng ps aux --sort=-rss | head
+            2. Dừng việc không cần. Nếu một dịch vụ ở trên tăng bất thường, khởi động lại dịch vụ đó.
+          dashboard: "/d/nexusmart-k3s-aiops"

@@ -10,12 +10,18 @@ groups:
           service: postgres-backup
           component: backup
         annotations:
-          summary: "PostgreSQL backup CronJob failed ({{ $labels.job_name }})"
-          description: >-
-            Kubernetes backup Job {{ $labels.job_name }} in namespace
-            {{ $labels.namespace }} reported kube_job_status_failed > 0.
-            Inspect pod logs and verify PostgreSQL, PVC, encryption key Secret,
-            and S3 credentials.
+          summary: "Sao lưu PostgreSQL thất bại ({{ $labels.job_name }})"
+          description: |-
+            Job sao lưu {{ $labels.job_name }} trong {{ $labels.namespace }} báo lỗi.
+            {{- with query "time() - max(kube_cronjob_status_last_successful_time{cronjob='nexusmart-postgres-backup'})" }}
+            Bản sao lưu tốt gần nhất: {{ first . | value | humanizeDuration | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }} trước.
+            {{- end }}
+          value: "{{ $value }} pod lỗi"
+          threshold: "> 0 lần lỗi"
+          action: |-
+            1. Xem log: kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }}
+            2. Kiểm tra PostgreSQL, ổ nexusmart-postgres-backups, khóa mã hóa và tài khoản S3, rồi chạy lại sao lưu.
+          dashboard: "/d/nexusmart-postgres"
 
       - alert: NexusMartPostgresBackupStale
         expr: >-
@@ -26,11 +32,16 @@ groups:
           service: postgres-backup
           component: backup
         annotations:
-          summary: "PostgreSQL backup CronJob has no successful run in > 24h ({{ $labels.cronjob }})"
-          description: >-
-            Kubernetes CronJob {{ $labels.cronjob }} in namespace {{ $labels.namespace }}
-            has not completed a successful backup for more than 24 hours (86400s).
-            Verify CronJob status, PVC nexusmart-postgres-backups, and S3 connectivity.
+          summary: "PostgreSQL không có bản sao lưu mới hơn 24 giờ"
+          description: |-
+            CronJob {{ $labels.cronjob }} trong {{ $labels.namespace }} chạy thành công lần cuối cách đây {{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}.
+            Nếu mất dữ liệu bây giờ, mọi thay đổi từ lúc đó không khôi phục được.
+          value: "{{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }} chưa có bản mới"
+          threshold: "> 24 giờ"
+          action: |-
+            1. Xem CronJob có chạy không: kubectl -n {{ $labels.namespace }} get cronjob,job
+            2. Kiểm tra ổ nexusmart-postgres-backups và kết nối S3, rồi chạy tay: kubectl -n {{ $labels.namespace }} create job --from=cronjob/{{ $labels.cronjob }} backup-tay
+          dashboard: "/d/nexusmart-postgres"
 
       - alert: NexusMartCnpgBackupStale
         expr: >-
@@ -41,11 +52,16 @@ groups:
           service: postgres-backup
           component: cnpg
         annotations:
-          summary: "CloudNativePG base backup is older than 24h ({{ $labels.cluster }})"
-          description: >-
-            CloudNativePG cluster {{ $labels.cluster }} in namespace {{ $labels.namespace }}
-            has not recorded a completed base backup in over 24 hours (86400s).
-            Check ScheduledBackup nexusmart-postgres-daily and SeaweedFS/S3 barmanObjectStore.
+          summary: "Cụm PostgreSQL {{ $labels.cluster }} không có bản sao lưu mới hơn 24 giờ"
+          description: |-
+            Bản sao lưu gốc gần nhất của {{ $labels.cluster }} trong {{ $labels.namespace }} đã cách đây {{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}.
+            Nếu mất dữ liệu, việc khôi phục sẽ lâu hơn và có thể thiếu dữ liệu mới.
+          value: "{{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }} chưa có bản mới"
+          threshold: "> 24 giờ"
+          action: |-
+            1. Xem lịch sao lưu: kubectl -n {{ $labels.namespace }} get scheduledbackup,backup
+            2. Kiểm tra nơi chứa bản sao lưu (SeaweedFS hoặc S3, barmanObjectStore).
+          dashboard: "/d/nexusmart-postgres"
 
       - alert: NexusMartCnpgWalArchivingFailing
         expr: >-
@@ -56,8 +72,13 @@ groups:
           service: postgres-backup
           component: cnpg
         annotations:
-          summary: "CloudNativePG continuous WAL archiving is failing ({{ $labels.cluster }})"
-          description: >-
-            CloudNativePG cluster {{ $labels.cluster }} in namespace {{ $labels.namespace }}
-            experienced WAL archive failures in the last 15 minutes, degrading PITR RPO.
-            Inspect CNPG operator/pod logs and S3 credentials Secret nexusmart-backup-s3.
+          summary: "Cụm PostgreSQL {{ $labels.cluster }} không lưu được nhật ký thay đổi (WAL)"
+          description: |-
+            {{ $labels.cluster }} trong {{ $labels.namespace }} lưu WAL lỗi {{ printf "%.0f" $value }} lần trong 15 phút qua.
+            Khi WAL không được lưu, không khôi phục được về đúng thời điểm trước sự cố, và ổ đĩa đầy dần.
+          value: "{{ printf `%.0f` $value }} lần lỗi trong 15 phút"
+          threshold: "> 0 lần lỗi trong 15 phút, kéo dài 5 phút"
+          action: |-
+            1. Xem log của pod {{ $labels.cluster }} trong {{ $labels.namespace }}.
+            2. Kiểm tra tài khoản S3 trong Secret nexusmart-backup-s3 và dung lượng nơi chứa.
+          dashboard: "/d/nexusmart-postgres"

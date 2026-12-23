@@ -7,7 +7,7 @@ Complete metrics, logs, traces, SLO-as-code, and alerting stack for NexusMart (s
 | Component | Host Port | Config Path | Purpose |
 |---|---:|---|---|
 | Prometheus | `127.0.0.1:9090` | `prometheus/prometheus.yml`, `prometheus/rules/slo.yml` | 10s scrape of all 13 services, OTel Collector, and cAdvisor; SLO recording & burn-rate alert rules |
-| Alertmanager | `127.0.0.1:9093` | `alertmanager/alertmanager.yml` | Deduplicates & groups alerts by `[alertname, service]`, routes to `telegram-relay` and `aiops` |
+| Alertmanager | `127.0.0.1:9093` | `alertmanager/alertmanager.yml` | Deduplicates & groups alerts by `[alertname, service]`, routes to `telegram-relay` and `aiops`; alerts about one shop (`scope="shop"`) only go to `telegram-relay` |
 | Telegram Relay | `127.0.0.1:8099` | `telegram-relay/server.mjs` | Zero-dep Node 22 webhook relay; defaults to mock mode (`GET /alerts`), switches to live Telegram Bot API when `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` are set |
 | Loki | `127.0.0.1:3100` | `loki/loki-config.yaml` | Loki 3.1.1 TSDB local storage, 30-day (`720h`) retention, structured metadata enabled |
 | Promtail | internal | `promtail/promtail-config.yaml` | Docker SD log shipper parsing Go (`msg`) and Rust (`message`) JSON logs into `service`, `level`, and `trace_id` |

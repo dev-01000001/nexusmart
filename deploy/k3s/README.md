@@ -1,6 +1,6 @@
 # Single-node k3s deployment (production)
 
-Runs all 14 services, their datastores, the full monitoring stack (Prometheus with node-exporter and kube-state-metrics, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
+Runs all 14 services, their datastores, the full monitoring stack (Prometheus with node-exporter, kube-state-metrics and sql-exporter, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
 
 nexusmartai.store runs on this since 2026-12-22. Docker Compose is only used for building there, and for local development.
 
@@ -47,7 +47,8 @@ Lens finds Prometheus by itself. If it shows no metrics, set the cluster's Metri
 - A rollout opens a 6-minute maintenance window in aiops: no incidents, actions or Telegram alerts for the shop services in that time.
 - Telegram alerts stay in mock mode until `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in `.env`.
 - `https://prometheus.<domain>` and `https://grafana.<domain>` are public behind one password: user `nexusmart`, password in `~/nexusmart-prod/k3s/prometheus-password`. The routes are in the tunnel's `config.yml`, above the wildcard: `service: http://prometheus-public.monitoring:8080`. Behind that password every visitor of Grafana is a Viewer; editing needs the Grafana admin login.
-- Secrets are piped into `kubectl`; nothing is written to disk except the random aiops token and the Prometheus password.
+- Secrets are piped into `kubectl`; nothing is written to disk except the random aiops token, the Prometheus password and the database password of sql-exporter.
+- `sql-exporter` reads the numbers per shop and about Postgres every 30-60 s with the login `nexusmart_metrics`: read-only, 5 s per query, and only the columns granted in `deploy/observability/sql-exporter/grants.sql`. `up.sh monitoring` renews the login and its grants. A query that needs a new column needs it in `grants.sql` too; a missing table or column only loses its own metrics (`scrape_errors_total` in Prometheus). Check both with `deploy/observability/sql-exporter/test.sh`.
 - One Postgres instance per database group, no point-in-time recovery: a restore goes back to the last backup.
 
 ## New machine or rehearsal

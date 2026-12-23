@@ -31,10 +31,35 @@ groups:
           severity: warning
           service: assistant
         annotations:
-          summary: "AI Assistant 24h LLM cost exceeded 400,000 VND (80% daily budget)"
-          description: >-
-            Estimated AI Assistant LLM spend over the last 24h reached
-            {{ printf "%.0f" $value }} VND (daily budget limit: 500,000 VND).
+          summary: "Trợ lý AI của cả sàn đã dùng hơn 80% ngân sách ngày"
+          description: &ai_usage |-
+            {{- define "vnd" }}{{ printf "%.0f" . | reReplaceAll `(\d)(\d{3})$` `$1.$2` | reReplaceAll `(\d)(\d{3})\.` `$1.$2.` }}{{ end -}}
+            Trợ lý AI của cả sàn trong 24 giờ qua:
+            {{- with query "nexusmart:assistant_cost_vnd:increase24h" }}
+            • Chi phí ước tính: {{ template "vnd" (first . | value) }} đ
+            {{- end }}
+            {{- with query "nexusmart:assistant_tokens:increase24h" }}
+            • Token: {{ template "vnd" (first . | value) }}
+            {{- end }}
+            {{- with query `sort_desc(topk(5, sum by (endpoint) (increase(assistant_tokens_total{job="nexusmart-services"}[24h])) > 0))` }}
+            Theo tính năng:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.endpoint }} {{ template "vnd" .Value }}{{ end }}.
+            {{- end }}
+            {{- with query "sort_desc(topk(5, nexusmart:shop_ai_cost_vnd:today > 0))" }}
+            Top 5 shop dùng AI hôm nay (từ 0 giờ):
+            {{- range . }}
+            • {{ .Labels.shop }}: {{ template "vnd" .Value }} đ
+            {{- with printf `nexusmart:shop_ai_tokens:today{shop_id=%q}` .Labels.shop_id | query }}, {{ template "vnd" (first . | value) }} token{{ end }}
+            {{- with printf `nexusmart:shop_ai_quota_used:ratio{shop_id=%q}` .Labels.shop_id | query }}, {{ first . | value | humanizePercentage | reReplaceAll `\.` `,` }} hạn mức{{ end }}
+            {{- end }}
+            {{- else }}
+            Hôm nay chưa có số liệu AI theo shop.
+            {{- end }}
+          value: '{{ printf "%.0f" $value | reReplaceAll "(\\d)(\\d{3})$" "$1.$2" | reReplaceAll "(\\d)(\\d{3})\\." "$1.$2." }} đ trong 24 giờ'
+          threshold: "> 400.000 đ trong 24 giờ (80% của 500.000 đ)"
+          action: |-
+            1. Xem shop nào dùng nhiều nhất trong danh sách. Nếu bất thường, giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI".
+            2. Nếu là nhu cầu thật, tăng ASSISTANT_DAILY_COST_LIMIT_VND trong .env rồi deploy lại.
+          dashboard: "/d/nexusmart-assistant-llm"
 
       # 100% critical threshold of default ASSISTANT_DAILY_COST_LIMIT_VND (500,000 VND/day)
       - alert: NexusMartAssistantDailyCostBudgetExceeded
@@ -44,10 +69,14 @@ groups:
           severity: critical
           service: assistant
         annotations:
-          summary: "AI Assistant 24h LLM cost budget exceeded (>= 500,000 VND)"
-          description: >-
-            Estimated AI Assistant LLM spend over the last 24h reached
-            {{ printf "%.0f" $value }} VND, hitting or exceeding the 500,000 VND daily budget.
+          summary: "Trợ lý AI của cả sàn đã dùng hết ngân sách ngày: chất lượng trả lời giảm, tính năng phụ có thể tắt"
+          description: *ai_usage
+          value: '{{ printf "%.0f" $value | reReplaceAll "(\\d)(\\d{3})$" "$1.$2" | reReplaceAll "(\\d)(\\d{3})\\." "$1.$2." }} đ trong 24 giờ'
+          threshold: "≥ 500.000 đ trong 24 giờ (ngân sách ngày)"
+          action: |-
+            1. Xem shop nào dùng nhiều nhất trong danh sách và giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI".
+            2. Nếu là nhu cầu thật, tăng ASSISTANT_DAILY_COST_LIMIT_VND trong .env rồi deploy lại. Ngân sách tự làm mới lúc 0 giờ.
+          dashboard: "/d/nexusmart-assistant-llm"
 
       - alert: NexusMartAssistantDailyTokensHigh
         expr: nexusmart:assistant_tokens:increase24h > 1000000
@@ -56,10 +85,14 @@ groups:
           severity: warning
           service: assistant
         annotations:
-          summary: "AI Assistant 24h token usage exceeded 1,000,000 tokens"
-          description: >-
-            Total AI Assistant LLM tokens consumed over the last 24h reached
-            {{ printf "%.0f" $value }} tokens.
+          summary: "Trợ lý AI của cả sàn dùng nhiều token bất thường trong 24 giờ qua"
+          description: *ai_usage
+          value: '{{ printf "%.0f" $value | reReplaceAll "(\\d)(\\d{3})$" "$1.$2" | reReplaceAll "(\\d)(\\d{3})\\." "$1.$2." }} token trong 24 giờ'
+          threshold: "> 1.000.000 token trong 24 giờ"
+          action: |-
+            1. Xem tính năng và shop nào dùng nhiều nhất trong danh sách.
+            2. Nếu một shop bất thường, giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI". Nếu chi phí vẫn thấp, không cần làm gì.
+          dashboard: "/d/nexusmart-assistant-llm"
 
       - alert: NexusMartAssistantHighTTFT
         expr: nexusmart:assistant_ttft_p95:5m > 2.0
@@ -69,10 +102,18 @@ groups:
           service: assistant
           slo: latency
         annotations:
-          summary: "AI Assistant p95 TTFT exceeded 2s on {{ $labels.endpoint }}"
-          description: >-
-            AI Assistant SSE time-to-first-token p95 on {{ $labels.endpoint }}
-            reached {{ printf "%.3f" $value }}s (target < 2.0s).
+          summary: "Trợ lý AI trả lời chậm ở tính năng {{ $labels.endpoint }}"
+          description: |-
+            95% câu trả lời của {{ $labels.endpoint }} bắt đầu hiện chữ trong {{ printf "%.1f" $value | reReplaceAll `\.` `,` }} giây; 5% còn lại chậm hơn.
+            {{- with query `sort_desc(histogram_quantile(0.95, sum by (model, le) (rate(assistant_ttft_seconds_bucket{job="nexusmart-services"}[5m]))) > 0)` }}
+            Theo mô hình:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.model }} {{ printf "%.1f" .Value | reReplaceAll `\.` `,` }} giây{{ end }}.
+            {{- end }}
+          value: "p95 {{ printf `%.1f` $value | reReplaceAll `[.]` `,` }} giây"
+          threshold: "p95 > 2 giây trong 2 phút"
+          action: |-
+            1. Xem trang trạng thái của nhà cung cấp mô hình AI: chậm thường do phía họ.
+            2. Nếu phía họ bình thường, xem log của assistant trên dashboard để tìm lần gọi lại hoặc lỗi.
+          dashboard: "/d/nexusmart-assistant-llm"
 
       - alert: NexusMartAssistantGuardrailSpike
         expr: sum(rate(assistant_guardrail_blocks_total{job="nexusmart-services"}[5m])) > 0.5
@@ -81,7 +122,18 @@ groups:
           severity: warning
           service: assistant
         annotations:
-          summary: "Spike in AI Assistant guardrail blocks"
-          description: >-
-            AI Assistant guardrail interventions exceeded 0.5/s over 5m
-            (current: {{ printf "%.2f" $value }}/s).
+          summary: "Trợ lý AI đang chặn nhiều yêu cầu bất thường"
+          description: |-
+            Trợ lý AI chặn {{ printf "%.1f" $value | reReplaceAll `\.` `,` }} yêu cầu mỗi giây trong 5 phút qua.
+            {{- with query `sort_desc(topk(5, sum by (category) (increase(assistant_guardrail_blocks_total{job="nexusmart-services"}[5m])) > 0))` }}
+            Lý do chặn:
+            {{- range . }}
+            • {{ .Labels.category }}: {{ printf "%.0f" .Value }} lần
+            {{- end }}
+            {{- end }}
+          value: "{{ printf `%.1f` $value | reReplaceAll `[.]` `,` }} lần chặn/giây"
+          threshold: "> 0,5 lần chặn/giây trong 2 phút"
+          action: |-
+            1. Xem lý do chặn: shop_budget_exceeded là shop hết hạn mức AI, tên bắt đầu bằng budget_ là cả sàn hết ngân sách, còn lại thường là khách thử phá trợ lý.
+            2. Nếu khách thử phá: hệ thống tự khóa tài khoản vi phạm lặp lại, chỉ cần theo dõi.
+          dashboard: "/d/nexusmart-assistant-llm"
