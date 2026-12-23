@@ -6,12 +6,12 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SLO_RULES_PATH = path.join(__dirname, "rules", "slo.yml");
-const RED_DASHBOARD_PATH = path.join(
+const TRAFFIC_DASHBOARD_PATH = path.join(
   __dirname,
   "..",
   "grafana",
   "dashboards",
-  "service-red-overview.json"
+  "traffic-logs.json"
 );
 const AIOPS_DETECTOR_PATH = path.join(
   __dirname,
@@ -84,10 +84,10 @@ describe("UC-OPS07 SLO Prometheus rules & error ratio dashboard", () => {
     }
   });
 
-  it("filters gRPC Error Ratio panel in service-red-overview.json to server-side codes and job=nexusmart-services", () => {
-    const dashboard = JSON.parse(fs.readFileSync(RED_DASHBOARD_PATH, "utf8"));
-    const panel = dashboard.panels.find((p) => p.title === "gRPC Error Ratio");
-    assert.ok(panel, "gRPC Error Ratio panel must exist in service-red-overview.json");
+  it("filters the gRPC error ratio panel in traffic-logs.json to server-side codes and job=nexusmart-services", () => {
+    const dashboard = JSON.parse(fs.readFileSync(TRAFFIC_DASHBOARD_PATH, "utf8"));
+    const panel = dashboard.panels.flatMap((p) => p.panels ?? [p]).find((p) => p.title === "Tỷ lệ lỗi gRPC");
+    assert.ok(panel, "Tỷ lệ lỗi gRPC panel must exist in traffic-logs.json");
     const expr = panel.targets[0].expr;
     const selectors = extractMetricSelectors(expr, "grpc_errors_total");
     assert.equal(selectors.length, 1);

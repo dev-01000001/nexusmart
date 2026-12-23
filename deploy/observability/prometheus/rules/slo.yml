@@ -174,7 +174,7 @@ groups:
           action: |-
             1. Mở dashboard, xem log lỗi của {{ $labels.service }} và các đường dẫn lỗi ở trên.
             2. Nếu vừa deploy, quay lại bản trước. Nếu không, xem pod: kubectl get pods -A | grep {{ $labels.service }}
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       # Multi-window error budget slow burn: 6x burn rate on 99.5% SLO (3.0% errors)
       - alert: NexusMartSLOSlowBurn
@@ -200,7 +200,7 @@ groups:
           action: |-
             1. Mở dashboard, xem lỗi bắt đầu lúc nào và log lỗi của {{ $labels.service }}.
             2. Sửa đường dẫn lỗi nhiều nhất trước. Chưa cần xử lý trong đêm nếu tỷ lệ lỗi không tăng.
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       - alert: NexusMartServiceDown
         expr: up{job="nexusmart-services"} == 0
@@ -221,7 +221,7 @@ groups:
           action: |-
             1. Xem pod: kubectl get pods -A | grep {{ $labels.service }}. Nếu đang deploy, chờ 2 phút.
             2. Nếu pod lỗi, xem log của pod trên dashboard, rồi khởi động lại hoặc quay lại bản trước.
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       - alert: NexusMartServiceNoData
         expr: >-
@@ -257,7 +257,7 @@ groups:
           action: |-
             1. Kiểm tra dịch vụ có đang chạy không: kubectl get deploy -A | grep {{ $labels.service }}
             2. Nếu số bản là 0, chạy lại: deploy/k3s/up.sh apps (với aiops: deploy/k3s/up.sh monitoring)
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       - alert: NexusMartDependencyDown
         expr: nexusmart_dependency_up{job="nexusmart-services"} == 0
@@ -335,8 +335,8 @@ groups:
           threshold: 'p95 > {{ if eq $labels.service "order" }}1{{ else if eq $labels.service "payment" "aiops" "web" }}0,5{{ else }}0,3{{ end }} giây trong 1 phút'
           action: |-
             1. Mở dashboard, xem đường dẫn chậm và CPU của {{ $labels.service }}.
-            2. Nếu nhiều dịch vụ cùng chậm, xem PostgreSQL trước (/d/nexusmart-postgres). Khi ít khách, vài yêu cầu chậm cũng đủ gây cảnh báo này.
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+            2. Nếu nhiều dịch vụ cùng chậm, xem PostgreSQL trước (/d/nexusmart-k3s-aiops). Khi ít khách, vài yêu cầu chậm cũng đủ gây cảnh báo này.
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       - alert: NexusMartHighCPU
         expr: sum by (service) (rate(container_cpu_usage_seconds_total{service!=""}[1m])) > 0.8
@@ -358,7 +358,7 @@ groups:
           action: |-
             1. Xem lưu lượng có tăng cùng lúc không. Nếu có, xem shop nào tải cao (/d/nexusmart-shops).
             2. Nếu lưu lượng không tăng, xem log để tìm việc chạy lặp, rồi khởi động lại {{ $labels.service }}.
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"
 
       - alert: NexusMartHighMemory
         # max, not sum: during a rollout the old and the new pod run side by side.
@@ -381,4 +381,4 @@ groups:
           action: |-
             1. Mở dashboard, xem bộ nhớ có tăng đều theo thời gian không.
             2. Nếu tăng đều (rò bộ nhớ) hoặc gần giới hạn, khởi động lại {{ $labels.service }} lúc ít khách. Nếu đứng yên, chỉ cần theo dõi.
-          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
+          dashboard: "/d/nexusmart-traffic-logs?var-service={{ $labels.service }}"

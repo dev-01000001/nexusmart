@@ -13,7 +13,7 @@ Complete metrics, logs, traces, SLO-as-code, and alerting stack for NexusMart (s
 | Promtail | internal | `promtail/promtail-config.yaml` | Docker SD log shipper parsing Go (`msg`) and Rust (`message`) JSON logs into `service`, `level`, and `trace_id` |
 | Tempo | `127.0.0.1:3200` | `tempo/tempo.yaml` | Distributed tracing backend (OTLP gRPC `4317`, HTTP `4318`) with search enabled; receives `web` BFF (`web/src/instrumentation.ts`) + all 13 backend service spans via OTel Collector (`web -> gateway -> service`) |
 | cAdvisor | internal | Compose service | Container CPU & memory metrics relabeled via `com.docker.compose.service` -> `service` |
-| Grafana | `127.0.0.1:3400` | `grafana/provisioning/`, `grafana/dashboards/` | Auto-provisioned Prometheus/Loki/Tempo (correlated via `trace_id`) + 4 dashboards |
+| Grafana | `127.0.0.1:3400` | `grafana/provisioning/`, `grafana/dashboards/` | Auto-provisioned Prometheus/Loki/Tempo (correlated via `trace_id`) + 5 dashboards |
 | AIOps Engine | `127.0.0.1:8092` | `services/aiops/` | Anomaly detection, RCA, and safe remediation |
 
 ## Usage
@@ -32,10 +32,13 @@ docker compose -f docker-compose.yml -f deploy/observability/compose.otel-tempo.
 
 Auto-provisioned in Grafana under folder **NexusMart** (`http://127.0.0.1:3400`):
 
-1. `service-red-overview.json` — Per-service HTTP & gRPC RED metrics, service availability, container CPU/RAM, 30-day 99.5% SLO error budget & burn rate, and correlated Loki error logs (`$service` filter).
-2. `flow-checkout.json` — Checkout & Order Saga business flow (`gateway`, `cart`, `order`, `product`, `shipping`).
-3. `flow-payment.json` — Payment business flow (`payment` HTTP & gRPC RED, `payment_webhooks_total`, `payment_ledger_transactions_total`, p95 latency, error logs).
-4. `flow-flash-sale.json` — Flash Sale & Promotion flow (`gateway` flash-sale/voucher routes, `promotion` RED, `product` stock ops, p95 latency, error logs).
+1. `home.json` — start page: firing alerts, state of both cluster machines, services, shops and AI cost at a glance, links to the other four; alert history and error budgets in a collapsed row.
+2. `k3s-node-aiops.json` — both machines side by side (state, CPU, memory, disk, waiting time, load, pods); containers per machine, PostgreSQL and AIOps in collapsed rows.
+3. `traffic-logs.json` — HTTP and gRPC rate, errors and latency per service, 30-day error budget, logs, and the order, payment and flash sale flows (`$service` and `$filter`).
+4. `shops.json` — all shops in one table and one selected shop (`$shop_id`, used by the shop alert links); orders, revenue, payments and shipping of the whole platform in collapsed rows.
+5. `assistant-llm-ops.json` — AI cost, tokens, shop quotas, answer speed, safety filter and answer quality.
+
+Rows below the first screen are collapsed, because Grafana does not query a collapsed row.
 
 ## Telegram Relay Tests
 

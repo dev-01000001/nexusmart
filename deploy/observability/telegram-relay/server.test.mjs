@@ -117,7 +117,7 @@ describe("telegram-relay unit tests", () => {
       value: "42 lượt/giây",
       threshold: "≥ 20 lượt/giây",
       action: "1. Xem shop có đang chạy khuyến mãi không.\n2. Chạy deploy/k3s/up.sh apps",
-      dashboard: `/d/nexusmart-shop-detail?var-shop_id=${SHOP_ID}`,
+      dashboard: `/d/nexusmart-shops?var-shop_id=${SHOP_ID}`,
       ...overrides.annotations,
     },
   });
@@ -141,7 +141,7 @@ Tải cao nhất:
 👉 Việc cần làm:
 1. Xem shop có đang chạy khuyến mãi không.
 2. Chạy deploy/k3s/up.sh apps
-📈 Bảng theo dõi: https://grafana.nexusmartai.store/d/nexusmart-shop-detail?var-shop_id=${SHOP_ID}
+📈 Bảng theo dõi: https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}
 🏷 Mã cảnh báo: #NexusMartShopHighLoad`,
     );
   });
@@ -184,7 +184,7 @@ Tải cao nhất:
           [
             {
               text: "📈 Bảng theo dõi",
-              url: `https://grafana.nexusmartai.store/d/nexusmart-shop-detail?var-shop_id=${SHOP_ID}`,
+              url: `https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}`,
               style: "primary",
             },
             { text: "🏪 Mở shop", url: "https://tra-sua-may.nexusmartai.store" },
@@ -303,7 +303,7 @@ Tải cao nhất:
         annotations: {
           summary: `S${i} ${"🧋".repeat(300)}`,
           description: `${i} ${"d".repeat(280)}\n`.repeat(9),
-          dashboard: `/d/nexusmart-shop-detail?var-shop_id=${i}&from=now-1h`,
+          dashboard: `/d/nexusmart-shops?var-shop_id=${i}&from=now-1h`,
         },
       });
     for (const n of [1, 2, 5, 20, 300]) {

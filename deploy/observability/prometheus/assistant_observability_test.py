@@ -28,6 +28,15 @@ def extract_metric_selectors(expr: str, metric: str) -> list[str]:
     return [m.group(1) or "" for m in pattern.finditer(expr)]
 
 
+def data_panels(dash: dict) -> list[dict]:
+    """All panels, also those inside collapsed rows, without the rows themselves."""
+    return [
+        panel
+        for top in dash["panels"]
+        for panel in (top.get("panels", []) if top["type"] == "row" else [top])
+    ]
+
+
 class TestAssistantObservabilityO6(unittest.TestCase):
     def test_assistant_dashboard_covers_all_six_metrics_with_job_filter_and_no_value(self) -> None:
         self.assertTrue(ASSISTANT_DASHBOARD.is_file(), f"Missing {ASSISTANT_DASHBOARD}")
@@ -35,7 +44,7 @@ class TestAssistantObservabilityO6(unittest.TestCase):
         self.assertEqual(dash["uid"], "nexusmart-assistant-llm")
 
         all_exprs: list[str] = []
-        for panel in dash["panels"]:
+        for panel in data_panels(dash):
             if panel.get("type") != "logs":
                 defaults = panel.get("fieldConfig", {}).get("defaults", {})
                 self.assertTrue(
@@ -100,7 +109,7 @@ class TestAssistantObservabilityO6(unittest.TestCase):
         dash = json.loads(ASSISTANT_DASHBOARD.read_text(encoding="utf-8"))
         all_exprs = [
             target.get("expr", "")
-            for panel in dash["panels"]
+            for panel in data_panels(dash)
             for target in panel.get("targets", [])
             if target.get("expr")
         ]
