@@ -11,16 +11,21 @@ export interface SellerSetupInput {
   site: SellerSiteSummary;
   domains: SiteDomainDTO[];
   domainsError: string | null;
+  /** Result of the "Kiểm tra SEO" card in the site editor; null when there is no website yet. */
+  seo: { passed: number; total: number; todo: string[] } | null;
+  seoError: string | null;
 }
 
 export interface SellerSetupStepDescriptor {
-  id: "product" | "bank" | "site" | "domain";
+  id: "product" | "bank" | "site" | "seo" | "domain";
   status: SetupStepStatus;
   optional?: boolean;
   title: string;
   description: string;
   badge?: { tone: StatusTone; label: string };
 }
+
+const MAX_SEO_TODO = 2;
 
 export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStepDescriptor[] {
   // 1. First product: done when shop has >= 1 product regardless of approval status
@@ -87,6 +92,25 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
       "Bản nháp website đã sẵn sàng. Hoàn tất tùy chỉnh và chọn Xuất bản để khách hàng đặt mua.";
   }
 
+  // 4. SEO: done when every item of the site editor's SEO checklist passes
+  let seoStatus: SetupStepStatus = "todo";
+  let seoBadge: { tone: StatusTone; label: string } | undefined;
+  let seoDesc = "Chọn mẫu và xuất bản website trước, sau đó tối ưu để khách tìm thấy trên Google.";
+  if (input.seoError) {
+    seoStatus = "unknown";
+    seoDesc = "Không thể kiểm tra SEO của website. Vui lòng tải lại trang để kiểm tra tiến độ.";
+  } else if (input.seo) {
+    const { passed, total, todo } = input.seo;
+    if (passed === total) {
+      seoStatus = "done";
+      seoDesc = `Website đã đạt đủ ${total}/${total} mục kiểm tra SEO.`;
+    } else {
+      seoBadge = { tone: "attention", label: `Đạt ${passed}/${total} mục` };
+      const next = todo.slice(0, MAX_SEO_TODO).map((label) => `“${label}”`);
+      seoDesc = `Đạt ${passed}/${total} mục. Cần làm: ${next.join(", ")}.`;
+    }
+  }
+
   // Optional: Custom domain (does NOT count into setupProgress total)
   let domainStatus: SetupStepStatus = "todo";
   let domainBadge: { tone: StatusTone; label: string } | undefined;
@@ -133,6 +157,13 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
       title: "Chọn mẫu và xuất bản website",
       description: siteDesc,
       badge: siteBadge,
+    },
+    {
+      id: "seo",
+      status: seoStatus,
+      title: "Tối ưu để khách tìm thấy trên Google",
+      description: seoDesc,
+      badge: seoBadge,
     },
     {
       id: "domain",

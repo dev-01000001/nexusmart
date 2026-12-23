@@ -5,6 +5,7 @@
 
 import { formatVariantAttributes, normalizeVariantEntries } from "../../lib/formatVariant.ts";
 import { foldVietnamese, slugifyVietnamese } from "../../lib/text.ts";
+import { SEO_KEYWORD_ATTRIBUTE } from "./productSeo.ts";
 import type { GwCategory, GwSellerProduct } from "./sellerApiTypes";
 
 export const MAX_VARIANT_OPTIONS = 3;
@@ -511,6 +512,23 @@ export function buildDescribeProductAttributes(
     }
   }
   return out;
+}
+
+/**
+ * Adds the phrase shoppers search for to an AI request, dropping the last attribute when the list is
+ * already full. Call it after `evaluateDescribeProductReadiness`: the phrase says nothing about the
+ * product, so it must not count as product information.
+ */
+export function withSeoKeyword(
+  attributes: Record<string, string>,
+  keyword: string
+): Record<string, string> {
+  const value = keyword.trim().slice(0, MAX_DESCRIBE_ATTR_VALUE_LEN);
+  if (!value) return attributes;
+  const others = Object.entries(attributes)
+    .filter(([key]) => key !== SEO_KEYWORD_ATTRIBUTE)
+    .slice(0, MAX_DESCRIBE_ATTRIBUTES - 1);
+  return Object.fromEntries([...others, [SEO_KEYWORD_ATTRIBUTE, value]]);
 }
 
 export const MIN_DESCRIBE_PRODUCT_NAME_LEN = 3;

@@ -80,6 +80,10 @@ export function SetupGuide({
     [storageKey]
   );
 
+  // A collapsed guide still names the next required step, so it does not go unnoticed.
+  const nextStep = guideOpen
+    ? undefined
+    : steps.find((step) => !step.optional && step.status === "todo");
   const percent = summary.total > 0 ? Math.round((summary.done / summary.total) * 100) : 0;
 
   return (
@@ -120,6 +124,19 @@ export function SetupGuide({
               </Button>
             </CollapsibleTrigger>
           </div>
+          {nextStep ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
+              <p className="flex min-w-0 flex-wrap items-center gap-2 text-foreground">
+                <span>
+                  Tiếp theo: <span className="font-medium">{nextStep.title}</span>
+                </span>
+                {nextStep.badge ? (
+                  <StatusBadge tone={nextStep.badge.tone}>{nextStep.badge.label}</StatusBadge>
+                ) : null}
+              </p>
+              {nextStep.primary}
+            </div>
+          ) : null}
         </CardHeader>
 
         <CollapsibleContent>
