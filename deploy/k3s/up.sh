@@ -21,6 +21,8 @@ sha=$(cat .deployed-sha 2>/dev/null || git rev-parse --short HEAD)
 # Runs a command on the second machine. It may be off: only `up.sh node2` fails then, never a deploy.
 n2() { timeout 180 sshpass -f "$PASSWORD_FILE" ssh -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 "$SSH" "$@"; }
 
+# The tag comes from the content of the image: a service that a deploy did not rebuild keeps its tag, so it is not copied and its pods do not restart.
+tag() { local id; id=$(docker image inspect -f '{{.Id}}' "nexusmart-prod-$1:latest") || return 1; id=${id#sha256:}; echo "${id:0:12}"; }
 apply() { kubectl apply --server-side --force-conflicts -f -; }
 cm() { kubectl -n "$1" create configmap "$2" "${@:3}" --dry-run=client -o yaml | apply; }
 api() { timeout 600 sh -c 'until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 3; done' || { echo "the k3s API does not answer" >&2; return 1; }; }
@@ -30,8 +32,9 @@ stamp() { # <namespace> <workload> <configmaps and secrets it reads>: restarts t
   kubectl -n "$1" patch "$2" -p "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"nexusmart/config\":\"$v\"}}}}}"
 }
 helm_up() { # <service> <namespace> [helm args]
+  local tag; tag=$(tag "$1")
   helm upgrade --install "$1" "$REPO/deploy/helm/$1" -n "$2" -f "$C/values-k3s.yaml" \
-    --set "image.repository=docker.io/library/nexusmart-prod-$1" --set-string "image.tag=$sha" \
+    --set "image.repository=docker.io/library/nexusmart-prod-$1" --set-string "image.tag=$tag" \
     --set-string "podAnnotations.nexusmart/config=$(versions "$2" "secret/nexusmart-$1-secret")" --timeout 5m --force-conflicts "${@:3}" >/dev/null
 }
 aiops_post() { # <path> <json>: aiops may be down or not installed yet, and that never stops a deploy
@@ -53,12 +56,13 @@ images)
   # One image at a time through a pipe: `k3d image import` writes all of them to the shared disk at once, and stalls everything else on it.
   remote=${SSH:+yes}; [ -z "$remote" ] || docker start nexusmart-lan >/dev/null || remote=no
   for s in $APPS aiops telegram-relay; do
-    i="nexusmart-prod-$s:$sha"; rc=0; docker tag "nexusmart-prod-$s:latest" "$i"
-    docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
-    case $remote:$s in yes:aiops|yes:telegram-relay) ;; yes:*) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
+    i="nexusmart-prod-$s:$(tag "$s")"; rc=0; has="crictl inspecti -q docker.io/library/$i"; docker tag "nexusmart-prod-$s:latest" "$i"
+    docker exec $NODE $has >/dev/null 2>&1 || docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
+    case $remote:$s in yes:aiops|yes:telegram-relay) ;; yes:*)
+      n2 docker exec nexusmart-agent $has >/dev/null 2>&1 || docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
     docker rmi "$i" >/dev/null
     # Pods never pull these images, so a missing one must stop the deploy here.
-    if [ $rc != 0 ] || ! docker exec $NODE crictl inspecti -q "docker.io/library/$i" >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
+    if [ $rc != 0 ] || ! docker exec $NODE $has >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
   done
   # Without the new images no new pod may go to the second machine.
   case $remote in
@@ -91,7 +95,7 @@ apps)
   kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- SMS_MODE- >/dev/null
   # aiops relates an incident to the releases just before it.
   for s in $APPS; do
-    i="docker.io/library/nexusmart-prod-$s:$sha"; if grep -qxF "$i" <<<"$before"; then continue; fi
+    i="docker.io/library/nexusmart-prod-$s:$(tag "$s")"; if grep -qxF "$i" <<<"$before"; then continue; fi
     aiops_post deploys "{\"service\":\"$s\",\"version\":\"$sha\",\"image\":\"$i\",\"commit\":\"$sha\"}" || break
   done
   for s in $APPS; do ready $APP "deploy/$s" 300s; done ;;
@@ -122,7 +126,8 @@ monitoring)
     || echo "sql-exporter: the database login is not complete, metrics will be missing" >&2
   tr -d '\n' < "$K/metrics-db-password" | kubectl -n monitoring create secret generic sql-exporter --from-file=PGPASSWORD=/dev/stdin --dry-run=client -o yaml | apply
   cm monitoring sql-exporter --from-file="$O/sql-exporter/sql_exporter.yml"
-  sed "s#nexusmart-prod-telegram-relay:SHA#nexusmart-prod-telegram-relay:$sha#" "$C/monitoring.yaml" | kubectl apply -f -
+  relay=$(tag telegram-relay)
+  sed "s#nexusmart-prod-telegram-relay:SHA#nexusmart-prod-telegram-relay:$relay#" "$C/monitoring.yaml" | kubectl apply -f -
   stamp monitoring deploy/prometheus cm/prometheus-config cm/prometheus-rules
   stamp monitoring deploy/prometheus-public cm/prometheus-public secret/prometheus-public
   stamp monitoring deploy/alertmanager cm/alertmanager-config secret/nexusmart-aiops-secret
