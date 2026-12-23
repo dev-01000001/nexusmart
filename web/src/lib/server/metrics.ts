@@ -1,17 +1,24 @@
 // In-process Prometheus metrics for the Next.js BFF (no third-party dependencies).
-// Tracks gateway calls (method, normalized route, status class), latency histogram,
-// process RSS memory, and process uptime, plus access guards for GET /api/metrics.
+// Tracks gateway calls (method, normalized route, status class), latency histogram, load per
+// shop site, process RSS memory, and process uptime, plus access guards for GET /api/metrics.
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const GATEWAY_DURATION_BUCKETS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
 ] as const;
 
-export type GatewayStatusClass = "2xx" | "3xx" | "4xx" | "5xx" | "error";
+export const SHOP_GATEWAY_DURATION_BUCKETS = [0.1, 0.25, 0.5, 1, 2.5, 5] as const;
+
+const GATEWAY_STATUS_CLASSES = ["2xx", "3xx", "4xx", "5xx", "error"] as const;
+export type GatewayStatusClass = (typeof GATEWAY_STATUS_CLASSES)[number];
+
+const SHOP_REQUEST_KINDS = ["page", "api", "media"] as const;
+export type ShopRequestKind = (typeof SHOP_REQUEST_KINDS)[number];
 
 const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 const MAX_ROUTE_SERIES = 256;
-const OVERFLOW_ROUTE = "__other__";
+const MAX_SHOPS = 500;
+const OVERFLOW_LABEL = "__other__";
 const HEADER_NEWLINE_RE = /[\r\n]/;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,10 +50,19 @@ interface CounterEntry {
   value: number;
 }
 
+interface ShopEntry {
+  requests: Record<ShopRequestKind, number>;
+  gatewayCalls: Record<GatewayStatusClass, number>;
+  buckets: number[];
+  count: number;
+  sum: number;
+}
+
 interface MetricsRegistry {
   counters: Map<string, CounterEntry>;
   histograms: Map<string, HistogramEntry>;
   knownRoutes: Set<string>;
+  shops: Map<string, ShopEntry>;
 }
 
 declare global {
@@ -59,6 +75,7 @@ function getRegistry(): MetricsRegistry {
       counters: new Map(),
       histograms: new Map(),
       knownRoutes: new Set(),
+      shops: new Map(),
     };
   }
   return globalThis.__NM_WEB_METRICS__;
@@ -69,6 +86,7 @@ export function resetMetricsForTest(): void {
   reg.counters.clear();
   reg.histograms.clear();
   reg.knownRoutes.clear();
+  reg.shops.clear();
 }
 
 export function normalizeMetricMethod(method: string): string {
@@ -128,7 +146,7 @@ function boundedRouteKey(reg: MetricsRegistry, method: string, route: string): s
     reg.knownRoutes.add(pairKey);
     return route;
   }
-  return OVERFLOW_ROUTE;
+  return OVERFLOW_LABEL;
 }
 
 export function recordGatewayCall(
@@ -173,21 +191,73 @@ export function recordGatewayCall(
   }
 }
 
+/** Null for anything but a uuid. All series of a shop start at 0, so rate() sees its first error. */
+function shopEntry(shopId: string): ShopEntry | null {
+  if (!UUID_RE.test(shopId)) return null;
+  const { shops } = getRegistry();
+  let key = shopId.toLowerCase();
+  if (!shops.has(key) && shops.size >= MAX_SHOPS) key = OVERFLOW_LABEL;
+  let entry = shops.get(key);
+  if (!entry) {
+    entry = {
+      requests: { page: 0, api: 0, media: 0 },
+      gatewayCalls: { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0, error: 0 },
+      buckets: new Array<number>(SHOP_GATEWAY_DURATION_BUCKETS.length).fill(0),
+      count: 0,
+      sum: 0,
+    };
+    shops.set(key, entry);
+  }
+  return entry;
+}
+
+/** Counts one visitor request to a published shop site. */
+export function recordShopRequest(shopId: string, kind: ShopRequestKind): void {
+  const entry = shopEntry(shopId);
+  if (entry) entry.requests[kind] += 1;
+}
+
+export function recordShopGatewayCall(
+  shopId: string,
+  status: number | "error",
+  durationSeconds: number
+): void {
+  const entry = shopEntry(shopId);
+  if (!entry) return;
+  entry.gatewayCalls[classifyGatewayStatus(status)] += 1;
+  entry.count += 1;
+  entry.sum += durationSeconds;
+  SHOP_GATEWAY_DURATION_BUCKETS.forEach((le, i) => {
+    if (durationSeconds <= le) entry.buckets[i]! += 1;
+  });
+}
+
 /**
  * Wraps a gateway fetch call, recording its status class and latency without changing behavior.
+ * `shopId` is the middleware's `x-site-shop-id` header: with it the call also counts for that shop.
  */
 export async function observeGatewayCall<T extends { status: number }>(
   method: string,
   path: string,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
+  shopId?: string | null,
+  visitorSignal?: AbortSignal
 ): Promise<T> {
   const startedAt = performance.now();
+  const record = (status: number | "error") => {
+    const seconds = (performance.now() - startedAt) / 1000;
+    recordGatewayCall(method, path, status, seconds);
+    // A visitor who leaves before the answer is not an error of the shop's backend.
+    if (shopId && !(status === "error" && visitorSignal?.aborted)) {
+      recordShopGatewayCall(shopId, status, seconds);
+    }
+  };
   try {
     const res = await fn();
-    recordGatewayCall(method, path, res.status, (performance.now() - startedAt) / 1000);
+    record(res.status);
     return res;
   } catch (err) {
-    recordGatewayCall(method, path, "error", (performance.now() - startedAt) / 1000);
+    record("error");
     throw err;
   }
 }
@@ -231,6 +301,43 @@ export function renderPrometheusMetrics(): string {
     lines.push(`http_request_duration_seconds_bucket{${baseLabels},le="+Inf"} ${h.count}`);
     lines.push(`http_request_duration_seconds_sum{${baseLabels}} ${formatFloat(h.sum)}`);
     lines.push(`http_request_duration_seconds_count{${baseLabels}} ${h.count}`);
+  }
+
+  const shops = Array.from(reg.shops, ([id, entry]) => ({
+    labels: `service="web",shop_id="${escapeLabelValue(id)}"`,
+    entry,
+  })).sort((a, b) => a.labels.localeCompare(b.labels));
+
+  lines.push("# HELP nexusmart_web_shop_requests_total Visitor requests to published shop sites");
+  lines.push("# TYPE nexusmart_web_shop_requests_total counter");
+  for (const { labels, entry } of shops) {
+    for (const kind of SHOP_REQUEST_KINDS) {
+      lines.push(
+        `nexusmart_web_shop_requests_total{${labels},kind="${kind}"} ${entry.requests[kind]}`
+      );
+    }
+  }
+
+  lines.push("# HELP nexusmart_web_shop_gateway_requests_total Gateway calls made for a shop site");
+  lines.push("# TYPE nexusmart_web_shop_gateway_requests_total counter");
+  for (const { labels, entry } of shops) {
+    for (const status of GATEWAY_STATUS_CLASSES) {
+      lines.push(
+        `nexusmart_web_shop_gateway_requests_total{${labels},status="${status}"} ${entry.gatewayCalls[status]}`
+      );
+    }
+  }
+
+  const shopDuration = "nexusmart_web_shop_gateway_request_duration_seconds";
+  lines.push(`# HELP ${shopDuration} Duration of gateway calls made for a shop site in seconds`);
+  lines.push(`# TYPE ${shopDuration} histogram`);
+  for (const { labels, entry } of shops) {
+    SHOP_GATEWAY_DURATION_BUCKETS.forEach((le, i) => {
+      lines.push(`${shopDuration}_bucket{${labels},le="${le}"} ${entry.buckets[i]}`);
+    });
+    lines.push(`${shopDuration}_bucket{${labels},le="+Inf"} ${entry.count}`);
+    lines.push(`${shopDuration}_sum{${labels}} ${formatFloat(entry.sum)}`);
+    lines.push(`${shopDuration}_count{${labels}} ${entry.count}`);
   }
 
   const rssBytes =

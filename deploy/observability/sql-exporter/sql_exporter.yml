@@ -1,0 +1,381 @@
+# Numbers that only the databases know: per shop, and about Postgres itself. Scraped by the job "sql-exporter" in deploy/k3s/prometheus.yml.
+# A result is reused for min_interval, however often the exporter is asked. A query that fails loses only its own metrics and counts in scrape_errors_total.
+# The login comes from grants.sql, and a column must be granted there before a query can read it. The driver takes the password from PGPASSWORD.
+# "Today" starts at midnight in Vietnam, like the AI quota of the assistant.
+global:
+  scrape_timeout: 10s
+  scrape_timeout_offset: 500ms
+  min_interval: 55s
+  max_connections: 1
+  max_idle_connections: 1
+
+jobs:
+  - job_name: postgres
+    collectors: [pg_databases, pg_sessions, pg_settings]
+    static_configs: [{targets: {postgres: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/postgres?sslmode=disable"}}]
+  - job_name: user_db
+    collectors: [shops, users, outbox]
+    static_configs: [{targets: {user_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/user_db?sslmode=disable"}}]
+  - job_name: order_db
+    collectors: [orders_today, orders_open, orders_wait, outbox, dead_letters]
+    static_configs: [{targets: {order_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/order_db?sslmode=disable"}}]
+  - job_name: product_db
+    collectors: [products, skus, outbox, dead_letters]
+    static_configs: [{targets: {product_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/product_db?sslmode=disable"}}]
+  - job_name: payment_db
+    collectors: [payments, payment_outbox, dead_letters]
+    static_configs: [{targets: {payment_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/payment_db?sslmode=disable"}}]
+  - job_name: shipping_db
+    collectors: [shipments, outbox, dead_letters]
+    static_configs: [{targets: {shipping_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/shipping_db?sslmode=disable"}}]
+  - job_name: promotion_db
+    collectors: [outbox, dead_letters]
+    static_configs: [{targets: {promotion_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/promotion_db?sslmode=disable"}}]
+  - job_name: notification_db
+    collectors: [dead_letters]
+    static_configs: [{targets: {notification_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/notification_db?sslmode=disable"}}]
+  - job_name: chat_db
+    collectors: [chat, outbox]
+    static_configs: [{targets: {chat_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/chat_db?sslmode=disable"}}]
+  - job_name: assistant_db
+    collectors: [ai_usage, ai_requests, ai_handoffs, outbox]
+    static_configs: [{targets: {assistant_db: "postgres://nexusmart_metrics@postgres.nexusmart-production:5432/assistant_db?sslmode=disable"}}]
+
+collectors:
+  - collector_name: shops
+    metrics:
+      - metric_name: nexusmart_shop_info
+        type: gauge
+        help: Every shop, with its name, status and the first part of its web address.
+        key_labels: [shop_id, shop, slug, status]
+        static_value: 1
+        query: |
+          SELECT s.id::text AS shop_id, s.name AS shop, COALESCE(NULLIF(t.subdomain, ''), s.slug) AS slug, s.status
+          FROM shops s LEFT JOIN sites t ON t.shop_id = s.id
+
+  - collector_name: users
+    metrics:
+      - metric_name: nexusmart_users
+        type: gauge
+        help: User accounts.
+        values: [users]
+        query_ref: users
+      - metric_name: nexusmart_users_new_today
+        type: gauge
+        help: User accounts created today.
+        values: [new_today]
+        query_ref: users
+    queries:
+      - query_name: users
+        query: |
+          SELECT count(*) AS users, count(*) FILTER (WHERE created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh')) AS new_today
+          FROM users
+
+  - collector_name: orders_today
+    metrics:
+      - metric_name: nexusmart_shop_orders_today
+        type: gauge
+        help: Orders created today.
+        key_labels: [shop_id, status]
+        values: [orders]
+        query: |
+          SELECT shop_id, status, count(*) AS orders
+          FROM orders WHERE created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh') AND shop_id <> ''
+          GROUP BY 1, 2
+      - metric_name: nexusmart_shop_revenue_vnd_today
+        type: gauge
+        help: Total payable of the orders created today that are not cancelled.
+        key_labels: [shop_id]
+        values: [revenue]
+        query: |
+          SELECT shop_id, COALESCE(sum(total_payable_vnd) FILTER (WHERE status <> 'CANCELLED'), 0) AS revenue
+          FROM orders WHERE created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh') AND shop_id <> ''
+          GROUP BY 1
+
+  - collector_name: orders_open
+    metrics:
+      - metric_name: nexusmart_shop_orders_open
+        type: gauge
+        help: Orders that are not completed, cancelled or returned.
+        key_labels: [shop_id, status]
+        values: [orders]
+        # The states are listed, not excluded, so that the index on status is used.
+        query: |
+          SELECT shop_id, status, count(*) AS orders
+          FROM orders WHERE status IN ('PENDING', 'CONFIRMED', 'PREPARING', 'SHIPPING', 'DELIVERED', 'RETURN_REQUESTED') AND shop_id <> ''
+          GROUP BY 1, 2
+
+  - collector_name: orders_wait
+    metrics:
+      - metric_name: nexusmart_shop_order_oldest_wait_seconds
+        type: gauge
+        help: Age of the oldest order the seller has to confirm, hand to a carrier, or answer a return request for.
+        key_labels: [shop_id]
+        values: [seconds]
+        # The same clock as the seller deadlines of the order service.
+        query: |
+          SELECT shop_id, EXTRACT(EPOCH FROM now() - min(since)) AS seconds
+          FROM (
+            SELECT shop_id, COALESCE(confirmed_at, updated_at) AS since
+            FROM orders WHERE status = 'CONFIRMED' OR (status = 'PREPARING' AND tracking_code = '')
+            UNION ALL
+            SELECT shop_id, created_at FROM return_requests WHERE status = 'PENDING'
+          ) w WHERE shop_id <> ''
+          GROUP BY 1
+
+  - collector_name: products
+    metrics:
+      - metric_name: nexusmart_shop_products
+        type: gauge
+        help: Products that are not deleted.
+        key_labels: [shop_id, status]
+        values: [products]
+        query: |
+          SELECT shop_id, status, count(*) AS products
+          FROM products WHERE deleted_at IS NULL AND shop_id <> ''
+          GROUP BY 1, 2
+
+  - collector_name: skus
+    metrics:
+      - metric_name: nexusmart_shop_skus_out_of_stock
+        type: gauge
+        help: Variants on sale that nobody can buy because the free stock is 0.
+        key_labels: [shop_id]
+        values: [skus]
+        query: |
+          SELECT p.shop_id, count(*) FILTER (WHERE s.stock - s.reserved_stock - s.flash_sale_reserved_stock <= 0) AS skus
+          FROM products p JOIN skus s ON s.product_id = p.id
+          WHERE p.deleted_at IS NULL AND p.status IN ('APPROVED', 'OUT_OF_STOCK') AND s.status <> 'INACTIVE' AND p.shop_id <> ''
+          GROUP BY 1
+
+  - collector_name: chat
+    metrics:
+      - metric_name: nexusmart_shop_chat_messages_today
+        type: gauge
+        help: Chat messages between buyers and the shop today, automatic replies included.
+        key_labels: [shop_id]
+        values: [messages]
+        # Messages have no index on time, but the conversation knows when its last one came.
+        query: |
+          SELECT c.shop_id, count(*) AS messages
+          FROM chat_conversations c JOIN chat_messages m ON m.conversation_id = c.id
+          WHERE c.last_message_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh')
+            AND m.created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh') AND c.shop_id <> ''
+          GROUP BY 1
+
+  - collector_name: ai_usage
+    metrics:
+      - metric_name: nexusmart_shop_ai_cost_vnd_today
+        type: gauge
+        help: AI cost of today that counts against the daily quota of the shop.
+        key_labels: [shop_id]
+        values: [cost_vnd]
+        query_ref: ai_usage
+      - metric_name: nexusmart_shop_ai_cost_limit_vnd
+        type: gauge
+        help: Daily AI quota of the shop.
+        key_labels: [shop_id]
+        values: [limit_vnd]
+        query_ref: ai_usage
+      - metric_name: nexusmart_shop_ai_tokens_today
+        type: gauge
+        help: AI tokens used today.
+        key_labels: [shop_id]
+        value_label: direction
+        values: [input, output, cache_creation, cache_read]
+        query_ref: ai_usage
+    queries:
+      # The assistant counts the cost of every endpoint against the quota, under the shop id that it logs, so there is no filter on endpoint.
+      # ponytail: its counter is in Redis and also holds the cost of seller drafts that failed, which are not logged; publish that counter if it matters.
+      # 50000 is the default of ASSISTANT_SHOP_DAILY_COST_LIMIT_VND; quota_default_test.py fails when the assistant uses another one.
+      - query_name: ai_usage
+        query: |
+          SELECT COALESCE(u.shop_id, p.shop_id) AS shop_id,
+                 COALESCE(u.cost_vnd, 0) AS cost_vnd,
+                 COALESCE(NULLIF(p.daily_cost_limit_vnd, 0), 50000) AS limit_vnd,
+                 COALESCE(u.input, 0) AS input, COALESCE(u.output, 0) AS output,
+                 COALESCE(u.cache_creation, 0) AS cache_creation, COALESCE(u.cache_read, 0) AS cache_read
+          FROM (
+            SELECT shop_id, sum(cost_vnd) AS cost_vnd, sum(input_tokens) AS input, sum(output_tokens) AS output,
+                   sum(cache_creation_input_tokens) AS cache_creation, sum(cache_read_input_tokens) AS cache_read
+            FROM assistant_usage_logs WHERE created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh') AND shop_id <> ''
+            GROUP BY 1
+          ) u FULL JOIN (SELECT shop_id, daily_cost_limit_vnd FROM assistant_shop_profiles WHERE shop_id <> '') p ON p.shop_id = u.shop_id
+
+  - collector_name: ai_requests
+    metrics:
+      - metric_name: nexusmart_shop_ai_requests_today
+        type: gauge
+        help: AI requests of today by endpoint and outcome.
+        key_labels: [shop_id, endpoint, outcome]
+        values: [requests]
+        # The three error reasons are the ones the assistant does not count as blocked.
+        query: |
+          SELECT shop_id, endpoint,
+                 CASE WHEN blocked_reason IN ('llm_error', 'llm_error_keyword_fallback', 'invalid_response') THEN 'error'
+                      WHEN blocked_reason <> '' THEN 'blocked'
+                      WHEN cache_hit THEN 'cache_hit'
+                      ELSE 'ok' END AS outcome,
+                 count(*) AS requests
+          FROM assistant_usage_logs WHERE created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh') AND shop_id <> ''
+          GROUP BY 1, 2, 3
+
+  - collector_name: ai_handoffs
+    metrics:
+      - metric_name: nexusmart_shop_ai_handoffs_open
+        type: gauge
+        help: Conversations the AI handed to the shop's staff that are not resolved.
+        key_labels: [shop_id]
+        values: [tickets]
+        query: |
+          SELECT shop_id, count(*) FILTER (WHERE status NOT IN ('resolved', 'closed', 'cancelled')) AS tickets
+          FROM assistant_handoff_tickets WHERE shop_id <> ''
+          GROUP BY 1
+
+  - collector_name: payments
+    metrics:
+      - metric_name: nexusmart_payments_today
+        type: gauge
+        help: Payments created today.
+        key_labels: [method, status]
+        values: [payments]
+        query_ref: payments
+      - metric_name: nexusmart_payments_amount_vnd_today
+        type: gauge
+        help: Amount of the payments created today.
+        key_labels: [method, status]
+        values: [amount_vnd]
+        query_ref: payments
+    queries:
+      # The only index on created_at starts with sales_channel, which has these two values.
+      - query_name: payments
+        query: |
+          SELECT method, status, count(*) AS payments, sum(amount_vnd) AS amount_vnd
+          FROM payments
+          WHERE sales_channel IN ('MARKETPLACE', 'STOREFRONT') AND created_at >= date_trunc('day', now(), 'Asia/Ho_Chi_Minh')
+          GROUP BY 1, 2
+
+  - collector_name: shipments
+    metrics:
+      - metric_name: nexusmart_shipments
+        type: gauge
+        help: Shipments by status.
+        key_labels: [status]
+        values: [shipments]
+        query: SELECT status, count(*) AS shipments FROM shipments GROUP BY 1
+
+  - collector_name: outbox
+    metrics:
+      - &outbox_pending
+        metric_name: nexusmart_outbox_pending
+        type: gauge
+        help: Events that wait to be sent to NATS.
+        key_labels: [db]
+        values: [pending]
+        query_ref: outbox
+      - &outbox_oldest
+        metric_name: nexusmart_outbox_oldest_pending_seconds
+        type: gauge
+        help: Age of the oldest event that waits, 0 when none does.
+        key_labels: [db]
+        values: [oldest_seconds]
+        query_ref: outbox
+    queries:
+      - query_name: outbox
+        query: |
+          SELECT current_database() AS db, count(*) AS pending, COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0) AS oldest_seconds
+          FROM outbox_events WHERE published_at IS NULL
+
+  - collector_name: payment_outbox
+    metrics: [*outbox_pending, *outbox_oldest]
+    queries:
+      - query_name: outbox
+        query: |
+          SELECT current_database() AS db, count(*) AS pending, COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0) AS oldest_seconds
+          FROM outbox_events WHERE status = 'pending'
+
+  - collector_name: dead_letters
+    metrics:
+      - metric_name: nexusmart_dead_letter_events
+        type: gauge
+        help: Events that a service gave up on.
+        key_labels: [db]
+        values: [events]
+        query: SELECT current_database() AS db, count(*) AS events FROM dead_letter_events
+
+  - collector_name: pg_databases
+    min_interval: 25s
+    metrics:
+      - metric_name: nexusmart_pg_database_size_bytes
+        type: gauge
+        help: Size on disk.
+        key_labels: [db]
+        values: [size_bytes]
+        query_ref: databases
+      - metric_name: nexusmart_pg_xact_total
+        type: counter
+        help: Transactions.
+        key_labels: [db]
+        value_label: result
+        values: [commit, rollback]
+        query_ref: databases
+      - metric_name: nexusmart_pg_deadlocks_total
+        type: counter
+        help: Deadlocks.
+        key_labels: [db]
+        values: [deadlocks]
+        query_ref: databases
+      - metric_name: nexusmart_pg_blocks_total
+        type: counter
+        help: 8 kB blocks read, from the Postgres cache or from outside it.
+        key_labels: [db]
+        value_label: source
+        values: [cache, disk]
+        query_ref: databases
+    queries:
+      - query_name: databases
+        query: |
+          SELECT d.datname AS db, pg_database_size(d.oid) AS size_bytes, s.xact_commit AS commit, s.xact_rollback AS rollback,
+                 s.deadlocks, s.blks_hit AS cache, s.blks_read AS disk
+          FROM pg_database d JOIN pg_stat_database s ON s.datid = d.oid WHERE NOT d.datistemplate
+
+  - collector_name: pg_sessions
+    min_interval: 25s
+    metrics:
+      - metric_name: nexusmart_pg_connections
+        type: gauge
+        help: Client connections by state.
+        key_labels: [db, state]
+        values: [connections]
+        query: |
+          SELECT datname AS db, COALESCE(state, 'unknown') AS state, count(*) AS connections
+          FROM pg_stat_activity WHERE backend_type = 'client backend' AND datname IS NOT NULL
+          GROUP BY 1, 2
+      - metric_name: nexusmart_pg_longest_transaction_seconds
+        type: gauge
+        help: Age of the oldest transaction a client has open, 0 when none is.
+        key_labels: [db]
+        values: [longest_seconds]
+        query_ref: sessions
+      - metric_name: nexusmart_pg_lock_waiting
+        type: gauge
+        help: Client sessions that wait for a lock.
+        key_labels: [db]
+        values: [lock_waiting]
+        query_ref: sessions
+    queries:
+      - query_name: sessions
+        query: |
+          SELECT d.datname AS db, GREATEST(EXTRACT(EPOCH FROM now() - min(a.xact_start)), 0) AS longest_seconds,
+                 count(*) FILTER (WHERE a.wait_event_type = 'Lock') AS lock_waiting
+          FROM pg_database d LEFT JOIN pg_stat_activity a ON a.datid = d.oid AND a.backend_type = 'client backend' AND a.pid <> pg_backend_pid()
+          WHERE NOT d.datistemplate
+          GROUP BY 1
+
+  - collector_name: pg_settings
+    metrics:
+      - metric_name: nexusmart_pg_max_connections
+        type: gauge
+        help: Connections that Postgres allows.
+        values: [max_connections]
+        query: SELECT current_setting('max_connections')::int AS max_connections

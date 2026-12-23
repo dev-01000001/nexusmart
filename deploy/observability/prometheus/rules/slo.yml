@@ -153,11 +153,28 @@ groups:
           severity: critical
           slo: availability
         annotations:
-          summary: "Fast SLO error budget burn on {{ $labels.service }}"
-          description: >-
-            Service {{ $labels.service }} is burning its 30-day 99.5% availability
-            error budget at >14.4x across 5m and 1h windows (current error ratio:
-            {{ printf "%.4f" $value }}).
+          summary: "Dịch vụ {{ $labels.service }} đang lỗi nhiều"
+          description: &burn |-
+            {{- define "pct" }}{{ humanizePercentage . | reReplaceAll `\.` `,` }}{{ end -}}
+            {{ template "pct" $value }} yêu cầu tới {{ $labels.service }} bị lỗi. Mục tiêu là dưới 0,5% trong 30 ngày.
+            {{- with printf `nexusmart:slo_error_budget_remaining_ratio{service=%q}` $labels.service | query }}
+            Số lỗi còn được phép trong 30 ngày: {{ template "pct" (first . | value) }}.
+            {{- end }}
+            {{- with printf `nexusmart:http_requests:rate5m{service=%q}` $labels.service | query }}
+            Lưu lượng HTTP: {{ printf "%.1f" (first . | value) | reReplaceAll `\.` `,` }} yêu cầu/giây.
+            {{- end }}
+            {{- with printf `sort_desc(topk(3, sum by (method, route) (increase(http_requests_total{job="nexusmart-services",service=%q,status=~"5..|error"}[1h])) >= 0.5))` $labels.service | query }}
+            Đường dẫn lỗi nhiều nhất trong 1 giờ qua:
+            {{- range . }}
+            • {{ .Labels.method }} {{ .Labels.route }}: {{ printf "%.0f" .Value }} lỗi
+            {{- end }}
+            {{- end }}
+          value: "{{ humanizePercentage $value | reReplaceAll `[.]` `,` }} yêu cầu lỗi"
+          threshold: "> 7,2% yêu cầu lỗi trong cả 5 phút và 1 giờ qua"
+          action: |-
+            1. Mở dashboard, xem log lỗi của {{ $labels.service }} và các đường dẫn lỗi ở trên.
+            2. Nếu vừa deploy, quay lại bản trước. Nếu không, xem pod: kubectl get pods -A | grep {{ $labels.service }}
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       # Multi-window error budget slow burn: 6x burn rate on 99.5% SLO (3.0% errors)
       - alert: NexusMartSLOSlowBurn
@@ -176,11 +193,14 @@ groups:
           severity: warning
           slo: availability
         annotations:
-          summary: "Slow SLO error budget burn on {{ $labels.service }}"
-          description: >-
-            Service {{ $labels.service }} is burning its 30-day 99.5% availability
-            error budget at >6x across 30m and 6h windows (current error ratio:
-            {{ printf "%.4f" $value }}).
+          summary: "Dịch vụ {{ $labels.service }} lỗi rải rác kéo dài nhiều giờ"
+          description: *burn
+          value: "{{ humanizePercentage $value | reReplaceAll `[.]` `,` }} yêu cầu lỗi"
+          threshold: "> 3% yêu cầu lỗi trong cả 30 phút và 6 giờ qua"
+          action: |-
+            1. Mở dashboard, xem lỗi bắt đầu lúc nào và log lỗi của {{ $labels.service }}.
+            2. Sửa đường dẫn lỗi nhiều nhất trước. Chưa cần xử lý trong đêm nếu tỷ lệ lỗi không tăng.
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       - alert: NexusMartServiceDown
         expr: up{job="nexusmart-services"} == 0
@@ -188,10 +208,20 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Service {{ $labels.service }} is down"
-          description: >-
-            Prometheus failed to scrape {{ $labels.service }} ({{ $labels.instance }})
-            for more than 30 seconds.
+          summary: "Dịch vụ {{ $labels.service }} không trả lời"
+          description: |-
+            Prometheus không gọi được {{ $labels.service }} ({{ with $labels.pod }}pod {{ . }}, {{ end }}{{ $labels.instance }}) hơn 30 giây.
+            {{- with printf `count(up{job="nexusmart-services",service=%q} == 1)` $labels.service | query }}
+            Vẫn còn {{ first . | value }} bản khác của {{ $labels.service }} đang chạy.
+            {{- else }}
+            Không còn bản nào khác của {{ $labels.service }} đang chạy.
+            {{- end }}
+          value: "không trả lời"
+          threshold: "30 giây không trả lời"
+          action: |-
+            1. Xem pod: kubectl get pods -A | grep {{ $labels.service }}. Nếu đang deploy, chờ 2 phút.
+            2. Nếu pod lỗi, xem log của pod trên dashboard, rồi khởi động lại hoặc quay lại bản trước.
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       - alert: NexusMartServiceNoData
         expr: >-
@@ -214,10 +244,20 @@ groups:
           severity: critical
           no_data: "true"
         annotations:
-          summary: "No metrics data from {{ $labels.service }}"
-          description: >-
-            Prometheus received no scrape series for {{ $labels.service }}
-            (job="nexusmart-services") for more than 1 minute.
+          summary: "Không có số liệu của dịch vụ {{ $labels.service }}: có thể dịch vụ không chạy"
+          description: |-
+            Prometheus không thấy bản nào của {{ $labels.service }} hơn 1 phút.
+            {{- with query `count(up{job="nexusmart-services"} == 1)` }}
+            Số dịch vụ khác đang trả lời: {{ first . | value }}.
+            {{- else }}
+            Không dịch vụ nào trả lời: lỗi có thể ở mạng hoặc ở Prometheus.
+            {{- end }}
+          value: "0 bản đang chạy"
+          threshold: "1 phút không có số liệu"
+          action: |-
+            1. Kiểm tra dịch vụ có đang chạy không: kubectl get deploy -A | grep {{ $labels.service }}
+            2. Nếu số bản là 0, chạy lại: deploy/k3s/up.sh apps (với aiops: deploy/k3s/up.sh monitoring)
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       - alert: NexusMartDependencyDown
         expr: nexusmart_dependency_up{job="nexusmart-services"} == 0
@@ -225,10 +265,20 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Dependency {{ $labels.dependency }} is unreachable"
-          description: >-
-            Dependency probe nexusmart_dependency_up reported {{ $labels.dependency }}
-            down for more than 20 seconds.
+          summary: "{{ $labels.dependency }} không trả lời: các dịch vụ dùng nó có thể ngừng"
+          description: |-
+            aiops không kết nối được {{ $labels.dependency }} hơn 20 giây.
+            {{- with query "sort_desc(topk(5, nexusmart:http_error_ratio:5m > 0.01))" }}
+            Dịch vụ đang lỗi:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.service }} {{ humanizePercentage .Value | reReplaceAll `\.` `,` }}{{ end }}.
+            {{- else }}
+            Chưa có dịch vụ nào lỗi theo.
+            {{- end }}
+          value: "không trả lời"
+          threshold: "20 giây không trả lời"
+          action: |-
+            1. Xem pod: kubectl -n nexusmart-production get pods | grep {{ $labels.dependency }}
+            2. Xem log: kubectl -n nexusmart-production logs sts/{{ $labels.dependency }} --tail=100. Kiểm tra ổ đĩa còn trống trước khi khởi động lại.
+          dashboard: "/d/nexusmart-k3s-aiops"
 
       # Latency SLOs: gateway & read services >300ms, order >1s, payment, aiops & web >500ms
       - alert: NexusMartHighLatencyP95
@@ -269,10 +319,24 @@ groups:
           severity: warning
           slo: latency
         annotations:
-          summary: "High p95 latency on {{ $labels.service }}"
-          description: >-
-            Service {{ $labels.service }} exceeded its p95 latency threshold
-            (current p95: {{ printf "%.3f" $value }}s).
+          summary: "Dịch vụ {{ $labels.service }} đang chậm"
+          description: |-
+            95% yêu cầu tới {{ $labels.service }} xong trong {{ printf "%.2f" $value | reReplaceAll `\.` `,` }} giây; 5% còn lại chậm hơn.
+            {{- with printf `nexusmart:http_requests:rate5m{service=%q}` $labels.service | query }}
+            Lưu lượng HTTP: {{ printf "%.1f" (first . | value) | reReplaceAll `\.` `,` }} yêu cầu/giây.
+            {{- end }}
+            {{- with printf `sort_desc(topk(3, histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{job="nexusmart-services",service=%q}[5m]))) > 0.3))` $labels.service | query }}
+            Đường dẫn chậm nhất (p95):
+            {{- range . }}
+            • {{ .Labels.route }}: {{ printf "%.2f" .Value | reReplaceAll `\.` `,` }} giây
+            {{- end }}
+            {{- end }}
+          value: "p95 {{ printf `%.2f` $value | reReplaceAll `[.]` `,` }} giây"
+          threshold: 'p95 > {{ if eq $labels.service "order" }}1{{ else if eq $labels.service "payment" "aiops" "web" }}0,5{{ else }}0,3{{ end }} giây trong 1 phút'
+          action: |-
+            1. Mở dashboard, xem đường dẫn chậm và CPU của {{ $labels.service }}.
+            2. Nếu nhiều dịch vụ cùng chậm, xem PostgreSQL trước (/d/nexusmart-postgres). Khi ít khách, vài yêu cầu chậm cũng đủ gây cảnh báo này.
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       - alert: NexusMartHighCPU
         expr: sum by (service) (rate(container_cpu_usage_seconds_total{service!=""}[1m])) > 0.8
@@ -280,10 +344,21 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High CPU usage on {{ $labels.service }}"
-          description: >-
-            Service {{ $labels.service }} container CPU usage exceeded 0.8 cores
-            for 1m (current: {{ printf "%.2f" $value }} cores).
+          summary: "{{ $labels.service }} dùng nhiều CPU"
+          description: |-
+            {{ $labels.service }} dùng {{ printf "%.2f" $value | reReplaceAll `\.` `,` }} nhân CPU trong 1 phút qua.
+            {{- with printf `sum(container_spec_cpu_quota{service=%q} / container_spec_cpu_period{service=%q})` $labels.service $labels.service | query }}
+            Giới hạn: {{ first . | value }} nhân.
+            {{- end }}
+            {{- with printf `nexusmart:http_requests:rate5m{service=%q}` $labels.service | query }}
+            Lưu lượng HTTP: {{ printf "%.1f" (first . | value) | reReplaceAll `\.` `,` }} yêu cầu/giây.
+            {{- end }}
+          value: "{{ printf `%.2f` $value | reReplaceAll `[.]` `,` }} nhân CPU"
+          threshold: "> 0,8 nhân CPU trong 1 phút"
+          action: |-
+            1. Xem lưu lượng có tăng cùng lúc không. Nếu có, xem shop nào tải cao (/d/nexusmart-shops).
+            2. Nếu lưu lượng không tăng, xem log để tìm việc chạy lặp, rồi khởi động lại {{ $labels.service }}.
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"
 
       - alert: NexusMartHighMemory
         # max, not sum: during a rollout the old and the new pod run side by side.
@@ -292,7 +367,18 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High memory usage on {{ $labels.service }}"
-          description: >-
-            Service {{ $labels.service }} container memory working set exceeded 512 MiB
-            for 2m (current: {{ printf "%.0f" $value }} bytes).
+          summary: "{{ $labels.service }} dùng nhiều bộ nhớ"
+          description: |-
+            {{ $labels.service }} dùng {{ humanize1024 $value | reReplaceAll `[.]` `,` }}B bộ nhớ.
+            {{- with printf `max(container_spec_memory_limit_bytes{service=%q} > 0)` $labels.service | query }}
+            Giới hạn: {{ first . | value | humanize1024 | reReplaceAll `[.]` `,` }}B. Container bị tắt khi vượt giới hạn.
+            {{- end }}
+            {{- with printf `max(max_over_time(container_memory_working_set_bytes{service=%q}[1d]))` $labels.service | query }}
+            Mức cao nhất trong 24 giờ qua: {{ first . | value | humanize1024 | reReplaceAll `[.]` `,` }}B.
+            {{- end }}
+          value: "{{ humanize1024 $value | reReplaceAll `[.]` `,` }}B"
+          threshold: "> 512 MiB trong 2 phút"
+          action: |-
+            1. Mở dashboard, xem bộ nhớ có tăng đều theo thời gian không.
+            2. Nếu tăng đều (rò bộ nhớ) hoặc gần giới hạn, khởi động lại {{ $labels.service }} lúc ít khách. Nếu đứng yên, chỉ cần theo dõi.
+          dashboard: "/d/nexusmart-service-red?var-service={{ $labels.service }}"

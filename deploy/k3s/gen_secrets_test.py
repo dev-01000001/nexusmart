@@ -30,20 +30,21 @@ class GenSecretsTest(unittest.TestCase):
         self.assertEqual(s["nexusmart-notification-secret"]["env"]["SMTP_HOST"], "smtp.example.com")
         self.assertEqual(s["nexusmart-gateway-secret"]["env"], {"TRUSTED_PROXIES": "10.42.0.0/16"})
 
-    def test_aiops_never_calls_a_real_llm_or_acts_on_its_own(self):
+    def test_env_decides_whether_aiops_calls_a_real_llm_and_acts_on_its_own(self):
         s = self.secrets()["nexusmart-aiops-secret"]
         env = s["env"]
         self.assertEqual(s["metadata"]["namespace"], "monitoring")
-        self.assertNotIn("ANTHROPIC_API_KEY", env)
-        self.assertEqual((env["LLM_MODE"], env["AIOPS_DRY_RUN"], env["AIOPS_AUTO_REMEDIATE"]), ("mock", "true", "false"))
+        self.assertEqual((env["LLM_MODE"], env["AIOPS_DRY_RUN"], env["AIOPS_AUTO_REMEDIATE"]), ("anthropic", "false", "true"))
         self.assertEqual(env["AIOPS_API_TOKEN"], TOKEN)
         self.assertIn("@postgres.nexusmart-production:5432/", env["AIOPS_DATABASE_URL"])
 
-    def test_rehearsal_sends_no_real_email_or_llm_call(self):
+    def test_rehearsal_sends_no_real_email_or_llm_call_and_takes_no_action(self):
         s = self.secrets(rehearsal=True)
         mail = s["nexusmart-notification-secret"]["env"]
         self.assertEqual((mail["SMTP_HOST"], mail["SMTP_PASSWORD"]), ("mailpit", ""))
         self.assertEqual(s["nexusmart-assistant-secret"]["env"]["LLM_MODE"], "mock")
+        aiops = s["nexusmart-aiops-secret"]["env"]
+        self.assertEqual((aiops["LLM_MODE"], aiops["AIOPS_DRY_RUN"], aiops["AIOPS_AUTO_REMEDIATE"]), ("mock", "true", "false"))
 
     def test_short_token_is_rejected(self):
         with self.assertRaises(ValueError):

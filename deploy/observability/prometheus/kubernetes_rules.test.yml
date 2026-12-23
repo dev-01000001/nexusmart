@@ -1,0 +1,22 @@
+# promtool test rules deploy/observability/prometheus/kubernetes_rules.test.yml
+rule_files: [rules/kubernetes.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      # A database without a ready pod; a service with an old ready pod next to a new one that is not ready.
+      - {series: 'kube_pod_container_status_ready{namespace="nexusmart-production", pod="postgres-0", container="postgres"}', values: "1x4 0x40"}
+      - {series: 'kube_pod_container_status_ready{namespace="nexusmart-production", pod="web-old", container="web"}', values: "1x44"}
+      - {series: 'kube_pod_container_status_ready{namespace="nexusmart-production", pod="web-new", container="web"}', values: "0x44"}
+      - {series: 'kube_pod_container_status_restarts_total{namespace="nexusmart-production", pod="order-1", container="order"}', values: "0x10 1x4 2x4 3x4 4x20"}
+      - {series: 'kube_pod_container_status_restarts_total{namespace="nexusmart-production", pod="cart-1", container="cart"}', values: "0x20 1x24"}
+      - {series: 'node_filesystem_avail_bytes{node="n1", mountpoint="/"}', values: "5368709120x44"}
+      - {series: 'node_filesystem_avail_bytes{node="n2", mountpoint="/"}', values: "53687091200x44"}
+    promql_expr_test:
+      - {expr: 'count by (alertname, service) (ALERTS{alertstate="firing"})', eval_time: 4m, exp_samples: []}
+      - expr: count by (alertname, service) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - {labels: '{alertname="NexusMartWorkloadNotReady", service="postgres"}', value: 1}
+          - {labels: '{alertname="NexusMartContainerRestarting", service="order"}', value: 1}
+          - {labels: '{alertname="NexusMartNodeDiskLow", service="node"}', value: 1}

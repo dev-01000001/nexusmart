@@ -45,7 +45,8 @@ spec: {type: NodePort, selector: {app.kubernetes.io/name: aiops}, ports: [{port:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: prometheus, namespace: monitoring}
+# Lens finds Prometheus by these labels ("Helm" in its cluster settings).
+metadata: {name: prometheus, namespace: monitoring, labels: {app: prometheus, component: server, heritage: Helm}}
 spec:
   type: NodePort
   selector: {app.kubernetes.io/name: prometheus}
@@ -273,6 +274,11 @@ spec:
           image: grafana/grafana:11.2.0
           imagePullPolicy: IfNotPresent
           envFrom: [{secretRef: {name: nexusmart-grafana-secret}}]
+          env:  # reachable only from this machine and through the password of prometheus-public
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_SERVER_ROOT_URL, value: "https://grafana.nexusmartai.store/"}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/home.json}
           readinessProbe: {httpGet: {path: /api/health, port: 3000}, periodSeconds: 10, timeoutSeconds: 5}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 512Mi}}
           volumeMounts:
@@ -314,3 +320,202 @@ spec:
         - {name: tmp, emptyDir: {}}
         - {name: cfg, configMap: {name: promtail-config}}
         - {name: pods, hostPath: {path: /var/log/pods}}
+---
+# CPU, memory, disk and I/O pressure of the machine: k3s runs in a container, but /proc shows the whole host.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: node-exporter, namespace: monitoring, labels: {app.kubernetes.io/name: node-exporter, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: node-exporter}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: node-exporter, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.13.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.meminfo
+            - --collector.loadavg
+            - --collector.diskstats
+            - --collector.pressure
+            - --collector.filesystem
+            # Only "/", which is an overlay here (excluded by default) and reports the size of the host disk.
+            - --collector.filesystem.mount-points-exclude=^/.+
+            - --collector.filesystem.fs-types-exclude=^$
+          ports: [{containerPort: 9100}]
+          readinessProbe: {httpGet: {path: /, port: 9100}, periodSeconds: 10, timeoutSeconds: 5}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: root, mountPath: /host, readOnly: true}
+      volumes:
+        - {name: root, hostPath: {path: /}}
+---
+# State, limits and restarts of the workloads. The minor version follows Kubernetes: 2.21 is for 1.37.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kube-state-metrics, namespace: monitoring}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: nexusmart-kube-state-metrics}
+rules:
+  - {apiGroups: [""], resources: [nodes, pods, persistentvolumeclaims], verbs: [list, watch]}
+  - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [list, watch]}
+  - {apiGroups: [batch], resources: [jobs, cronjobs], verbs: [list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: nexusmart-kube-state-metrics}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: nexusmart-kube-state-metrics}
+subjects: [{kind: ServiceAccount, name: kube-state-metrics, namespace: monitoring}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kube-state-metrics, namespace: monitoring}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: kube-state-metrics}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: kube-state-metrics, namespace: monitoring, labels: {app.kubernetes.io/name: kube-state-metrics, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: kube-state-metrics}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: kube-state-metrics, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: kube-state-metrics
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
+          imagePullPolicy: IfNotPresent
+          args: ["--resources=nodes,pods,persistentvolumeclaims,deployments,statefulsets,daemonsets,jobs,cronjobs"]
+          ports: [{containerPort: 8080}, {containerPort: 8081}]
+          readinessProbe: {httpGet: {path: /readyz, port: 8081}, periodSeconds: 10, timeoutSeconds: 5}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+# Numbers per shop and about Postgres, read with SQL through a read-only login (deploy/observability/sql-exporter).
+apiVersion: v1
+kind: Service
+metadata: {name: sql-exporter, namespace: monitoring}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: sql-exporter}
+  ports: [{name: http, port: 9399}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: sql-exporter, namespace: monitoring, labels: {app.kubernetes.io/name: sql-exporter, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: sql-exporter}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: sql-exporter, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: sql-exporter
+          image: burningalchemist/sql_exporter:0.25.0
+          imagePullPolicy: IfNotPresent
+          args: ["-config.file=/etc/sql-exporter/sql_exporter.yml"]
+          envFrom: [{secretRef: {name: sql-exporter}}]  # PGPASSWORD
+          ports: [{containerPort: 9399}]
+          # Stays ready without a database: that is for the alerts, and must not fail a deploy.
+          readinessProbe: {httpGet: {path: /healthz, port: 9399}, periodSeconds: 10, timeoutSeconds: 5}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: cfg, mountPath: /etc/sql-exporter}
+      volumes:
+        - {name: cfg, configMap: {name: sql-exporter}}
+---
+# What the tunnel shows of Prometheus: a password, and no way to stop or reload it (--web.enable-lifecycle is on).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: prometheus-public, namespace: monitoring}
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      server_tokens off;
+      auth_basic "NexusMart monitoring";
+      auth_basic_user_file /etc/nginx/auth/htpasswd;
+      location / {
+        proxy_pass http://prometheus:9090;
+        proxy_set_header Authorization "";
+      }
+      location /-/ { return 404; }
+      location /api/v1/admin/ { return 404; }
+      location = /healthz { auth_basic off; return 200; }
+    }
+    # Grafana: visitors who pass the password are Viewers. An admin still has to log in to Grafana itself.
+    server {
+      listen 8080;
+      server_name grafana.*;
+      server_tokens off;
+      auth_basic "NexusMart monitoring";
+      auth_basic_user_file /etc/nginx/auth/htpasswd;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;             # Grafana compares it with the Origin of each POST
+      proxy_set_header Authorization "";       # or Grafana takes the password of this page for one of its own
+      proxy_set_header Upgrade $http_upgrade;  # live panels use a WebSocket
+      proxy_set_header Connection $connection_upgrade;
+      location / { proxy_pass http://grafana; }
+    }
+    map $http_upgrade $connection_upgrade { default upgrade; "" ""; }
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus-public, namespace: monitoring}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: prometheus-public}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus-public, namespace: monitoring, labels: {app.kubernetes.io/name: prometheus-public, app.kubernetes.io/part-of: nexusmart}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: prometheus-public}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: prometheus-public, app.kubernetes.io/part-of: nexusmart}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, fsGroup: 101, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.30-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10, timeoutSeconds: 5}
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 64Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx/conf.d, readOnly: true}
+            - {name: auth, mountPath: /etc/nginx/auth, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: prometheus-public}}
+        - {name: auth, secret: {secretName: prometheus-public, defaultMode: 0440}}
+        - {name: tmp, emptyDir: {}}

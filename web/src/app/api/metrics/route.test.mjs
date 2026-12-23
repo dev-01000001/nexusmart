@@ -12,7 +12,7 @@ const WEB_SRC = resolve(__dirname, "../../..");
 
 const VIRTUAL_MODULES = {
   "virtual:next-headers": `
-    export async function headers() { return new Headers(); }
+    export async function headers() { return new Headers(globalThis.__NM_TEST_HEADERS__); }
     export async function cookies() {
       return {
         get() { return undefined; },
@@ -67,11 +67,22 @@ const {
   isMetricsRequestAuthorized,
   normalizeMetricRoute,
   recordGatewayCall,
+  recordShopGatewayCall,
+  recordShopRequest,
   renderPrometheusMetrics,
   resetMetricsForTest,
 } = await import("../../../lib/server/metrics.ts");
-const { gw } = await import("../../../lib/server/gateway.ts");
+const { gw, gwRaw } = await import("../../../lib/server/gateway.ts");
 const { GET } = await import("./route.ts");
+
+const SHOP_A = "aaaaaaaa-0000-4000-8000-000000000001";
+
+/** The per-shop sample lines without their HELP/TYPE comments. */
+function shopLines() {
+  return renderPrometheusMetrics()
+    .split("\n")
+    .filter((line) => line.startsWith("nexusmart_web_shop_"));
+}
 
 function makeReq(headers = {}, ip = undefined) {
   const req = new Request("http://web:3300/api/metrics", { method: "GET", headers });
@@ -426,5 +437,98 @@ test("gw() records normalized route, status class, and latency without changing 
     );
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test("per-shop metrics render every series of a shop from 0 with its own buckets", () => {
+  resetMetricsForTest();
+  recordShopRequest(SHOP_A, "page");
+  recordShopRequest(SHOP_A.toUpperCase(), "page");
+  recordShopRequest(SHOP_A, "media");
+  recordShopGatewayCall(SHOP_A, 200, 0.25);
+  recordShopGatewayCall(SHOP_A, 502, 0.75);
+  recordShopGatewayCall(SHOP_A, "error", 8);
+
+  const l = `service="web",shop_id="${SHOP_A}"`;
+  const h = "nexusmart_web_shop_gateway_request_duration_seconds";
+  assert.deepEqual(shopLines(), [
+    `nexusmart_web_shop_requests_total{${l},kind="page"} 2`,
+    `nexusmart_web_shop_requests_total{${l},kind="api"} 0`,
+    `nexusmart_web_shop_requests_total{${l},kind="media"} 1`,
+    `nexusmart_web_shop_gateway_requests_total{${l},status="2xx"} 1`,
+    `nexusmart_web_shop_gateway_requests_total{${l},status="3xx"} 0`,
+    `nexusmart_web_shop_gateway_requests_total{${l},status="4xx"} 0`,
+    `nexusmart_web_shop_gateway_requests_total{${l},status="5xx"} 1`,
+    `nexusmart_web_shop_gateway_requests_total{${l},status="error"} 1`,
+    `${h}_bucket{${l},le="0.1"} 0`,
+    `${h}_bucket{${l},le="0.25"} 1`,
+    `${h}_bucket{${l},le="0.5"} 1`,
+    `${h}_bucket{${l},le="1"} 2`,
+    `${h}_bucket{${l},le="2.5"} 2`,
+    `${h}_bucket{${l},le="5"} 2`,
+    `${h}_bucket{${l},le="+Inf"} 3`,
+    `${h}_sum{${l}} 9`,
+    `${h}_count{${l}} 3`,
+  ]);
+});
+
+test("per-shop metrics accept only uuids and at most 500 shops, then __other__", () => {
+  resetMetricsForTest();
+  for (const bad of ["", "shop-bd", "__other__", `${SHOP_A}"} 1\nevil 1`, `${SHOP_A}\n`]) {
+    recordShopRequest(bad, "page");
+    recordShopGatewayCall(bad, 200, 0.1);
+  }
+  assert.deepEqual(shopLines(), []);
+
+  for (let i = 0; i < 502; i += 1) {
+    recordShopRequest(`bbbbbbbb-0000-4000-8000-${String(i).padStart(12, "0")}`, "page");
+  }
+  recordShopRequest("bbbbbbbb-0000-4000-8000-000000000000", "page");
+  const pages = shopLines().filter((line) => line.includes('kind="page"'));
+  assert.equal(pages.length, 501);
+  assert.ok(pages.some((line) => line.endsWith('shop_id="__other__",kind="page"} 2')));
+  assert.ok(pages.some((line) => line.endsWith('-000000000000",kind="page"} 2')));
+});
+
+test("gw() and gwRaw() count for the shop of x-site-shop-id, never cacheable reads or a visitor who left", async () => {
+  resetMetricsForTest();
+  const origFetch = globalThis.fetch;
+  const shopCalls = (status) =>
+    shopLines().find((line) => line.includes(`gateway_requests_total`) && line.includes(status));
+  let respond = () => new Response("{}", { status: 200 });
+  globalThis.fetch = async () => respond();
+
+  try {
+    await gw("/api/v1/no-shop", { auth: "none" });
+    assert.deepEqual(shopLines(), [], "a call without a shop has no per-shop series");
+
+    globalThis.__NM_TEST_HEADERS__ = { "x-site-shop-id": SHOP_A };
+    await gw("/api/v1/cart");
+    await gwRaw("/api/v1/assistant/chat", { method: "POST", body: {} });
+    await gw("/api/v1/shipping/provinces", { auth: "none", revalidate: 3600 });
+    assert.ok(shopCalls('"2xx"').endsWith(" 2"));
+
+    respond = () => new Response("{}", { status: 500 });
+    await assert.rejects(() => gw("/api/v1/checkout", { method: "POST", body: {} }));
+    assert.ok(shopCalls('"5xx"').endsWith(" 1"));
+
+    respond = () => {
+      throw new TypeError("fetch failed");
+    };
+    await assert.rejects(() => gwRaw("/api/v1/assistant/chat", { signal: AbortSignal.abort() }));
+    assert.ok(shopCalls('"error"').endsWith(" 0"), "the visitor left");
+    await assert.rejects(() =>
+      gwRaw("/api/v1/assistant/chat", { signal: new AbortController().signal })
+    );
+    assert.ok(shopCalls('"error"').endsWith(" 1"));
+
+    const existing = renderPrometheusMetrics()
+      .split("\n")
+      .filter((line) => line.startsWith("http_"));
+    assert.ok(existing.some((line) => line.includes('route="/api/v1/shipping/provinces"')));
+    assert.ok(existing.every((line) => !line.includes("shop_id")));
+  } finally {
+    globalThis.fetch = origFetch;
+    delete globalThis.__NM_TEST_HEADERS__;
   }
 });

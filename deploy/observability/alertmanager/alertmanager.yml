@@ -8,6 +8,12 @@ route:
   group_interval: 1m
   repeat_interval: 1h
   routes:
+    # Never to aiops: it can restart a service, which is no answer to one shop that is busy or has used up its AI budget.
+    # One message per alert with all its shops, not one per shop.
+    - matchers: ['scope="shop"']
+      receiver: telegram-relay
+      group_by: ["alertname"]
+      repeat_interval: 6h
     - receiver: telegram-relay
       continue: true
     - receiver: aiops
@@ -19,6 +25,12 @@ inhibit_rules:
     target_matchers:
       - severity="warning"
     equal: ["service"]
+  # From 80% to 100% of the AI budget: without this rule the owner also reads that the first alert is over.
+  - source_matchers:
+      - alertname="NexusMartShopAIQuotaExhausted"
+    target_matchers:
+      - alertname="NexusMartShopAIQuotaHigh"
+    equal: ["shop_id"]
 
 receivers:
   - name: telegram-relay

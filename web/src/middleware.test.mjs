@@ -1222,3 +1222,58 @@ test("middleware allows only POST /api/assistant/chat and GET /api/assistant/pro
     publishedSiteHostCache.clear();
   }
 });
+
+test("middleware counts each request to a published shop site once, redirects included, and nothing else", async () => {
+  const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
+  const { renderPrometheusMetrics, resetMetricsForTest } = await import("./lib/server/metrics.ts");
+  const { SITE_LEGACY_PATH_RULES } = await import("./lib/legacyPaths.ts");
+  publishedSiteHostCache.clear();
+  resetMetricsForTest();
+  const shopId = "aaaaaaaa-0000-4000-8000-000000000001";
+  const host = "bach-dang.nexusmart.localhost";
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (rawUrl) => {
+    const known = new URL(String(rawUrl)).searchParams.get("host") === host;
+    return new Response(
+      JSON.stringify({
+        site: { id: "site-bd", shop_id: shopId, status: "PUBLISHED", primary_host: host },
+      }),
+      { status: known ? 200 : 404, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const visit = (h, path, method = "GET") =>
+    middleware(
+      makeNextRequest(`http://${h}${path}`, h, method, {}, { "x-site-shop-id": "spoof-shop" })
+    );
+
+  try {
+    assert.equal((await visit(host, "/"))._action, "rewrite");
+    assert.equal((await visit(host, "/account"))._action, "redirect"); // to /login
+    assert.equal((await visit(host, SITE_LEGACY_PATH_RULES[0].from)).status, 308);
+    assert.equal((await visit(host, "/robots.txt"))._action, "next");
+    assert.equal((await visit(host, "/api/cart"))._action, "next");
+    assert.equal((await visit(host, "/api/checkout", "POST"))._action, "next");
+    assert.equal((await visit(host, "/media/shops/x.webp"))._action, "next");
+
+    await visit("nexusmart.localhost", "/");
+    await visit("unknown-shop.nexusmart.localhost", "/");
+    await visit("unknown-shop.nexusmart.localhost", "/api/cart");
+
+    assert.deepEqual(
+      renderPrometheusMetrics()
+        .split("\n")
+        .filter((line) => line.startsWith("nexusmart_web_shop_requests_total")),
+      [
+        ["page", 4],
+        ["api", 2],
+        ["media", 1],
+      ].map(
+        ([kind, n]) =>
+          `nexusmart_web_shop_requests_total{service="web",shop_id="${shopId}",kind="${kind}"} ${n}`
+      )
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+    publishedSiteHostCache.clear();
+  }
+});

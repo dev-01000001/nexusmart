@@ -1060,7 +1060,8 @@ async fn test_kubernetes_adapter_restart_and_scale() {
                         StatusCode::OK
                     }
                 },
-            ),
+            )
+            .get(|| async { Json(json!({ "kind": "Scale", "spec": { "replicas": 1 } })) }),
         );
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1088,6 +1089,7 @@ async fn test_kubernetes_adapter_restart_and_scale() {
             .is_some()
     );
 
+    assert_eq!(adapter.replicas("search").await, Some(1));
     let s_msg = adapter.scale("search", 3).await.unwrap();
     assert!(s_msg.contains("3 replicas"));
     let sp = scale_patch.lock().unwrap().clone().unwrap();
@@ -1747,6 +1749,10 @@ async fn test_auto_remediation_scope_and_no_scale_down() {
                 .push(("scale".into(), service.into(), Some(replicas)));
             Ok(format!("scaled {service} to {replicas}"))
         }
+
+        async fn replicas(&self, _: &str) -> Option<u32> {
+            Some(3)
+        }
     }
 
     let state = MockObsState::healthy_baseline();
@@ -1796,38 +1802,40 @@ async fn test_auto_remediation_scope_and_no_scale_down() {
         "out-of-scope auto-remediation must never call adapter"
     );
 
-    // Case 2: Automatic scale-down (replicas=1 < 2) MUST be blocked
-    let adapter2 = Arc::new(RecordingAdapter {
-        calls: Mutex::new(Vec::new()),
-    });
-    let llm2 = Arc::new(FixedLlmProvider {
-        rec: RecommendedAction {
-            action: "scale".to_string(),
-            service: "search".to_string(),
-            replicas: Some(1),
-            auto_executable: true,
-            reason: "scale down attempt".to_string(),
-        },
-    });
-    let engine2 = AiopsEngine::with_components(
-        base_cfg.clone(),
-        Metrics::new(),
-        ResilientHttpClient::new(Duration::from_secs(2)),
-        llm2,
-        adapter2.clone(),
-    );
-    let scan2 = engine2.scan_once().await;
-    assert_eq!(scan2.incidents.len(), 1);
-    assert_eq!(
-        scan2.incidents[0].remediations[0].outcome,
-        "blocked_scale_down"
-    );
-    assert!(
-        adapter2.calls.lock().unwrap().is_empty(),
-        "automatic scale-down must never call adapter"
-    );
+    // Case 2: Automatic scale-down MUST be blocked: below 2 replicas, and below what runs now (3)
+    for replicas in [1, 2] {
+        let adapter2 = Arc::new(RecordingAdapter {
+            calls: Mutex::new(Vec::new()),
+        });
+        let llm2 = Arc::new(FixedLlmProvider {
+            rec: RecommendedAction {
+                action: "scale".to_string(),
+                service: "search".to_string(),
+                replicas: Some(replicas),
+                auto_executable: true,
+                reason: "scale down attempt".to_string(),
+            },
+        });
+        let engine2 = AiopsEngine::with_components(
+            base_cfg.clone(),
+            Metrics::new(),
+            ResilientHttpClient::new(Duration::from_secs(2)),
+            llm2,
+            adapter2.clone(),
+        );
+        let scan2 = engine2.scan_once().await;
+        assert_eq!(scan2.incidents.len(), 1);
+        assert_eq!(
+            scan2.incidents[0].remediations[0].outcome,
+            "blocked_scale_down"
+        );
+        assert!(
+            adapter2.calls.lock().unwrap().is_empty(),
+            "automatic scale-down must never call adapter"
+        );
+    }
 
-    // Case 3: In-scope safe scale-out (replicas=2) executes normally
+    // Case 3: In-scope safe scale-out (3 -> 4 replicas) executes normally
     let adapter3 = Arc::new(RecordingAdapter {
         calls: Mutex::new(Vec::new()),
     });
@@ -1835,7 +1843,7 @@ async fn test_auto_remediation_scope_and_no_scale_down() {
         rec: RecommendedAction {
             action: "scale".to_string(),
             service: "search".to_string(),
-            replicas: Some(2),
+            replicas: Some(4),
             auto_executable: true,
             reason: "scale out search".to_string(),
         },
@@ -1851,9 +1859,98 @@ async fn test_auto_remediation_scope_and_no_scale_down() {
     assert_eq!(scan3.incidents.len(), 1);
     assert_eq!(scan3.incidents[0].remediations[0].outcome, "executed");
     assert_eq!(
-        adapter3.calls.lock().unwrap().as_slice(),
-        &[("scale".to_string(), "search".to_string(), Some(2))]
+        scan3.incidents[0].remediations[0].previous_replicas,
+        Some(3)
     );
+    assert_eq!(
+        adapter3.calls.lock().unwrap().as_slice(),
+        &[("scale".to_string(), "search".to_string(), Some(4))]
+    );
+}
+
+/// One message when the incident opens, one for the restart, one when it is over, and none while it stays open or flaps.
+#[tokio::test]
+async fn test_telegram_messages_over_the_life_of_an_incident() {
+    struct RestartAdapter;
+
+    #[async_trait::async_trait]
+    impl RuntimeAdapter for RestartAdapter {
+        fn name(&self) -> &'static str {
+            "restart-mock"
+        }
+
+        async fn restart(&self, service: &str) -> Result<String, AdapterError> {
+            Ok(format!("restarted {service}"))
+        }
+
+        async fn scale(&self, _: &str, replicas: u32) -> Result<String, AdapterError> {
+            Err(AdapterError::InvalidReplicas(replicas))
+        }
+    }
+
+    for dry_run in [false, true] {
+        let state = MockObsState::healthy_baseline();
+        let base = spawn_mock_obs(state.clone()).await;
+        let engine = AiopsEngine::with_components(
+            Config {
+                prometheus_url: base.clone(),
+                loki_url: base.clone(),
+                tempo_url: base.clone(),
+                nats_monitor_url: Some(format!("{base}/nats/healthz")),
+                telegram_webhook_url: Some(format!("{base}/telegram/webhook")),
+                auto_remediate: true,
+                dry_run,
+                ..Default::default()
+            },
+            Metrics::new(),
+            ResilientHttpClient::new(Duration::from_secs(2)),
+            Arc::new(nexusmart_aiops::llm::MockRcaProvider::new()),
+            Arc::new(RestartAdapter),
+        );
+        // Every sent message as "<status> <summary>". Messages go out in the background.
+        let sent = || async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let mut got = state.telegram_received.lock().unwrap();
+            let lines: Vec<String> = got
+                .drain(..)
+                .map(|m| {
+                    let summary = m["alerts"][0]["annotations"]["summary"].as_str();
+                    format!("{} {}", m["status"].as_str().unwrap(), summary.unwrap())
+                })
+                .collect();
+            lines
+        };
+        let set_up = |up: f64| state.up_values.lock().unwrap().insert("order".into(), up);
+        let restarted = "firing aiops đã tự khởi động lại dịch vụ order";
+
+        let _ = engine.scan_once().await;
+        set_up(0.0);
+        for _ in 0..3 {
+            let _ = engine.scan_once().await;
+        }
+        let mut expected = vec!["firing Dịch vụ order không hoạt động"];
+        if !dry_run {
+            expected.push(restarted);
+        }
+        assert_eq!(sent().await, expected, "opened, dry_run={dry_run}");
+
+        set_up(1.0);
+        for _ in 0..3 {
+            let _ = engine.scan_once().await;
+        }
+        let over = "resolved Dịch vụ order đã hoạt động bình thường trở lại";
+        assert_eq!(sent().await, [over]);
+
+        // It comes back at once: the incident is muted, an action is always reported.
+        set_up(0.0);
+        let _ = engine.scan_once().await;
+        set_up(1.0);
+        for _ in 0..3 {
+            let _ = engine.scan_once().await;
+        }
+        let expected: &[&str] = if dry_run { &[] } else { &[restarted, over] };
+        assert_eq!(sent().await, expected, "flapped, dry_run={dry_run}");
+    }
 }
 
 #[tokio::test]

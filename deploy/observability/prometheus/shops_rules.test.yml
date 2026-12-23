@@ -1,0 +1,253 @@
+# promtool test rules deploy/observability/prometheus/shops_rules.test.yml
+rule_files: [rules/shops.yml, rules/postgres.yml]
+evaluation_interval: 30s
+group_eval_order: [nexusmart_shop_recording_rules, nexusmart_shop_alerts]  # else the order is random
+tests:
+  - name: a normal day, with every value just below its limit
+    interval: 30s
+    input_series:
+      - {series: 'nexusmart_shop_info{shop_id="a", shop="Áo Mai", slug="ao-mai"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="b", shop="Giày Bình", slug="giay-binh"}', values: "1x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="a", kind="page"}', values: "0+140x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="b", kind="page"}', values: "0+30x60"}
+      # 4% errors; 404 answers are not errors.
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="a", status="2xx"}', values: "0+66x60"}
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="a", status="4xx"}', values: "0+30x60"}
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="a", status="5xx"}', values: "0+4x60"}
+      # Only errors and slow calls, but just 10 of them in 5 minutes.
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="b", status="error"}', values: "0+1x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="b", le="2.5"}', values: "0x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="b", le="5"}', values: "0+1x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="b", le="+Inf"}', values: "0+1x60"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="a"}', values: "39950x60"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="a"}', values: "50000x60"}
+      - {series: 'up{job="sql-exporter"}', values: "1x60"}
+      - {series: 'nexusmart_pg_up', values: "1x60"}
+      - {series: 'nexusmart_pg_max_connections', values: "300x60"}
+      - {series: 'nexusmart_pg_connections{db="order_db", state="idle"}', values: "240x60"}
+      - {series: 'nexusmart_pg_longest_transaction_seconds{db="order_db"}', values: "600x60"}
+      - {series: 'nexusmart_outbox_oldest_pending_seconds{db="order_db"}', values: "600x60"}
+      - {series: 'nexusmart_dead_letter_events{db="order_db"}', values: "7x60"}
+    promql_expr_test:
+      - {expr: ALERTS, eval_time: 30m, exp_samples: []}
+      # The rules above did have data.
+      - {expr: 'count({__name__=~"nexusmart:shop_(requests:rate5m|error_ratio:5m|latency_p95:5m|ai_quota_used:ratio)"})', eval_time: 30m, exp_samples: [{labels: "{}", value: 6}]}
+
+  - name: every shop alert names the right shop, and only that one
+    interval: 30s
+    input_series:
+      - {series: 'nexusmart_shop_info{shop_id="a", shop="Áo Mai", slug="ao-mai"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="b", shop="Giày Bình", slug="giay-binh"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="c", shop="Hoa Chi", slug="hoa-chi"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="d", shop="Túi Dung", slug="tui-dung"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="e", shop="Nón Én", slug="non-en"}', values: "1x60"}
+      # Two web pods. "__other__" is busy too, but it is many shops.
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", pod="w1", shop_id="a", kind="page"}', values: "0+60x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", pod="w2", shop_id="a", kind="api"}', values: "0+300x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", pod="w2", shop_id="a", kind="media"}', values: "0+30x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", pod="w1", shop_id="b", kind="api"}', values: "0+15x60"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", pod="w1", shop_id="__other__", kind="page"}', values: "0+585x60"}
+      - {series: 'container_cpu_usage_seconds_total{service="web"}', values: "0+27x60"}
+      - {series: 'container_spec_cpu_quota{service="web"}', values: "200000x60"}
+      - {series: 'container_spec_cpu_period{service="web"}', values: "100000x60"}
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="b", status="2xx"}', values: "0+9x60"}
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="b", status="5xx"}', values: "0+1x60"}
+      - {series: 'nexusmart_web_shop_gateway_requests_total{job="nexusmart-services", shop_id="c", status="2xx"}', values: "0+10x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="c", le="2.5"}', values: "0+1x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="c", le="5"}', values: "0+10x60"}
+      - {series: 'nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services", shop_id="c", le="+Inf"}', values: "0+10x60"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="d"}', values: "40000x60"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="d"}', values: "50000x60"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="e"}', values: "1042000x60"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="e"}', values: "1000000x60"}
+      - {series: 'nexusmart_shop_ai_tokens_today{shop_id="e", direction="input"}', values: "1234000x60"}
+      - {series: 'nexusmart_shop_ai_tokens_today{shop_id="e", direction="output"}', values: "567x60"}
+      - {series: 'nexusmart_shop_ai_requests_today{shop_id="e", endpoint="chat", outcome="ok"}', values: "321x60"}
+    promql_expr_test:
+      - expr: count by (alertname, scope, service, shop) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - {labels: '{alertname="NexusMartShopHighLoad", scope="shop", service="web", shop="Áo Mai"}', value: 1}
+          - {labels: '{alertname="NexusMartShopErrorsHigh", scope="shop", service="web", shop="Giày Bình"}', value: 1}
+          - {labels: '{alertname="NexusMartShopSlow", scope="shop", service="web", shop="Hoa Chi"}', value: 1}
+          - {labels: '{alertname="NexusMartShopAIQuotaHigh", scope="shop", service="assistant", shop="Túi Dung"}', value: 1}
+          - {labels: '{alertname="NexusMartShopAIQuotaExhausted", scope="shop", service="assistant", shop="Nón Én"}', value: 1}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: NexusMartShopHighLoad
+        exp_alerts:
+          - exp_labels: {scope: shop, service: web, severity: warning, shop_id: a, shop: Áo Mai, slug: ao-mai}
+            exp_annotations:
+              summary: "Shop Áo Mai đang tải cao hơn hẳn các shop khác"
+              description: |-
+                Shop nhận 12,0 yêu cầu/giây (chưa tính ảnh), chiếm 37,5% lưu lượng của mọi shop.
+                Theo loại: API 10,0/giây, trang 2,0/giây, ảnh 1,0/giây.
+                Dịch vụ web đang dùng 45% CPU được cấp.
+                Top 5 shop theo tải:
+                • Các shop khác: 19,5 yêu cầu/giây
+                • Áo Mai: 12,0 yêu cầu/giây
+                • Giày Bình: 0,5 yêu cầu/giây
+              value: "12,0 yêu cầu/giây"
+              threshold: "> 10 yêu cầu/giây, hoặc > 5 yêu cầu/giây và quá nửa lưu lượng của mọi shop, trong 5 phút"
+              action: |-
+                1. Mở dashboard của shop, xem loại yêu cầu nào tăng và tăng từ lúc nào.
+                2. Nếu là bot: chặn ở Cloudflare. Nếu là khách thật và web gần hết CPU: kubectl -n nexusmart-production scale deploy/web --replicas=2
+              dashboard: /d/nexusmart-shop-detail?var-shop_id=a
+      - eval_time: 20m
+        alertname: NexusMartShopAIQuotaHigh
+        exp_alerts:
+          - exp_labels: {scope: shop, service: assistant, severity: warning, shop_id: d, shop: Túi Dung, slug: tui-dung}
+            exp_annotations:
+              summary: "Shop Túi Dung sắp dùng hết hạn mức AI hôm nay"
+              description: |-
+                Hôm nay shop đã dùng 40.000 / 50.000 đ (80%).
+                Top 5 shop theo hạn mức AI đã dùng:
+                • Nón Én: 104,2% (1.042.000 / 1.000.000 đ)
+                • Túi Dung: 80% (40.000 / 50.000 đ)
+              value: "80% (40.000 / 50.000 đ)"
+              threshold: "≥ 80% hạn mức ngày"
+              action: |-
+                1. Xem shop dùng AI thật hay bị khách gọi liên tục (dashboard của shop).
+                2. Nếu shop cần thêm: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
+              dashboard: /d/nexusmart-shop-detail?var-shop_id=d
+      - eval_time: 20m
+        alertname: NexusMartShopAIQuotaExhausted
+        exp_alerts:
+          - exp_labels: {scope: shop, service: assistant, severity: critical, shop_id: e, shop: Nón Én, slug: non-en}
+            exp_annotations:
+              summary: "Shop Nón Én đã dùng hết hạn mức AI: trợ lý AI của shop ngừng tới 0 giờ"
+              description: |-
+                Hôm nay shop đã dùng 1.042.000 / 1.000.000 đ (104,2%).
+                Số lượt gọi AI hôm nay: 321.
+                Số token hôm nay: 1.234.567.
+                Top 5 shop theo hạn mức AI đã dùng:
+                • Nón Én: 104,2% (1.042.000 / 1.000.000 đ)
+                • Túi Dung: 80% (40.000 / 50.000 đ)
+              value: "104,2% (1.042.000 / 1.000.000 đ)"
+              threshold: "≥ 100% hạn mức ngày"
+              action: |-
+                1. Để trợ lý AI chạy lại ngay: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
+                2. Nếu không tăng: báo shop trả lời khách qua tin nhắn. Hạn mức tự làm mới lúc 0 giờ.
+              dashboard: /d/nexusmart-shop-detail?var-shop_id=e
+
+  - name: 6 requests/s are a high load for the busiest shop of a quiet site
+    interval: 30s
+    input_series:
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="a", kind="page"}', values: "0+180x40"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="b", kind="page"}', values: "0+30x40"}
+    promql_expr_test:
+      # sql-exporter knows neither shop: the alert shows the id.
+      - {expr: 'count by (alertname, shop) (ALERTS{alertstate="firing"})', eval_time: 20m, exp_samples: [{labels: '{alertname="NexusMartShopHighLoad", shop="a"}', value: 1}]}
+
+  - name: ... and nothing special when other shops are as busy, or for a visitor who loads many images
+    interval: 30s
+    input_series:
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="c", kind="media"}', values: "0+900x40"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="a", kind="page"}', values: "0+180x40"}
+      - {series: 'nexusmart_web_shop_requests_total{job="nexusmart-services", shop_id="b", kind="page"}', values: "0+180x40"}
+    promql_expr_test:
+      - {expr: ALERTS, eval_time: 20m, exp_samples: []}
+
+  - name: AI quota from 79.9% to 80% and 100%, one alert at a time
+    interval: 30s
+    input_series:
+      - {series: 'nexusmart_shop_info{shop_id="a", shop="Áo Mai", slug="ao-mai"}', values: "1x40"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="a"}', values: "39950x9 40000x9 49950x9 50000x9"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="a"}', values: "50000x40"}
+    promql_expr_test:
+      - {expr: ALERTS, eval_time: 4m30s, exp_samples: []}
+      - {expr: 'count by (alertname) (ALERTS)', eval_time: 5m, exp_samples: [{labels: '{alertname="NexusMartShopAIQuotaHigh"}', value: 1}]}
+      - {expr: 'count by (alertname) (ALERTS)', eval_time: 14m30s, exp_samples: [{labels: '{alertname="NexusMartShopAIQuotaHigh"}', value: 1}]}
+      - {expr: 'count by (alertname) (ALERTS{alertstate="firing"})', eval_time: 15m, exp_samples: [{labels: '{alertname="NexusMartShopAIQuotaExhausted"}', value: 1}]}
+
+  - name: renamed shops, two sites of one shop, and sql-exporter pods that overlap or leave a gap
+    interval: 30s
+    input_series:
+      # "a" gets a new name while a second exporter pod takes over (both report from 9m to 10m).
+      - {series: 'nexusmart_shop_info{shop_id="a", shop="Tên cũ", slug="cu", instance="e1"}', values: "1x20 stale"}
+      - {series: 'nexusmart_shop_info{shop_id="a", shop="Tên mới", slug="moi", instance="e2"}', values: "_x18 1x40"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="a", instance="e1"}', values: "50000x20 stale"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="a", instance="e2"}', values: "_x18 50000x40"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="a", instance="e1"}', values: "50000x20 stale"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="a", instance="e2"}', values: "_x18 50000x40"}
+      - {series: 'nexusmart_shop_ai_tokens_today{shop_id="a", direction="input", instance="e1"}', values: "1000x20 stale"}
+      - {series: 'nexusmart_shop_ai_tokens_today{shop_id="a", direction="input", instance="e2"}', values: "_x18 1000x40"}
+      # The exporter reports nothing about "b" from 10m to 13m.
+      - {series: 'nexusmart_shop_info{shop_id="b", shop="Giày Bình", slug="giay-binh", instance="e1"}', values: "1x20 stale"}
+      - {series: 'nexusmart_shop_info{shop_id="b", shop="Giày Bình", slug="giay-binh", instance="e2"}', values: "_x26 1x40"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="b", instance="e1"}', values: "60000x20 stale"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="b", instance="e2"}', values: "_x26 60000x40"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="b", instance="e1"}', values: "50000x20 stale"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="b", instance="e2"}', values: "_x26 50000x40"}
+      - {series: 'nexusmart_shop_info{shop_id="c", shop="Hoa Chi", slug="hoa-1"}', values: "1x60"}
+      - {series: 'nexusmart_shop_info{shop_id="c", shop="Hoa Chi", slug="hoa-2"}', values: "1x60"}
+      - {series: 'nexusmart_shop_ai_cost_vnd_today{shop_id="c"}', values: "50000x60"}
+      - {series: 'nexusmart_shop_ai_cost_limit_vnd{shop_id="c"}', values: "50000x60"}
+    promql_expr_test:
+      - expr: count by (shop_id, shop) (ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples: &before
+          - {labels: '{shop_id="a", shop="Tên cũ"}', value: 1}
+          - {labels: '{shop_id="b", shop="Giày Bình"}', value: 1}
+          - {labels: '{shop_id="c", shop="Hoa Chi"}', value: 1}
+      - {expr: 'count by (shop_id, shop) (ALERTS{alertstate="firing"})', eval_time: 8m30s, exp_samples: *before}
+      # While both pods report, either name will do, but only one.
+      - {expr: 'count(ALERTS{alertstate="firing"})', eval_time: 9m30s, exp_samples: [{labels: "{}", value: 3}]}
+      - {expr: 'sum(nexusmart:shop_ai_tokens:today)', eval_time: 9m30s, exp_samples: [{labels: "{}", value: 1000}]}
+      - expr: count by (shop_id, shop) (ALERTS{alertstate="firing"})
+        eval_time: 10m30s
+        exp_samples: &after
+          - {labels: '{shop_id="a", shop="Tên mới"}', value: 1}
+          - {labels: '{shop_id="b", shop="Giày Bình"}', value: 1}
+          - {labels: '{shop_id="c", shop="Hoa Chi"}', value: 1}
+      - {expr: 'count by (shop_id, shop) (ALERTS{alertstate="firing"})', eval_time: 12m30s, exp_samples: *after}
+
+  - name: PostgreSQL and the event queues
+    interval: 30s
+    input_series:
+      - {series: 'up{job="sql-exporter"}', values: "1x260"}
+      - {series: 'nexusmart_pg_up', values: "1x260"}
+      - {series: 'nexusmart_pg_max_connections', values: "300x260"}
+      - {series: 'nexusmart_pg_connections{db="order_db", state="idle"}', values: "200x260"}
+      - {series: 'nexusmart_pg_connections{db="user_db", state="active"}', values: "61x260"}
+      - {series: 'nexusmart_pg_longest_transaction_seconds{db="product_db"}', values: "900x260"}
+      - {series: 'nexusmart_pg_longest_transaction_seconds{db="user_db"}', values: "1x260"}
+      - {series: 'nexusmart_outbox_oldest_pending_seconds{db="order_db"}', values: "660x260"}
+      - {series: 'nexusmart_outbox_oldest_pending_seconds{db="chat_db"}', values: "30x260"}
+      # Two new events at 20m, and an exporter restart at 30m.
+      - {series: 'nexusmart_dead_letter_events{db="payment_db", instance="e1"}', values: "3x39 5x20 stale"}
+      - {series: 'nexusmart_dead_letter_events{db="payment_db", instance="e2"}', values: "_x61 5x200"}
+      - {series: 'nexusmart_dead_letter_events{db="order_db"}', values: "7x260"}
+    promql_expr_test:
+      - expr: count by (alertname, service, db) (ALERTS{alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - {labels: '{alertname="NexusMartPostgresConnectionsHigh", service="postgres"}', value: 1}
+          - {labels: '{alertname="NexusMartPostgresLongTransaction", service="postgres", db="product_db"}', value: 1}
+          - {labels: '{alertname="NexusMartOutboxStuck", service="order", db="order_db"}', value: 1}
+          - {labels: '{alertname="NexusMartDeadLetterEvents", service="payment", db="payment_db"}', value: 1}
+      - {expr: 'ALERTS{alertname="NexusMartDeadLetterEvents"}', eval_time: 2h, exp_samples: []}
+
+  - name: sql-exporter does not answer
+    interval: 30s
+    input_series: [{series: 'up{job="sql-exporter"}', values: "1x10 0x30"}, {series: nexusmart_pg_up, values: "1x10 stale"}]
+    promql_expr_test:
+      - {expr: 'ALERTS{alertstate="firing"}', eval_time: 10m, exp_samples: []}
+      - {expr: 'count by (alertname, service) (ALERTS{alertstate="firing"})', eval_time: 11m, exp_samples: [{labels: '{alertname="NexusMartMetricsExporterDown", service="sql-exporter"}', value: 1}]}
+
+  - name: one query of sql-exporter keeps failing; another failed once
+    interval: 30s
+    input_series:
+      - {series: 'up{job="sql-exporter"}', values: "1x60"}
+      - {series: 'nexusmart_pg_up', values: "1x60"}
+      - {series: 'scrape_errors_total{job="sql-exporter", target="assistant_db", collector="ai_usage", query="ai_usage"}', values: "_x10 1+1x50"}
+      - {series: 'scrape_errors_total{job="sql-exporter", target="order_db", collector="orders_wait", query="orders_wait"}', values: "0x10 1x50"}
+    promql_expr_test:
+      - {expr: 'ALERTS{alertstate="firing"}', eval_time: 14m, exp_samples: []}
+      - {expr: 'count by (alertname, service, query) (ALERTS{alertstate="firing"})', eval_time: 20m, exp_samples: [{labels: '{alertname="NexusMartMetricsQueryFailing", service="sql-exporter", query="ai_usage"}', value: 1}]}
+
+  - name: sql-exporter answers, PostgreSQL does not
+    interval: 30s
+    input_series: [{series: 'up{job="sql-exporter"}', values: "1x40"}, {series: nexusmart_pg_up, values: "1x10 0x30"}]
+    promql_expr_test:
+      - {expr: 'count by (alertname, service) (ALERTS{alertstate="firing"})', eval_time: 11m, exp_samples: [{labels: '{alertname="NexusMartMetricsExporterDown", service="sql-exporter"}', value: 1}]}

@@ -31,6 +31,39 @@ scrape_configs:
     tls_config: {insecure_skip_verify: true}
     kubernetes_sd_configs: [{role: node}]
     metric_relabel_configs:
-      - {source_labels: [namespace], regex: nexusmart-production|monitoring, action: keep}
-      - {source_labels: [container], regex: .+, action: keep}
-      - {source_labels: [container], target_label: service}
+      - {source_labels: [namespace], regex: .+, action: keep}
+      # One series per container; network counters only exist per pod.
+      - {source_labels: [__name__, container], regex: "container_network_.+;.*|.+;.+", action: keep}
+      # The SLO rules and aiops watch everything with a service label: not the parts of k3s itself.
+      - {source_labels: [namespace, container], regex: "(?:nexusmart-production|monitoring);(.+)", target_label: service, replacement: "$1"}
+  # The jobs below exist for the CPU, memory, disk and network views of Lens, and for rules/kubernetes.yml.
+  - job_name: kubelet
+    scrape_interval: 1m  # k3s answers with the metrics of all its components (over 6 MB), of which three are kept
+    scheme: https
+    authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
+    tls_config: {insecure_skip_verify: true}
+    kubernetes_sd_configs: [{role: node}]
+    metric_relabel_configs:
+      - {source_labels: [__name__], regex: kubelet_running_pods|kubelet_volume_stats_(used|capacity)_bytes, action: keep}
+  - job_name: kube-state-metrics
+    honor_labels: true
+    static_configs: [{targets: ["kube-state-metrics:8080"]}]
+  - job_name: node-exporter
+    kubernetes_sd_configs: [{role: pod, namespaces: {names: [monitoring]}}]
+    relabel_configs:
+      - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], regex: node-exporter, action: keep}
+      # Lens looks for "node" or "kubernetes_node", depending on its Prometheus setting.
+      - {source_labels: [__meta_kubernetes_pod_node_name], target_label: node}
+      - {source_labels: [__meta_kubernetes_pod_node_name], target_label: kubernetes_node}
+      - {source_labels: [__meta_kubernetes_pod_node_name], target_label: instance}
+  # Per shop and Postgres numbers from the databases (deploy/observability/sql-exporter).
+  - job_name: sql-exporter
+    scrape_interval: 30s  # the exporter itself decides how often it runs a query
+    scrape_timeout: 15s
+    static_configs: [{targets: ["sql-exporter:9399"]}]
+    metric_relabel_configs:
+      # The exporter reports per database whether its login works. Under its own name that would mix with the "up" of this job.
+      - {source_labels: [__name__, target], regex: up;postgres, target_label: __name__, replacement: nexusmart_pg_up}
+      - {source_labels: [__name__], regex: up|scrape_duration_seconds, action: drop}
+      - {source_labels: [__name__], regex: nexusmart_.+, target_label: target, replacement: ""}
+      - {regex: exported_job, action: labeldrop}

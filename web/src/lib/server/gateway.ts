@@ -87,10 +87,13 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
   let refresh: string | undefined;
   let clientIp: string | null = null;
   let trace: TraceContext;
+  // Stays unset for cacheable reads: headers() would make their page dynamic.
+  let shopId: string | null = null;
   if (!cacheable) {
     // Forward the browser IP only when proxy headers are explicitly trusted so untrusted
     // callers cannot smuggle spoofed X-Forwarded-For/X-Real-IP headers through the BFF.
     const h = await headers();
+    shopId = h.get("x-site-shop-id");
     clientIp = resolveForwardedClientIp(h);
     if (clientIp) reqHeaders["X-Forwarded-For"] = clientIp;
     const rawUA = h
@@ -136,6 +139,7 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
         revalidate: opts.revalidate,
         tags: opts.tags,
         traceId: trace.traceId,
+        shopId,
       },
       0
     );
@@ -243,16 +247,21 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
         : (opts.signal ?? signals[0]);
     const baseHeaders = token ? { ...reqHeaders, Authorization: `Bearer ${token}` } : reqHeaders;
     try {
-      return await observeGatewayCall(method, logPath, () =>
-        withGatewayClientSpan(method, logPath, baseHeaders, (tracedHeaders) =>
-          fetch(url, {
-            method,
-            headers: tracedHeaders,
-            body: payload,
-            cache: "no-store",
-            signal: combinedSignal,
-          })
-        )
+      return await observeGatewayCall(
+        method,
+        logPath,
+        () =>
+          withGatewayClientSpan(method, logPath, baseHeaders, (tracedHeaders) =>
+            fetch(url, {
+              method,
+              headers: tracedHeaders,
+              body: payload,
+              cache: "no-store",
+              signal: combinedSignal,
+            })
+          ),
+        h.get("x-site-shop-id"),
+        opts.signal
       );
     } catch (err) {
       throw new GatewayError("unavailable", undefined, "", trace.traceId, {
@@ -305,6 +314,7 @@ interface FetchInit {
   revalidate?: number | false;
   tags?: string[];
   traceId: string;
+  shopId: string | null;
 }
 
 async function withGatewayClientSpan<T extends { status: number }>(
@@ -361,18 +371,22 @@ async function withGatewayClientSpan<T extends { status: number }>(
 
 async function doFetch(url: string, init: FetchInit, attempt = 0): Promise<Response> {
   try {
-    const res = await observeGatewayCall(init.method, init.logPath, () =>
-      withGatewayClientSpan(init.method, init.logPath, init.headers, (tracedHeaders) =>
-        fetch(url, {
-          method: init.method,
-          headers: tracedHeaders,
-          body: init.body,
-          signal: AbortSignal.timeout(init.timeoutMs),
-          ...(init.cacheable
-            ? { next: { revalidate: init.revalidate, tags: init.tags } }
-            : { cache: "no-store" as const }),
-        })
-      )
+    const res = await observeGatewayCall(
+      init.method,
+      init.logPath,
+      () =>
+        withGatewayClientSpan(init.method, init.logPath, init.headers, (tracedHeaders) =>
+          fetch(url, {
+            method: init.method,
+            headers: tracedHeaders,
+            body: init.body,
+            signal: AbortSignal.timeout(init.timeoutMs),
+            ...(init.cacheable
+              ? { next: { revalidate: init.revalidate, tags: init.tags } }
+              : { cache: "no-store" as const }),
+          })
+        ),
+      init.shopId
     );
     // One retry with backoff for idempotent reads on transient upstream failures.
     if (init.retry && attempt === 0 && [502, 503, 504].includes(res.status)) {

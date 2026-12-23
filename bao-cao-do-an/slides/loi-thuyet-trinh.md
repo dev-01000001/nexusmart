@@ -1,6 +1,6 @@
 # Lời thuyết trình bảo vệ đồ án NexusMart
 
-Đi kèm `Slide_BaoVe_NexusMart.pptx` (23 slide chính, 20 phút; 11 slide phụ lục sau slide cảm ơn, mở khi được hỏi).
+Đi kèm `Slide_BaoVe_NexusMart.pptx` (23 slide, 20 phút). Slide dự phòng khi được hỏi sâu nằm ở file riêng `Slide_PhuLuc_NexusMart.pptx` (11 slide).
 
 - Mỗi đoạn đã canh theo thời lượng ghi trên slide, ở tốc độ khoảng 150–160 tiếng/phút. Nên tập một lượt có bấm giờ.
 - Chữ in nghiêng trong ngoặc vuông là thao tác, không đọc.
@@ -244,4 +244,4 @@ Trên prod, phần trả lời chạy Claude thật, còn embedding đang giả 
 Chat dùng WebSocket đa bản sao, nối với nhau qua Redis Pub/Sub. Kiểm thử 1.000 kết nối đồng thời không lỗi.
 
 **Kịch bản 200 người tắt rate limit vì sao chưa đạt? (Tân, Tuấn)**
-Khi tắt giới hạn tần suất và mỗi dịch vụ chỉ chạy 1 bản sao, checkout có p95 7.946 ms và 0,23% lỗi 5xx, do tranh chấp khoá trên SKU nóng. Bật rate limit thì p95 204,95 ms, không lỗi 5xx. Phụ lục có bảng đầy đủ.
+Khi tắt giới hạn tần suất và mỗi dịch vụ chỉ chạy 1 bản sao, checkout có p95 7.946 ms và 0,23% lỗi 5xx, do tranh chấp khoá trên SKU nóng. Bật rate limit thì p95 204,95 ms, không lỗi 5xx.

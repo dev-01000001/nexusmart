@@ -2,8 +2,8 @@
 Dựng slide bảo vệ đồ án (20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (34 slide: 23 chính, ~20 phút + 11 phụ lục)
-Tái sử dụng class Deck và tiện ích của build_slides.py.
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (23 slide, ~20 phút) và slides/Slide_PhuLuc_NexusMart.pptx (11 slide, mở khi được hỏi).
+Tái sử dụng class Deck và tiện ích của build_slides.py; mute_red() đổi tông đỏ của template sang xám.
 Ảnh trong slides/img/ chụp trên prod ngày 23/12 (trợ lý AI là Claude Sonnet 5.6 thật).
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ import copy
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from build_slides import (
@@ -20,6 +21,7 @@ from build_slides import (
 )
 
 OUT = HERE / "Slide_BaoVe_NexusMart.pptx"
+OUT_APPENDIX = HERE / "Slide_PhuLuc_NexusMart.pptx"
 IMG = HERE / "img"
 DATE_TEXT = "12/2026"
 
@@ -90,6 +92,80 @@ class DefenseDeck(Deck):
         return iy + ih + 0.33
 
 
+# Tông trung tính: nền trắng, chữ xám than, đỏ gạch trầm chỉ còn ở điểm nhấn nhỏ
+INK, ACCENT, RULE, HEAD, PANEL, MUTED = "262626", "8E4A47", "D0D0D0", "EDEDED", "F8F8F8", "7F7F7F"
+REDS = {"C00000", "BB2019"}
+
+
+def _paint(clr, value):
+    """Đặt màu và bỏ alpha/lumMod đi kèm của template."""
+    clr.set("val", value)
+    for mod in list(clr):
+        clr.remove(mod)
+
+
+def _mute_shape(sp):
+    fill = sp.find(f"{qn('p:spPr')}/{qn('a:solidFill')}/{qn('a:srgbClr')}")
+    fill_val = fill.get("val") if fill is not None else None
+    ph = sp.find(f".//{qn('p:nvPr')}/{qn('p:ph')}")
+    footer = ph is not None and ph.get("type") in ("dt", "ftr", "sldNum")
+    is_text_box = sp.find(f"{qn('p:nvSpPr')}/{qn('p:cNvSpPr')}[@txBox='1']") is not None
+    # câu chốt in đậm giữ màu nhấn, chữ đỏ khác về xám than
+    for clr in sp.iter(qn("a:srgbClr")):
+        if clr is fill:
+            continue
+        parents = [el.tag for el in clr.iterancestors()]
+        val = clr.get("val")
+        if qn("a:buClr") in parents:
+            if val in REDS:
+                _paint(clr, ACCENT)
+        elif qn("a:ln") in parents:
+            if val in REDS:
+                _paint(clr, RULE)
+        elif qn("p:txBody") in parents:
+            if footer:
+                _paint(clr, MUTED)
+            elif val in REDS:
+                bold = clr.getparent().getparent().get("b") == "1"
+                _paint(clr, ACCENT if is_text_box and bold else INK)
+            elif val == "FFFFFF" and fill_val == "C00000":
+                _paint(clr, INK)  # chữ trắng trên dải tiêu đề nay đã xám nhạt
+        elif val in REDS:
+            _paint(clr, ACCENT)
+    if fill is None:
+        return
+    if footer:
+        fill.getparent().getparent().replace(
+            fill.getparent(), fill.getparent().makeelement(qn("a:noFill"), {}))
+    elif fill_val == "C00000":
+        _paint(fill, HEAD)
+    elif fill_val == "BB2019":
+        _paint(fill, ACCENT)
+    elif fill_val == "FFF7F7":
+        _paint(fill, PANEL)
+
+
+def mute_red(prs):
+    """Đổi tông đỏ ở master, layout, theme và slide; không đụng chữ, ảnh hay bố cục."""
+    master = prs.slide_masters[0]
+    for part in (master, *master.slide_layouts, *prs.slides):
+        root = part._element
+        for clr in root.iterfind(f"{qn('p:cSld')}/{qn('p:bg')}//{qn('a:srgbClr')}"):
+            _paint(clr, "FFFFFF")
+        for sp in root.iter(qn("p:sp")):
+            _mute_shape(sp)
+        for cxn in root.iter(qn("p:cxnSp")):
+            for clr in cxn.iter(qn("a:srgbClr")):
+                if clr.get("val") in REDS:
+                    _paint(clr, RULE)
+    # style bảng lấy accent3 (nâu hồng) cho đường kẻ và hàng xen kẽ
+    for rel in master.part.rels.values():
+        if rel.reltype.endswith("/theme"):
+            blob = rel.target_part.blob
+            assert b"B58B80" in blob, "theme template đã đổi accent3"
+            rel.target_part._blob = blob.replace(b"B58B80", b"A6A6A6")
+
+
 def build():
     d = DefenseDeck()
     cover, toc = d.tpl_slides[0], d.tpl_slides[1]
@@ -137,8 +213,7 @@ def build():
             from build_slides import FOOTER_TEXT
             set_text(sh, FOOTER_TEXT)
     d.notes(toc, f"[{TIEP} · 0,25 phút]\nBài trình bày gồm 6 phần. Phần 1 do Tiệp, phần 2 Tân, phần 3 Thái, "
-                 "phần 4 Tuấn và Tài, phần 5–6 Tiệp tổng kết. Tổng ~20 phút; phụ lục sau slide cảm ơn "
-                 "chỉ mở khi Hội đồng hỏi sâu.")
+                 "phần 4 Tuấn và Tài, phần 5–6 Tiệp tổng kết. Tổng ~20 phút.")
 
     # 3. Đặt vấn đề: bức tranh chung
     s = d.slide("Đặt vấn đề", notes=(
@@ -248,8 +323,7 @@ def build():
         f"[{TAN} · 1 phút]\nTách theo miền nghiệp vụ. 11 service viết bằng Go cho tốc độ phát triển; "
         "payment và aiops viết bằng Rust vì cần an toàn bộ nhớ, tính tiền chính xác và chạy nền nhẹ. "
         "Database per service: 11 service có CSDL PostgreSQL riêng (10 trên container postgres, search_db riêng có pgvector), "
-        "không service nào đọc thẳng CSDL của service khác; gateway và cart chỉ dùng Redis. Tiền lưu số nguyên VND, không dùng số thực. "
-        "Sơ đồ dữ liệu nằm ở phụ lục."))
+        "không service nào đọc thẳng CSDL của service khác; gateway và cart chỉ dùng Redis. Tiền lưu số nguyên VND, không dùng số thực."))
     d.table(s, X0, 1.1, W0, [
         ["Service", "Ngôn ngữ", "Phụ trách"],
         ["gateway", "Go", "Nhận request, giới hạn tần suất, kiểm quyền"],
@@ -411,7 +485,7 @@ def build():
         f"[{TIEP} (thao tác), {TAI} (phần AI/chat) · 2 phút]\nDemo trực tiếp trên nexusmartai.store, chỉ 3 bước để kịp "
         "2 phút. Đăng nhập sẵn các tab: người bán, người mua; dùng cửa hàng đã duyệt sẵn. "
         "Đăng ký cửa hàng, quản trị duyệt, nhập CSV không demo trực tiếp; nếu Hội đồng muốn xem: video 05 có màn "
-        "duyệt cửa hàng, phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
+        "duyệt cửa hàng, file phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
         "(.runs/walkthrough-2312b/video, file 01–06, quay ngày 23/12; video đặt hàng trả bằng COD, chưa có video VietQR).\n"
         "Câu hỏi AI đã thử, gõ ở trang áo thun Xám đá: “Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size "
         "nào?”, rồi “Đơn hàng gần nhất của mình đang tới đâu rồi?”. Dự phòng: “Áo này có những màu nào, còn size L không?”."))
@@ -506,7 +580,16 @@ def build():
             sh._element.getparent().remove(sh._element)
     d.notes(s, f"[{TIEP} · –]\nCảm ơn và mời Hội đồng đặt câu hỏi.")
 
-    # ============================================ PHỤ LỤC (chỉ mở khi Hội đồng hỏi)
+    d.drop_template_slides(keep_ids={id(cover), id(toc)})
+    mute_red(d.prs)
+    d.prs.save(OUT)
+    print("saved", OUT, len(d.prs.slides), "slides")
+
+
+def build_appendix():
+    """Slide dự phòng khi Hội đồng hỏi sâu, tách file để bộ chính giữ 23 slide."""
+    d = DefenseDeck()
+    gap = 0.3
     ask = "[Phụ lục · chỉ mở khi được hỏi]\n"
     s = d.slide("Phụ lục – Một câu hỏi đi qua trợ lý AI", notes=ask + (
         f"{TAI}: lọc câu hỏi, tra đệm, kiểm hạn mức, rồi mới gọi Claude (tối đa 5 vòng công cụ). Mỗi câu Claude viết đều được "
@@ -587,7 +670,7 @@ def build():
         "Prod: k3s trên 1 máy chủ, sau Cloudflare Tunnel (từ 22/12)",
         "Helm chart đã thử trên kind: rolling update, HPA, rollback không rớt yêu cầu",
         "Khôi phục vào PostgreSQL mới trong 2,45 s, dữ liệu khớp 100%",
-        "Giám sát và AIOps chạy ở máy cục bộ, chưa đưa lên prod",
+        "Giám sát và AIOps chạy cùng cụm trên prod (từ 23/12)",
     ], size=16, spacing=1.0)
 
     s = d.slide("Phụ lục – Kiểm thử tải và độ tin cậy", notes=ask + (
@@ -633,10 +716,12 @@ def build():
     d.shot(s, "a_overview.jpg", xl, y2 + 0.1, w2, "Quản trị – tổng quan vận hành")
     d.shot(s, "a_moderation.jpg", xl + w2 + gap, y2 + 0.1, w2, "Quản trị – kiểm duyệt sản phẩm")
 
-    d.drop_template_slides(keep_ids={id(cover), id(toc)})
-    d.prs.save(OUT)
-    print("saved", OUT, len(d.prs.slides), "slides")
+    d.drop_template_slides(keep_ids=set())
+    mute_red(d.prs)
+    d.prs.save(OUT_APPENDIX)
+    print("saved", OUT_APPENDIX, len(d.prs.slides), "slides")
 
 
 if __name__ == "__main__":
     build()
+    build_appendix()

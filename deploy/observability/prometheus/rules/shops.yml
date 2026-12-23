@@ -1,0 +1,256 @@
+# Load, errors, AI spend and orders per shop. Raw data: the web pods (nexusmart_web_shop_*) and sql-exporter (nexusmart_shop_*).
+# Dashboards and alerts use the recorded series, which carry the name and the slug of the shop.
+groups:
+  - name: nexusmart_shop_recording_rules
+    interval: 30s
+    rules:
+      # Exactly one series per shop_id: a second one makes every join below fail. After a rename the name seen last wins.
+      # A shop that sql-exporter did not report in the last hour goes by its id.
+      - record: nexusmart:shop_info
+        expr: >-
+          group by (shop_id, shop, slug) (topk by (shop_id) (1,
+            max by (shop_id, shop, slug) (
+              max_over_time(timestamp(nexusmart_shop_info)[1h:30s]) or timestamp(nexusmart_shop_info))))
+          or on (shop_id) label_replace(label_replace(
+            group by (shop_id) ({__name__=~"nexusmart_shop_.+|nexusmart_web_shop_requests_total", shop_id!=""}),
+            "shop", "$1", "shop_id", "(.+)"), "shop", "Các shop khác", "shop_id", "__other__")
+
+      # Without images: one visitor who scrolls through a page with 40 of them is not a busy shop.
+      - record: nexusmart:shop_requests:rate5m
+        expr: >-
+          sum by (shop_id) (rate(nexusmart_web_shop_requests_total{job="nexusmart-services",kind!="media"}[5m]))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_error_ratio:5m
+        expr: >-
+          sum by (shop_id) (rate(nexusmart_web_shop_gateway_requests_total{job="nexusmart-services",status=~"5xx|error"}[5m]))
+          / (sum by (shop_id) (rate(nexusmart_web_shop_gateway_requests_total{job="nexusmart-services"}[5m])) > 0)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      # ">= 0" drops the NaN of shops without calls.
+      - record: nexusmart:shop_latency_p95:5m
+        expr: >-
+          (histogram_quantile(0.95, sum by (shop_id, le) (
+            rate(nexusmart_web_shop_gateway_request_duration_seconds_bucket{job="nexusmart-services"}[5m]))) >= 0)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      # From here on "max" comes first: during a rollout two sql-exporter pods report the same rows.
+      # last_over_time: the quota alerts have no "for", and a restart of sql-exporter must not resolve and repeat them.
+      - record: nexusmart:shop_ai_cost_vnd:today
+        expr: >-
+          max by (shop_id) (last_over_time(nexusmart_shop_ai_cost_vnd_today[5m]))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_ai_limit_vnd
+        expr: >-
+          max by (shop_id) (last_over_time(nexusmart_shop_ai_cost_limit_vnd[5m]))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_ai_quota_used:ratio
+        expr: nexusmart:shop_ai_cost_vnd:today / (nexusmart:shop_ai_limit_vnd > 0)
+
+      - record: nexusmart:shop_ai_tokens:today
+        expr: >-
+          sum by (shop_id) (max by (shop_id, direction) (nexusmart_shop_ai_tokens_today))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_ai_requests:today
+        expr: >-
+          sum by (shop_id) (max by (shop_id, endpoint, outcome) (nexusmart_shop_ai_requests_today))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_ai_handoffs_open
+        expr: >-
+          max by (shop_id) (nexusmart_shop_ai_handoffs_open)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_orders:today
+        expr: >-
+          sum by (shop_id) (max by (shop_id, status) (nexusmart_shop_orders_today))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_revenue_vnd:today
+        expr: >-
+          max by (shop_id) (nexusmart_shop_revenue_vnd_today)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_orders_open
+        expr: >-
+          sum by (shop_id) (max by (shop_id, status) (nexusmart_shop_orders_open))
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_order_oldest_wait_seconds
+        expr: >-
+          max by (shop_id) (nexusmart_shop_order_oldest_wait_seconds)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_skus_out_of_stock
+        expr: >-
+          max by (shop_id) (nexusmart_shop_skus_out_of_stock)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+      - record: nexusmart:shop_chat_messages:today
+        expr: >-
+          max by (shop_id) (nexusmart_shop_chat_messages_today)
+          * on (shop_id) group_left (shop, slug) nexusmart:shop_info
+
+  # scope="shop" keeps these alerts away from aiops (see alertmanager.yml): it restarts services, which does not help one shop.
+  - name: nexusmart_shop_alerts
+    interval: 30s
+    rules:
+      # A noisy neighbour. "__other__" is many small shops together (web tracks 500), so it is not one.
+      - alert: NexusMartShopHighLoad
+        expr: >-
+          nexusmart:shop_requests:rate5m{shop_id!="__other__"} > 10
+          or (
+            nexusmart:shop_requests:rate5m{shop_id!="__other__"} > 5
+            and nexusmart:shop_requests:rate5m > 0.5 * scalar(sum(nexusmart:shop_requests:rate5m))
+          )
+        for: 5m
+        labels:
+          severity: warning
+          service: web
+          scope: shop
+        annotations:
+          summary: "Shop {{ $labels.shop }} đang tải cao hơn hẳn các shop khác"
+          description: |-
+            {{- define "num" }}{{ printf "%.1f" . | reReplaceAll `\.` `,` }}{{ end }}
+            {{- define "pct" }}{{ humanizePercentage . | reReplaceAll `\.` `,` }}{{ end -}}
+            Shop nhận {{ template "num" $value }} yêu cầu/giây (chưa tính ảnh)
+            {{- with printf `nexusmart:shop_requests:rate5m{shop_id=%q} / scalar(sum(nexusmart:shop_requests:rate5m))` $labels.shop_id | query }}, chiếm {{ template "pct" (first . | value) }} lưu lượng của mọi shop{{ end }}.
+            {{- with printf `sort_desc(sum by (kind) (rate(nexusmart_web_shop_requests_total{job="nexusmart-services",shop_id=%q}[5m])))` $labels.shop_id | query }}
+            Theo loại:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ if eq .Labels.kind "page" }}trang{{ else if eq .Labels.kind "media" }}ảnh{{ else }}API{{ end }} {{ template "num" .Value }}/giây{{ end }}.
+            {{- end }}
+            {{- with query `sum(rate(container_cpu_usage_seconds_total{service="web"}[5m])) / sum(container_spec_cpu_quota{service="web"} / container_spec_cpu_period{service="web"})` }}
+            Dịch vụ web đang dùng {{ template "pct" (first . | value) }} CPU được cấp.
+            {{- end }}
+            Top 5 shop theo tải:
+            {{- range query "sort_desc(topk(5, nexusmart:shop_requests:rate5m > 0))" }}
+            • {{ .Labels.shop }}: {{ template "num" .Value }} yêu cầu/giây
+            {{- end }}
+          value: "{{ printf `%.1f` $value | reReplaceAll `[.]` `,` }} yêu cầu/giây"
+          threshold: "> 10 yêu cầu/giây, hoặc > 5 yêu cầu/giây và quá nửa lưu lượng của mọi shop, trong 5 phút"
+          action: |-
+            1. Mở dashboard của shop, xem loại yêu cầu nào tăng và tăng từ lúc nào.
+            2. Nếu là bot: chặn ở Cloudflare. Nếu là khách thật và web gần hết CPU: kubectl -n nexusmart-production scale deploy/web --replicas=2
+          dashboard: "/d/nexusmart-shop-detail?var-shop_id={{ $labels.shop_id }}"
+
+      - alert: NexusMartShopErrorsHigh
+        expr: >-
+          nexusmart:shop_error_ratio:5m > 0.05
+          and on (shop_id) sum by (shop_id) (increase(nexusmart_web_shop_gateway_requests_total{job="nexusmart-services"}[5m])) >= 20
+        for: 2m
+        labels:
+          severity: critical
+          service: web
+          scope: shop
+        annotations:
+          summary: "Trang của shop {{ $labels.shop }} đang lỗi: khách có thể không xem hoặc không mua được hàng"
+          description: |-
+            {{- define "pct" }}{{ humanizePercentage . | reReplaceAll `\.` `,` }}{{ end -}}
+            {{ template "pct" $value }} lệnh gọi backend của shop bị lỗi trong 5 phút qua.
+            {{- with printf `sort_desc(sum by (status) (increase(nexusmart_web_shop_gateway_requests_total{job="nexusmart-services",shop_id=%q}[5m])) >= 0.5)` $labels.shop_id | query }}
+            Theo kết quả:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ if eq .Labels.status "error" }}không kết nối được{{ else }}{{ .Labels.status }}{{ end }} {{ printf "%.0f" .Value }}{{ end }}.
+            {{- end }}
+            {{- with query "count(nexusmart:shop_error_ratio:5m > 0.05)" }}
+            Số shop đang vượt 5% lỗi: {{ first . | value }}.
+            {{- end }}
+            {{- with query "sort_desc(topk(3, nexusmart:http_error_ratio:5m > 0.01))" }}
+            Dịch vụ đang lỗi:{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.service }} {{ template "pct" .Value }}{{ end }}.
+            {{- end }}
+            Top 5 shop theo tỷ lệ lỗi:
+            {{- range query "sort_desc(topk(5, nexusmart:shop_error_ratio:5m > 0))" }}
+            • {{ .Labels.shop }}: {{ template "pct" .Value }}
+            {{- end }}
+          value: "{{ humanizePercentage $value | reReplaceAll `[.]` `,` }} lệnh gọi lỗi"
+          threshold: "> 5% trong 5 phút, khi có từ 20 lệnh gọi"
+          action: |-
+            1. Nhiều shop cùng lỗi: xử lý dịch vụ đang lỗi trước (kubectl -n nexusmart-production get pods, rồi xem log).
+            2. Chỉ shop này lỗi: mở trang của shop để thử, rồi kiểm tra site của shop ở /admin/sites.
+          dashboard: "/d/nexusmart-shop-detail?var-shop_id={{ $labels.shop_id }}"
+
+      - alert: NexusMartShopSlow
+        expr: >-
+          nexusmart:shop_latency_p95:5m > 2
+          and on (shop_id) sum by (shop_id) (increase(nexusmart_web_shop_gateway_requests_total{job="nexusmart-services"}[5m])) >= 20
+        for: 10m
+        labels:
+          severity: warning
+          service: web
+          scope: shop
+        annotations:
+          summary: "Trang của shop {{ $labels.shop }} đang chậm"
+          # The last bucket ends at 5 s: a p95 of 5 means "more than 5".
+          description: |-
+            {{- define "sec" }}{{ if ge . 5.0 }}trên 5{{ else }}{{ printf "%.1f" . | reReplaceAll `\.` `,` }}{{ end }} giây{{ end -}}
+            5% lệnh gọi backend chậm nhất của shop mất {{ template "sec" $value }}{{ if lt $value 5.0 }} trở lên{{ end }}.
+            {{- with query "sort_desc(topk(3, nexusmart:http_latency_p95:5m > 0.5))" }}
+            Dịch vụ đang chậm (p95):{{ range $i, $s := . }}{{ if $i }},{{ end }} {{ .Labels.service }} {{ template "sec" .Value }}{{ end }}.
+            {{- end }}
+            Top 5 shop chậm nhất (p95):
+            {{- range query "sort_desc(topk(5, nexusmart:shop_latency_p95:5m))" }}
+            • {{ .Labels.shop }}: {{ template "sec" .Value }}
+            {{- end }}
+          value: "p95 {{ if ge $value 5.0 }}trên 5{{ else }}{{ printf `%.1f` $value | reReplaceAll `[.]` `,` }}{{ end }} giây"
+          threshold: "p95 > 2 giây trong 10 phút, khi có từ 20 lệnh gọi trong 5 phút"
+          action: |-
+            1. Nhiều shop cùng chậm: xem dịch vụ đang chậm và cơ sở dữ liệu (/d/nexusmart-postgres).
+            2. Chỉ shop này chậm: xem số sản phẩm và loại yêu cầu của shop trên dashboard.
+          dashboard: "/d/nexusmart-shop-detail?var-shop_id={{ $labels.shop_id }}"
+
+      # The assistant refuses a shop at 100% of its limit until midnight in Vietnam. No "for" on either alert: then the second
+      # one starts in the evaluation that ends the first, and alertmanager.yml can hide the "resolved" of the first.
+      - alert: NexusMartShopAIQuotaHigh
+        expr: nexusmart:shop_ai_quota_used:ratio >= 0.8 < 1
+        labels:
+          severity: warning
+          service: assistant
+          scope: shop
+        annotations:
+          summary: "Shop {{ $labels.shop }} sắp dùng hết hạn mức AI hôm nay"
+          description: &quota_description |-
+            {{- define "vnd" }}{{ printf "%.0f" . | reReplaceAll `(\d)(\d{3})$` `$1.$2` | reReplaceAll `(\d)(\d{3})\.` `$1.$2.` }}{{ end }}
+            {{- define "used" }}
+            {{- with printf `nexusmart:shop_ai_cost_vnd:today{shop_id=%q}` . | query }}{{ template "vnd" (first . | value) }}{{ end }} /
+            {{- with printf `nexusmart:shop_ai_limit_vnd{shop_id=%q}` . | query }} {{ template "vnd" (first . | value) }}{{ end }} đ
+            {{- end }}
+            {{- define "pct" }}{{ humanizePercentage . | reReplaceAll `\.` `,` }}{{ end -}}
+            Hôm nay shop đã dùng {{ template "used" $labels.shop_id }} ({{ template "pct" $value }}).
+            {{- with printf `nexusmart:shop_ai_requests:today{shop_id=%q}` $labels.shop_id | query }}
+            Số lượt gọi AI hôm nay: {{ template "vnd" (first . | value) }}.
+            {{- end }}
+            {{- with printf `nexusmart:shop_ai_tokens:today{shop_id=%q}` $labels.shop_id | query }}
+            Số token hôm nay: {{ template "vnd" (first . | value) }}.
+            {{- end }}
+            Top 5 shop theo hạn mức AI đã dùng:
+            {{- range query "sort_desc(topk(5, nexusmart:shop_ai_quota_used:ratio > 0))" }}
+            • {{ .Labels.shop }}: {{ template "pct" .Value }} ({{ template "used" .Labels.shop_id }})
+            {{- end }}
+          value: &quota_value |-
+            {{- define "vnd" }}{{ printf "%.0f" . | reReplaceAll `(\d)(\d{3})$` `$1.$2` | reReplaceAll `(\d)(\d{3})\.` `$1.$2.` }}{{ end }}
+            {{- define "used" }}
+            {{- with printf `nexusmart:shop_ai_cost_vnd:today{shop_id=%q}` . | query }}{{ template "vnd" (first . | value) }}{{ end }} /
+            {{- with printf `nexusmart:shop_ai_limit_vnd{shop_id=%q}` . | query }} {{ template "vnd" (first . | value) }}{{ end }} đ
+            {{- end }}
+            {{- humanizePercentage $value | reReplaceAll `\.` `,` }} ({{ template "used" $labels.shop_id }})
+          threshold: "≥ 80% hạn mức ngày"
+          action: |-
+            1. Xem shop dùng AI thật hay bị khách gọi liên tục (dashboard của shop).
+            2. Nếu shop cần thêm: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
+          dashboard: "/d/nexusmart-shop-detail?var-shop_id={{ $labels.shop_id }}"
+
+      - alert: NexusMartShopAIQuotaExhausted
+        expr: nexusmart:shop_ai_quota_used:ratio >= 1
+        labels:
+          severity: critical
+          service: assistant
+          scope: shop
+        annotations:
+          summary: "Shop {{ $labels.shop }} đã dùng hết hạn mức AI: trợ lý AI của shop ngừng tới 0 giờ"
+          description: *quota_description
+          value: *quota_value
+          threshold: "≥ 100% hạn mức ngày"
+          action: |-
+            1. Để trợ lý AI chạy lại ngay: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
+            2. Nếu không tăng: báo shop trả lời khách qua tin nhắn. Hạn mức tự làm mới lúc 0 giờ.
+          dashboard: "/d/nexusmart-shop-detail?var-shop_id={{ $labels.shop_id }}"

@@ -1,0 +1,135 @@
+# PostgreSQL, the event queues between the services, and sql-exporter, which reports both.
+# sql-exporter only runs on k3s (deploy/k3s/monitoring.yaml); without it these alerts never fire.
+groups:
+  - name: nexusmart_postgres_alerts
+    interval: 30s
+    rules:
+      - alert: NexusMartPostgresConnectionsHigh
+        expr: sum(max by (db, state) (nexusmart_pg_connections)) / max(nexusmart_pg_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "PostgreSQL sắp hết kết nối: khi đầy, các dịch vụ không đọc và ghi được dữ liệu"
+          description: |-
+            Đang dùng {{ humanizePercentage $value | reReplaceAll `\.` `,` }} số kết nối tối đa của PostgreSQL.
+            Nơi giữ nhiều kết nối nhất (cơ sở dữ liệu, trạng thái):
+            {{- range query "sort_desc(topk(5, max by (db, state) (nexusmart_pg_connections) > 0))" }}
+            • {{ .Labels.db }}, {{ .Labels.state }}: {{ .Value }}
+            {{- end }}
+          value: |-
+            {{ humanizePercentage $value | reReplaceAll `\.` `,` }}
+            {{- with query "sum(max by (db, state) (nexusmart_pg_connections))" }} ({{ first . | value }}{{ end }}
+            {{- with query "max(nexusmart_pg_max_connections)" }} / {{ first . | value }} kết nối){{ end }}
+          threshold: "> 80% số kết nối tối đa trong 5 phút"
+          action: |-
+            1. Mở dashboard, xem cơ sở dữ liệu nào giữ nhiều kết nối nhất.
+            2. Khởi động lại dịch vụ dùng cơ sở dữ liệu đó (order_db là của order)
+            {{- with query `topk(1, sum by (db) (max by (db, state) (nexusmart_pg_connections{db=~".+_db"})))` }}: kubectl -n nexusmart-production rollout restart deploy/{{ first . | label "db" | reReplaceAll "_db$" "" }}{{ end }}
+          dashboard: "/d/nexusmart-postgres"
+
+      - alert: NexusMartPostgresLongTransaction
+        expr: max by (db) (nexusmart_pg_longest_transaction_seconds) > 600
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "Một giao dịch trong {{ $labels.db }} mở quá lâu và có thể chặn các thao tác khác"
+          description: |-
+            Giao dịch lâu nhất trong {{ $labels.db }} đã mở {{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}. Nó giữ khóa và ngăn PostgreSQL dọn dữ liệu cũ.
+            {{- with printf `max(nexusmart_pg_lock_waiting{db=%q})` $labels.db | query }}
+            Số truy vấn đang chờ khóa trong {{ $labels.db }}: {{ first . | value }}.
+            {{- end }}
+          value: "{{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}"
+          threshold: "> 10 phút"
+          action: |-
+            1. Xem có việc dài đang chạy không (sao lưu, migration). Nếu có, chờ nó xong.
+            2. Nếu không: khởi động lại dịch vụ {{ reReplaceAll "_db$" "" $labels.db }} để đóng giao dịch: kubectl -n nexusmart-production rollout restart deploy/{{ reReplaceAll "_db$" "" $labels.db }}
+          dashboard: "/d/nexusmart-postgres"
+
+      # Every service owns the database with its name: order_db belongs to order.
+      - alert: NexusMartOutboxStuck
+        expr: max by (db) (nexusmart_outbox_oldest_pending_seconds) > 600
+        labels:
+          severity: critical
+          service: '{{ reReplaceAll "_db$" "" $labels.db }}'
+        annotations:
+          summary: 'Dịch vụ {{ reReplaceAll "_db$" "" $labels.db }} không gửi được sự kiện: các dịch vụ khác không biết thay đổi mới'
+          description: |-
+            Sự kiện cũ nhất trong {{ $labels.db }} đã chờ gửi {{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}.
+            {{- with printf `max(nexusmart_outbox_pending{db=%q})` $labels.db | query }}
+            Số sự kiện đang chờ: {{ first . | value }}.
+            {{- end }}
+            {{- with query `max(nexusmart_dependency_up{job="nexusmart-services",dependency="nats"})` }}
+            NATS (nơi nhận sự kiện) {{ if eq (first . | value) 1.0 }}đang chạy{{ else }}không trả lời{{ end }}.
+            {{- end }}
+          value: "chờ {{ humanizeDuration $value | reReplaceAll `d` ` ngày` | reReplaceAll `h` ` giờ` | reReplaceAll `m` ` phút` | reReplaceAll ` ?[0-9.]+s$` `` }}"
+          threshold: "> 10 phút"
+          action: |-
+            1. Nếu NATS không trả lời, sửa NATS trước: kubectl -n nexusmart-production get pods
+            2. Nếu NATS đang chạy: xem log rồi khởi động lại dịch vụ: kubectl -n nexusmart-production rollout restart deploy/{{ reReplaceAll "_db$" "" $labels.db }}
+          dashboard: "/d/nexusmart-postgres"
+
+      # min_over_time and not delta(): it also works when sql-exporter restarted in that hour.
+      - alert: NexusMartDeadLetterEvents
+        expr: max by (db) (nexusmart_dead_letter_events) - min by (db) (min_over_time(nexusmart_dead_letter_events[1h])) > 0
+        labels:
+          severity: warning
+          service: '{{ reReplaceAll "_db$" "" $labels.db }}'
+        annotations:
+          summary: 'Dịch vụ {{ reReplaceAll "_db$" "" $labels.db }} bỏ lại {{ $value }} sự kiện không xử lý được'
+          description: |-
+            Trong 1 giờ qua có thêm {{ $value }} sự kiện vào bảng dead_letter_events của {{ $labels.db }}. Dịch vụ đã thử nhiều lần và không thử lại nữa.
+            Tổng số sự kiện bị bỏ lại:
+            {{- range query "sort_desc(max by (db) (nexusmart_dead_letter_events) > 0)" }}
+            • {{ .Labels.db }}: {{ .Value }}
+            {{- end }}
+          value: "{{ $value }} sự kiện mới"
+          threshold: "> 0 sự kiện mới trong 1 giờ"
+          action: |-
+            1. Xem cột error_message trong bảng dead_letter_events của {{ $labels.db }} và log của dịch vụ cùng thời điểm.
+            2. Sửa nguyên nhân, rồi kiểm tra tay đơn hàng hoặc thanh toán liên quan: hệ thống không tự làm lại.
+          dashboard: "/d/nexusmart-postgres"
+
+      # Down, or running without an answer from PostgreSQL.
+      - alert: NexusMartMetricsExporterDown
+        expr: up{job="sql-exporter"} == 0 or up{job="sql-exporter"} unless on () nexusmart_pg_up == 1
+        for: 5m
+        labels:
+          severity: warning
+          service: sql-exporter
+        annotations:
+          summary: "Mất số liệu theo shop và PostgreSQL: các cảnh báo hết hạn mức AI không hoạt động"
+          description: |-
+            {{ if eq $value 0.0 }}Prometheus không gọi được sql-exporter{{ else }}sql-exporter chạy nhưng không lấy được số liệu từ PostgreSQL{{ end }} hơn 5 phút.
+            Dashboard thiếu số liệu về shop, đơn hàng, doanh thu, hạn mức AI và PostgreSQL. Trang bán hàng không bị ảnh hưởng.
+          value: "{{ if eq $value 0.0 }}không trả lời{{ else }}không có số liệu PostgreSQL{{ end }}"
+          threshold: "5 phút không có số liệu"
+          action: |-
+            1. Xem pod và log: kubectl -n monitoring get pods, rồi kubectl -n monitoring logs deploy/sql-exporter
+            2. Nếu PostgreSQL vẫn chạy: kubectl -n monitoring rollout restart deploy/sql-exporter
+          dashboard: "/d/nexusmart-postgres"
+
+      # The metrics of a query that fails vanish, and an alert on them stays silent.
+      - alert: NexusMartMetricsQueryFailing
+        expr: >-
+          sum by (target, query) (increase(scrape_errors_total{job="sql-exporter"}[5m])) > 0
+          and on () max(nexusmart_pg_up) == 1
+        for: 10m
+        labels:
+          severity: warning
+          service: sql-exporter
+        annotations:
+          summary: "Mất một phần số liệu: truy vấn {{ $labels.query }} trên {{ $labels.target }} bị lỗi"
+          description: |-
+            sql-exporter chạy truy vấn {{ $labels.query }} trên {{ $labels.target }} và luôn bị lỗi. Dashboard thiếu số liệu này, và cảnh báo dựa trên nó không hoạt động.
+            {{- if eq $labels.query "ai_usage" }}
+            Đây là truy vấn chi phí AI: cảnh báo shop hết hạn mức AI đang im lặng.
+            {{- end }}
+          value: "{{ printf `%.0f` $value }} lần lỗi trong 5 phút"
+          threshold: "bị lỗi liên tục hơn 10 phút"
+          action: |-
+            1. Xem lỗi: kubectl -n monitoring logs deploy/sql-exporter --tail=50
+            2. Nếu bảng hoặc cột vừa đổi tên: sửa sql_exporter.yml và grants.sql trong deploy/observability/sql-exporter, rồi deploy lại.
+          dashboard: "/d/nexusmart-postgres"

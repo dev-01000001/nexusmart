@@ -12,6 +12,7 @@ OTEL_CONFIG = REPO_ROOT / "infra" / "otel-collector-config.yaml"
 PROM_CONFIG = REPO_ROOT / "deploy" / "observability" / "prometheus" / "prometheus.yml"
 PROMTAIL_CONFIG = REPO_ROOT / "deploy" / "observability" / "promtail" / "promtail-config.yaml"
 SLO_RULES = REPO_ROOT / "deploy" / "observability" / "prometheus" / "rules" / "slo.yml"
+ALERTMANAGER_CONFIG = REPO_ROOT / "deploy" / "observability" / "alertmanager" / "alertmanager.yml"
 DASHBOARDS_DIR = REPO_ROOT / "deploy" / "observability" / "grafana" / "dashboards"
 
 SERVICE_METRICS = (
@@ -145,6 +146,37 @@ class TestObservabilityO1(unittest.TestCase):
                 no_data_expr,
                 f"NexusMartServiceNoData missing absent() check for service '{svc}'",
             )
+
+    def test_every_alert_has_all_annotations_and_an_existing_dashboard(self) -> None:
+        uids = {
+            json.loads(p.read_text(encoding="utf-8"))["uid"] for p in DASHBOARDS_DIR.glob("*.json")
+        }
+        alerts = [
+            rule
+            for path in sorted(SLO_RULES.parent.glob("*.yml"))
+            for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"]
+            for rule in group["rules"]
+            if "alert" in rule
+        ]
+        self.assertGreater(len(alerts), 0)
+        for rule in alerts:
+            with self.subTest(alert=rule["alert"]):
+                annotations = rule.get("annotations") or {}
+                for key in ("summary", "description", "value", "threshold", "action", "dashboard"):
+                    self.assertTrue((annotations.get(key) or "").strip(), f"missing annotation {key}")
+                self.assertIn(annotations["dashboard"].split("?")[0].removeprefix("/d/"), uids)
+
+    def test_shop_alerts_go_to_telegram_and_never_to_aiops(self) -> None:
+        routes = yaml.safe_load(ALERTMANAGER_CONFIG.read_text(encoding="utf-8"))["route"]["routes"]
+        self.assertEqual(routes[0]["matchers"], ['scope="shop"'])
+        self.assertEqual(routes[0]["receiver"], "telegram-relay")
+        self.assertFalse(routes[0].get("continue", False), "the next routes would add aiops")
+
+        shops = yaml.safe_load((SLO_RULES.parent / "shops.yml").read_text(encoding="utf-8"))
+        alerts = [r for g in shops["groups"] for r in g["rules"] if "alert" in r]
+        self.assertGreater(len(alerts), 0)
+        for rule in alerts:
+            self.assertEqual(rule["labels"].get("scope"), "shop", rule["alert"])
 
     def test_grafana_metric_panels_configure_no_value_label(self) -> None:
         for name in (

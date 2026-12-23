@@ -229,13 +229,14 @@ async fn test_ops03_rca_and_telegram_grafana_explore_links_configured_vs_empty()
     );
 
     // Direct Telegram payload check
-    let tg = build_telegram_alert_payload(inc);
+    let tg = build_telegram_alert_payload(inc, 0);
     let annotations = &tg["alerts"][0]["annotations"];
     assert_eq!(annotations["loki_url"].as_str(), Some(loki_url));
     assert_eq!(annotations["tempo_url"].as_str(), Some(tempo_url));
-    let desc = annotations["description"].as_str().unwrap();
-    assert!(desc.contains(loki_url), "description missing Loki link");
-    assert!(desc.contains(tempo_url), "description missing Tempo link");
+    assert_eq!(
+        annotations["dashboard"].as_str(),
+        Some("/d/nexusmart-k3s-aiops")
+    );
 
     // Wait briefly for async Telegram webhook delivery
     for _ in 0..20 {
@@ -285,10 +286,8 @@ async fn test_ops03_rca_and_telegram_grafana_explore_links_configured_vs_empty()
     assert!(serialized.get("loki_url").is_none());
     assert!(serialized.get("tempo_url").is_none());
 
-    let tg2 = build_telegram_alert_payload(inc2);
+    let tg2 = build_telegram_alert_payload(inc2, 0);
     let ann2 = &tg2["alerts"][0]["annotations"];
     assert!(ann2.get("loki_url").is_none());
     assert!(ann2.get("tempo_url").is_none());
-    let desc2 = ann2["description"].as_str().unwrap();
-    assert!(!desc2.contains("Loki:") && !desc2.contains("Tempo:"));
 }

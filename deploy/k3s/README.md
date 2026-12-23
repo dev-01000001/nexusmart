@@ -1,6 +1,6 @@
 # Single-node k3s deployment (production)
 
-Runs all 14 services, their datastores, the full monitoring stack (Prometheus, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
+Runs all 14 services, their datastores, the full monitoring stack (Prometheus with node-exporter, kube-state-metrics and sql-exporter, Alertmanager, telegram-relay, Loki, Promtail, Tempo, Grafana, aiops) and the Cloudflare tunnel on one machine: k3s in Docker through k3d (ADR-0008). It reuses the charts in `deploy/helm` and the configuration in `deploy/observability`. Images are still built with `docker compose build`, and pods get the environment that `docker compose config` computes from `.env`.
 
 nexusmartai.store runs on this since 2026-12-22. Docker Compose is only used for building there, and for local development.
 
@@ -32,11 +32,23 @@ flock ~/nexusmart-prod/.deploy.lock ~/nexusmart-prod/deploy.sh <commit>   # depl
 
 Public traffic only enters through the `cloudflared` pod (`tunnel.yaml`).
 
+## Lens from another computer
+
+```bash
+scp <user>@<server>:nexusmart-prod/k3s/kubeconfig ~/.kube/nexusmart.yaml && chmod 600 ~/.kube/nexusmart.yaml
+ssh -N -L 6550:127.0.0.1:6550 <user>@<server>        # keep it open while using Lens
+```
+
+Lens finds Prometheus by itself. If it shows no metrics, set the cluster's Metrics settings to `Helm` and `monitoring/prometheus:9090`. The kubeconfig is cluster admin on production.
+
 ## Safety
 
-- aiops runs with `LLM_MODE=mock`, dry-run on and auto-remediation off (ADR-0007). Its role can only get and patch the stateless Deployments.
+- aiops follows `.env`: `LLM_MODE` (real analyses), `AIOPS_DRY_RUN` and `AIOPS_AUTO_REMEDIATE` (acts on its own). It can only restart a stateless Deployment or scale it to 2-10 pods, at most `AIOPS_MAX_ACTIONS_PER_HOUR` times per service. To stop it: `AIOPS_AUTO_REMEDIATE=false`, then `up.sh secrets monitoring`.
+- A rollout opens a 6-minute maintenance window in aiops: no incidents, actions or Telegram alerts for the shop services in that time.
 - Telegram alerts stay in mock mode until `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in `.env`.
-- Secrets are piped into `kubectl`; nothing is written to disk except the random aiops token.
+- `https://prometheus.<domain>` and `https://grafana.<domain>` are public behind one password: user `nexusmart`, password in `~/nexusmart-prod/k3s/prometheus-password`. The routes are in the tunnel's `config.yml`, above the wildcard: `service: http://prometheus-public.monitoring:8080`. Behind that password every visitor of Grafana is a Viewer; editing needs the Grafana admin login.
+- Secrets are piped into `kubectl`; nothing is written to disk except the random aiops token, the Prometheus password and the database password of sql-exporter.
+- `sql-exporter` reads the numbers per shop and about Postgres every 30-60 s with the login `nexusmart_metrics`: read-only, 5 s per query, and only the columns granted in `deploy/observability/sql-exporter/grants.sql`. `up.sh monitoring` renews the login and its grants. A query that needs a new column needs it in `grants.sql` too; a missing table or column only loses its own metrics (`scrape_errors_total` in Prometheus). Check both with `deploy/observability/sql-exporter/test.sh`.
 - One Postgres instance per database group, no point-in-time recovery: a restore goes back to the last backup.
 
 ## New machine or rehearsal

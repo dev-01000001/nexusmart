@@ -15,6 +15,7 @@ import {
   resolveRequestHost,
   resolveRequestProto,
 } from "@/lib/server/http";
+import { recordShopRequest } from "@/lib/server/metrics";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "@/lib/server/siteLookup";
 import { renderSiteUnavailableHtml } from "@/lib/server/siteUnavailableHtml";
 import {
@@ -284,6 +285,10 @@ export async function middleware(req: NextRequest) {
     headers.set("x-site-host", hostClass.hostname);
     headers.set("x-site-id", lookup.siteId);
     headers.set("x-site-shop-id", lookup.shopId);
+    recordShopRequest(
+      lookup.shopId,
+      isApiPath(pathname) ? "api" : isMediaPath(pathname) ? "media" : "page"
+    );
 
     // Buyer + auth BFF APIs, public shop media, and robots/sitemap are host-aware route files.
     // Never rewrite them to `/s/[host]` or 308-redirect them.

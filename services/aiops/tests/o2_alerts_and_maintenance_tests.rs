@@ -22,7 +22,7 @@ use nexusmart_aiops::detector::{
 use nexusmart_aiops::engine::AiopsEngine;
 use nexusmart_aiops::http::build_router;
 use nexusmart_aiops::http_client::ResilientHttpClient;
-use nexusmart_aiops::llm::notify_telegram_async;
+use nexusmart_aiops::llm::{build_telegram_alert_payload, notify_telegram_async};
 use nexusmart_aiops::metrics::Metrics;
 use nexusmart_aiops::models::{AnomalySignal, GatheredContext, Incident, IncidentStatus};
 
@@ -204,8 +204,10 @@ async fn test_o2_telegram_notification_includes_concrete_metric_values() {
         healthy_polls: 0,
     };
 
-    let http = ResilientHttpClient::new(Duration::from_secs(2));
-    notify_telegram_async(Some(format!("http://{addr}/webhook")), http, incident);
+    notify_telegram_async(
+        Some(format!("http://{addr}/webhook")),
+        vec![build_telegram_alert_payload(&incident, 2)],
+    );
 
     for _ in 0..40 {
         if !received.lock().unwrap().is_empty() {
@@ -218,25 +220,18 @@ async fn test_o2_telegram_notification_includes_concrete_metric_values() {
     assert_eq!(payloads.len(), 1, "expected 1 Telegram webhook call");
 
     let annotations = &payloads[0]["alerts"][0]["annotations"];
-    let description = annotations["description"]
-        .as_str()
-        .expect("Telegram alert must include annotations.description with metric values");
-    assert!(
-        description.contains("latency_p95") && description.contains("1.250s"),
-        "description must include latency_p95 value: {description}"
+    assert_eq!(annotations["summary"], "Dịch vụ payment trả lỗi nhiều");
+    assert_eq!(
+        annotations["value"],
+        "độ trễ p95 1,25 giây; tỷ lệ lỗi 25,0%; bộ nhớ 600 MiB"
     );
-    assert!(
-        description.contains("error_rate") && description.contains("25.00%"),
-        "description must include error_rate percentage: {description}"
+    assert_eq!(
+        annotations["threshold"],
+        "độ trễ p95 ≥ 0,85 giây; tỷ lệ lỗi ≥ 20,0%; bộ nhớ ≥ 512 MiB"
     );
-    assert!(
-        description.contains("memory_bytes") && description.contains("600.0 MiB"),
-        "description must include memory_bytes value in MiB: {description}"
-    );
-    let metrics_field = annotations["metrics"]
-        .as_str()
-        .expect("Telegram alert should include annotations.metrics");
-    assert!(metrics_field.contains("latency_p95=1.250s"));
+    let description = annotations["description"].as_str().unwrap();
+    assert!(description.contains("chưa phân tích được"), "{description}");
+    assert!(description.contains("đã có 2 sự cố khác"), "{description}");
 }
 
 #[derive(Default)]
