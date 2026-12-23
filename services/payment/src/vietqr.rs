@@ -119,7 +119,7 @@ fn bank_bin(bank_code: &str) -> Option<&'static str> {
         "VCB" => "970436",
         "TCB" => "970407",
         "ACB" => "970416",
-        "MBB" => "970422",
+        "MBB" | "MB" => "970422",
         "BIDV" => "970418",
         "CTG" => "970415",
         "VPB" => "970432",
@@ -1068,6 +1068,26 @@ fn parse_payos_create_link_response(
 mod tests {
     use super::*;
     use crate::webhook_security::verify_webhook_request;
+
+    #[test]
+    fn shop_account_qr_base_maps_bank_codes_and_rejects_unusable_accounts() {
+        let base = |code: &str, number: &str| {
+            shop_account_qr_base(&VerifiedPayoutBankAccount {
+                bank_code: code.to_string(),
+                bank_account_number: number.to_string(),
+                bank_name: String::new(),
+                bank_account_masked: String::new(),
+                account_holder_name: "NGUYEN VAN A".to_string(),
+                payout_locked_until: None,
+            })
+        };
+        let mbb = base("MBB", "0123456789").unwrap();
+        assert!(mbb.contains("/970422-0123456789-"));
+        assert_eq!(base("mb", "0123456789").unwrap(), mbb);
+        assert!(base("XYZ", "0123456789").is_err());
+        assert!(base("MB", "").is_err());
+        assert!(base("MB", "12/34").is_err());
+    }
 
     #[test]
     fn test_circuit_breaker_transitions() {

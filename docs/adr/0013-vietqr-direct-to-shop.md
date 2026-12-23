@@ -21,7 +21,7 @@
 
 - **Điều kiện**: đơn thuộc website của đúng một cửa hàng; cửa hàng có tài khoản `VERIFIED`, ngoài hạn khoá 24 giờ, ở một trong 8 ngân hàng có sẵn. Không đủ điều kiện thì VietQR không hiện khi thanh toán.
 - **Xác nhận**: chỉ người bán của cửa hàng đó, qua `ConfirmDirectPayment`. Hết hạn hoặc đã hủy thì không xác nhận được.
-- **Sổ cái**: tài khoản tài sản `seller_direct:<shop>` thay `gateway_clearing`. Đơn hoàn tất thì tất toán ngay, không giữ 72 giờ và không cộng vào "Có thể rút". Hoa hồng và phí vận chuyển, sau khi trừ phần nền tảng trợ giá, ghi vào nợ phí `seller_fee_receivable:<shop>` và trừ vào doanh thu COD, ZaloPay sau này.
+- **Sổ cái**: tài khoản tài sản `seller_direct:<shop>` thay `gateway_clearing`. Đơn hoàn tất thì tất toán ngay, không giữ 72 giờ và không cộng vào "Có thể rút". Hoa hồng, phí thanh toán và phí vận chuyển, sau khi trừ phần nền tảng trợ giá, ghi vào nợ phí `seller_fee_receivable:<shop>` và trừ vào doanh thu COD, ZaloPay sau này.
 - **Hoàn tiền**: cửa hàng tự chuyển khoản cho khách rồi bấm "Đã hoàn tiền". Kế toán không chi các khoản này.
 
 ## Hệ quả
