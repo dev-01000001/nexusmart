@@ -404,6 +404,19 @@ func TestWebGapEndpointsRBACIsolationAndPrivacy(t *testing.T) {
 		t.Fatalf("POST /shops/register slug: code=%d req=%+v", rec.Code, userMock.lastRegisterReq)
 	}
 
+	// POST /shops/register forwards the optional first website draft as is, but gRPC refuses bytes that are not UTF-8.
+	for siteConfig, want := range map[string]string{
+		``:                    "",
+		`,"site_config":null`: "",
+		`,"site_config": {"schema_version":2, "template_id":"editorial"} `: `{"schema_version":2, "template_id":"editorial"}`,
+		",\"site_config\":{\"a\":\"\xff\"}":                                "{\"a\":\"\uFFFD\"}",
+	} {
+		rec = doReq(http.MethodPost, "/api/v1/shops/register", buyerTok, `{"name":"Shop Moi"`+siteConfig+`}`)
+		if got := userMock.lastRegisterReq.GetSiteConfigJson(); rec.Code != http.StatusCreated || got != want {
+			t.Fatalf("POST /shops/register with %q: code=%d site_config_json=%q, want %q", siteConfig, rec.Code, got, want)
+		}
+	}
+
 	// --- 3. Public GET /products/slug/{slug} and query filters (category_slug, shop_slug, sort_by) ---
 	rec = doReq(http.MethodGet, "/api/v1/products/slug/ao-thun-compact", "", "")
 	if rec.Code != http.StatusOK || productMock.lastGetReq.GetSlug() != "ao-thun-compact" {

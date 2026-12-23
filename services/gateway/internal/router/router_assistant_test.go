@@ -24,6 +24,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -35,6 +36,8 @@ type fakeAssistantClient struct {
 	lastDescribeReq  *assistantv1.DescribeProductRequest
 	lastSuggestReq   *assistantv1.SuggestReplyRequest
 	lastSeoReq       *assistantv1.SuggestSeoRequest
+	lastSiteReq      *assistantv1.SuggestSiteTemplatesRequest
+	siteErr          error
 	lastReviewProdID string
 	lastListTickets  *assistantv1.ListHandoffTicketsRequest
 	lastUpdateTicket *assistantv1.UpdateHandoffTicketRequest
@@ -96,6 +99,18 @@ func (f *fakeAssistantClient) SuggestSeo(ctx context.Context, in *assistantv1.Su
 	f.lastSeoReq = in
 	return &assistantv1.SuggestSeoResponse{
 		Suggestions: []*assistantv1.SeoSuggestion{{Title: "Áo thun Cotton | Xưởng Dệt", Description: "Áo thun may tại xưởng."}},
+		AiGenerated: true,
+	}, nil
+}
+
+func (f *fakeAssistantClient) SuggestSiteTemplates(ctx context.Context, in *assistantv1.SuggestSiteTemplatesRequest, _ ...grpc.CallOption) (*assistantv1.SuggestSiteTemplatesResponse, error) {
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	f.lastSiteReq = in
+	if f.siteErr != nil {
+		return nil, f.siteErr
+	}
+	return &assistantv1.SuggestSiteTemplatesResponse{
+		Suggestions: []*assistantv1.SiteTemplateSuggestion{{TemplateId: "editorial", Reason: "Ảnh lớn", Tagline: "Áo thun", HeroTitle: "Xin chào", HeroSubtitle: "Áo thun may tại xưởng.", AccentColor: "#1F5E4B"}},
 		AiGenerated: true,
 	}, nil
 }
@@ -362,6 +377,37 @@ func TestGatewayAssistantRoutesSSEAuthRBACAndNoShadowing(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || mockClient.lastSuggestReq.GetProductId() != "prod-1" {
 		t.Fatalf("expected 200 on suggest-reply, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 5b. Website template suggestions: the roles that can open a shop, with or without one.
+	suggestSite := func(tok string) *httptest.ResponseRecorder {
+		mockClient.lastSiteReq = nil
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/assistant/suggest-site-templates", strings.NewReader(`{"shop_name":"Xưởng Dệt","description":"Áo thun","style":"Tối giản","seen_template_ids":["dense-grid"]}`))
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	staffTok, _, _, _ := authMgr.SignAccessToken("staff-1", "cskh", "")
+	for tok, want := range map[string]int{"": http.StatusUnauthorized, staffTok: http.StatusForbidden} {
+		if rec = suggestSite(tok); rec.Code != want || mockClient.lastSiteReq != nil {
+			t.Fatalf("suggest-site-templates: want %d and no gRPC call, got %d (%s)", want, rec.Code, rec.Body.String())
+		}
+	}
+	wantSiteReq := &assistantv1.SuggestSiteTemplatesRequest{ShopName: "Xưởng Dệt", Description: "Áo thun", Style: "Tối giản", SeenTemplateIds: []string{"dense-grid"}}
+	for _, tok := range []string{sellerTok, sellerNoShopTok, buyerTok} {
+		if rec = suggestSite(tok); rec.Code != http.StatusOK || !proto.Equal(mockClient.lastSiteReq, wantSiteReq) || mockClient.lastMD.Get(auth.MDAuthorization)[0] != "Bearer "+tok {
+			t.Fatalf("expected 200 on suggest-site-templates, got %d (%s), sent %+v", rec.Code, rec.Body.String(), mockClient.lastSiteReq)
+		}
+	}
+	if want := `"suggestions":[{"accent_color":"#1F5E4B","hero_subtitle":"Áo thun may tại xưởng.","hero_title":"Xin chào","reason":"Ảnh lớn","tagline":"Áo thun","template_id":"editorial"}]`; !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("want %s in %s", want, rec.Body.String())
+	}
+	mockClient.siteErr = status.Error(codes.ResourceExhausted, "ABUSE_LOCKED: locked")
+	if rec = suggestSite(buyerTok); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), `"code":"ABUSE_LOCKED"`) {
+		t.Fatalf("want 429 ABUSE_LOCKED, got %d (%s)", rec.Code, rec.Body.String())
 	}
 
 	// 6. Public review-summary works for a valid UUID product and does NOT shadow existing GET /api/v1/products/{id}.

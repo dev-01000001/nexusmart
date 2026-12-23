@@ -2,6 +2,7 @@ package grpcserver
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 type fakeBackend struct {
@@ -24,6 +26,8 @@ type fakeBackend struct {
 	describeErr   error
 	feedbackSaved bool
 	lastSeoReq    service.SuggestSeoRequest
+	lastSiteReq   service.SuggestSiteTemplatesRequest
+	siteErr       error
 }
 
 func (f *fakeBackend) Handoff(_ context.Context, cc tools.CallContext, req service.HandoffRequest) (*service.HandoffResult, error) {
@@ -74,6 +78,18 @@ func (f *fakeBackend) SuggestSeo(_ context.Context, cc tools.CallContext, req se
 	f.lastSeoReq = req
 	return &service.SuggestSeoResult{
 		Suggestions: []service.SeoSuggestion{{Title: "Áo thun Cotton | " + req.ShopName, Description: "Áo thun may tại xưởng."}},
+		AIGenerated: true,
+	}, nil
+}
+
+func (f *fakeBackend) SuggestSiteTemplates(_ context.Context, cc tools.CallContext, req service.SuggestSiteTemplatesRequest) (*service.SuggestSiteTemplatesResult, error) {
+	f.lastCC = cc
+	f.lastSiteReq = req
+	if f.siteErr != nil {
+		return nil, f.siteErr
+	}
+	return &service.SuggestSiteTemplatesResult{
+		Suggestions: []service.SiteTemplateSuggestion{{TemplateID: "id", Reason: "reason", Tagline: "tagline", HeroTitle: "title", HeroSubtitle: "subtitle", AccentColor: "#1F5E4B"}},
 		AIGenerated: true,
 	}, nil
 }
@@ -357,6 +373,37 @@ func TestGRPCServerNeverTrustsPlainHeaders(t *testing.T) {
 	}
 	if _, err := srv.Handoff(ctxWithSpoofedMD, &assistantv1.HandoffRequest{ShopId: "shop-1"}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("expected Unauthenticated for handoff without verified JWT, got %v", err)
+	}
+}
+
+func TestGRPCServerSuggestSiteTemplates(t *testing.T) {
+	backend := &fakeBackend{}
+	srv := New(backend)
+	req := &assistantv1.SuggestSiteTemplatesRequest{ShopName: "Xưởng Dệt", Description: "Áo thun", Style: "Tối giản", SeenTemplateIds: []string{"editorial"}}
+	if _, err := srv.SuggestSiteTemplates(context.Background(), req); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("anonymous call: want Unauthenticated, got %v", err)
+	}
+
+	claims := &auth.Claims{Role: "buyer"}
+	claims.Subject = "buyer-1"
+	ctx := auth.WithRawToken(auth.WithClaims(context.Background(), claims), "Bearer real-jwt")
+	res, err := srv.SuggestSiteTemplates(ctx, req)
+	if err != nil {
+		t.Fatalf("a buyer without a shop must be served: %v", err)
+	}
+	wantReq := service.SuggestSiteTemplatesRequest{ShopName: "Xưởng Dệt", Description: "Áo thun", Style: "Tối giản", SeenTemplateIDs: []string{"editorial"}}
+	if backend.lastCC.UserID != "buyer-1" || !reflect.DeepEqual(backend.lastSiteReq, wantReq) {
+		t.Fatalf("cc=%+v req=%+v", backend.lastCC, backend.lastSiteReq)
+	}
+	want := &assistantv1.SiteTemplateSuggestion{TemplateId: "id", Reason: "reason", Tagline: "tagline", HeroTitle: "title", HeroSubtitle: "subtitle", AccentColor: "#1F5E4B"}
+	if len(res.GetSuggestions()) != 1 || !proto.Equal(res.GetSuggestions()[0], want) || !res.GetAiGenerated() {
+		t.Fatalf("unexpected response: %+v", res)
+	}
+
+	backend.siteErr = &service.DomainError{Kind: service.ErrAbuseLocked, Code: "ABUSE_LOCKED", Message: "locked"}
+	_, err = srv.SuggestSiteTemplates(ctx, req)
+	if st := status.Convert(err); st.Code() != codes.ResourceExhausted || st.Message() != "ABUSE_LOCKED: locked" {
+		t.Fatalf("the gateway needs the code to answer 429 ABUSE_LOCKED, got %v", err)
 	}
 }
 

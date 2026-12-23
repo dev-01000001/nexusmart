@@ -336,3 +336,18 @@ test("keyframes names do not collide across ui.css, Tailwind, and tw-animate-css
     `Unexpected @keyframes name collisions: ${collisions.join(", ")}`
   );
 });
+
+test("ui.css runs nm-* animations only for people who did not ask for reduced motion", () => {
+  const uiCss = stripComments(readCss("./ui.css"));
+  const guarded = extractBlock(
+    uiCss,
+    /@media\s+screen\s+and\s+\(prefers-reduced-motion:\s*no-preference\)\s*\{/
+  );
+  const countUses = (css) => css.match(/animation(?:-name)?\s*:[^;]*\bnm-/g)?.length ?? 0;
+  assert.ok(countUses(guarded) > 0, "ui.css must keep its motion recipes in the guarded block");
+  assert.equal(
+    countUses(uiCss),
+    countUses(guarded),
+    "every nm-* animation must sit inside the no-preference block"
+  );
+});

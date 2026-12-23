@@ -401,10 +401,10 @@ func TestSites_LifecycleRBACValidationAndAudit(t *testing.T) {
 		t.Fatalf("GetSiteByHost after rollback: got %s err=%v", byHostRB.GetSite().GetConfigJson(), err)
 	}
 
-	// 12. Admin ListSites & SuspendSite / Unsuspend.
+	// 12. Admin ListSites (without the draft of the PENDING shop) & SuspendSite / Unsuspend.
 	listAll, err := client.ListSites(ctxWithBearer(t, adminTok), &userv1.ListSitesRequest{Page: 1, PageSize: 10})
-	if err != nil || listAll.GetTotal() != 3 {
-		t.Fatalf("admin ListSites all: want total=3, got %+v err=%v", listAll, err)
+	if err != nil || listAll.GetTotal() != 2 {
+		t.Fatalf("admin ListSites all: want total=2, got %+v err=%v", listAll, err)
 	}
 	listPub, err := client.ListSites(ctxWithBearer(t, adminTok), &userv1.ListSitesRequest{Status: userv1.SiteStatus_SITE_STATUS_PUBLISHED, Query: "bach"})
 	if err != nil || listPub.GetTotal() != 1 || listPub.GetSites()[0].GetSubdomain() != "bach-dang" {

@@ -138,6 +138,8 @@ export interface ShopRegisterPayload {
   contact_phone: string;
   business_license_doc: string;
   kyc_doc_keys?: string[];
+  /** As sent. The register route checks it: the template validator is too heavy for this file, which every seller page loads. */
+  site_config?: unknown;
 }
 
 export type ShopRegisterValidationResult =
@@ -255,6 +257,9 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
       contact_phone: contactPhone,
       business_license_doc: businessLicenseDoc,
       ...(kycDocKeys.length > 0 ? { kyc_doc_keys: kycDocKeys } : {}),
+      ...(obj.site_config === undefined || obj.site_config === null
+        ? {}
+        : { site_config: obj.site_config }),
     },
   };
 }

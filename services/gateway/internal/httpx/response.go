@@ -244,7 +244,7 @@ func MapGRPCError(err error) (int, string, string) {
 		}
 		return http.StatusConflict, "FAILED_PRECONDITION", msg
 	case codes.ResourceExhausted:
-		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL", "SHOP_BUDGET_EXCEEDED"); code != "" {
+		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL", "SHOP_BUDGET_EXCEEDED", "ABUSE_LOCKED"); code != "" {
 			return http.StatusTooManyRequests, code, msg
 		}
 		return http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", msg

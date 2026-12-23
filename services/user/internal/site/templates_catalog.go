@@ -800,7 +800,7 @@ func luxuryMaisonTemplate() PlatformTemplate {
 		Archetype:       "luxury-maison",
 		Description:     "Ảnh đóng khung giữa khoảng lặng rộng, mở chậm, lưới 2 cột lớn.",
 		PreviewImageURL: "/banners/fabric-closeup.jpg",
-		Tags:            []string{"Cao cấp", "Lưới 2 cột", "Khung tĩnh"},
+		Tags:            []string{"Cao cấp", "Lưới 2 cột", "Nền tối"},
 		SortOrder:       6,
 		Config: ConfigV2{
 			SchemaVersion: 2,

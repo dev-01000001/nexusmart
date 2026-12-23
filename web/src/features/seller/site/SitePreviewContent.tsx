@@ -9,7 +9,11 @@ import { formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
-import { SiteCatalogView, SitePdpView, SiteRenderer, SiteShell } from "@/features/site";
+// Not through the barrel: it brings SiteSearchView and all seed products.
+import { SiteCatalogView } from "@/features/site/SiteCatalogView";
+import { SitePdpView } from "@/features/site/SitePdpView";
+import { SiteRenderer } from "@/features/site/SiteRenderer";
+import { SiteShell } from "@/features/site/SiteShell";
 import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
 import type { SiteTemplateConfig, TemplatePageKey } from "@/features/site/templateTypes";
 import { previewInfoHomeArticleIds, previewSelectableSections } from "./previewSectionSelect";

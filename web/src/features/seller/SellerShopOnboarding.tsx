@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   FileText,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -56,6 +57,17 @@ import { normalizeSellerAddressFromBff } from "./sellerPickupAddress";
 import { validateShopRegisterInput } from "./sellerValidation";
 import { formatSellerAddressLine, type SellerAddress } from "./sellerReturns";
 import { useSellerContext } from "./SellerShell";
+import {
+  readSuggestSitesInput,
+  suggestSitesInputError,
+  withShopName,
+  type SiteSuggestion,
+} from "./site/siteSuggest";
+
+/** Loaded on the first click. Not with `next/dynamic`: that draws nothing at first, even when it is loaded. */
+type SiteUi = typeof import("./site/SiteSuggestDialog") &
+  typeof import("./site/SiteThumbnail") &
+  typeof import("./site/SiteCreatedDialog");
 
 export interface SellerShopOnboardingProps {
   user: SessionUser;
@@ -100,6 +112,23 @@ export function SellerShopOnboarding({
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Website suggested by AI (optional)
+  const [style, setStyle] = useState("");
+  const [site, setSite] = useState<SiteSuggestion | null>(null);
+  // The card follows the shop name, and typing does not wait for it.
+  const cardName = useDeferredValue(name);
+  const card = useMemo(() => site && withShopName(site.config, cardName), [site, cardName]);
+  const [createdSite, setCreatedSite] = useState<{
+    shopName: string;
+    config: SiteSuggestion["config"];
+  } | null>(null);
+  const [siteUi, setSiteUi] = useState<SiteUi | null>(null);
+  const [suggestDialog, setSuggestDialog] = useState<"closed" | "opening" | "open">("closed");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const suggestButtonRef = useRef<HTMLButtonElement | null>(null);
+  const statusRef = useRef<HTMLElement | null>(null);
 
   // Inline pickup address creation when user has no address yet (or wants to add one)
   const [showAddrForm, setShowAddrForm] = useState(initialAddresses.length === 0);
@@ -383,9 +412,39 @@ export function SellerShopOnboarding({
     setKycError(null);
   };
 
+  const handleSuggestSites = async () => {
+    if (submitting || suggestDialog !== "closed") return;
+    const inputError = suggestSitesInputError(
+      readSuggestSitesInput({ shop_name: name, description, style })
+    );
+    setNameError(inputError);
+    if (inputError) {
+      // Only the name can be wrong: the other two fields stop at their maximum length.
+      nameInputRef.current?.focus();
+      return;
+    }
+    setSuggestDialog("opening");
+    try {
+      const [suggest, thumbnail, created] = await Promise.all([
+        import("./site/SiteSuggestDialog"),
+        import("./site/SiteThumbnail"),
+        import("./site/SiteCreatedDialog"),
+      ]);
+      setSiteUi({ ...suggest, ...thumbnail, ...created });
+      setSuggestDialog((now) => (now === "opening" ? "open" : now));
+    } catch {
+      setSuggestDialog("closed");
+      showToast(
+        "Không thể mở gợi ý AI. Vui lòng kiểm tra mạng và thử lại. Vẫn có thể gửi đăng ký mở cửa hàng."
+      );
+    }
+  };
+
   const handleRegisterShop = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    setSuggestDialog("closed"); // Drops a dialog that is still loading.
+    const siteConfig = site && withShopName(site.config, name);
     const validated = validateShopRegisterInput({
       name,
       slug,
@@ -394,6 +453,7 @@ export function SellerShopOnboarding({
       contact_phone: contactPhone,
       business_license_doc: businessLicenseDoc,
       kyc_doc_keys: kycDocKeys,
+      site_config: siteConfig,
     });
     if (!validated.ok) {
       setFormError(validated.message);
@@ -410,11 +470,15 @@ export function SellerShopOnboarding({
       if (res.shop) {
         setShop(res.shop);
       }
-      showToast(
-        resubmitting
-          ? "Đã nộp lại hồ sơ cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
-          : "Đã gửi hồ sơ đăng ký cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
-      );
+      if (siteConfig && res.shop) {
+        setCreatedSite({ shopName: validated.payload.name, config: siteConfig });
+      } else {
+        showToast(
+          resubmitting
+            ? "Đã nộp lại hồ sơ cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
+            : "Đã gửi hồ sơ đăng ký cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
+        );
+      }
       router.refresh();
     } catch (err) {
       setFormError(
@@ -533,7 +597,12 @@ export function SellerShopOnboarding({
       />
 
       {shop && statusMeta ? (
-        <section aria-label="Trạng thái phê duyệt cửa hàng" className="space-y-4">
+        <section
+          ref={statusRef}
+          tabIndex={-1}
+          aria-label="Trạng thái phê duyệt cửa hàng"
+          className="space-y-4 outline-none"
+        >
           {isActive ? (
             <Alert role="status" className="border-badge-success-ink/25 bg-badge-success-bg/50">
               <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
@@ -688,17 +757,26 @@ export function SellerShopOnboarding({
                 >
                   <FieldGroup className="gap-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field>
+                      <Field data-invalid={Boolean(nameError) || undefined}>
                         <FieldLabel htmlFor="shop-reg-name">Tên cửa hàng</FieldLabel>
                         <Input
+                          ref={nameInputRef}
                           id="shop-reg-name"
                           type="text"
                           value={name}
-                          onChange={(e) => setName(e.target.value)}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            setNameError(null);
+                          }}
                           placeholder="Ví dụ: Gốm Sứ Bát Tràng"
                           maxLength={120}
                           required
+                          aria-invalid={Boolean(nameError) || undefined}
+                          aria-describedby={nameError ? "shop-reg-name-error" : undefined}
                         />
+                        {nameError ? (
+                          <FieldError id="shop-reg-name-error">{nameError}</FieldError>
+                        ) : null}
                       </Field>
                       <Field>
                         <FieldLabel htmlFor="shop-reg-phone">Số điện thoại liên hệ</FieldLabel>
@@ -902,6 +980,83 @@ export function SellerShopOnboarding({
                         maxLength={1000}
                       />
                     </Field>
+
+                    <Field>
+                      <FieldLabel htmlFor="shop-reg-style">
+                        Phong cách website (tùy chọn)
+                      </FieldLabel>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Input
+                          id="shop-reg-style"
+                          type="text"
+                          value={style}
+                          aria-describedby={site ? undefined : "shop-reg-style-help"}
+                          onChange={(e) => setStyle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            if (!e.nativeEvent.isComposing) void handleSuggestSites();
+                          }}
+                          placeholder="Ví dụ: mộc mạc, ấm, nhiều ảnh sản phẩm"
+                          maxLength={200}
+                          className="h-10 md:h-9"
+                        />
+                        <Button
+                          ref={suggestButtonRef}
+                          type="button"
+                          variant="outline"
+                          className="h-10 md:h-9"
+                          aria-describedby={site ? "shop-reg-site" : undefined}
+                          onClick={() => void handleSuggestSites()}
+                        >
+                          <Sparkles className="size-4" aria-hidden="true" />
+                          <span>
+                            {suggestDialog === "opening"
+                              ? "Đang mở..."
+                              : site
+                                ? "Đổi mẫu"
+                                : "Gợi ý bằng AI"}
+                          </span>
+                        </Button>
+                      </div>
+                      {siteUi && site && card ? (
+                        <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/35 p-3 sm:flex-row">
+                          <div className="w-40 shrink-0">
+                            <siteUi.SiteThumbnail
+                              shopName={card.theme.brand_name}
+                              config={card}
+                              height={100}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p id="shop-reg-site" className="text-sm font-medium text-foreground">
+                              Mẫu {site.template_name}
+                            </p>
+                            <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
+                              {site.reason}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="mt-2 h-10 md:h-8"
+                              onClick={() => {
+                                setSite(null);
+                                suggestButtonRef.current?.focus();
+                              }}
+                            >
+                              Bỏ chọn
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <FieldDescription id="shop-reg-style-help">
+                          {isResubmitting
+                            ? "Mẫu đã gửi lần trước (nếu có) được giữ nguyên, kể cả tên cửa hàng cũ. Chọn gợi ý mới để thay."
+                            : "AI chọn mẫu hợp với cửa hàng và viết sẵn lời giới thiệu. Có thể xem trước khi dùng hoặc bỏ qua bước này."}
+                        </FieldDescription>
+                      )}
+                    </Field>
                   </FieldGroup>
 
                   {formError ? <FieldError role="alert">{formError}</FieldError> : null}
@@ -1079,7 +1234,31 @@ export function SellerShopOnboarding({
               </div>
             </>
           ) : null}
+
+          {siteUi && suggestDialog === "open" ? (
+            <siteUi.SiteSuggestDialog
+              shopName={name.trim()}
+              description={description}
+              style={style}
+              onChoose={setSite}
+              onClose={() => {
+                setSuggestDialog("closed");
+                suggestButtonRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          ) : null}
         </>
+      ) : null}
+
+      {siteUi && createdSite ? (
+        <siteUi.SiteCreatedDialog
+          shopName={createdSite.shopName}
+          config={createdSite.config}
+          onClose={() => {
+            setCreatedSite(null);
+            statusRef.current?.focus();
+          }}
+        />
       ) : null}
     </PageContainer>
   );

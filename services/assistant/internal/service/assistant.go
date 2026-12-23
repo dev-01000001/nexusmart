@@ -121,6 +121,7 @@ type Deps struct {
 	Policies         policy.Retriever
 	ShopPolicies     ShopPolicyProvider
 	PublicShops      PublicShopDirectory
+	SiteTemplates    *GRPCShopPolicyProvider
 	LowStockProducts LowStockProductClient
 	ChatReader       ChatMessageReader
 	BannedKeywords   BannedKeywordChecker
@@ -146,6 +147,7 @@ type Service struct {
 	policies         policy.Retriever
 	shopPolicies     ShopPolicyProvider
 	publicShops      PublicShopDirectory
+	siteTemplates    *GRPCShopPolicyProvider
 	lowStockProducts LowStockProductClient
 	chatReader       ChatMessageReader
 	bannedKeywords   BannedKeywordChecker
@@ -203,6 +205,7 @@ func New(deps Deps) *Service {
 		policies:         deps.Policies,
 		shopPolicies:     deps.ShopPolicies,
 		publicShops:      deps.PublicShops,
+		siteTemplates:    deps.SiteTemplates,
 		lowStockProducts: deps.LowStockProducts,
 		chatReader:       deps.ChatReader,
 		bannedKeywords:   deps.BannedKeywords,

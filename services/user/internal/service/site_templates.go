@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/site"
 	"google.golang.org/grpc/codes"
@@ -105,8 +106,8 @@ func builtInDBSiteTemplates() ([]db.SiteTemplate, error) {
 	return out, nil
 }
 
-func (s *Server) loadActiveTemplate(ctx context.Context, idOrSlug string) (db.SiteTemplate, error) {
-	row, err := s.store.GetSiteTemplateByID(ctx, idOrSlug)
+func loadActiveTemplate(ctx context.Context, q db.Querier, idOrSlug string) (db.SiteTemplate, error) {
+	row, err := q.GetSiteTemplateByID(ctx, idOrSlug)
 	if err == nil {
 		return row, nil
 	}
@@ -115,7 +116,7 @@ func (s *Server) loadActiveTemplate(ctx context.Context, idOrSlug string) (db.Si
 	}
 
 	// Fallback to built-in templates only when the backing table has no active rows yet (e.g. unbootstrapped tests).
-	activeRows, listErr := s.store.ListActiveSiteTemplates(ctx)
+	activeRows, listErr := q.ListActiveSiteTemplates(ctx)
 	if listErr == nil && len(activeRows) == 0 {
 		builtIn, bErr := builtInDBSiteTemplates()
 		if bErr == nil {
@@ -158,7 +159,7 @@ func (s *Server) GetSiteTemplate(ctx context.Context, req *userv1.GetSiteTemplat
 		return nil, status.Error(codes.InvalidArgument, "template id is required")
 	}
 
-	tmpl, err := s.loadActiveTemplate(ctx, idOrSlug)
+	tmpl, err := loadActiveTemplate(ctx, s.store, idOrSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +181,7 @@ func (s *Server) ApplySiteTemplate(ctx context.Context, req *userv1.ApplySiteTem
 		return nil, status.Error(codes.InvalidArgument, "template_id is required")
 	}
 
-	tmpl, err := s.loadActiveTemplate(ctx, templateID)
+	tmpl, err := loadActiveTemplate(ctx, s.store, templateID)
 	if err != nil {
 		return nil, err
 	}
@@ -218,87 +219,20 @@ func (s *Server) ApplySiteTemplate(ctx context.Context, req *userv1.ApplySiteTem
 		}
 
 		existing, txErr := q.GetSiteByShopIDForUpdate(ctx, shopID)
-		isCreate := false
-		if txErr != nil {
-			if !isNotFoundErr(txErr) {
-				return txErr
-			}
-			isCreate = true
+		if txErr != nil && !isNotFoundErr(txErr) {
+			return txErr
 		}
 
-		var existingDraft []byte
-		if !isCreate {
-			existingDraft = existing.DraftConfig
-		}
-
-		mergedJSON, applyErr := site.ApplyTemplateToConfigForShop(tmpl.Config, existingDraft, shop.Name, shop.Description, shopID)
+		mergedJSON, applyErr := site.ApplyTemplateToConfigForShop(tmpl.Config, existing.DraftConfig, shop.Name, shop.Description, shopID)
 		if applyErr != nil {
 			return status.Error(codes.InvalidArgument, applyErr.Error())
 		}
 
-		var (
-			saved      db.Site
-			beforeJSON = "{}"
-		)
-		if isCreate {
-			sub, subErr := s.chooseInitialSubdomain(ctx, q, validatedReqSub, shop.Name, shop.ID)
-			if subErr != nil {
-				return subErr
-			}
-			saved, txErr = q.CreateSite(ctx, db.CreateSiteParams{
-				ID:          uuid.NewString(),
-				ShopID:      shopID,
-				Lower:       sub,
-				DraftConfig: mergedJSON,
-			})
-			if txErr != nil {
-				return txErr
-			}
-			if _, txErr = q.UpsertSiteSubdomainDomain(ctx, db.UpsertSiteSubdomainDomainParams{
-				ID:     uuid.NewString(),
-				SiteID: saved.ID,
-				Lower:  sub + "." + s.opts.SiteRootDomain,
-			}); txErr != nil {
-				return txErr
-			}
-		} else {
-			beforeJSON = marshalAuditJSON(auditSiteSnapshot(existing))
-			saved, txErr = q.UpdateSiteDraft(ctx, db.UpdateSiteDraftParams{
-				ID:          existing.ID,
-				Lower:       existing.Subdomain,
-				DraftConfig: mergedJSON,
-			})
-			if txErr != nil {
-				return txErr
-			}
-		}
-
-		tmplID := tmpl.ID
-		if txErr = q.UpdateSiteTemplateID(ctx, db.UpdateSiteTemplateIDParams{
-			ID:         saved.ID,
-			TemplateID: &tmplID,
-		}); txErr != nil {
+		siteID, txErr := s.saveTemplateDraftTx(ctx, q, claims, shop, existing, validatedReqSub, tmpl.ID, mergedJSON)
+		if txErr != nil {
 			return txErr
 		}
-
-		afterSnap := auditSiteSnapshot(saved)
-		afterSnap["template_id"] = tmpl.ID
-		if _, txErr = q.InsertAuditLog(ctx, db.InsertAuditLogParams{
-			ID:         uuid.NewString(),
-			ActorID:    claims.UserID(),
-			ActorRole:  claims.Role,
-			Action:     "site.apply_template",
-			TargetType: "site",
-			TargetID:   saved.ID,
-			BeforeJSON: beforeJSON,
-			AfterJSON:  marshalAuditJSON(afterSnap),
-			Reason:     tmpl.ID,
-			IPAddress:  auditIPFromContext(ctx, claims, ""),
-		}); txErr != nil {
-			return txErr
-		}
-
-		detail, txErr = q.GetSiteDetailByID(ctx, saved.ID)
+		detail, txErr = q.GetSiteDetailByID(ctx, siteID)
 		return txErr
 	})
 	if err != nil {
@@ -323,11 +257,81 @@ func (s *Server) ApplySiteTemplate(ctx context.Context, req *userv1.ApplySiteTem
 	}, nil
 }
 
+// saveTemplateDraftTx writes config as the shop's site draft, with the template it came from and an audit row,
+// and returns the site id. A shop without a site (existing is the zero value) gets one; an existing site keeps
+// its subdomain. The caller holds the shop and site locks.
+func (s *Server) saveTemplateDraftTx(ctx context.Context, q db.Querier, claims *auth.Claims, shop db.Shop, existing db.Site, requestedSub, templateID string, config []byte) (string, error) {
+	var (
+		saved      db.Site
+		beforeJSON = "{}"
+		err        error
+	)
+	if existing.ID == "" {
+		sub, subErr := s.chooseInitialSubdomain(ctx, q, requestedSub, shop.Name, shop.ID)
+		if subErr != nil {
+			return "", subErr
+		}
+		saved, err = q.CreateSite(ctx, db.CreateSiteParams{
+			ID:          uuid.NewString(),
+			ShopID:      shop.ID,
+			Lower:       sub,
+			DraftConfig: config,
+		})
+		if err != nil {
+			return "", err
+		}
+		if _, err = q.UpsertSiteSubdomainDomain(ctx, db.UpsertSiteSubdomainDomainParams{
+			ID:     uuid.NewString(),
+			SiteID: saved.ID,
+			Lower:  sub + "." + s.opts.SiteRootDomain,
+		}); err != nil {
+			return "", err
+		}
+	} else {
+		beforeJSON = marshalAuditJSON(auditSiteSnapshot(existing))
+		saved, err = q.UpdateSiteDraft(ctx, db.UpdateSiteDraftParams{
+			ID:          existing.ID,
+			Lower:       existing.Subdomain,
+			DraftConfig: config,
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if err = q.UpdateSiteTemplateID(ctx, db.UpdateSiteTemplateIDParams{
+		ID:         saved.ID,
+		TemplateID: &templateID,
+	}); err != nil {
+		return "", err
+	}
+
+	afterSnap := auditSiteSnapshot(saved)
+	afterSnap["template_id"] = templateID
+	_, err = q.InsertAuditLog(ctx, db.InsertAuditLogParams{
+		ID:         uuid.NewString(),
+		ActorID:    claims.UserID(),
+		ActorRole:  claims.Role,
+		Action:     "site.apply_template",
+		TargetType: "site",
+		TargetID:   saved.ID,
+		BeforeJSON: beforeJSON,
+		AfterJSON:  marshalAuditJSON(afterSnap),
+		Reason:     templateID,
+		IPAddress:  auditIPFromContext(ctx, claims, ""),
+	})
+	return saved.ID, err
+}
+
 func (s *Server) chooseInitialSubdomain(ctx context.Context, q db.Querier, requestedSub, shopName, shopID string) (string, error) {
 	if requestedSub != "" {
 		if _, err := q.GetSiteBySubdomain(ctx, requestedSub); err == nil {
 			return "", status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
 		} else if !isNotFoundErr(err) {
+			return "", err
+		}
+		// The loop below and SaveSiteDraft wait for this lock, and then they see the name that the caller inserts.
+		if err := q.LockDomainHost(ctx, requestedSub+"."+s.opts.SiteRootDomain); err != nil {
 			return "", err
 		}
 		if _, err := q.GetDomainByHost(ctx, requestedSub+"."+s.opts.SiteRootDomain); err == nil {
@@ -347,6 +351,10 @@ func (s *Server) chooseInitialSubdomain(ctx context.Context, q db.Querier, reque
 		if _, err := q.GetSiteBySubdomain(ctx, validSub); err == nil {
 			continue
 		} else if !isNotFoundErr(err) {
+			return "", err
+		}
+		// Another shop can take the name before the insert below. Every site has a domains row, so the next check sees it.
+		if err := q.LockDomainHost(ctx, validSub+"."+s.opts.SiteRootDomain); err != nil {
 			return "", err
 		}
 		if _, err := q.GetDomainByHost(ctx, validSub+"."+s.opts.SiteRootDomain); err == nil {

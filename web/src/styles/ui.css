@@ -128,6 +128,58 @@
   --ui-radius: 0.75rem;
   --ui-header-height: 4rem;
   --ui-font: var(--font-inter);
+
+  /* Springs sampled from SwiftUI's response 0.5: bounce 0 settles in 734ms, bounce 0.3 in 818ms. */
+  --ui-spring: linear(
+    0,
+    0.004 1%,
+    0.019 2.3%,
+    0.042 3.5%,
+    0.079 5%,
+    0.161 7.8%,
+    0.362 13.8%,
+    0.465 17%,
+    0.557 20.3%,
+    0.637 23.5%,
+    0.706 26.8%,
+    0.767 30.3%,
+    0.817 33.8%,
+    0.86 37.5%,
+    0.899 42%,
+    0.929 46.8%,
+    0.953 52.3%,
+    0.971 58.5%,
+    0.983 65.5%,
+    0.991 73.8%,
+    1
+  );
+  --ui-spring-bouncy: linear(
+    0,
+    0.008 1.3%,
+    0.029 2.5%,
+    0.062 3.8%,
+    0.112 5.3%,
+    0.162 6.5%,
+    0.215 7.8%,
+    0.482 13.5%,
+    0.592 16%,
+    0.7 18.8%,
+    0.785 21.3%,
+    0.856 23.8%,
+    0.919 26.5%,
+    0.966 29.3%,
+    1.003 32.3%,
+    1.023 34.8%,
+    1.036 37.3%,
+    1.044 40%,
+    1.046 43%,
+    1.04 48.3%,
+    1.012 62.7%,
+    1.003 70.5%,
+    0.998 82.3%,
+    1
+  );
+
   --ui-shadow-card: 0 1px 0 rgba(21, 34, 41, 0.07), 0 0 0 1px rgba(21, 34, 41, 0.06);
   --ui-shadow-button: inset 0 -1px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --ui-shadow-overlay: 0 8px 24px rgba(21, 34, 41, 0.16);
@@ -573,6 +625,74 @@
     animation-play-state: paused;
   }
 
+  /* Website suggestions for a new shop. No `html.js` here: a website also builds itself inside the
+     preview frame, which has no `js` class. */
+  .nm-arrive,
+  .nm-site-build :is(header[data-site-header], main > *, footer[data-site-footer]) {
+    animation: nm-arrive 734ms var(--spring, var(--ui-spring)) var(--delay, 0ms) backwards;
+  }
+
+  /* Only small parts come into focus: a blur over a whole page is slow to paint. */
+  .nm-arrive {
+    animation-name: nm-arrive, nm-focus;
+  }
+
+  /* A deck of blank websites seen from the front: every 1.2s each one comes a step closer. */
+  .nm-shuffle {
+    animation:
+      nm-shuffle 3.6s var(--ui-spring) calc(var(--i) * -2.4s + 400ms) infinite,
+      nm-shuffle-order 3.6s step-end calc(var(--i) * -2.4s + 400ms) infinite;
+  }
+
+  /* The same three sheets leave the deck for their own place, and turn into cards on the way.
+     The deck lies on the middle one of three columns, or a little below the first card on phones. */
+  .nm-deal > * {
+    --deal-delay: calc(var(--i) * 70ms);
+    --deal-y: calc(var(--i) * (-100% - 1rem) + 1.75rem);
+    animation:
+      nm-deal 734ms var(--ui-spring) var(--deal-delay) backwards,
+      nm-card 400ms ease-out calc(var(--deal-delay) + 200ms) backwards;
+  }
+
+  @media (min-width: 64rem) {
+    .nm-deal > * {
+      --deal-x: calc((1 - var(--i)) * (100% + 1rem));
+      --deal-y: 0px;
+    }
+  }
+
+  .nm-site-build header[data-site-header] {
+    --from-y: -100%;
+  }
+
+  .nm-site-build :is(main > *, footer[data-site-footer]) {
+    --delay: 320ms;
+    --from-y: 3rem;
+    --from-scale: 0.94;
+  }
+
+  .nm-site-build main > :nth-child(1) {
+    --delay: 80ms;
+  }
+
+  .nm-site-build main > :nth-child(2) {
+    --delay: 160ms;
+  }
+
+  .nm-site-build main > :nth-child(3) {
+    --delay: 240ms;
+  }
+
+  /* A bar at the lower edge of the window has its place only once its section stands still. */
+  .nm-site-build main .fixed {
+    animation: nm-arrive 734ms var(--ui-spring) 814ms backwards;
+  }
+
+  .nm-tick {
+    stroke-dasharray: 1;
+    animation: nm-tick 320ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) backwards;
+  }
+
   /* Progressive smooth expansion for homepage FAQ <details> */
   @supports (interpolate-size: allow-keywords) {
     details.nm-faq-item {
@@ -708,6 +828,83 @@
   }
 }
 
+@keyframes nm-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from-y, 0px)) scale(var(--from-scale, 1));
+  }
+}
+
+@keyframes nm-focus {
+  from {
+    filter: blur(10px);
+  }
+}
+
+@keyframes nm-shuffle {
+  14% {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(1.06);
+  }
+  14.01% {
+    opacity: 0;
+    transform: translateY(-4.5rem) scale(0.82);
+  }
+  33.33% {
+    opacity: 1;
+    transform: translateY(-3rem) scale(0.88);
+  }
+  51.33%,
+  66.66% {
+    opacity: 1;
+    transform: translateY(-1.5rem) scale(0.94);
+  }
+  84.66%,
+  100%,
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* On its own, or it would keep the movement on the main thread. 3 is the front, 4 is on its way out. */
+@keyframes nm-shuffle-order {
+  0% {
+    z-index: 4;
+  }
+  14.01% {
+    z-index: 1;
+  }
+  33.33% {
+    z-index: 2;
+  }
+  66.66%,
+  100% {
+    z-index: 3;
+  }
+}
+
+/* Starts one step apart as in the deck, with the last card in front. */
+@keyframes nm-deal {
+  from {
+    transform: translate(var(--deal-x, 0px), var(--deal-y))
+      translateY(calc((2 - var(--i)) * -1.5rem)) scale(calc(1 - (2 - var(--i)) * 0.06));
+  }
+}
+
+@keyframes nm-card {
+  from {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@keyframes nm-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -716,5 +913,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+
+  /* The deck lies still, but still shows that the AI is at work. */
+  .nm-shuffle:first-child {
+    animation: var(--animate-pulse) !important;
   }
 }

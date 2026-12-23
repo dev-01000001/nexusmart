@@ -1090,6 +1090,25 @@
               {
                 "matcher": {
                   "id": "byName",
+                  "options": "suggest_site_templates"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Gợi ý website"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#eb6263"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
                   "options": "seller_report"
                 },
                 "properties": [
@@ -1882,6 +1901,25 @@
                     "value": {
                       "mode": "fixed",
                       "fixedColor": "#d28e05"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "suggest_site_templates"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Gợi ý website"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#eb6263"
                     }
                   }
                 ]

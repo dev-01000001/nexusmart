@@ -909,8 +909,26 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           400,
         );
 
+        seg.cap("[Người bán] Nhờ AI gợi ý mẫu website");
+        await page.getByRole("button", { name: "Gợi ý bằng AI" }).click();
+        const suggestDlg = page.getByRole("dialog");
+        await suggestDlg
+          .getByRole("button", { name: /^Xem trước/ })
+          .first()
+          .click({ timeout: 60_000 });
+        seg.cap("[Người bán] Xem trước trang chủ → Dùng mẫu này");
+        await suggestDlg
+          .getByRole("button", { name: "Dùng mẫu này", exact: true })
+          .click();
+        await suggestDlg.waitFor({ state: "hidden", timeout: 10_000 });
+
         seg.cap("[Người bán] Gửi hồ sơ gian hàng chờ duyệt");
         await submitBtn.click();
+        const createdDlg = page.getByRole("dialog", { name: /website cho/ });
+        await createdDlg
+          .getByRole("button", { name: "Đóng" })
+          .click({ timeout: 20_000 });
+        await createdDlg.waitFor({ state: "hidden", timeout: 10_000 });
         await page
           .getByText(/Chờ duyệt|Đang chờ/i)
           .first()
@@ -990,6 +1008,14 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           15_000,
         );
         assert(me.id === st.shopId, `shop.id lệch: ${me.id} !== ${st.shopId}`);
+        const draft = await gwJson("GET", "/api/v1/seller/site", {
+          token: sellerTok,
+        });
+        assert(
+          draft.data?.site?.status === "DRAFT" &&
+            draft.data.site.config?.theme?.brand_name === st.shopName,
+          `Mẫu chọn lúc đăng ký phải có sẵn thành bản nháp website, nhận HTTP ${draft.status} status=${draft.data?.site?.status}`,
+        );
         seg.cap("[Admin] Gian hàng đã ACTIVE");
         return `shop=${st.shopId} ACTIVE`;
       },

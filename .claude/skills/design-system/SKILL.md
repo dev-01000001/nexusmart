@@ -56,7 +56,7 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
   - `shadow-card`: `0 1px 0 rgba(21,34,41,.07), 0 0 0 1px rgba(21,34,41,.06)`
   - `shadow-button`: `inset 0 -1px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14)`
   - `shadow-overlay`: `0 8px 24px rgba(21,34,41,.16)`
-- **Icon & motion**: `lucide-react` (16px trong nút/nav, 20px đầu trang, nét 1.75), chuyển động Radix qua `tw-animate-css` (150–200ms) và Reveal/PageTransition trong `ui.css` (tôn trọng `prefers-reduced-motion`). Không dùng tên/logo/icon/copy Shopify hay chữ tiếng Anh mẫu.
+- **Icon & motion**: `lucide-react` (16px trong nút/nav, 20px đầu trang, nét 1.75), chuyển động Radix qua `tw-animate-css` (150–200ms) và Reveal/PageTransition trong `ui.css` (tôn trọng `prefers-reduced-motion`). Ngoại lệ (chủ dự án yêu cầu 23/12/2026): hộp thoại gợi ý và tạo website lúc mở cửa hàng chuyển động theo lò xo `--ui-spring*` và các lớp `.nm-arrive|shuffle|deal|site-build|tick`. Không dùng tên/logo/icon/copy Shopify hay chữ tiếng Anh mẫu.
 
 ## 3. Component & Ánh xạ tông nhãn (§7, §7.1)
 

@@ -868,7 +868,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     archetype: "luxury-maison",
     description: "Ảnh đóng khung giữa khoảng trống rộng, hiệu ứng mở chậm, lưới 2 cột lớn.",
     preview_image_url: "/banners/fabric-closeup.jpg",
-    tags: ["Cao cấp", "Lưới 2 cột", "Khung tĩnh"],
+    tags: ["Cao cấp", "Lưới 2 cột", "Nền tối"],
     config: {
       schema_version: 2,
       template_id: "luxury-maison",

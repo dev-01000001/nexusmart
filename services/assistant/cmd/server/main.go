@@ -178,6 +178,7 @@ func run() error {
 		shopPolicyProvider service.ShopPolicyProvider
 		publicShopPolicies service.PublicShopPolicyProvider
 		publicShops        service.PublicShopDirectory
+		siteTemplates      *service.GRPCShopPolicyProvider
 	)
 	if strings.TrimSpace(cfg.UserGRPCAddr) != "" {
 		spClient, spErr := service.NewGRPCShopPolicyProvider(cfg.UserGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
@@ -189,6 +190,7 @@ func run() error {
 		shopPolicyProvider = spClient
 		publicShopPolicies = spClient
 		publicShops = spClient
+		siteTemplates = spClient
 	}
 
 	toolOpts = append(toolOpts, tools.WithShopPolicyLookup(&service.StoreShopPolicyLookup{
@@ -239,6 +241,7 @@ func run() error {
 		Policies:         polRet,
 		ShopPolicies:     shopPolicyProvider,
 		PublicShops:      publicShops,
+		SiteTemplates:    siteTemplates,
 		LowStockProducts: lowStockClient,
 		ChatReader:       chatReader,
 		BannedKeywords:   bkClient,
