@@ -218,9 +218,12 @@ export function SiteSuggestDialog({
         const newTurn = ids.some((id) => seenIds.current.includes(id));
         seenIds.current = newTurn ? ids : [...seenIds.current, ...ids];
         setRounds((prev) => [...prev, suggestions]);
-        // The cards are dealt from the deck as it lies now.
-        const deck = [...(stage.current?.querySelectorAll(".nm-shuffle") ?? [])];
-        setFrontSheet(deck.findIndex((sheet) => getComputedStyle(sheet).zIndex === "3"));
+        // The cards are dealt from the deck as it lies now. The sheet on top may be on its way out.
+        const deck = [...(stage.current?.querySelectorAll(".nm-shuffle") ?? [])].map((sheet) => {
+          const { opacity, zIndex } = getComputedStyle(sheet);
+          return Number(opacity) >= 0.5 ? Number(zIndex) : 0;
+        });
+        setFrontSheet(deck.indexOf(Math.max(...deck)));
       } else {
         setError(
           "AI chưa chọn được mẫu phù hợp. Vui lòng thử lại, hoặc đóng hộp thoại để bổ sung mô tả và phong cách."
