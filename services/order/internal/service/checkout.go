@@ -449,6 +449,12 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		}
 	}
 
+	// A SKU that too many buyers order at once gets its own waiting room, also before any reservation.
+	if queueErr := s.admitCheckout(ctx, buyerID, plans); queueErr != nil {
+		failGroupBeforePersist("CHECKOUT_QUEUE_WAITING")
+		return nil, queueErr
+	}
+
 	// Saga Step 1: Reserve Stock (atomic optimistic locking, idempotent by checkoutGroupID)
 	// using order-service's internal service token (v-07).
 	if _, err := s.clients.Product.ReserveStock(clients.WithInternalAdminContext(ctx), &productv1.ReserveStockRequest{
@@ -2015,6 +2021,48 @@ func (s *OrderService) resolveActiveFlashSales(
 	}
 	return prices, flashSaleIDs, earliestEndsAt, nil
 }
+
+// admitCheckout asks promotion whether the buyer may order these SKUs now. Flash sale lines are left out: they
+// have their own waiting room. The queue only smooths load and product-service still guards the stock, so when
+// promotion or Redis does not answer the order goes on.
+func (s *OrderService) admitCheckout(ctx context.Context, buyerID string, plans []*shopCheckoutPlan) error {
+	if s.clients.Promotion == nil {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var skuIDs []string
+	for _, p := range plans {
+		for _, it := range p.items {
+			skuID := it.sku.GetId()
+			if _, dup := seen[skuID]; dup || it.flashSaleItemID != "" {
+				continue
+			}
+			seen[skuID] = struct{}{}
+			skuIDs = append(skuIDs, skuID)
+		}
+	}
+	if len(skuIDs) == 0 {
+		return nil
+	}
+	sort.Strings(skuIDs)
+	resp, err := s.clients.Promotion.AdmitCheckout(clients.WithInternalAdminContext(ctx), &promotionv1.AdmitCheckoutRequest{
+		UserId: buyerID,
+		SkuIds: skuIDs,
+	})
+	if status.Code(err) == codes.ResourceExhausted {
+		return err
+	}
+	if err != nil {
+		s.logger.WarnContext(ctx, "checkout queue unavailable, letting the order through", "error", err)
+		return nil
+	}
+	if !resp.GetAdmitted() {
+		return status.Error(codes.FailedPrecondition, checkoutQueueWaitingMsg)
+	}
+	return nil
+}
+
+const checkoutQueueWaitingMsg = "CHECKOUT_QUEUE_WAITING: Sản phẩm đang có nhiều người đặt cùng lúc. Bạn đã vào hàng chờ và sẽ được đặt hàng khi tới lượt."
 
 // consumeFlashSaleAdmission verifies/consumes a single-use Flash Sale waiting-queue admission token via
 // PromotionService.ConsumeFlashSaleAdmission using order-service's internal service token (UC-B16).

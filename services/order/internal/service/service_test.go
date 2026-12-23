@@ -496,6 +496,7 @@ type mockPromotionClient struct {
 	consumeAdmissionCalls []*promotionv1.ConsumeFlashSaleAdmissionRequest
 	consumeAdmissionAuth  []authCallSnapshot
 	consumeAdmissionErr   error
+	onAdmitCheckout       func(ctx context.Context, req *promotionv1.AdmitCheckoutRequest) (*promotionv1.AdmitCheckoutResponse, error)
 	onConsumeAdmission    func(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error)
 }
 
@@ -609,6 +610,13 @@ func (m *mockPromotionClient) ReleasePromotionShop(ctx context.Context, req *pro
 		return nil, m.releaseShopErr
 	}
 	return &promotionv1.ReleasePromotionShopResponse{Released: true}, nil
+}
+
+func (m *mockPromotionClient) AdmitCheckout(ctx context.Context, req *promotionv1.AdmitCheckoutRequest, _ ...grpc.CallOption) (*promotionv1.AdmitCheckoutResponse, error) {
+	if m.onAdmitCheckout != nil {
+		return m.onAdmitCheckout(ctx, req)
+	}
+	return &promotionv1.AdmitCheckoutResponse{Admitted: true}, nil
 }
 
 func (m *mockPromotionClient) ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest, _ ...grpc.CallOption) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error) {

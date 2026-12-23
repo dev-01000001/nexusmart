@@ -229,6 +229,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"FLASH_SALE_NOT_ACTIVE",
 			"FLASH_SALE_ADMISSION_REQUIRED",
 			"FLASH_SALE_ADMISSION_INVALID",
+			"CHECKOUT_QUEUE_WAITING",
 			"STOCK_BELOW_RESERVED",
 			"NO_SUPPORTED_CARRIER_FOR_PICKUP",
 			"SHIPMENT_RETURN_NOT_ALLOWED",
@@ -244,7 +245,7 @@ func MapGRPCError(err error) (int, string, string) {
 		}
 		return http.StatusConflict, "FAILED_PRECONDITION", msg
 	case codes.ResourceExhausted:
-		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL", "SHOP_BUDGET_EXCEEDED", "ABUSE_LOCKED"); code != "" {
+		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL", "CHECKOUT_QUEUE_FULL", "SHOP_BUDGET_EXCEEDED", "ABUSE_LOCKED"); code != "" {
 			return http.StatusTooManyRequests, code, msg
 		}
 		return http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", msg

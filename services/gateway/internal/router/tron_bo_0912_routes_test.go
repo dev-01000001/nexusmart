@@ -540,6 +540,15 @@ func (p *tbPromotionClient) JoinFlashSaleQueue(_ context.Context, in *promotionv
 	}, nil
 }
 
+func (p *tbPromotionClient) GetCheckoutQueueStatus(context.Context, *promotionv1.GetCheckoutQueueStatusRequest, ...grpc.CallOption) (*promotionv1.GetCheckoutQueueStatusResponse, error) {
+	return &promotionv1.GetCheckoutQueueStatusResponse{
+		Status:       promotionv1.FlashSaleQueueStatus_FLASH_SALE_QUEUE_STATUS_WAITING,
+		Position:     4,
+		TotalWaiting: 9,
+		RetryAfterMs: 1500,
+	}, nil
+}
+
 func (p *tbPromotionClient) GetFlashSaleQueueStatus(_ context.Context, in *promotionv1.GetFlashSaleQueueStatusRequest, _ ...grpc.CallOption) (*promotionv1.GetFlashSaleQueueStatusResponse, error) {
 	p.mu.Lock()
 	p.lastQueueStatus = in
@@ -1197,6 +1206,16 @@ func TestTronBo0912_AllDomainRoutesAndContracts(t *testing.T) {
 		recQ429 := do(http.MethodGet, "/api/v1/flash-sales/fs-1/queue", buyerTok, "")
 		if recQ429.Code != http.StatusTooManyRequests || recQ429.Header().Get("Retry-After") == "" {
 			t.Fatalf("3rd flash queue call: want 429 + Retry-After, got %d (Retry-After=%q)", recQ429.Code, recQ429.Header().Get("Retry-After"))
+		}
+
+		recCQ := do(http.MethodGet, "/api/v1/checkout/queue", buyerTok, "")
+		for _, want := range []string{`"status":"WAITING"`, `"position":4`, `"total_waiting":9`, `"retry_after_ms":1500`} {
+			if recCQ.Code != http.StatusOK || !strings.Contains(recCQ.Body.String(), want) {
+				t.Fatalf("GET checkout queue: want %s, got code=%d body=%s", want, recCQ.Code, recCQ.Body.String())
+			}
+		}
+		if rec := do(http.MethodGet, "/api/v1/checkout/queue", "", ""); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("GET checkout queue without login: want 401, got %d", rec.Code)
 		}
 
 		// A07 Admin flash sale report merges Promotion + Order with collected item_ids

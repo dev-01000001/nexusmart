@@ -124,6 +124,7 @@ func main() {
 	promoSvc.SetOrderClient(ordClient)
 	promoSvc.SetUserClient(usrClient)
 	promoSvc.SetFlashQueueConfig(cfg.FlashSaleAdmitPerSecond, cfg.FlashSaleQueueMaxSize, cfg.FlashSaleAdmissionTTLSeconds)
+	promoSvc.SetCheckoutQueueRate(cfg.CheckoutQueueAdmitPerSecond)
 	if err := promoSvc.SyncRedisFromStore(ctx); err != nil {
 		log.Error("failed to sync redis keys from store", slog.String("error", err.Error()))
 		os.Exit(1)

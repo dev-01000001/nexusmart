@@ -53,6 +53,8 @@ const (
 	PromotionService_JoinFlashSaleQueue_FullMethodName         = "/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue"
 	PromotionService_GetFlashSaleQueueStatus_FullMethodName    = "/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus"
 	PromotionService_ConsumeFlashSaleAdmission_FullMethodName  = "/nexusmart.promotion.v1.PromotionService/ConsumeFlashSaleAdmission"
+	PromotionService_AdmitCheckout_FullMethodName              = "/nexusmart.promotion.v1.PromotionService/AdmitCheckout"
+	PromotionService_GetCheckoutQueueStatus_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/GetCheckoutQueueStatus"
 )
 
 // PromotionServiceClient is the client API for PromotionService service.
@@ -93,6 +95,8 @@ type PromotionServiceClient interface {
 	JoinFlashSaleQueue(ctx context.Context, in *JoinFlashSaleQueueRequest, opts ...grpc.CallOption) (*JoinFlashSaleQueueResponse, error)
 	GetFlashSaleQueueStatus(ctx context.Context, in *GetFlashSaleQueueStatusRequest, opts ...grpc.CallOption) (*GetFlashSaleQueueStatusResponse, error)
 	ConsumeFlashSaleAdmission(ctx context.Context, in *ConsumeFlashSaleAdmissionRequest, opts ...grpc.CallOption) (*ConsumeFlashSaleAdmissionResponse, error)
+	AdmitCheckout(ctx context.Context, in *AdmitCheckoutRequest, opts ...grpc.CallOption) (*AdmitCheckoutResponse, error)
+	GetCheckoutQueueStatus(ctx context.Context, in *GetCheckoutQueueStatusRequest, opts ...grpc.CallOption) (*GetCheckoutQueueStatusResponse, error)
 }
 
 type promotionServiceClient struct {
@@ -443,6 +447,26 @@ func (c *promotionServiceClient) ConsumeFlashSaleAdmission(ctx context.Context, 
 	return out, nil
 }
 
+func (c *promotionServiceClient) AdmitCheckout(ctx context.Context, in *AdmitCheckoutRequest, opts ...grpc.CallOption) (*AdmitCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdmitCheckoutResponse)
+	err := c.cc.Invoke(ctx, PromotionService_AdmitCheckout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) GetCheckoutQueueStatus(ctx context.Context, in *GetCheckoutQueueStatusRequest, opts ...grpc.CallOption) (*GetCheckoutQueueStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCheckoutQueueStatusResponse)
+	err := c.cc.Invoke(ctx, PromotionService_GetCheckoutQueueStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PromotionServiceServer is the server API for PromotionService service.
 // All implementations must embed UnimplementedPromotionServiceServer
 // for forward compatibility.
@@ -481,6 +505,8 @@ type PromotionServiceServer interface {
 	JoinFlashSaleQueue(context.Context, *JoinFlashSaleQueueRequest) (*JoinFlashSaleQueueResponse, error)
 	GetFlashSaleQueueStatus(context.Context, *GetFlashSaleQueueStatusRequest) (*GetFlashSaleQueueStatusResponse, error)
 	ConsumeFlashSaleAdmission(context.Context, *ConsumeFlashSaleAdmissionRequest) (*ConsumeFlashSaleAdmissionResponse, error)
+	AdmitCheckout(context.Context, *AdmitCheckoutRequest) (*AdmitCheckoutResponse, error)
+	GetCheckoutQueueStatus(context.Context, *GetCheckoutQueueStatusRequest) (*GetCheckoutQueueStatusResponse, error)
 	mustEmbedUnimplementedPromotionServiceServer()
 }
 
@@ -592,6 +618,12 @@ func (UnimplementedPromotionServiceServer) GetFlashSaleQueueStatus(context.Conte
 }
 func (UnimplementedPromotionServiceServer) ConsumeFlashSaleAdmission(context.Context, *ConsumeFlashSaleAdmissionRequest) (*ConsumeFlashSaleAdmissionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ConsumeFlashSaleAdmission not implemented")
+}
+func (UnimplementedPromotionServiceServer) AdmitCheckout(context.Context, *AdmitCheckoutRequest) (*AdmitCheckoutResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdmitCheckout not implemented")
+}
+func (UnimplementedPromotionServiceServer) GetCheckoutQueueStatus(context.Context, *GetCheckoutQueueStatusRequest) (*GetCheckoutQueueStatusResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetCheckoutQueueStatus not implemented")
 }
 func (UnimplementedPromotionServiceServer) mustEmbedUnimplementedPromotionServiceServer() {}
 func (UnimplementedPromotionServiceServer) testEmbeddedByValue()                          {}
@@ -1226,6 +1258,42 @@ func _PromotionService_ConsumeFlashSaleAdmission_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PromotionService_AdmitCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdmitCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).AdmitCheckout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_AdmitCheckout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).AdmitCheckout(ctx, req.(*AdmitCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_GetCheckoutQueueStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCheckoutQueueStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).GetCheckoutQueueStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_GetCheckoutQueueStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).GetCheckoutQueueStatus(ctx, req.(*GetCheckoutQueueStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PromotionService_ServiceDesc is the grpc.ServiceDesc for PromotionService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1368,6 +1436,14 @@ var PromotionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConsumeFlashSaleAdmission",
 			Handler:    _PromotionService_ConsumeFlashSaleAdmission_Handler,
+		},
+		{
+			MethodName: "AdmitCheckout",
+			Handler:    _PromotionService_AdmitCheckout_Handler,
+		},
+		{
+			MethodName: "GetCheckoutQueueStatus",
+			Handler:    _PromotionService_GetCheckoutQueueStatus_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

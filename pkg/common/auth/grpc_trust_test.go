@@ -242,6 +242,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 			"order-service",
 		},
 		"/nexusmart.promotion.v1.PromotionService/ConsumeFlashSaleAdmission": {"order-service"},
+		"/nexusmart.promotion.v1.PromotionService/AdmitCheckout":             {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ResolveGifts":              {"order-service"},
 		"/nexusmart.order.v1.OrderService/MarkPaymentResult":                 {"payment-service"},
 		"/nexusmart.order.v1.OrderService/HasBuyerOrders":                    {"promotion-service"},
@@ -380,6 +381,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.promotion.v1.PromotionService/GetFlashSaleCampaignReport",
 		"/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue",
 		"/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus",
+		"/nexusmart.promotion.v1.PromotionService/GetCheckoutQueueStatus",
 		// OrderService
 		"/nexusmart.order.v1.OrderService/CreateCheckout",
 		"/nexusmart.order.v1.OrderService/GetOrder",

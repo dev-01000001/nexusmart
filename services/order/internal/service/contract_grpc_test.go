@@ -449,6 +449,13 @@ func (s *wirePromotionServer) ListActiveShopDiscounts(ctx context.Context, _ *pr
 	return &promotionv1.ListActiveShopDiscountsResponse{}, nil
 }
 
+func (s *wirePromotionServer) AdmitCheckout(ctx context.Context, _ *promotionv1.AdmitCheckoutRequest) (*promotionv1.AdmitCheckoutResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.authLog = append(s.authLog, recordAuthFromCtx(ctx, "AdmitCheckout"))
+	return &promotionv1.AdmitCheckoutResponse{Admitted: true}, nil
+}
+
 func (s *wirePromotionServer) ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

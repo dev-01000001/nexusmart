@@ -55,6 +55,7 @@ type PromotionClient interface {
 	ReleasePromotion(ctx context.Context, req *promotionv1.ReleasePromotionRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionResponse, error)
 	ReleasePromotionShop(ctx context.Context, req *promotionv1.ReleasePromotionShopRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionShopResponse, error)
 	ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest, opts ...grpc.CallOption) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error)
+	AdmitCheckout(ctx context.Context, req *promotionv1.AdmitCheckoutRequest, opts ...grpc.CallOption) (*promotionv1.AdmitCheckoutResponse, error)
 }
 
 // PaymentClient defines the subset of PaymentService RPCs required by OrderService.

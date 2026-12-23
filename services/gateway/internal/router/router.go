@@ -359,6 +359,7 @@ func New(deps Dependencies) http.Handler {
 
 				// Section 4.5 Checkout & Buyer Orders / Returns
 				authed.Post("/checkout", h.handleCheckout)
+				authed.Get("/checkout/queue", h.handleGetCheckoutQueueStatus)
 				authed.Get("/orders", h.handleListBuyerOrders)
 				authed.Get("/orders/{id}", h.handleGetOrder)
 				authed.Get("/orders/{id}/invoice", h.handleGetOrderInvoice)

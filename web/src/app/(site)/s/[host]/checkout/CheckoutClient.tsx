@@ -15,6 +15,7 @@ import {
   Tag,
   Truck,
   UserRound,
+  Users,
 } from "lucide-react";
 import type { Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
@@ -45,7 +46,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +54,10 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  FIRST_CHECKOUT_QUEUE_CHECK,
+  type CheckoutQueueStatus,
+} from "@/features/checkout/checkoutQueue";
 import { AddressForm } from "@/features/commerce/AddressForm";
 import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
 import { SiteLoadingSkeleton } from "@/features/commerce/ui/SiteLoadingSkeleton";
@@ -1190,6 +1195,44 @@ export function CheckoutClient({
     }
   };
 
+  // Waiting room of a popular product: the server keeps the place, this page asks for it and
+  // sends the order again when the turn comes.
+  const [queuePlace, setQueuePlace] = useState<CheckoutQueueStatus | null>(null);
+  const placeOrderRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    placeOrderRef.current = handlePlaceOrder;
+  });
+  useEffect(() => {
+    if (!queuePlace) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      let next: CheckoutQueueStatus;
+      try {
+        next = await api<CheckoutQueueStatus>("/api/checkout/queue");
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setQueuePlace(null);
+          setSessionExpired(true);
+          setFormError("Phiên đăng nhập đã hết hạn.");
+          return;
+        }
+        next = { ...queuePlace, retry_after_ms: 5000 };
+      }
+      if (cancelled) return;
+      if (next.status === "WAITING") {
+        setQueuePlace(next);
+        return;
+      }
+      setQueuePlace(null);
+      void placeOrderRef.current();
+    }, queuePlace.retry_after_ms);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [queuePlace]);
+
   const handlePlaceOrder = async () => {
     if (isSubmitting || submittingRef.current) return;
     if (!selectedAddress) {
@@ -1457,6 +1500,10 @@ export function CheckoutClient({
           setFormErrorCode(err.code || null);
           setFormError(voucherFailure.message);
           void loadCheckoutMeta();
+          return;
+        }
+        if (err.code === "CHECKOUT_QUEUE_WAITING") {
+          setQueuePlace(FIRST_CHECKOUT_QUEUE_CHECK);
           return;
         }
         setFormErrorCode(err.code || null);
@@ -2048,6 +2095,32 @@ export function CheckoutClient({
         </Alert>
       )}
 
+      {queuePlace && (
+        <Alert className="border-brand/40 bg-card" role="status" data-checkout-queue="true">
+          <Users className="size-4 text-brand" aria-hidden="true" />
+          <AlertTitle className="tabular-nums">
+            {queuePlace.position > 0
+              ? `Bạn đang ở vị trí thứ ${formatInt(queuePlace.position)} trong hàng chờ`
+              : "Bạn đang trong hàng chờ đặt hàng"}
+          </AlertTitle>
+          <AlertDescription className="space-y-2 text-xs">
+            <p>
+              Sản phẩm đang có nhiều người đặt cùng lúc. Vui lòng giữ trang này mở, đơn hàng sẽ tự
+              động được gửi khi tới lượt.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              onClick={() => setQueuePlace(null)}
+            >
+              Hủy chờ
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {formError && (
         <Alert variant="destructive" role="alert">
           <AlertCircle className="size-4" aria-hidden="true" />
@@ -2144,7 +2217,7 @@ export function CheckoutClient({
         type="button"
         size="lg"
         className="min-h-11 w-full text-center whitespace-normal"
-        disabled={!canPlaceOrder}
+        disabled={!canPlaceOrder || queuePlace !== null}
         onClick={() => void handlePlaceOrder()}
       >
         {isShopOnVacation ? (
@@ -2154,6 +2227,8 @@ export function CheckoutClient({
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             <span>Đang tạo đơn hàng...</span>
           </>
+        ) : queuePlace ? (
+          "Đang chờ tới lượt"
         ) : isCalculating ? (
           "Đang tính…"
         ) : (

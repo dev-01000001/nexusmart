@@ -293,6 +293,10 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn thanh toán trực tuyến (VietQR hoặc ZaloPay).";
   }
 
+  if (err.code === "CHECKOUT_QUEUE_FULL") {
+    return "Sản phẩm đang có quá nhiều người chờ đặt. Vui lòng thử lại sau ít phút.";
+  }
+
   if (err.code === "FLASH_SALE_ADMISSION_REQUIRED") {
     return "Chương trình Flash Sale đang có lượng truy cập lớn. Vui lòng xếp hàng chờ lượt mua.";
   }

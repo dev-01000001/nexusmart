@@ -1902,6 +1902,33 @@ func (s *Server) UpdateStock(ctx context.Context, req *productv1.UpdateStockRequ
 	return &productv1.UpdateStockResponse{Sku: toProtoSKU(updatedSKU)}, nil
 }
 
+// contendedStockSlots caps how many retries wait for a SKU row lock at once: each one holds a database
+// connection, and one popular SKU must not take the whole pool (25) from the other requests.
+// ponytail: one cap per pod for all SKUs, per-SKU slots if one popular SKU slows down the retries of others
+var contendedStockSlots = make(chan struct{}, 8)
+
+// withStockTx runs one attempt of a stock change. Retries first take a slot of contendedStockSlots.
+func (s *Server) withStockTx(ctx context.Context, attempt int, fn func(q store.Queries) error) error {
+	if attempt > 0 {
+		select {
+		case contendedStockSlots <- struct{}{}:
+			defer func() { <-contendedStockSlots }()
+		case <-ctx.Done():
+			return status.FromContextError(ctx.Err()).Err()
+		}
+	}
+	return s.store.WithTx(ctx, fn)
+}
+
+// getSKUForStock reads the SKU without a lock on the first attempt (optimistic). After a version conflict it
+// locks the row, so orders for a popular SKU queue in the database instead of running out of retries.
+func getSKUForStock(ctx context.Context, q store.Queries, attempt int, skuID string) (store.SKU, error) {
+	if attempt > 0 {
+		return q.GetSKUWithContextForUpdate(ctx, skuID)
+	}
+	return q.GetSKUWithContext(ctx, skuID)
+}
+
 func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRequest) (*productv1.ReserveStockResponse, error) {
 	claims, ok := auth.ClaimsFromContext(ctx)
 	if !ok {
@@ -1928,7 +1955,7 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 		}
 
 		var resp *productv1.ReserveStockResponse
-		txErr := s.store.WithTx(ctx, func(q store.Queries) error {
+		txErr := s.withStockTx(ctx, attempt, func(q store.Queries) error {
 			if lockErr := q.LockStockOrder(ctx, orderID); lockErr != nil {
 				return lockErr
 			}
@@ -1974,7 +2001,7 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 				}
 			}
 			for _, item := range items {
-				sku, getErr := q.GetSKUWithContext(ctx, item.skuID)
+				sku, getErr := getSKUForStock(ctx, q, attempt, item.skuID)
 				if getErr != nil {
 					if errors.Is(getErr, store.ErrNotFound) {
 						return status.Errorf(codes.NotFound, "sku %s not found", item.skuID)
@@ -2084,7 +2111,7 @@ func (s *Server) ReleaseStock(ctx context.Context, req *productv1.ReleaseStockRe
 		}
 
 		var resp *productv1.ReleaseStockResponse
-		txErr := s.store.WithTx(ctx, func(q store.Queries) error {
+		txErr := s.withStockTx(ctx, attempt, func(q store.Queries) error {
 			if lockErr := q.LockStockOrder(ctx, orderID); lockErr != nil {
 				return lockErr
 			}
@@ -2143,7 +2170,7 @@ func (s *Server) ReleaseStock(ctx context.Context, req *productv1.ReleaseStockRe
 					return store.ErrVersionConflict
 				}
 
-				sku, getErr := q.GetSKUWithContext(ctx, r.SKUID)
+				sku, getErr := getSKUForStock(ctx, q, attempt, r.SKUID)
 				if getErr != nil {
 					return getErr
 				}
@@ -2220,7 +2247,7 @@ func (s *Server) ConfirmStock(ctx context.Context, req *productv1.ConfirmStockRe
 			resp          *productv1.ConfirmStockResponse
 			emittedOutbox bool
 		)
-		txErr := s.store.WithTx(ctx, func(q store.Queries) error {
+		txErr := s.withStockTx(ctx, attempt, func(q store.Queries) error {
 			emittedOutbox = false
 			if lockErr := q.LockStockOrder(ctx, orderID); lockErr != nil {
 				return lockErr
@@ -2323,7 +2350,7 @@ func (s *Server) ConfirmStock(ctx context.Context, req *productv1.ConfirmStockRe
 					return store.ErrVersionConflict
 				}
 
-				sku, getErr := q.GetSKUWithContext(ctx, r.SKUID)
+				sku, getErr := getSKUForStock(ctx, q, attempt, r.SKUID)
 				if getErr != nil {
 					return getErr
 				}

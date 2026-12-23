@@ -1053,6 +1053,23 @@ func (h *handler) handleGetFlashSaleQueueStatus(w http.ResponseWriter, r *http.R
 	})
 }
 
+func (h *handler) handleGetCheckoutQueueStatus(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Promotion.GetCheckoutQueueStatus(ctx, &promotionv1.GetCheckoutQueueStatusRequest{})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"status":         flashSaleQueueStatusString(resp.GetStatus()),
+		"position":       resp.GetPosition(),
+		"total_waiting":  resp.GetTotalWaiting(),
+		"retry_after_ms": resp.GetRetryAfterMs(),
+	})
+}
+
 type flashSaleCampaignItemReportDTO struct {
 	ItemID           string `json:"item_id"`
 	ShopID           string `json:"shop_id"`

@@ -58,6 +58,8 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "PROHIBITED_CATEGORY",
   "FLASH_SALE_COD_NOT_ALLOWED",
   "FLASH_SALE_QUEUE_FULL",
+  "CHECKOUT_QUEUE_WAITING",
+  "CHECKOUT_QUEUE_FULL",
   "FLASH_SALE_NOT_ACTIVE",
   "FLASH_SALE_ENDED",
   "FLASH_SOLD_OUT",
@@ -1075,6 +1077,12 @@ function resolveSpecificVietnameseMessage(
   }
   if (code === "FLASH_SALE_COD_NOT_ALLOWED") {
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
+  }
+  if (code === "CHECKOUT_QUEUE_WAITING") {
+    return "Sản phẩm đang có nhiều người đặt cùng lúc. Bạn đã vào hàng chờ.";
+  }
+  if (code === "CHECKOUT_QUEUE_FULL") {
+    return "Sản phẩm đang có quá nhiều người chờ đặt. Vui lòng thử lại sau ít phút.";
   }
   if (code === "FLASH_SALE_QUEUE_FULL" || lower.includes("flash_sale_queue_full")) {
     return "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.";

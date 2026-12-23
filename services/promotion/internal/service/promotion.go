@@ -68,6 +68,7 @@ type PromotionService struct {
 	flashQueueAdmitPerSec  int
 	flashQueueMaxSize      int
 	flashQueueAdmissionTTL time.Duration
+	checkoutQueueRate      int
 }
 
 // NewPromotionService creates a PromotionService wired to a Store and Redis Lua Engine.

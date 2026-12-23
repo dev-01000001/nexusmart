@@ -160,6 +160,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop":       {"order-service"},
 	"/nexusmart.promotion.v1.PromotionService/ReservePromotion":           {"order-service"},
 	"/nexusmart.promotion.v1.PromotionService/ConsumeFlashSaleAdmission":  {"order-service"},
+	"/nexusmart.promotion.v1.PromotionService/AdmitCheckout":              {"order-service"},
 	"/nexusmart.promotion.v1.PromotionService/ResolveGifts":               {"order-service"},
 	"/nexusmart.promotion.v1.PromotionService/CreditCoins":                nil,
 	"/nexusmart.promotion.v1.PromotionService/CreateVoucher":              nil,
@@ -186,6 +187,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.promotion.v1.PromotionService/GetFlashSaleCampaignReport": nil,
 	"/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue":         nil,
 	"/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus":    nil,
+	"/nexusmart.promotion.v1.PromotionService/GetCheckoutQueueStatus":     nil,
 	// OrderService (public: LookupOrder, GetVatConfig)
 	"/nexusmart.order.v1.OrderService/MarkPaymentResult":       {"payment-service"},
 	"/nexusmart.order.v1.OrderService/HasBuyerOrders":          {"promotion-service"},

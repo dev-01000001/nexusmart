@@ -777,6 +777,30 @@ message ConsumeFlashSaleAdmissionResponse {
   string flash_sale_id = 3;
 }
 
+// --- Checkout waiting queue: one automatic waiting room per SKU for ordinary (non flash sale) orders ---
+
+message AdmitCheckoutRequest {
+  string user_id = 1;
+  repeated string sku_ids = 2;
+}
+
+message AdmitCheckoutResponse {
+  // False when the buyer was put in the waiting room of one of the SKUs.
+  bool admitted = 1;
+  int32 position = 2;
+  int32 total_waiting = 3;
+}
+
+// The caller's own place; the server remembers which SKU they wait for.
+message GetCheckoutQueueStatusRequest {}
+
+message GetCheckoutQueueStatusResponse {
+  FlashSaleQueueStatus status = 1;
+  int32 position = 2;
+  int32 total_waiting = 3;
+  int32 retry_after_ms = 4;
+}
+
 service PromotionService {
   rpc CreateVoucher(CreateVoucherRequest) returns (CreateVoucherResponse);
   rpc UpdateVoucher(UpdateVoucherRequest) returns (UpdateVoucherResponse);
@@ -812,4 +836,6 @@ service PromotionService {
   rpc JoinFlashSaleQueue(JoinFlashSaleQueueRequest) returns (JoinFlashSaleQueueResponse);
   rpc GetFlashSaleQueueStatus(GetFlashSaleQueueStatusRequest) returns (GetFlashSaleQueueStatusResponse);
   rpc ConsumeFlashSaleAdmission(ConsumeFlashSaleAdmissionRequest) returns (ConsumeFlashSaleAdmissionResponse);
+  rpc AdmitCheckout(AdmitCheckoutRequest) returns (AdmitCheckoutResponse);
+  rpc GetCheckoutQueueStatus(GetCheckoutQueueStatusRequest) returns (GetCheckoutQueueStatusResponse);
 }

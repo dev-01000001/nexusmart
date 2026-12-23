@@ -27,6 +27,7 @@ type Config struct {
 	FlashSaleAdmitPerSecond      int
 	FlashSaleQueueMaxSize        int
 	FlashSaleAdmissionTTLSeconds int
+	CheckoutQueueAdmitPerSecond  int
 	ShopDiscountSweepInterval    time.Duration
 	VoucherExpiryNoticeHours     int
 	VoucherExpiryScanInterval    time.Duration
@@ -90,6 +91,7 @@ func Load() Config {
 		FlashSaleAdmitPerSecond:      admitPerSec,
 		FlashSaleQueueMaxSize:        queueMaxSize,
 		FlashSaleAdmissionTTLSeconds: admitTTLSec,
+		CheckoutQueueAdmitPerSecond:  env.EnvInt("CHECKOUT_QUEUE_ADMIT_PER_SECOND", 20),
 		ShopDiscountSweepInterval:    shopDiscountSweepInterval,
 		VoucherExpiryNoticeHours:     noticeHours,
 		VoucherExpiryScanInterval:    scanInterval,

@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -267,4 +268,35 @@ func (e *Engine) ClearFlashSaleQueue(ctx context.Context, flashSaleID string) er
 		FlashQueueRateKey(flashSaleID),
 		FlashQueueSeqKey(flashSaleID),
 	).Err()
+}
+
+// The checkout waiting room of an ordinary SKU reuses the flash sale queue under this id prefix.
+const checkoutQueuePrefix = "sku:"
+
+// CheckoutQueueID is the queue id of one SKU.
+func CheckoutQueueID(skuID string) string { return checkoutQueuePrefix + skuID }
+
+func checkoutWaitingKey(userID string) string { return "promo:fsq:checkout_waiting:" + userID }
+
+// RememberCheckoutQueue stores which SKU the buyer waits for, so status checks need no SKU from the browser.
+func (e *Engine) RememberCheckoutQueue(ctx context.Context, userID, skuID string, ttl time.Duration) error {
+	return e.rdb.Set(ctx, checkoutWaitingKey(userID), skuID, ttl).Err()
+}
+
+// CheckoutQueueOf returns the SKU the buyer waits for, or "" when they are not waiting.
+func (e *Engine) CheckoutQueueOf(ctx context.Context, userID string) (string, error) {
+	skuID, err := e.rdb.Get(ctx, checkoutWaitingKey(userID)).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", nil
+	}
+	return skuID, err
+}
+
+// SpendCheckoutAdmissions uses up the buyer's turns: the next order of the same SKUs needs new ones.
+func (e *Engine) SpendCheckoutAdmissions(ctx context.Context, userID string, skuIDs []string) error {
+	keys := []string{checkoutWaitingKey(userID)}
+	for _, id := range skuIDs {
+		keys = append(keys, FlashQueueAdmitKey(CheckoutQueueID(id), userID))
+	}
+	return e.rdb.Del(ctx, keys...).Err()
 }
