@@ -97,6 +97,22 @@ test("pickImageSearch keeps the order of the phrases, then uses the category, th
   assert.deepEqual(pickImageSearch(fridge, ""), { status: "no_match", category: "", ...none });
 });
 
+test("pickImageSearch prefers a phrase whose top result is relevant", () => {
+  const kibble = { name: "Hạt khô cho chó con", categoryName: "Thức ăn" };
+  const bone = { name: "Xương gặm", categoryName: "Phụ kiện" };
+  const vague = { phrase: "hạt khô cho chó nhiều màu", items: [bone, bone, bone, kibble] };
+  const exact = { phrase: "hạt khô cho chó", items: [kibble, bone] };
+  const general = { phrase: "thức ăn hạt", items: [kibble] };
+  assert.deepEqual(pickImageSearch([vague, exact, general], ""), {
+    status: "ok",
+    q: exact.phrase,
+    category: "",
+    alternatives: [vague.phrase, general.phrase],
+  });
+  // No phrase has a relevant top result: the first relevant phrase stays.
+  assert.equal(pickImageSearch([vague, { ...exact, items: [bone, kibble] }], "").q, vague.phrase);
+});
+
 test("sniffImageType reads the first bytes", () => {
   const bytes = (text) => Uint8Array.from(Buffer.from(text, "latin1"));
   assert.equal(sniffImageType(JPEG), "image/jpeg");

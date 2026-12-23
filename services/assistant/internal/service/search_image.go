@@ -43,7 +43,7 @@ type searchImageAnswer struct {
 
 const (
 	searchImageEndpoint     = "describe_search_image"
-	searchImageCacheVersion = "v1"
+	searchImageCacheVersion = "v2"
 	searchImageMaxTokens    = 300
 	// System prompt (~700 tokens) + the photo (~1,600 tokens at 1024 px) + the answer.
 	searchImageBaseTokens = 700 + 1600 + searchImageMaxTokens
@@ -67,7 +67,7 @@ QUY TẮC BẮT BUỘC:
 4. Từ chỉ loại hàng luôn đứng ĐẦU mỗi cụm, sau đó mới tới màu, chất liệu, kiểu dáng: "áo thun trắng cổ tròn", không viết "trắng áo thun". Dùng từ người Việt hay gõ khi mua hàng, ưu tiên cách gọi trong <danh_muc>.
 5. Chỉ mô tả điều thấy rõ. Không ghi tên thương hiệu, trừ khi đọc rõ trên món hàng. Không ghi giá, không khen, không đoán chất lượng.
 6. Ảnh có người: chỉ mô tả món hàng họ mặc, cầm hoặc dùng. Không nhận dạng, không nêu tên, không đoán giới tính, tuổi, chủng tộc hay danh tính.
-7. Ảnh có nhiều món thì chọn món chính: lớn nhất, rõ nhất hoặc ở giữa.
+7. Ảnh có nhiều món thì chọn một món theo thứ tự: trước hết là món hợp với một danh mục trong <danh_muc>, dù món đó không lớn nhất; có nhiều món hợp thì lấy món rõ nhất hoặc ở giữa; không món nào hợp thì lấy món lớn nhất, rõ nhất. Luôn gọi đúng tên món thấy trong ảnh, không gọi món này thành món khác để khớp danh mục: ảnh chỉ có máy trộn bột ở cửa hàng áo thun vẫn là "máy trộn bột", category_slug là "".
 8. category_slug: chép đúng một slug trong <danh_muc> hợp với món hàng. Không có danh mục hợp thì để "".
 9. status "unclear": không thấy món hàng nào có thể mua, hoặc ảnh quá mờ, quá tối. status "unsafe": ảnh khiêu dâm, bạo lực đẫm máu, xâm hại trẻ em, vũ khí, ma tuý. Ảnh người mặc quần áo, đồ lót hoặc đồ bơi bày bán bình thường không phải "unsafe". Với hai trạng thái này, queries là [] và category_slug là "".`
 

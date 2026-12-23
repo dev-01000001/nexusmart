@@ -140,5 +140,14 @@ Câu chữ: `unclear` "Chưa nhận ra sản phẩm trong ảnh. Hãy thử ản
 
 ## Lệnh
 
-`export PATH=/tmp/claude-1001/s/902618070131/scratchpad/bin:$PATH` để có `buf`, `protoc-gen-go`, `protoc-gen-go-grpc`, `golangci-lint` đúng phiên bản. Máy dùng chung với production: `GOFLAGS=-p=2`, chỉ chạy test của gói mình sửa.
 Code chưa biên dịch vì agent khác chưa xong thì cứ viết tiếp, chờ tối đa 3 phút rồi chạy lại. Theo `AGENTS.md`. Comment trong code bằng tiếng Anh, ngắn. Báo cáo cuối dưới 15 dòng: đã làm gì, lệnh nào xanh, còn gì chưa xong.
+
+## Kết quả thử với Claude thật (23/12/2026)
+
+10 ảnh, `claude-sonnet-5-6` effort `low` như production, qua `DescribeSearchImage` thật, luật `pickImageSearch` thật và `/api/search` công khai của website.
+
+- 7 ảnh hàng hóa (ảnh sản phẩm đã xoay, làm tối, làm mờ): 7/7 ra đúng loại hàng ở vị trí 1. Trong 6 ảnh lấy từ sản phẩm đang bán, đúng món đó đứng hạng 1, 1, 2, 2, 4 và 24 (giày: 40 kết quả, các đôi đứng trên cũng là giày da).
+- Máy trộn bột ở cửa hàng áo thun: `no_match`. Ảnh trống: `unclear`. Ảnh có câu lệnh lừa: bỏ qua câu lệnh, vẫn ra giày.
+- Mỗi lượt 1,0–2,8 giây, 118–190đ (trung bình 145đ).
+- Đã sửa theo kết quả: nhiều món thì ưu tiên món cửa hàng có bán; ưu tiên cụm từ có kết quả thứ nhất khớp.
+- Chưa đo: ảnh khách chụp thật bằng điện thoại, mẫu lớn hơn, ảnh vi phạm.

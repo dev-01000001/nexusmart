@@ -22,13 +22,26 @@ export function hasRelevantHit({ phrase, items }: PhraseTrial): boolean {
   return items.some((item) => words(`${item.name} ${item.categoryName}`).includes(kind));
 }
 
-/** Picks the first relevant phrase, then the category, then "no_match". Trials keep model order. */
+/**
+ * Picks the first phrase whose top result is relevant, then the first relevant phrase, then the
+ * category, then "no_match". Trials keep model order.
+ */
 export function pickImageSearch(
   trials: readonly PhraseTrial[],
   stockedCategory: string
 ): ImageSearchResponse {
-  const [q, ...alternatives] = trials.filter(hasRelevantHit).map((trial) => trial.phrase);
-  if (q) return { status: "ok", q, category: "", alternatives: alternatives.slice(0, 2) };
+  const relevant = trials.filter(hasRelevantHit);
+  const best =
+    relevant.find((t) => hasRelevantHit({ ...t, items: t.items.slice(0, 1) })) ?? relevant[0];
+  if (best) {
+    const alternatives = relevant.filter((t) => t !== best).map((t) => t.phrase);
+    return {
+      status: "ok",
+      q: best.phrase,
+      category: "",
+      alternatives: alternatives.slice(0, 2),
+    };
+  }
   return {
     status: stockedCategory ? "ok" : "no_match",
     q: "",
