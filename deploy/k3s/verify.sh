@@ -41,6 +41,9 @@ http "Alertmanager" http://127.0.0.1:9093/-/ready
 http "Grafana" http://127.0.0.1:3400/api/health
 http "aiops readiness" http://127.0.0.1:8092/readyz
 if n=$(kubectl get nodes --no-headers) && ! grep -vw Ready <<<"$n"; then echo "ok    all machines ready: $(wc -l <<<"$n")"; else echo "FAIL  a machine is not ready"; fail=1; fi
+if kubectl get node nexusmart-node2 >/dev/null 2>&1; then
+  check "services with a pod on the second machine" "$(kubectl -n nexusmart-production get pods -l app.kubernetes.io/managed-by=Helm --field-selector spec.nodeName=nexusmart-node2,status.phase=Running --no-headers -L app.kubernetes.io/name | awk '{print $NF}' | sort -u | wc -l)" 13
+fi
 pods=$(kubectl get pods -A --no-headers) || fail=1
 bad=$(awk '{split($3,a,"/")} $4!="Completed" && ($4!="Running" || a[1]!=a[2])' <<<"$pods")
 if [ -z "$bad" ]; then echo "ok    all pods ready"; else echo "FAIL  pods not ready:"; echo "$bad"; fail=1; fi

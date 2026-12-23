@@ -34,7 +34,7 @@ Public traffic only enters through the `cloudflared` pod (`tunnel.yaml`).
 
 ## Second machine
 
-Every service of the shop runs one pod on each machine (`web`: two on the main machine and one on the second, because the older CPU of `nexusmart-node2` renders pages half as fast). The databases, NATS, Redis, the tunnel, `aiops` and the monitoring stay on the main machine. The services call each other through the `<service>-pods` names and take the pods in turn. When `nexusmart-node2` stops without warning, requests on their way to it fail for about a minute; then the main machine takes over.
+Every service of the shop runs one pod on each machine (`web`: three on the main machine and one on the second). Rendering pages needs far more CPU than the other services do, and `nexusmart-node2` is slower and shared: measured on 2026-12-23 while its CPU was full with other work, a calm page took 93 ms there and 40 ms on the main machine, but under 30 pages/s the slowest twentieth took over 2 s. The databases, NATS, Redis, the tunnel, `aiops` and the monitoring stay on the main machine. The services call each other through the `<service>-pods` names and take the pods in turn. When `nexusmart-node2` stops without warning, requests on their way to it fail for about a minute; then the main machine takes over.
 
 1. On the main machine, write `~/nexusmart-prod/k3s/node2.env`: `LAN` (its own LAN address), `ME` (address of the second machine), `SSH` (`user@address`, a member of the `docker` group there) and `PASSWORD_FILE`. Connect once with `ssh` to accept the host key.
 2. Create `~/nexusmart-prod/FREEZE`, wait until no deploy runs, and run `up.sh node2`. The first run restarts k3s: the site is away for some minutes. Then remove `FREEZE`.
