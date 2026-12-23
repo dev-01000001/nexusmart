@@ -1,3 +1,5 @@
+# One pod per machine.
+hpa: {minReplicas: 2}
 # The first pod stays on the machine with the databases; the next one goes to the second machine, when that is up and has the images.
 affinity:
   nodeAffinity:

@@ -34,14 +34,14 @@ Public traffic only enters through the `cloudflared` pod (`tunnel.yaml`).
 
 ## Second machine
 
-`nexusmart-node2` takes extra pods of `web` and `gateway` under load. The first pod of each, all databases and monitoring stay on the main machine, so the shop keeps running without it.
+`gateway` runs one pod on each machine, and up to three under load. Everything else stays on the main machine: also `web`, because the older CPU of `nexusmart-node2` renders pages half as fast and Kubernetes gives every pod the same share of the requests (measured on 2026-12-23: three pods held 90 pages/s on the main machine, but only 50 with one of them on the second). When `nexusmart-node2` stops without warning, requests on their way to it fail for up to a minute; then the main machine takes over.
 
 1. On the main machine, write `~/nexusmart-prod/k3s/node2.env`: `LAN` (its own LAN address), `ME` (address of the second machine), `SSH` (`user@address`, a member of the `docker` group there) and `PASSWORD_FILE`. Connect once with `ssh` to accept the host key.
 2. Create `~/nexusmart-prod/FREEZE`, wait until no deploy runs, and run `up.sh node2`. The first run restarts k3s: the site is away for some minutes. Then remove `FREEZE`.
 
 - The machines need TCP 6443 and 10250 and UDP 51820 between them. Pod traffic goes through WireGuard.
 - On the second machine everything is in the container `nexusmart-agent` (at most 4 CPUs and 6 GB) and three volumes `nexusmart-agent-*`. On the main machine the container `nexusmart-lan` holds the LAN ports.
-- A deploy copies the `web` and `gateway` images over SSH. When that fails, it cordons the node and goes on with one machine.
+- A deploy copies the `gateway` image over SSH. When that fails, it cordons the node and goes on with one machine.
 - Reserve both addresses in the router. When `LAN` changes, only the second machine drops out; correct `node2.env`, remove `nexusmart-lan` and `nexusmart-agent`, and run `up.sh node2` again (with a restart).
 - After `k3d cluster delete`, run `up.sh node2` again.
 - To remove the machine: `kubectl drain nexusmart-node2 --ignore-daemonsets --delete-emptydir-data`, `kubectl delete node nexusmart-node2`, delete `node2.env`, and remove the container and volumes there.

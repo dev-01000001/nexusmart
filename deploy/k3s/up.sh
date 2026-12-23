@@ -55,7 +55,7 @@ images)
   for s in $APPS aiops telegram-relay; do
     i="nexusmart-prod-$s:$sha"; rc=0; docker tag "nexusmart-prod-$s:latest" "$i"
     docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
-    case $remote:$s in yes:web|yes:gateway) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
+    case $remote:$s in yes:gateway) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
     docker rmi "$i" >/dev/null
     # Pods never pull these images, so a missing one must stop the deploy here.
     if [ $rc != 0 ] || ! docker exec $NODE crictl inspecti -q "docker.io/library/$i" >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
