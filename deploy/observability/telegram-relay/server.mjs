@@ -109,10 +109,41 @@ function normalizeAlerts(payload) {
   };
 }
 
-const CRITICAL = { rank: 0, icon: "🔴", word: "NGHIÊM TRỌNG" };
-const WARNING = { rank: 1, icon: "🟠", word: "CẢNH BÁO" };
-const INFO = { rank: 2, icon: "🔵", word: "THÔNG TIN" };
-const RESOLVED = { rank: 3, icon: "✅", word: "ĐÃ HẾT" };
+// "effect" is the animation Telegram plays when the message arrives (private chats only): 🔥, 👎, 👍, 🎉.
+// "style" is the colour of the first button.
+const CRITICAL = { rank: 0, icon: "🔴", word: "🚨 NGHIÊM TRỌNG", bar: "🟥", style: "danger", effect: "5104841245755180586" };
+const WARNING = { rank: 1, icon: "🟠", word: "⚠️ CẢNH BÁO", bar: "🟧", style: "primary", effect: "5104858069142078462" };
+const INFO = { rank: 2, icon: "🔵", word: "ℹ️ THÔNG TIN", bar: "🟦", style: "primary", effect: "5107584321108051014" };
+const RESOLVED = { rank: 3, icon: "✅", word: "✅ ĐÃ HẾT", bar: "🟩", style: "success", effect: "5046509860389126442" };
+
+// By name of the alert, first match wins. The test checks that every alert in prometheus/rules has one.
+const ICONS = [
+  [/AIQuotaHigh/, "🪫"],
+  [/AIQuotaExhausted|^AIOps_(rca_error|unknown)/, "🤖"],
+  [/HighLoad|FastBurn/, "🔥"],
+  [/ErrorsHigh/, "💥"],
+  [/SlowBurn/, "🕯️"],
+  [/Slow|Latency|TTFT/i, "🐢"],
+  [/Backup|Archiving/, "🗄️"],
+  [/PostgresConnections|database_error/, "🐘"],
+  [/LongTransaction/, "🔒"],
+  [/Outbox|message_broker/, "📮"],
+  [/DeadLetter/, "☠️"],
+  [/MetricsExporter|MetricsQuery|NoData/, "📡"],
+  [/Cost/, "💸"],
+  [/Tokens/, "🧮"],
+  [/Guardrail/, "🛡️"],
+  [/NotReady/, "📦"],
+  [/Restarting|^AIOps_restart/, "🔄"],
+  [/^AIOps_scale/, "🚀"],
+  [/Disk/, "💽"],
+  [/Memory/i, "🧠"],
+  [/CPU/i, "🥵"],
+  [/DependencyDown/, "🔌"],
+  [/ServiceDown|service_unavailable/, "💀"],
+  [/deploy/, "🚢"],
+];
+const MEDALS = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
 
 // Shop names come from sellers and causes from an LLM: no control or invisible characters,
 // and nothing that Telegram would turn into a link, because the relay builds the real ones itself.
@@ -124,6 +155,10 @@ function cleanText(value, maxLen) {
     .replace(/[a-z][a-z0-9+.-]*:\/\/\S*|\bwww\.\S+/gi, "[liên kết đã bỏ]")
     .replace(/(?<=[\p{L}\p{N}_-])(?<!deploy\/k3s\/up)\.(?=\p{L}{2})/gu, ".\u200b")
     .trim();
+  return shorten(text, maxLen);
+}
+
+function shorten(text, maxLen) {
   if (text.length <= maxLen) return text;
   return `${text.slice(0, maxLen - 1).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}…`;
 }
@@ -179,6 +214,43 @@ function dashboardLink(base, path) {
 
 const labelled = (label, text) => (text ? `${label}:${text.includes("\n") ? "\n" : " "}${text}` : "");
 
+// "87% (…)" also as ten blocks. Only 100% fills them all.
+function percentBar(value, block) {
+  const percent = parseFloat(/^(\d+(?:,\d+)?)%/.exec(value)?.[1].replace(",", "."));
+  if (!(percent > 0)) return "";
+  const full = Math.min(10, Math.max(1, Math.floor(percent / 10)));
+  return `\n${block.repeat(full)}${"⬜".repeat(10 - full)}`;
+}
+
+// The lines after "Top 5 …:" are sorted, so they get medals in place of bullets.
+function withMedals(lines) {
+  let place = MEDALS.length;
+  return lines.map((line) => {
+    if (/^Top \d/.test(line)) place = 0;
+    else if (!line.startsWith("• ")) place = MEDALS.length;
+    else if (place < MEDALS.length) return `${MEDALS[place++]}${line.slice(1)}`;
+    return line;
+  });
+}
+
+const escapeHtml = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const boldLabel = (html) => html.replace(/^\P{L}*\p{L}[^:\n]{0,60}:(?=\s|$)/u, "<b>$&</b>");
+
+// A line that ends in a link: only the relay writes those, cleanText removes all others.
+const richField = (line) =>
+  boldLabel(escapeHtml(line))
+    .replace(/^(<b>.+<\/b> )(.+) – (https:\/\/\S+)$/, '$1<a href="$3">$2</a>')
+    .replace(/^<b>(.+):<\/b> (https:\/\/\S+)$/, '<a href="$2">$1</a>');
+
+// Commands and paths become code: one tap copies them, without the zero-width spaces of cleanText.
+const richAction = (text) =>
+  boldLabel(escapeHtml(text)).replace(
+    /\b(?:kubectl|deploy\/k3s\/up\.sh)(?: (?:\| )?[\w\u200b./=:@%&;-]*\w)+|(?<=[\s(])\/(?:admin|d)\/[\w/-]*\w/g,
+    (command) => `<code>${command.replaceAll("\u200b", "")}</code>`,
+  );
+
 // The lines of one alert in reading order: about, details, next. A line without data is left out.
 function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now, grafanaUrl, siteRoot }) {
   const firing = status !== "resolved";
@@ -193,43 +265,101 @@ function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now,
   const lasted = start && end >= start ? end - start : null;
   const severity = String(labels.severity).toLowerCase();
   const burning = severity === "critical" ? CRITICAL : severity === "info" ? INFO : WARNING;
+  const level = firing ? burning : RESOLVED;
+  const icon = ICONS.find(([pattern]) => pattern.test(alertname))?.[1] ?? "🔔";
+  const value = cleanText(annotations.value, 200);
+  const site = slug && `https://${slug}.${siteRoot}`;
+  const logs = firing ? dashboardLink(grafanaUrl, annotations.logs) : "";
+  const dashboard = dashboardLink(grafanaUrl, annotations.dashboard);
 
   return {
-    level: firing ? burning : RESOLVED,
-    title: summary || [alertname || "NexusMart", service].filter(Boolean).join(" – "),
+    level,
+    title: `${icon} ${summary || [alertname || "NexusMart", service].filter(Boolean).join(" – ")}`,
     subject: shop || service,
     about: [
-      labelled("Shop", [shop, slug && `https://${slug}.${siteRoot}`].filter(Boolean).join(" – ")),
-      labelled("Dịch vụ", service),
+      labelled("🏪 Shop", [shop, site].filter(Boolean).join(" – ")),
+      labelled("🧩 Dịch vụ", service),
       // A resolved alert keeps the annotations of its last firing evaluation.
-      labelled(firing ? "Giá trị đo" : "Giá trị lúc cảnh báo", cleanText(annotations.value, 200)),
-      labelled("Ngưỡng", cleanText(annotations.threshold, 200)),
-      start && `Bắt đầu: ${vnTime(start)}${firing && lasted >= 60000 ? ` (đã ${vnDuration(lasted)})` : ""}`,
-      !firing && end && `Đã hết lúc: ${vnTime(end)}${lasted === null ? "" : ` (kéo dài ${vnDuration(lasted)})`}`,
+      value && labelled(`📊 Giá trị ${firing ? "đo" : "lúc cảnh báo"}`, value) + percentBar(value, level.bar),
+      labelled("🎯 Ngưỡng", cleanText(annotations.threshold, 200)),
+      start && `🕒 Bắt đầu: ${vnTime(start)}${firing && lasted >= 60000 ? ` (đã ${vnDuration(lasted)})` : ""}`,
+      !firing && end && `🏁 Đã hết lúc: ${vnTime(end)}${lasted === null ? "" : ` (kéo dài ${vnDuration(lasted)})`}`,
     ].filter(Boolean),
     details: details && details !== summary ? details.split("\n") : [],
     action: firing ? labelled("👉 Việc cần làm", cleanLines(annotations.action, 600)) : "",
     links: [
-      firing && labelled("Log", dashboardLink(grafanaUrl, annotations.logs)),
-      labelled("Bảng theo dõi", dashboardLink(grafanaUrl, annotations.dashboard)),
-      labelled("Mã cảnh báo", alertname),
+      labelled("📜 Log", logs),
+      labelled("📈 Bảng theo dõi", dashboard),
+      // As a hashtag: a tap lists all earlier messages of this alert.
+      labelled("🏷 Mã cảnh báo", alertname && alertname.replace(/^\w+$/, "#$&")),
     ].filter(Boolean),
+    urls: { site, logs, dashboard },
   };
 }
 
+// Links as buttons, two in a row. The ones that do not fit stay in the text.
+function makeButtons(items) {
+  const buttons = new Map();
+  const add = (url, text, style) => {
+    if (url && !buttons.has(url) && buttons.size < 8) buttons.set(url, { text, url, ...(style && { style }) });
+  };
+  for (const { urls, subject, level } of items) {
+    const alone = items.every((i) => i.urls.dashboard === urls.dashboard);
+    add(urls.dashboard, `📈 ${(!alone && shorten(subject, 28)) || "Bảng theo dõi"}`, level.style);
+    if (items.length > 1) continue;
+    add(urls.logs, "📜 Xem log");
+    add(urls.site, "🏪 Mở shop");
+  }
+  return buttons;
+}
+
+// One alert, or what several share. The rich form says the same as the plain one, so it is never longer on the screen.
+function renderBlock(heading, { about, details, action, links }, buttons) {
+  const lines = withMedals(details);
+  if (!buttons) return [heading, ...about, labelled("📝 Chi tiết", lines.join("\n")), action, ...links].filter(Boolean).join("\n");
+  const quote = lines.map((line) => boldLabel(escapeHtml(line))).join("\n");
+  return [
+    heading && `<b>${escapeHtml(heading)}</b>`,
+    ...about.map(richField),
+    quote && `<blockquote${lines.length > 12 ? " expandable" : ""}>${quote}</blockquote>`,
+    richAction(action),
+    ...links.filter((line) => !buttons.has(line.slice(line.indexOf("https://")))).map(richField),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+// The message as plain text, and as the fields that make Telegram show it with formatting, buttons and an effect.
 function renderMessage(items, notSent) {
   const total = items.length + notSent;
   const [first] = items;
   const head = first.level;
-  const block = (heading, { about, details, action, links }) =>
-    [heading, ...about, labelled("Chi tiết", details.join("\n")), action, ...links].filter(Boolean).join("\n");
-  if (total === 1) return `${head.icon} ${head.word}: ${first.title}\n\n${block("", first)}`;
+  const result = (render, shown) => {
+    const buttons = makeButtons(items.slice(0, shown));
+    const all = [...buttons.values()];
+    const rows = all.flatMap((_, i) => (i % 2 ? [] : [all.slice(i, i + 2)]));
+    return {
+      text: render(),
+      rich: {
+        text: render(buttons),
+        parse_mode: "HTML",
+        message_effect_id: head.effect,
+        ...(rows.length && { reply_markup: { inline_keyboard: rows } }),
+      },
+    };
+  };
+  if (total === 1) {
+    return result((buttons) => {
+      const title = buttons ? `<b>${head.word}\n${escapeHtml(first.title)}</b>` : `${head.word}\n${first.title}`;
+      return `${title}\n\n${renderBlock("", first, buttons)}`;
+    }, 1);
+  }
 
   const subjects = [...new Set(items.map((i) => i.subject).filter(Boolean))];
   const resolved = items.filter((i) => i.level === RESOLVED).length;
   const count = resolved && head !== RESOLVED ? `${total}, ${resolved} đã hết` : total;
   const header =
-    `${head.icon} ${head.word} (${count})` +
+    `${head.word} (${count})` +
     (subjects.length ? `: ${subjects.slice(0, 3).join(", ")}` : "") +
     (subjects.length > 3 ? ` và ${subjects.length - 3} nơi khác` : "");
 
@@ -247,25 +377,30 @@ function renderMessage(items, notSent) {
     action: several && items.every((i) => i.action === first.action) ? first.action : "",
     links: inAll("links"),
   };
-  const renderOne = (item, short) =>
-    block(`${item.level.icon} ${item.title}`, {
-      about: item.about.filter((line) => !common.about.includes(line)),
-      details: short ? [] : item.details.slice(0, item.details.length - tail),
-      action: short || common.action ? "" : item.action,
-      links: item.links.filter((line) => !common.links.includes(line)),
-    });
+  const renderOne = (item, short, buttons) =>
+    renderBlock(
+      `${item.level.icon} ${item.title}`,
+      {
+        about: item.about.filter((line) => !common.about.includes(line)),
+        details: short ? [] : item.details.slice(0, item.details.length - tail),
+        action: short || common.action ? "" : item.action,
+        links: item.links.filter((line) => !common.links.includes(line)),
+      },
+      buttons,
+    );
 
   // Too long: first shorten the last alerts, then leave them out. Whole lines only, so a link is never cut.
   // ponytail: renders again after every step, so at most 50 alerts are looked at.
   let shown = Math.min(items.length, 50);
   let short = 0;
-  const render = () => {
+  const render = (buttons) => {
     const missing = total - shown;
-    const shared = block("", common);
+    const shared = renderBlock("", common, buttons);
+    const sharedHeading = "🔗 Chung cho các cảnh báo trên:";
     return [
-      header,
-      ...items.slice(0, shown).map((item, i) => renderOne(item, i >= shown - short)),
-      shared && `Chung cho các cảnh báo trên:\n${shared}`,
+      buttons ? `<b>${escapeHtml(header)}</b>` : header,
+      ...items.slice(0, shown).map((item, i) => renderOne(item, i >= shown - short, buttons)),
+      shared && `${buttons ? `<b>${sharedHeading}</b>` : sharedHeading}\n${shared}`,
       missing && `… còn ${missing} cảnh báo nữa không hiển thị ở đây.`,
     ]
       .filter(Boolean)
@@ -276,7 +411,7 @@ function renderMessage(items, notSent) {
     shown -= 1;
     short = Math.min(short, shown);
   }
-  return render();
+  return result(render, shown);
 }
 
 export function formatAlertmanagerPayload(payload, options = {}) {
@@ -299,7 +434,7 @@ export function formatAlertmanagerPayload(payload, options = {}) {
     ],
     alertnames: [...new Set(normalized.alerts.map((a) => a.labels.alertname || "NexusMartAlert"))],
     alerts: normalized.alerts,
-    text: renderMessage(items, truncated),
+    ...renderMessage(items, truncated),
   };
 }
 
@@ -311,6 +446,7 @@ export async function sendTelegramMessage({
   botToken,
   chatId,
   text,
+  rich = null,
   apiBaseUrl = DEFAULT_API_BASE_URL,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxRetries = DEFAULT_MAX_RETRIES,
@@ -319,11 +455,9 @@ export async function sendTelegramMessage({
 }) {
   const base = apiBaseUrl.replace(/\/+$/, "");
   const endpoint = `${base}/bot${botToken}/sendMessage`;
-  const payload = JSON.stringify({
-    chat_id: chatId,
-    text,
-    disable_web_page_preview: true,
-  });
+  // Groups and channels have negative ids or names, and refuse effects.
+  let extra = rich && { ...rich, message_effect_id: Number(chatId) > 0 ? rich.message_effect_id : undefined };
+  let richError;
 
   let lastError = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -331,12 +465,12 @@ export async function sendTelegramMessage({
       const resp = await fetchImpl(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: payload,
+        body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true, ...extra }),
         signal: AbortSignal.timeout(timeoutMs),
       });
 
       if (resp.ok) {
-        return { ok: true, status: resp.status, attempts: attempt + 1 };
+        return { ok: true, status: resp.status, attempts: attempt + 1, richError };
       }
 
       const errBody = await resp.text().catch(() => "");
@@ -345,6 +479,14 @@ export async function sendTelegramMessage({
         botToken,
       );
       lastError = new Error(sanitized);
+
+      // Telegram did not accept the formatting, a button or the effect: an alert must arrive, so send the plain text.
+      if (resp.status === 400 && extra) {
+        extra = null;
+        richError = sanitized;
+        attempt -= 1;
+        continue;
+      }
 
       // Do not retry non-429 4xx responses (e.g. bad chat_id / unauthorized)
       if (resp.status >= 400 && resp.status < 500 && resp.status !== 429) {
@@ -525,6 +667,7 @@ export function createRelayServer(options = {}) {
           botToken,
           chatId,
           text: formatted.text,
+          rich: formatted.rich,
           apiBaseUrl,
           timeoutMs,
           maxRetries,
@@ -532,7 +675,7 @@ export function createRelayServer(options = {}) {
           fetchImpl,
         });
         record.delivery_status = "sent";
-        emitLog("INFO", {
+        emitLog(result.richError ? "WARN" : "INFO", {
           event: "telegram_sent",
           alert_id: record.id,
           status: record.status,
@@ -540,6 +683,7 @@ export function createRelayServer(options = {}) {
           services: record.services,
           alertnames: record.alertnames,
           attempts: result.attempts,
+          rich_error: result.richError,
         });
         return sendJSON(res, 200, {
           status: "sent",
