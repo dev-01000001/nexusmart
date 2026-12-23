@@ -405,7 +405,7 @@ def build():
     big(d, s, "Riêng ở mặt tiền, chung ở hạ tầng", "")
 
     s = d.slide("Demo: nexusmartai.store")
-    for i, t in enumerate(["Đổi giao diện website", "Tìm áo, đặt hàng, trả VietQR", "Shop xác nhận tiền",
+    for i, t in enumerate(["Hai website, một hệ thống", "Tìm áo, đặt hàng", "Shop xử lý đơn",
                            "Hỏi trợ lý AI, chat với shop"], 1):
         d.numbered(s, 1.5 + (i - 1) * 1.2, i, t, size=24)
 

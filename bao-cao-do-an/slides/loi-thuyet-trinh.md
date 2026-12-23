@@ -1,6 +1,6 @@
 # Lời thuyết trình bảo vệ đồ án NexusMart
 
-Bài này viết để **đọc nguyên văn**. Lời đọc khoảng 6,4 phút, tính cả chuyển người thì khoảng 7 phút, rồi demo khoảng 4 phút.
+Bài này viết để **đọc nguyên văn**. Lời đọc khoảng 6,4 phút, tính cả chuyển người thì khoảng 7 phút, rồi demo khoảng 5 phút.
 
 - Chữ thường: đọc to.
 - Dòng bắt đầu bằng 👉: việc cần làm, **không đọc**.
@@ -145,61 +145,65 @@ Sau đây, nhóm em xin demo trực tiếp.
 
 # Phần demo
 
-👉 Trước buổi: đăng nhập sẵn hai tab, một tab người bán và một tab người mua, của Kho Basic Sài Gòn (`saigon-basics.nexusmartai.store`).
+👉 Mở sẵn 4 tab trước khi vào phòng, đúng thứ tự này:
 
-### Bước 1 · Đổi giao diện website · TIỆP
+👉 Tab 1: `menlam-ceramics.nexusmartai.store` · Tab 2: `saigon-basics.nexusmartai.store`, đã đăng nhập người mua, đã có địa chỉ nhận hàng, giỏ hàng trống · Tab 3: `nexusmartai.store/seller/orders`, đã đăng nhập người bán của Kho Basic Sài Gòn · Tab 4: video dự phòng.
 
-👉 Mở tab người bán, vào phần thiết kế website.
+### Bước 1 · Hai website, một hệ thống · TIỆP · 40 giây
 
-Đây là trang dành cho người bán. Em sẽ đổi màu chủ đạo của website.
+👉 Mở tab 1, cuộn nhẹ trang chủ.
 
-👉 Đổi màu, bấm **Xuất bản**.
+Đây là website của một shop bán gốm.
 
-Em bấm Xuất bản. Bây giờ em mở website của shop.
+👉 Mở tab 2, cuộn nhẹ trang chủ.
 
-👉 Mở website shop, chờ khoảng 5 giây rồi tải lại.
+Còn đây là website của một shop bán quần áo. Hai website có tên miền, giao diện và sản phẩm khác nhau, nhưng chạy chung một hệ thống phía sau. Bây giờ em sẽ mua thử một chiếc áo.
 
-Website đã đổi màu. Người bán tự làm được việc này, không cần biết lập trình.
+### Bước 2 · Tìm áo và đặt hàng · TIỆP · 90 giây
 
-### Bước 2 · Tìm áo và đặt hàng · TIỆP
+👉 Ở tab 2, bấm ô tìm kiếm, gõ: `ao thun den`, bấm **Tìm kiếm**.
 
-👉 Sang tab người mua, gõ vào ô tìm kiếm: `ao thun den`
+Em gõ "ao thun den", không có dấu, hệ thống vẫn tìm ra áo thun đen.
 
-Bây giờ em là người mua. Em gõ "ao thun den", không có dấu, hệ thống vẫn tìm ra áo thun đen.
+👉 Chọn "Áo thun Oversize 260gsm Vai xuôi Đen tuyền và Đen than". Chọn màu, chọn size, bấm **Thêm vào giỏ**.
 
-👉 Chọn "Áo thun Oversize 260gsm Vai xuôi Đen tuyền và Đen than", chọn size, thêm vào giỏ, sang trang thanh toán.
+Em chọn chiếc áo này, chọn size, rồi thêm vào giỏ.
 
-Em chọn chiếc áo này, thêm vào giỏ và đặt hàng. Em chọn trả bằng VietQR.
+👉 Bấm **Xem giỏ hàng**, rồi **Tiến hành thanh toán**. Chọn **Thanh toán khi nhận hàng**.
 
-👉 Bấm Đặt hàng, chờ mã QR hiện ra. **Không quét mã.**
+Địa chỉ nhận hàng và phí vận chuyển đã có sẵn. Em chọn thanh toán khi nhận hàng.
 
-Đơn đã được tạo và hàng đã được giữ cho em. Mã QR này trỏ thẳng vào tài khoản của shop, tiền không đi qua nền tảng.
+👉 Bấm **Đặt hàng**, chờ trang chi tiết đơn hiện ra.
 
-### Bước 3 · Shop xác nhận tiền · TIỆP
+Đơn đã đặt thành công. Lúc này hệ thống vừa giữ hàng, vừa lưu đơn, đúng như các bước bạn Tuấn đã trình bày.
 
-👉 Sang tab người bán, mở đơn vừa đặt.
+### Bước 3 · Shop xử lý đơn · TIỆP · 40 giây
 
-Bên người bán đã thấy đơn mới. Trong buổi demo, nhóm em không chuyển tiền thật. Em xin bấm thay bước shop kiểm tra tài khoản ngân hàng.
+👉 Mở tab 3, tải lại trang, bấm vào đơn mới nhất.
 
-👉 Bấm **Đã nhận tiền**, rồi quay lại tab người mua.
+Đây là trang của người bán. Đơn em vừa đặt đã có ở đây.
 
-Bên người mua, trạng thái đơn tự cập nhật, em không cần tải lại trang.
+👉 Bấm **Chuẩn bị hàng**.
 
-Tiếp theo, em mời bạn Tài demo trợ lý AI.
+Shop bấm chuẩn bị hàng.
 
-### Bước 4 · Trợ lý AI và chat · TÀI
+👉 Quay lại tab 2, tải lại trang đơn hàng.
 
-👉 Ở tab người mua, mở lại trang chiếc áo vừa đặt. Bấm **Hỗ trợ**, chọn **Trợ lý AI**.
+Bên người mua, đơn đã chuyển sang trạng thái đang chuẩn bị. Tiếp theo, em mời bạn Tài demo trợ lý AI.
+
+### Bước 4 · Trợ lý AI và chat · TÀI · 110 giây
+
+👉 Ở tab 2, mở lại trang chiếc áo. Bấm **Hỗ trợ**, chọn **Trợ lý AI**.
 
 Bây giờ em hỏi trợ lý AI về chính chiếc áo này.
 
 👉 Gõ: `Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?`
 
-Em hỏi chọn size áo cho người cao một mét bảy lăm, nặng bảy mươi ký. Trong lúc chờ, câu hỏi đang đi qua các lớp kiểm tra mà em vừa trình bày.
+Em nhờ trợ lý chọn size cho người cao một mét bảy lăm, nặng bảy mươi ký. Trợ lý cần khoảng năm giây để tra dữ liệu của shop và kiểm tra câu trả lời.
 
 👉 Chờ câu trả lời hiện ra.
 
-Trợ lý đã trả lời cho đúng chiếc áo đang xem. Giá và tên sản phẩm ở đây đều đã được đối chiếu với dữ liệu của shop.
+Trợ lý đã trả lời cho đúng chiếc áo đang xem. Giá và tên sản phẩm đều được đối chiếu với dữ liệu của shop.
 
 👉 Gõ: `Đơn hàng gần nhất của mình đang tới đâu rồi?`
 
@@ -207,21 +211,21 @@ Em hỏi tiếp về đơn hàng vừa đặt.
 
 👉 Chờ câu trả lời hiện ra.
 
-Trợ lý tìm ra đúng đơn đó. Trợ lý chỉ xem được đơn của chính người đang hỏi, không xem được đơn của người khác.
+Trợ lý tìm ra đúng đơn đó. Trợ lý chỉ xem được đơn của chính người đang hỏi.
 
-👉 Chuyển sang chat với shop, gửi: `Shop ơi, đơn này khi nào giao ạ?` Rồi sang tab người bán.
+👉 Mở lại trang đơn hàng, bấm **Chat với cửa hàng**, gửi: `Shop ơi, đơn này khi nào giao ạ?` Sang tab 3, mở mục **Tin nhắn**.
 
-Nếu khách muốn gặp người thật, khách nhắn thẳng cho shop. Bên người bán, tin nhắn hiện lên ngay.
+Nếu muốn gặp người thật, khách nhắn thẳng cho shop, và bên người bán nhận được tin nhắn. Em mời bạn Tiệp kết thúc.
 
-Phần demo của em đến đây là hết. Em mời bạn Tiệp.
-
-### Kết thúc · TIỆP
+### Kết thúc · TIỆP · 15 giây
 
 Phần trình bày của nhóm em đến đây là hết. Nhóm em xin cảm ơn Hội đồng đã lắng nghe, và rất mong nhận được câu hỏi, góp ý của các thầy cô ạ.
 
 ---
 
 # Khi gặp trục trặc thì đọc
+
+**Sắp hết giờ:** bỏ phần chat với shop. Vẫn thiếu giờ thì bỏ luôn câu hỏi AI thứ hai.
 
 **Trợ lý AI trả lời chậm:**
 Dạ, trợ lý cần khoảng năm giây để tra dữ liệu và kiểm tra câu trả lời. Đây là hạn chế nhóm em vừa nêu ạ.
@@ -232,7 +236,7 @@ Dạ, lớp kiểm tra đã bỏ những dòng không khớp với dữ liệu c
 **Mạng lỗi, không vào được trang:**
 Dạ, mạng đang chậm, nhóm em xin phép chuyển sang video đã quay sẵn ạ.
 
-👉 Mở video trong `.runs/walkthrough-2312b/video/` trên máy Mac của Tài, file 01 đến 06. Video đặt hàng trả bằng COD, không có cảnh VietQR.
+👉 Mở video trong `.runs/walkthrough-2312b/video/` trên máy Mac của Tài, file 01 đến 06.
 
 **Được hỏi câu mình không chắc:**
 Dạ, phần này em chưa có số liệu chắc chắn, em xin phép ghi nhận và kiểm tra lại ạ.
@@ -242,8 +246,9 @@ Dạ, phần này em chưa có số liệu chắc chắn, em xin phép ghi nhậ
 # Ghi chú, không đọc
 
 **Trước buổi demo**
-- Tập đủ bốn bước ít nhất một lượt. Chưa ai thử trên prod: đăng nhập người bán của Kho Basic Sài Gòn, hai câu hỏi AI ở shop này, và nút "Đã nhận tiền".
-- **Không quét mã, không chuyển tiền.** Mã VietQR trỏ vào tài khoản ngân hàng thật.
+- Tập đủ bốn bước ít nhất một lượt. Chưa ai thử trên prod: đăng nhập người bán của Kho Basic Sài Gòn và hai câu hỏi AI ở shop này. Luồng đặt COD và xử lý đơn đã chạy được trên prod đêm 23/12, ở shop Bạch Đằng.
+- Trả bằng **COD**, không chọn VietQR: mã VietQR hiện tài khoản ngân hàng thật.
+- Dừng ở nút Chuẩn bị hàng, không bấm Tạo vận đơn: nút đó gọi sang Giao Hàng Nhanh nên phải chờ thêm.
 - Không dùng Xưởng Dệt Bạch Đằng: tài khoản người bán đã đổi email ngày 23/12.
 - Câu hỏi AI dự phòng: `Áo này có những màu nào, còn size L không?` Tránh câu mở kiểu "gợi ý quà khoảng 300 nghìn".
 
