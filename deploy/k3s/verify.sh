@@ -40,6 +40,7 @@ check "recent traces in Tempo" "$(count 'tempo:3200/proxy/api/search?limit=5' tr
 http "Alertmanager" http://127.0.0.1:9093/-/ready
 http "Grafana" http://127.0.0.1:3400/api/health
 http "aiops readiness" http://127.0.0.1:8092/readyz
+if n=$(kubectl get nodes --no-headers) && ! grep -vw Ready <<<"$n"; then echo "ok    all machines ready: $(wc -l <<<"$n")"; else echo "FAIL  a machine is not ready"; fail=1; fi
 pods=$(kubectl get pods -A --no-headers) || fail=1
 bad=$(awk '{split($3,a,"/")} $4!="Completed" && ($4!="Running" || a[1]!=a[2])' <<<"$pods")
 if [ -z "$bad" ]; then echo "ok    all pods ready"; else echo "FAIL  pods not ready:"; echo "$bad"; fail=1; fi

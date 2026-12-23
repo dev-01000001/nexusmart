@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Deploys the current images and .env of a compose checkout to the single-node k3s cluster "nexusmart". Safe to re-run.
-#   up.sh [--rehearsal] [cluster|images|secrets|infra|apps|monitoring|tunnel|prune ...]     (no step = all but prune)
+# Deploys the current images and .env of a compose checkout to the k3s cluster "nexusmart". Safe to re-run.
+#   up.sh [--rehearsal] [cluster|images|secrets|infra|apps|monitoring|tunnel|prune|node2 ...]     (no step = all but prune and node2)
 # --rehearsal  run against a copy of the data: no real email, no real LLM calls, no public tunnel.
-# K3S_STATE    kubeconfig, aiops token and data directory (default ~/nexusmart-prod/k3s)
+# K3S_STATE    kubeconfig, aiops token and data directory (default ~/nexusmart-prod/k3s). With node2.env in it there is a second machine:
+#              LAN=<address of this machine> ME=<address of the second one> SSH=<user@address> PASSWORD_FILE=<file with its SSH password>
 # COMPOSE_DIR  checkout with .env and docker-compose.yml (default: this repository)
 # TUNNEL_DIR   cloudflared config.yml and credentials (default ~/nexusmart-prod/cloudflared)
 set -euo pipefail
@@ -15,6 +16,10 @@ all="cluster images secrets infra apps monitoring"; [ -n "$flag" ] || all="$all 
 steps=${*:-$all}
 cd "${COMPOSE_DIR:-$REPO}"
 sha=$(cat .deployed-sha 2>/dev/null || git rev-parse --short HEAD)
+
+[ ! -f "$K/node2.env" ] || . "$K/node2.env"
+# Runs a command on the second machine. It may be off: only `up.sh node2` fails then, never a deploy.
+n2() { timeout 180 sshpass -f "$PASSWORD_FILE" ssh -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 "$SSH" "$@"; }
 
 apply() { kubectl apply --server-side --force-conflicts -f -; }
 cm() { kubectl -n "$1" create configmap "$2" "${@:3}" --dry-run=client -o yaml | apply; }
@@ -46,13 +51,20 @@ cluster)
   (umask 077; k3d kubeconfig get nexusmart > "$K/kubeconfig.new"); mv "$K/kubeconfig.new" "$K/kubeconfig" ;;   # its certificate lasts a year
 images)
   # One image at a time through a pipe: `k3d image import` writes all of them to the shared disk at once, and stalls everything else on it.
+  remote=${SSH:+yes}; [ -z "$remote" ] || docker start nexusmart-lan >/dev/null || remote=no
   for s in $APPS aiops telegram-relay; do
     i="nexusmart-prod-$s:$sha"; rc=0; docker tag "nexusmart-prod-$s:latest" "$i"
     docker save "$i" | docker exec -i $NODE ctr -n k8s.io images import - >/dev/null || rc=$?
+    case $remote:$s in yes:web|yes:gateway) docker save "$i" | n2 docker exec -i nexusmart-agent ctr -n k8s.io images import - >/dev/null || remote=no ;; esac
     docker rmi "$i" >/dev/null
     # Pods never pull these images, so a missing one must stop the deploy here.
     if [ $rc != 0 ] || ! docker exec $NODE crictl inspecti -q "docker.io/library/$i" >/dev/null; then echo "image $i is not on the node after the import" >&2; exit 1; fi
-  done ;;
+  done
+  # Without the new images no new pod may go to the second machine.
+  case $remote in
+    yes) kubectl uncordon nexusmart-node2 >/dev/null || true ;;
+    no) echo "the second machine did not get the images: all pods stay on this one" >&2; kubectl cordon nexusmart-node2 >/dev/null || true ;;
+  esac ;;
 secrets)
   for n in $APP monitoring; do kubectl get namespace $n >/dev/null 2>&1 || kubectl create namespace $n; done
   [ -s "$K/aiops-token" ] || (umask 077; openssl rand -hex 32 > "$K/aiops-token")
@@ -117,7 +129,7 @@ monitoring)
   stamp monitoring ds/promtail cm/promtail-config
   helm_up aiops monitoring -f "$C/values-aiops.yaml"
   for s in prometheus prometheus-public alertmanager telegram-relay loki tempo grafana kube-state-metrics sql-exporter aiops; do ready monitoring "deploy/$s" 600s; done
-  for s in promtail node-exporter; do ready monitoring "ds/$s" 120s; done ;;
+  for s in promtail node-exporter; do ready monitoring "ds/$s" 120s || kubectl get nodes --no-headers | grep -q NotReady; done ;;   # the second machine may be off
 tunnel)
   if [ -n "$flag" ]; then echo "the tunnel carries public traffic: not available in a rehearsal" >&2; exit 2; fi
   # The directory belongs to uid 1001 (mode 700), so a container reads it. The files go straight into the Secret.
@@ -131,6 +143,33 @@ tunnel)
 prune)
   # Drops images no container uses. Works by image id: removing single tags could take an image a running service shares.
   # The pause image is in every pod but in no container; without the pin, new pods would depend on Docker Hub.
-  docker exec $NODE sh -ec 'for i in $(ctr -n k8s.io images ls -q | grep mirrored-pause); do ctr -n k8s.io images label "$i" io.cri-containerd.pinned=pinned >/dev/null; done; crictl rmi --prune >/dev/null' ;;
+  docker exec $NODE sh -ec 'for i in $(ctr -n k8s.io images ls -q | grep mirrored-pause); do ctr -n k8s.io images label "$i" io.cri-containerd.pinned=pinned >/dev/null; done; crictl rmi --prune >/dev/null'
+  [ -z "${SSH:-}" ] || n2 docker exec nexusmart-agent crictl rmi --prune >/dev/null || echo "old images stay on the second machine" >&2 ;;
+node2)
+  # Joins the second machine. The first run restarts k3s, and the site is away for some minutes. Later runs only start what is not running.
+  : "${SSH:?no $K/node2.env, see README.md}"
+  ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $NODE)
+  # This token only admits agents; the token of the server would give the other machine the whole cluster.
+  [ -s "$K/agent-token" ] || (umask 077; openssl rand -hex 32 > "$K/agent-token")
+  # advertise-address: pods on this machine must reach the API without the LAN, whose address may change.
+  want="node-external-ip: $LAN
+tls-san: [$LAN]
+advertise-address: $ip
+flannel-backend: wireguard-native
+flannel-external-ip: true
+agent-token: $(cat "$K/agent-token")"
+  if [ "$(docker exec $NODE cat /etc/rancher/k3s/config.yaml 2>/dev/null)" != "$want" ]; then
+    docker exec -i $NODE sh -c 'umask 077; cat > /etc/rancher/k3s/config.yaml' <<<"$want"
+    docker restart -t 180 $NODE >/dev/null; api
+  fi
+  # The LAN ports are in a container of their own, so the cluster also starts when this machine has another address. The fixed address keeps $ip free for k3s.
+  docker start nexusmart-lan >/dev/null 2>&1 || docker run -d --name nexusmart-lan --network k3d-nexusmart --ip "${ip%.*}.250" --memory 64m --restart unless-stopped \
+    -p "$LAN:6443:6443" -p "$LAN:10250:10250" -p "$LAN:51820:51820/udp" --entrypoint sh nginxinc/nginx-unprivileged:1.30-alpine -c "
+      echo 'worker_processes 1; pid /tmp/n.pid; error_log stderr error; events {} stream { proxy_connect_timeout 3s; proxy_timeout 1h;
+        server { listen 6443; proxy_pass $ip:6443; } server { listen 10250; proxy_pass $ip:10250; } server { listen 51820 udp; proxy_pass $ip:51820; } }' > /tmp/n.conf
+      exec nginx -c /tmp/n.conf -g 'daemon off;'" >/dev/null
+  { printf "export K3S_TOKEN='%s' LAN='%s' SERVER='%s' ME='%s'\n" "$(cat "$K/agent-token")" "$LAN" "$ip" "$ME"; cat "$C/node2-agent.sh"; } | n2 bash -s
+  timeout 180 sh -c 'until kubectl get node nexusmart-node2 >/dev/null 2>&1; do sleep 2; done'
+  kubectl wait --for=condition=Ready node/nexusmart-node2 --timeout=180s ;;
 *) echo "unknown step: $step" >&2; exit 2 ;;
 esac; done

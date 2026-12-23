@@ -3,3 +3,18 @@ resources:
   limits: {cpu: "2", memory: 1Gi}
 # The home page calls the gateway: a slow backend must not restart web.
 probes: {liveness: {path: /icon.svg}}
+# One pod handles about 30 pages/s with 1.3 CPU. The target is a percentage of the request: 500 = half a CPU.
+hpa: {enabled: true, targetCPUUtilizationPercentage: 500}
+# The first pod stays on the machine with the databases; the next one goes to the second machine, when that is up and has the images.
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - {weight: 100, preference: {matchExpressions: [{key: nexusmart.io/remote, operator: DoesNotExist}]}}
+tolerations: [{key: nexusmart.io/remote, operator: Exists, effect: NoSchedule}]
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor  # a machine that is off or has no images does not count
+    matchLabelKeys: [pod-template-hash]
+    labelSelector: {matchLabels: {app.kubernetes.io/name: web}}

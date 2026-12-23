@@ -27,9 +27,11 @@ scrape_configs:
     scheme: https
     metrics_path: /metrics/cadvisor
     authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
-    # The kubelet certificate is not signed by the cluster CA mounted in pods; this connection never leaves the host.
-    tls_config: {insecure_skip_verify: true}
+    tls_config: {ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
     kubernetes_sd_configs: [{role: node}]
+    # The internal address of the second machine only exists on that machine.
+    relabel_configs: &node-address
+      - {source_labels: [__meta_kubernetes_node_label_nexusmart_io_remote, __meta_kubernetes_node_address_ExternalIP], regex: "true;(.+)", target_label: __address__, replacement: "$1:10250"}
     metric_relabel_configs:
       - {source_labels: [namespace], regex: .+, action: keep}
       # One series per container; network counters only exist per pod.
@@ -41,8 +43,9 @@ scrape_configs:
     scrape_interval: 1m  # k3s answers with the metrics of all its components (over 6 MB), of which three are kept
     scheme: https
     authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
-    tls_config: {insecure_skip_verify: true}
+    tls_config: {ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
     kubernetes_sd_configs: [{role: node}]
+    relabel_configs: *node-address
     metric_relabel_configs:
       - {source_labels: [__name__], regex: kubelet_running_pods|kubelet_volume_stats_(used|capacity)_bytes, action: keep}
   - job_name: kube-state-metrics

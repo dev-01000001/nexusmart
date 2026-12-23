@@ -1,5 +1,5 @@
-# Single-node k3s v1.37.2 in Docker through k3d v5.9.0 (ADR-0008). Created by `up.sh cluster`, which also mounts the data directory.
-# Every port binds to 127.0.0.1; public traffic only enters through cloudflared.
+# k3s v1.37.2 in Docker through k3d v5.9.0 (ADR-0008). Created by `up.sh cluster`, which also mounts the data directory.
+# Every port here binds to 127.0.0.1; public traffic only enters through cloudflared. `up.sh node2` adds a second machine and its LAN ports.
 # Settings here only take effect on a new cluster: k3d cluster delete nexusmart (keeps the data directory), then up.sh.
 apiVersion: k3d.io/v1alpha5
 kind: Simple

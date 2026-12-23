@@ -10,13 +10,17 @@ tests:
       - {series: 'kube_pod_container_status_ready{namespace="nexusmart-production", pod="web-new", container="web"}', values: "0x44"}
       - {series: 'kube_pod_container_status_restarts_total{namespace="nexusmart-production", pod="order-1", container="order"}', values: "0x10 1x4 2x4 3x4 4x20"}
       - {series: 'kube_pod_container_status_restarts_total{namespace="nexusmart-production", pod="cart-1", container="cart"}', values: "0x20 1x24"}
-      - {series: 'node_filesystem_avail_bytes{node="n1", mountpoint="/"}', values: "5368709120x44"}
-      - {series: 'node_filesystem_avail_bytes{node="n2", mountpoint="/"}', values: "53687091200x44"}
+      - {series: 'node_filesystem_avail_bytes{node="k3d-n1", mountpoint="/"}', values: "5368709120x44"}
+      - {series: 'node_filesystem_avail_bytes{node="k3d-n2", mountpoint="/"}', values: "53687091200x44"}
+      - {series: 'node_filesystem_avail_bytes{node="n3", mountpoint="/"}', values: "5368709120x44"}
+      - {series: 'kube_node_status_condition{node="k3d-n1", condition="Ready", status="true"}', values: "1x44"}
+      - {series: 'kube_node_status_condition{node="n3", condition="Ready", status="true"}', values: "0x44"}
     promql_expr_test:
-      - {expr: 'count by (alertname, service) (ALERTS{alertstate="firing"})', eval_time: 4m, exp_samples: []}
+      - {expr: 'count by (alertname, service) (ALERTS{alertstate="firing"})', eval_time: 1m, exp_samples: []}
       - expr: count by (alertname, service) (ALERTS{alertstate="firing"})
         eval_time: 20m
         exp_samples:
           - {labels: '{alertname="NexusMartWorkloadNotReady", service="postgres"}', value: 1}
           - {labels: '{alertname="NexusMartContainerRestarting", service="order"}', value: 1}
           - {labels: '{alertname="NexusMartNodeDiskLow", service="node"}', value: 1}
+          - {labels: '{alertname="NexusMartNodeDown", service="node"}', value: 1}

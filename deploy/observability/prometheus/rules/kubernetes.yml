@@ -52,7 +52,7 @@ groups:
 
       # The disk is shared with other work on the machine. deploy.sh stops below 8 GiB, kubelet evicts pods below 1 GiB.
       - alert: NexusMartNodeDiskLow
-        expr: min by (node) (node_filesystem_avail_bytes{mountpoint="/"}) < 10 * 1024 ^ 3
+        expr: min by (node) (node_filesystem_avail_bytes{mountpoint="/",node=~"k3d-.+"}) < 10 * 1024 ^ 3
         for: 5m
         labels:
           severity: critical
@@ -69,6 +69,24 @@ groups:
           action: |-
             1. Tìm thư mục lớn: docker system df, rồi du -xh --max-depth=2 / | sort -h | tail
             2. Xóa image cũ trong cụm: deploy/k3s/up.sh prune. Không xóa volume khi chưa có bản sao lưu.
+          dashboard: "/d/nexusmart-k3s-aiops"
+
+      # Only the second machine can be reported: without the first one there is no Prometheus.
+      - alert: NexusMartNodeDown
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          service: node
+          component: kubernetes
+        annotations:
+          summary: "Máy {{ $labels.node }} đã rời cụm"
+          description: "Kubernetes không liên lạc được với máy này. Trang web vẫn chạy trên máy chính, nhưng chịu tải kém hơn."
+          value: "mất liên lạc"
+          threshold: "2 phút"
+          action: |-
+            1. Kiểm tra máy có bật và có mạng không.
+            2. Chạy deploy/k3s/up.sh node2 trên máy chính để khởi động lại phần còn thiếu.
           dashboard: "/d/nexusmart-k3s-aiops"
 
       - alert: NexusMartNodeMemoryLow
