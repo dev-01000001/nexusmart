@@ -2,8 +2,8 @@
 Dựng slide bảo vệ đồ án (20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (32 slide: 23 chính, ~20 phút + 9 phụ lục)
-Tái sử dụng class Deck và tiện ích của build_slides.py.
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (23 slide, ~20 phút)
+Tái sử dụng class Deck và tiện ích của build_slides.py; mute_red() đổi tông đỏ của template sang xám.
 Ảnh trợ lý AI (slides/img/) cắt từ video dự phòng quay trên prod ngày 21/12 (Claude thật).
 """
 from __future__ import annotations
@@ -11,12 +11,12 @@ from __future__ import annotations
 import copy
 
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.util import Inches, Pt
+from pptx.enum.text import PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.util import Inches
 
 from build_slides import (
-    DIAG, HERE, PINK, SHOTS, W0, X0, Y_END, Deck, set_para, set_text, style_run,
+    DIAG, HERE, SHOTS, W0, X0, Y_END, Deck, set_para, set_text,
 )
 
 OUT = HERE / "Slide_BaoVe_NexusMart.pptx"
@@ -57,24 +57,6 @@ class DefenseDeck(Deck):
     def notes(s, text):
         s.notes_slide.notes_text_frame.text = text
 
-    def code(self, s, x, y, w, lines, size=13):
-        h = 0.2 + len(lines) * size * 1.35 / 72
-        box = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
-        box.fill.solid(); box.fill.fore_color.rgb = PINK
-        box.line.color.rgb = RGBColor(0xC0, 0x00, 0x00); box.line.width = Pt(0.75)
-        box.shadow.inherit = False
-        tf = box.text_frame
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        tf.margin_left = Inches(0.15)
-        for i, ln in enumerate(lines):
-            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-            p.alignment = PP_ALIGN.LEFT
-            r = p.add_run(); r.text = ln
-            style_run(r, size)
-            r.font.name = "Consolas"
-        return y + h
-
     def figure(self, s, name, y, h, caption=None, folder=DIAG, border=False):
         _, (ix, iy, iw, ih) = self.image(s, folder / name, X0, y, W0, h, border=border)
         bottom = iy + ih
@@ -88,6 +70,80 @@ class DefenseDeck(Deck):
         _, (ix, iy, iw, ih) = self.image(s, SHOTS / name, x, y, w, h, border=True)
         self.caption(s, x, iy + ih + 0.03, w, caption)
         return iy + ih + 0.33
+
+
+# Tông trung tính: nền trắng, chữ xám than, đỏ gạch trầm chỉ còn ở điểm nhấn nhỏ
+INK, ACCENT, RULE, HEAD, PANEL, MUTED = "262626", "8E4A47", "D0D0D0", "EDEDED", "F8F8F8", "7F7F7F"
+REDS = {"C00000", "BB2019"}
+
+
+def _paint(clr, value):
+    """Đặt màu và bỏ alpha/lumMod đi kèm của template."""
+    clr.set("val", value)
+    for mod in list(clr):
+        clr.remove(mod)
+
+
+def _mute_shape(sp):
+    fill = sp.find(f"{qn('p:spPr')}/{qn('a:solidFill')}/{qn('a:srgbClr')}")
+    fill_val = fill.get("val") if fill is not None else None
+    ph = sp.find(f".//{qn('p:nvPr')}/{qn('p:ph')}")
+    footer = ph is not None and ph.get("type") in ("dt", "ftr", "sldNum")
+    is_text_box = sp.find(f"{qn('p:nvSpPr')}/{qn('p:cNvSpPr')}[@txBox='1']") is not None
+    # câu chốt in đậm giữ màu nhấn, chữ đỏ khác về xám than
+    for clr in sp.iter(qn("a:srgbClr")):
+        if clr is fill:
+            continue
+        parents = [el.tag for el in clr.iterancestors()]
+        val = clr.get("val")
+        if qn("a:buClr") in parents:
+            if val in REDS:
+                _paint(clr, ACCENT)
+        elif qn("a:ln") in parents:
+            if val in REDS:
+                _paint(clr, RULE)
+        elif qn("p:txBody") in parents:
+            if footer:
+                _paint(clr, MUTED)
+            elif val in REDS:
+                bold = clr.getparent().getparent().get("b") == "1"
+                _paint(clr, ACCENT if is_text_box and bold else INK)
+            elif val == "FFFFFF" and fill_val == "C00000":
+                _paint(clr, INK)  # chữ trắng trên dải tiêu đề nay đã xám nhạt
+        elif val in REDS:
+            _paint(clr, ACCENT)
+    if fill is None:
+        return
+    if footer:
+        fill.getparent().getparent().replace(
+            fill.getparent(), fill.getparent().makeelement(qn("a:noFill"), {}))
+    elif fill_val == "C00000":
+        _paint(fill, HEAD)
+    elif fill_val == "BB2019":
+        _paint(fill, ACCENT)
+    elif fill_val == "FFF7F7":
+        _paint(fill, PANEL)
+
+
+def mute_red(prs):
+    """Đổi tông đỏ ở master, layout, theme và slide; không đụng chữ, ảnh hay bố cục."""
+    master = prs.slide_masters[0]
+    for part in (master, *master.slide_layouts, *prs.slides):
+        root = part._element
+        for clr in root.iterfind(f"{qn('p:cSld')}/{qn('p:bg')}//{qn('a:srgbClr')}"):
+            _paint(clr, "FFFFFF")
+        for sp in root.iter(qn("p:sp")):
+            _mute_shape(sp)
+        for cxn in root.iter(qn("p:cxnSp")):
+            for clr in cxn.iter(qn("a:srgbClr")):
+                if clr.get("val") in REDS:
+                    _paint(clr, RULE)
+    # style bảng lấy accent3 (nâu hồng) cho đường kẻ và hàng xen kẽ
+    for rel in master.part.rels.values():
+        if rel.reltype.endswith("/theme"):
+            blob = rel.target_part.blob
+            assert b"B58B80" in blob, "theme template đã đổi accent3"
+            rel.target_part._blob = blob.replace(b"B58B80", b"A6A6A6")
 
 
 def build():
@@ -137,8 +193,7 @@ def build():
             from build_slides import FOOTER_TEXT
             set_text(sh, FOOTER_TEXT)
     d.notes(toc, f"[{TIEP} · 0,25 phút]\nBài trình bày gồm 6 phần. Phần 1 do Tiệp, phần 2 Tân, phần 3 Thái, "
-                 "phần 4 Tuấn và Tài, phần 5–6 Tiệp tổng kết. Tổng ~20 phút; phụ lục sau slide cảm ơn "
-                 "chỉ mở khi Hội đồng hỏi sâu.")
+                 "phần 4 Tuấn và Tài, phần 5–6 Tiệp tổng kết. Tổng ~20 phút.")
 
     # 3. Đặt vấn đề: bức tranh chung
     s = d.slide("Đặt vấn đề", notes=(
@@ -248,8 +303,7 @@ def build():
         f"[{TAN} · 1 phút]\nTách theo miền nghiệp vụ. 11 service viết bằng Go cho tốc độ phát triển; "
         "payment và aiops viết bằng Rust vì cần an toàn bộ nhớ, tính tiền chính xác và chạy nền nhẹ. "
         "Database per service: 11 service có CSDL PostgreSQL riêng (10 trên container postgres, search_db riêng có pgvector), "
-        "không service nào đọc thẳng CSDL của service khác; gateway và cart chỉ dùng Redis. Tiền lưu số nguyên VND, không dùng số thực. "
-        "Sơ đồ dữ liệu nằm ở phụ lục."))
+        "không service nào đọc thẳng CSDL của service khác; gateway và cart chỉ dùng Redis. Tiền lưu số nguyên VND, không dùng số thực."))
     d.table(s, X0, 1.1, W0, [
         ["Service", "Ngôn ngữ", "Phụ trách"],
         ["gateway", "Go", "Nhận request, giới hạn tần suất, kiểm quyền"],
@@ -411,7 +465,7 @@ def build():
         f"[{TIEP} (thao tác), {TAI} (phần AI/chat) · 2 phút]\nDemo trực tiếp trên nexusmartai.store, chỉ 3 bước để kịp "
         "2 phút. Đăng nhập sẵn các tab: người bán, người mua; dùng cửa hàng đã duyệt sẵn. "
         "Đăng ký cửa hàng, quản trị duyệt, nhập CSV không demo trực tiếp; nếu Hội đồng muốn xem: video 05 có màn "
-        "duyệt cửa hàng, phụ lục có ảnh Kênh Người Bán và Trang quản trị. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
+        "duyệt cửa hàng. Nếu mạng lỗi, chuyển ngay sang video quay sẵn "
         "(.runs/walkthrough-2112/video, 6 luồng)."))
     demo = [
         "Người bán chỉnh giao diện, xuất bản website; xem tên miền riêng",
@@ -503,102 +557,8 @@ def build():
             sh._element.getparent().remove(sh._element)
     d.notes(s, f"[{TIEP} · –]\nCảm ơn và mời Hội đồng đặt câu hỏi.")
 
-    # ============================================ PHỤ LỤC (chỉ mở khi Hội đồng hỏi)
-    ask = "[Phụ lục · chỉ mở khi được hỏi]\n"
-    d.slide("Phụ lục", layout="Section", subtitle="Tài liệu dự phòng khi Hội đồng hỏi sâu",
-            notes=ask + "Không trình bày trong 20 phút. Nhảy thẳng tới slide cần thiết khi được hỏi.")
-
-    s = d.slide("Phụ lục – Đối tượng sử dụng và nghiệp vụ chính", notes=ask + (
-        f"{TIEP}: ba nhóm người dùng chính và các hệ thống bên ngoài. "
-        "Nhấn mạnh quản trị nền tảng được chia 6 vai trò với 56 quyền, không phải một tài khoản admin chung."))
-    d.table(s, X0, 1.15, W0, [
-        ["Tác nhân", "Nghiệp vụ chính"],
-        ["Người mua", "Tìm kiếm có/không dấu, giỏ hàng, đặt hàng và thanh toán, theo dõi đơn, đổi trả, "
-                      "chat với cửa hàng, hỏi trợ lý AI"],
-        ["Người bán", "Đăng ký cửa hàng (KYC), sản phẩm/SKU, nhập CSV, xử lý đơn, thiết kế website, "
-                      "gắn tên miền, voucher, Flash Sale, rút tiền"],
-        ["Quản trị nền tảng\n(6 vai trò, 56 quyền)", "Duyệt cửa hàng, kiểm duyệt sản phẩm, khiếu nại, "
-                      "đối soát và chi trả, chăm sóc khách hàng, nhật ký kiểm toán"],
-        ["Hệ thống ngoài", "Cổng thanh toán, hãng vận chuyển, LLM, Cloudflare (DNS, tên miền)"],
-    ], [2.5, 6.9], size=15, row_h=1.05)
-
-    s = d.slide("Phụ lục – Quy trình nghiệp vụ tổng quan", notes=ask + (
-        f"{TIEP}: đi theo sơ đồ: người bán đăng ký, quản trị duyệt, người bán dựng website và đăng sản phẩm, "
-        "người mua đặt hàng và thanh toán, đơn được giao, tiền giữ lại rồi chi trả cho người bán."))
-    d.figure(s, "fig_1_1_business_flow.png", 1.05, 5.55,
-             caption="Từ đăng ký cửa hàng đến vận hành và chi trả cho người bán")
-
-    s = d.slide("Phụ lục – Thiết kế dữ liệu", notes=ask + (
-        f"{TAN}: mỗi service sở hữu CSDL riêng, muốn lấy dữ liệu của service khác phải gọi gRPC hoặc nghe sự kiện. "
-        "Nét liền là khoá ngoại trong cùng CSDL, nét đứt là tham chiếu giữa service (không JOIN chéo CSDL). "
-        "Dữ liệu người bán luôn lọc theo shop_id lấy từ JWT. Tiền lưu số nguyên VND."))
-    d.figure(s, "fig_3_3_domain_erd.png", 1.0, 5.55,
-             caption="11 CSDL PostgreSQL tách riêng · tiền là số nguyên VND · shop_id lấy từ JWT đã xác minh")
-
-    s = d.slide("Phụ lục – Máy trạng thái đơn hàng", notes=ask + (
-        f"{TUAN}: trạng thái đơn chỉ đổi theo bảng chuyển cho phép trong services/order/internal/statemachine; "
-        "chuyển sai bị từ chối. Đã giao thì sang Hoàn tất, hoặc yêu cầu trả hàng trong 7 ngày."))
-    b = d.figure(s, "fig_3_4_order_statemachine.png", 1.0, 3.8)
-    d.bullets(s, X0, b + 0.3, W0, Y_END - b - 0.4, [
-        "Chỉ chuyển theo cạnh trong bảng cho phép; chuyển sai bị từ chối",
-        "Huỷ được khi đơn ở PENDING, CONFIRMED hoặc PREPARING",
-        "DELIVERED → COMPLETED, hoặc RETURN_REQUESTED (trả hàng trong 7 ngày)",
-    ], size=16, spacing=1.1)
-
-    s = d.slide("Phụ lục – Sơ đồ triển khai", notes=ask + (
-        f"{TAN}: prod chạy Docker Compose trên 1 máy chủ, ra Internet qua Cloudflare Tunnel. "
-        "14 Helm chart đã chạy trên cụm kind cục bộ, chưa chạy prod. Diễn tập sao lưu và khôi phục đạt."))
-    b = d.figure(s, "fig_3_7_deployment_k8s.png", 1.0, 4.4)
-    d.bullets(s, X0, b + 0.1, W0, Y_END - b - 0.15, [
-        "Prod: Docker Compose trên 1 máy chủ, sau Cloudflare Tunnel",
-        "14 Helm chart chạy trên kind: rolling update, HPA, rollback không rớt yêu cầu",
-        "Khôi phục vào PostgreSQL mới trong 2,45 s, dữ liệu khớp 100%",
-    ], size=16, spacing=1.0)
-
-    s = d.slide("Phụ lục – Kiểm thử tải và độ tin cậy", notes=ask + (
-        f"{TAN}: có cả kịch bản chưa đạt. 200 VU khi tắt rate limit trên 1 bản sao mỗi dịch vụ: checkout p95 7.946 ms, "
-        "0,23% lỗi 5xx, do tranh chấp khoá trên SKU nóng; bật rate limit thì p95 204,95 ms, 0 lỗi 5xx."))
-    d.table(s, X0, 1.1, W0, [
-        ["Hạng mục", "Chỉ tiêu", "Kết quả"],
-        ["Đồng bộ Outbox → Search", "< 5 s", "0,37 s"],
-        ["Trang chủ website cửa hàng", "< 300 ms (nội bộ)", "p95 = 38 ms"],
-        ["Đặt hàng 200 VU, có rate limit", "p95 < 1 s", "p95 = 204,95 ms, 0 lỗi 5xx"],
-        ["200 VU, tắt rate limit, 1 bản sao", "p95 < 1 s", "p95 = 7.946 ms – chưa đạt"],
-        ["Khôi phục dữ liệu", "Khớp 100%", "2,45 s, khớp 100%"],
-        ["Chaos 5 kịch bản (AIOps)", "Phát hiện < 120 s", "10,5–30,1 s"],
-        ["Giám sát", "Mọi target up", "16/16 target up"],
-    ], [3.6, 2.2, 3.6], size=14, row_h=0.64)
-
-    s = d.slide("Phụ lục – Ví dụ API và xử lý lỗi", notes=ask + (
-        f"{THAI}/{TUAN}: Idempotency-Key bắt buộc khi đặt hàng; gửi lại cùng key trả kết quả cũ (200) thay vì tạo đơn mới (201). "
-        "Lỗi trả theo mã nghiệp vụ, BFF đổi sang thông báo tiếng Việt."))
-    y = d.code(s, X0, 1.2, W0, [
-        "POST /api/v1/checkout",
-        "Idempotency-Key: 7f3c…   (bắt buộc)",
-        "→ 201  nhóm đơn + mã QR thanh toán",
-        "→ gửi lại cùng key: 200, trả kết quả cũ, không tạo đơn mới",
-    ])
-    y = d.code(s, X0, y + 0.3, W0, [
-        'POST /api/v1/seller/site/domains   {"hostname": "shop.vn"}',
-        "→ 201  tên miền + bản ghi xác minh DNS",
-        "→ 400 invalid_hostname · 409 domain_taken · 409 domain_limit",
-    ])
-    d.bullets(s, X0, y + 0.35, W0, Y_END - y - 0.45, [
-        "Lỗi trả theo mã nghiệp vụ; BFF đổi sang thông báo tiếng Việt",
-        "Sự kiện lỗi nhiều lần vào DLQ để xử lý lại",
-    ], size=16, spacing=1.1)
-
-    s = d.slide("Phụ lục – Kênh Người Bán và Trang quản trị", notes=ask + (
-        f"{TIEP}: hai ảnh trên là Kênh Người Bán (thiết kế website, quản lý sản phẩm); hai ảnh dưới là Trang quản trị "
-        "(tổng quan vận hành, kiểm duyệt sản phẩm). Menu hiện theo vai trò."))
-    w2 = 3.9  # 2 hàng ảnh + chú thích vừa vùng nội dung, không đè footer
-    xl = X0 + (W0 - 2 * w2 - gap) / 2
-    y2 = d.shot(s, "s_seller_site.jpg", xl, 1.05, w2, "Người bán – thiết kế website")
-    d.shot(s, "s_seller_products.jpg", xl + w2 + gap, 1.05, w2, "Người bán – quản lý sản phẩm")
-    d.shot(s, "a_overview.jpg", xl, y2 + 0.1, w2, "Quản trị – tổng quan vận hành")
-    d.shot(s, "a_moderation.jpg", xl + w2 + gap, y2 + 0.1, w2, "Quản trị – kiểm duyệt sản phẩm")
-
     d.drop_template_slides(keep_ids={id(cover), id(toc)})
+    mute_red(d.prs)
     d.prs.save(OUT)
     print("saved", OUT, len(d.prs.slides), "slides")
 
