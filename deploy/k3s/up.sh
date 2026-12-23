@@ -93,8 +93,11 @@ monitoring)
   cm monitoring grafana-dashboards --from-file="$O/grafana/dashboards"
   # Public Prometheus and Grafana pages: user nexusmart, password in this file. The salt is fixed so that a deploy does not restart the pod.
   [ -s "$K/prometheus-password" ] || (umask 077; openssl rand -hex 16 > "$K/prometheus-password")
-  printf 'nexusmart:%s\n' "$(openssl passwd -6 -salt nexusmart -stdin < "$K/prometheus-password")" \
-    | kubectl -n monitoring create secret generic prometheus-public --from-file=htpasswd=/dev/stdin --dry-run=client -o yaml | apply
+  # The cookie of the Grafana page comes from the password, so a new password also ends every open visit.
+  gate=$({ printf 'grafana-cookie:'; cat "$K/prometheus-password"; } | openssl dgst -sha256 -r | cut -c1-32)
+  kubectl -n monitoring create secret generic prometheus-public --dry-run=client -o yaml \
+    --from-file=htpasswd=<(printf 'nexusmart:%s\n' "$(openssl passwd -6 -salt nexusmart -stdin < "$K/prometheus-password")") \
+    --from-file=cookie.conf=<(printf 'map $cookie_nexusmart_gate $gate_realm { default "NexusMart monitoring"; %s off; }\nmap $cookie_nexusmart_gate $gate_set_cookie { default "nexusmart_gate=%s; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax"; %s ""; }\n' "$gate" "$gate" "$gate") | apply
   # Read-only database login of sql-exporter. The password only travels through stdin. When this fails, metrics are missing but the deploy goes on.
   [ -s "$K/metrics-db-password" ] || (umask 077; openssl rand -hex 16 > "$K/metrics-db-password")
   { printf '%s\n' "\\set password '$(cat "$K/metrics-db-password")'"; cat "$O/sql-exporter/grants.sql"; } \

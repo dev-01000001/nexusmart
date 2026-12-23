@@ -25,7 +25,7 @@ check "users" "$(rows user_db users)" 1
 check "products" "$(rows product_db products)" 1
 if [ "${1:-}" = app ]; then exit $fail; fi
 for u in prometheus.$SITE/api/v1/query?query=up grafana.$SITE/api/health; do
-  c=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "https://$u")
+  c=$("${CURL[@]}" -b nexusmart_gate=wrong -o /dev/null -w '%{http_code}' "https://$u")
   if [ "$c" = 401 ]; then echo "ok    public ${u%%.*} asks for a password"; else echo "FAIL  public ${u%%.*} without a password: HTTP $c, need 401"; fail=1; fi
 done
 check "services up in Prometheus" "$(prom 'count(up{job="nexusmart-services"}==1)')" 14
