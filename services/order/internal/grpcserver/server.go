@@ -134,6 +134,14 @@ func (s *Server) GetFlashSaleOrderStats(ctx context.Context, req *orderv1.GetFla
 	return s.svc.GetFlashSaleOrderStats(ctx, req)
 }
 
+func (s *Server) GetVatConfig(ctx context.Context, req *orderv1.GetVatConfigRequest) (*orderv1.GetVatConfigResponse, error) {
+	return s.svc.GetVatConfig(ctx, req)
+}
+
+func (s *Server) SetVatRate(ctx context.Context, req *orderv1.SetVatRateRequest) (*orderv1.SetVatRateResponse, error) {
+	return s.svc.SetVatRate(ctx, req)
+}
+
 func (s *Server) HasBuyerOrders(ctx context.Context, req *orderv1.HasBuyerOrdersRequest) (*orderv1.HasBuyerOrdersResponse, error) {
 	return s.svc.HasBuyerOrders(ctx, req)
 }

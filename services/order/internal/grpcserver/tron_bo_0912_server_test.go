@@ -98,4 +98,15 @@ func TestTronBo_Server_NewRPCsWiredOverBufconn(t *testing.T) {
 	if _, err := client.GetFlashSaleOrderStats(promoCtx, &orderv1.GetFlashSaleOrderStatsRequest{FlashSaleId: "fs-1"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("GetFlashSaleOrderStats(service token) = %v, want PermissionDenied", err)
 	}
+
+	// 3. VAT rate wired: an admin sets it, an anonymous checkout reads it, service tokens cannot set it.
+	if _, err := client.SetVatRate(adminCtx, &orderv1.SetVatRateRequest{VatBps: 800}); err != nil {
+		t.Fatalf("SetVatRate(admin) = %v, want nil", err)
+	}
+	if cfg, err := client.GetVatConfig(context.Background(), &orderv1.GetVatConfigRequest{}); err != nil || cfg.GetCurrentVatBps() != 800 {
+		t.Fatalf("GetVatConfig(anonymous) = %d bps, %v, want 800", cfg.GetCurrentVatBps(), err)
+	}
+	if _, err := client.SetVatRate(promoCtx, &orderv1.SetVatRateRequest{VatBps: 900}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("SetVatRate(service token) = %v, want PermissionDenied", err)
+	}
 }
