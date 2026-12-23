@@ -3,7 +3,7 @@
 
 Pods get exactly the environment compose gives the containers: the charts load the Secret after their
 ConfigMap, so these values win. The output holds secrets: pipe it into kubectl, never to a file or terminal.
-  --rehearsal   run against a copy of the data: no real email, no real LLM calls.
+  --rehearsal   run against a copy of the data: no real email or SMS, no real LLM calls.
 """
 import base64
 import json
@@ -41,7 +41,7 @@ def build(compose, aiops_token, rehearsal=False):
     })
 
     if rehearsal:
-        env["notification"].update({"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_USERNAME": "", "SMTP_PASSWORD": ""})
+        env["notification"].update({"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_USERNAME": "", "SMTP_PASSWORD": "", "SMS_MODE": "mock"})
         env["assistant"]["LLM_MODE"] = "mock"
         aiops.update({"LLM_MODE": "mock", "AIOPS_DRY_RUN": "true", "AIOPS_AUTO_REMEDIATE": "false"})
 

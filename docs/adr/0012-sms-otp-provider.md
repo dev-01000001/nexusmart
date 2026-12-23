@@ -1,6 +1,6 @@
 # ADR-0012: Nhà cung cấp gửi SMS OTP xác thực số điện thoại cho `services/notification` (UC-PAY02)
 
-- **Trạng thái**: Đề xuất
+- **Trạng thái**: Đã duyệt: chủ dự án chọn SpeedSMS ngày 2026-12-23 (chưa gửi thử tin thật)
 - **Ngày**: 2026-12-11
 
 ## Bối cảnh
@@ -63,7 +63,8 @@
   - Trước khi mở production cho người dùng thật bật thanh toán COD yêu cầu xác thực SĐT thật.
   - Khi lưu lượng OTP vượt > 50.000 tin/tháng (cân nhắc ký hợp đồng trực tiếp nhà mạng/Zalo ZNS làm kênh chính giá ~200₫–300₫ và SMS làm fallback).
 - **Phụ thuộc**: [ADR-0008](0008-kubernetes-cicd-and-backup.md) (quản lý Secret trên `k3d`/K8s); giấy phép kinh doanh để đăng ký SMS Brandname theo Nghị định 91/2020/NĐ-CP; phê duyệt ngân sách của chủ dự án.
-- **Chủ dự án quyết**: (trống)
+- **Chủ dự án quyết** (2026-12-23): dùng **SpeedSMS.vn**, loại tin 4 (brandname mặc định Notify/Verify) qua `SMS_MODE=http`, không thêm mode hay SDK. Mẫu cấu hình ở `.env.example`. Dev, staging, E2E và diễn tập k3s vẫn dùng `SMS_MODE=mock`.
+- **Còn phải kiểm khi gửi thử tin thật**: loại 4 có nhận `sender` rỗng và nội dung mở đầu `[NexusMart]` không, và tin có tới đủ các nhà mạng không. Nếu nội dung bị từ chối, ghi mẫu được duyệt kèm `{{otp}}` thẳng vào `SMS_HTTP_BODY_TEMPLATE`.
 
 ## Hệ quả
 
@@ -73,7 +74,9 @@
   - Không thêm thư viện/SDK độc quyền của nhà cung cấp nào vào `services/notification/go.mod`.
 - **Tiêu cực & rủi ro cần theo dõi**:
   - Trong khi `SMS_MODE=mock`, xác thực SĐT COD vẫn đi qua email nên chưa chứng minh sở hữu SĐT thật ngoài production.
-  - Adapter HTTP tổng quát mới kiểm tra mã HTTP `2xx`/`4xx`/`5xx`; một số cổng SMS nội địa (như eSMS trả HTTP `200` kèm `CodeResult != "100"` trong JSON body) sẽ cần kiểm tra lại định dạng phản hồi thực tế (hoặc thêm kiểm tra JSON body tối thiểu) khi nghiệm thu sandbox thật của nhà cung cấp được chọn.
+  - Adapter đọc body JSON của phản hồi `2xx` theo định dạng SpeedSMS (`status`, `code`, `data.invalidPhone`). Cổng dùng định dạng khác (như eSMS với `CodeResult`) cần bổ sung khi chuyển nhà cung cấp.
+  - "Đã gửi" chỉ có nghĩa SpeedSMS đã nhận tin; hệ thống chưa nhận báo cáo tin tới máy (delivery report).
+  - Giới hạn gửi tính theo tài khoản (5 mã/giờ), không theo số điện thoại đích hay tổng chi phí. Chỉ nạp trước số tiền nhỏ để chặn thiệt hại khi bị lạm dụng.
 
 ## Ngày kiểm tra trạng thái ứng viên
 

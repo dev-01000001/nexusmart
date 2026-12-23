@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # provision-prod.sh: provision test_agent accounts, storefront, and catalog on prod (owner approved).
-# Holds the deploy lock, checks FREEZE and deployed SHA, backs up DBs, routes notification mail to Mailpit
+# Holds the deploy lock, checks FREEZE and deployed SHA, backs up DBs, routes notification mail and phone OTPs to Mailpit
 # only while provisioning runs, runs node:24-alpine against the k3s gateway, then always restores
 # notification to .env SMTP via trap. Never edits .env. Never prints passwords.
 set -euo pipefail
@@ -45,13 +45,13 @@ export ADMIN_BOOTSTRAP_EMAIL ADMIN_BOOTSTRAP_PASSWORD
 restore_mail() {
   [ -z "${forward:-}" ] || kill "$forward" 2>/dev/null || true
   log "notification -> .env SMTP"
-  { k set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- && k rollout status deploy/notification --timeout=180s; } >> "$OUT/window.log" 2>&1 || true
+  { k set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- SMS_MODE- && k rollout status deploy/notification --timeout=180s; } >> "$OUT/window.log" 2>&1 || true
   log "notification SMTP_HOST now: $(k exec deploy/notification -- printenv SMTP_HOST 2>/dev/null || echo unknown)"
 }
 trap restore_mail EXIT
 
 log "notification -> mailpit"
-{ k set env deploy/notification SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USERNAME= SMTP_PASSWORD= \
+{ k set env deploy/notification SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USERNAME= SMTP_PASSWORD= SMS_MODE=mock \
   && k rollout status deploy/notification --timeout=180s; } >> "$OUT/window.log" 2>&1
 log "notification SMTP_HOST now: $(k exec deploy/notification -- printenv SMTP_HOST)"
 kubectl -n "$KUBE_NAMESPACE" port-forward svc/mailpit 18025:8025 >> "$OUT/window.log" 2>&1 &

@@ -694,7 +694,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.ok(accountSrc.includes("expires_in_seconds"));
     assert.ok(accountSrc.includes("isValidVietnamesePhone(cleanPhone)"));
     assert.ok(accountSrc.includes('autoComplete="one-time-code"'));
-    assert.ok(accountSrc.includes("Mã OTP được gửi tới email tài khoản"));
+    assert.ok(accountSrc.includes("Mã OTP được gửi qua tin nhắn SMS"));
   });
 
   test("10. [A5/E18/A] canSellerShipOrder never locks QUEUED orders and shows retry-now label", async () => {

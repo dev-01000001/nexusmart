@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys the current images and .env of a compose checkout to the single-node k3s cluster "nexusmart". Safe to re-run.
 #   up.sh [--rehearsal] [cluster|images|secrets|infra|apps|monitoring|tunnel|prune ...]     (no step = all but prune)
-# --rehearsal  run against a copy of the data: no real email, no real LLM calls, no public tunnel.
+# --rehearsal  run against a copy of the data: no real email or SMS, no real LLM calls, no public tunnel.
 # K3S_STATE    kubeconfig, aiops token and data directory (default ~/nexusmart-prod/k3s)
 # COMPOSE_DIR  checkout with .env and docker-compose.yml (default: this repository)
 # TUNNEL_DIR   cloudflared config.yml and credentials (default ~/nexusmart-prod/cloudflared)
@@ -70,8 +70,8 @@ apps)
   # A rollout is slow for a moment: without this window aiops would restart services in the middle of a deploy. It also mutes their alerts.
   for s in $APPS; do aiops_post maintenance "{\"service\":\"$s\",\"reason\":\"deploy $sha\",\"duration_minutes\":6}" || break; done
   for s in $APPS; do if [ -f "$C/values-$s.yaml" ]; then helm_up "$s" $APP -f "$C/values-$s.yaml"; else helm_up "$s" $APP; fi; done
-  # provision-prod.sh points these at Mailpit for a moment; when it was killed they are still there.
-  kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- >/dev/null
+  # provision-prod.sh sends mail to Mailpit and turns real SMS off for a moment; when it was killed these are still set.
+  kubectl -n $APP set env deploy/notification SMTP_HOST- SMTP_PORT- SMTP_USERNAME- SMTP_PASSWORD- SMS_MODE- >/dev/null
   # aiops relates an incident to the releases just before it.
   for s in $APPS; do
     i="docker.io/library/nexusmart-prod-$s:$sha"; if grep -qxF "$i" <<<"$before"; then continue; fi

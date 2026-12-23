@@ -574,7 +574,7 @@ function AccountClientInner({
       setOtpExpiresSec(Math.max(60, Math.trunc(res.expires_in_seconds ?? 300)));
       setOtpFeedback({
         ok: true,
-        message: `Đã gửi mã OTP 6 chữ số tới email tài khoản để xác minh số ${res.phone_masked || cleanPhone}. Vui lòng nhập mã bên dưới để hoàn tất.`,
+        message: `Đã gửi mã OTP 6 chữ số để xác minh số ${res.phone_masked || cleanPhone}. Vui lòng kiểm tra tin nhắn SMS hoặc email của bạn, rồi nhập mã bên dưới.`,
       });
     } catch (err) {
       setOtpFeedback({
@@ -1493,8 +1493,8 @@ function AccountClientInner({
                     >
                       <p className="text-sm leading-5 text-muted-foreground">
                         Xác minh số điện thoại qua mã OTP 6 chữ số để sử dụng thanh toán khi nhận
-                        hàng (COD) và nhận thông báo giao hàng. Mã OTP được gửi tới email tài khoản
-                        của bạn.
+                        hàng (COD) và nhận thông báo giao hàng. Mã OTP được gửi qua tin nhắn SMS
+                        hoặc email tài khoản của bạn.
                       </p>
 
                       <Field>

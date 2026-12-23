@@ -6,7 +6,7 @@ from gen_secrets import build
 
 COMPOSE = {"services": {
     "gateway": {"environment": {"TRUSTED_PROXIES": "172.31.250.0/28", "UNSET": None}},
-    "notification": {"environment": {"SMTP_HOST": "smtp.example.com", "SMTP_PASSWORD": "real"}},
+    "notification": {"environment": {"SMTP_HOST": "smtp.example.com", "SMTP_PASSWORD": "real", "SMS_MODE": "http"}},
     "assistant": {"environment": {"LLM_MODE": "anthropic"}},
     "aiops": {"environment": {
         "AIOPS_DATABASE_URL": "postgres://u:p@postgres:5432/aiops_db", "AIOPS_API_TOKEN": "dev-only-aiops-api-token",
@@ -28,6 +28,7 @@ class GenSecretsTest(unittest.TestCase):
         s = self.secrets()
         self.assertEqual(set(s), {f"nexusmart-{n}-secret" for n in ("gateway", "notification", "assistant", "aiops")})
         self.assertEqual(s["nexusmart-notification-secret"]["env"]["SMTP_HOST"], "smtp.example.com")
+        self.assertEqual(s["nexusmart-notification-secret"]["env"]["SMS_MODE"], "http")
         self.assertEqual(s["nexusmart-gateway-secret"]["env"], {"TRUSTED_PROXIES": "10.42.0.0/16"})
 
     def test_env_decides_whether_aiops_calls_a_real_llm_and_acts_on_its_own(self):
@@ -38,10 +39,10 @@ class GenSecretsTest(unittest.TestCase):
         self.assertEqual(env["AIOPS_API_TOKEN"], TOKEN)
         self.assertIn("@postgres.nexusmart-production:5432/", env["AIOPS_DATABASE_URL"])
 
-    def test_rehearsal_sends_no_real_email_or_llm_call_and_takes_no_action(self):
+    def test_rehearsal_sends_no_real_email_sms_or_llm_call_and_takes_no_action(self):
         s = self.secrets(rehearsal=True)
         mail = s["nexusmart-notification-secret"]["env"]
-        self.assertEqual((mail["SMTP_HOST"], mail["SMTP_PASSWORD"]), ("mailpit", ""))
+        self.assertEqual((mail["SMTP_HOST"], mail["SMTP_PASSWORD"], mail["SMS_MODE"]), ("mailpit", "", "mock"))
         self.assertEqual(s["nexusmart-assistant-secret"]["env"]["LLM_MODE"], "mock")
         aiops = s["nexusmart-aiops-secret"]["env"]
         self.assertEqual((aiops["LLM_MODE"], aiops["AIOPS_DRY_RUN"], aiops["AIOPS_AUTO_REMEDIATE"]), ("mock", "true", "false"))

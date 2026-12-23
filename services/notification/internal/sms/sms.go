@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,8 +27,11 @@ const (
 	defaultBrandname   = "NexusMart"
 	defaultContentType = "application/json"
 	defaultAuthHeader  = "Authorization"
+	maxResponseBytes   = 64 << 10
 	defaultJSONBodyTpl = `{"phone":"{{phone}}","message":"{{text}}","brandname":"{{brandname}}"}`
 )
+
+var providerCodeRe = regexp.MustCompile(`^[0-9A-Za-z]{1,8}$`)
 
 // OTPMessage carries a phone OTP delivery request.
 // SECURITY: ToPhone, OTP, and Text MUST NEVER be logged or echoed in errors.
@@ -247,14 +251,13 @@ func (s *HTTPSender) SendOTP(ctx context.Context, msg OTPMessage) error {
 		if doErr != nil {
 			return errors.New("sms gateway transport error")
 		}
-		defer func() {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-			_ = resp.Body.Close()
-		}()
+		defer func() { _ = resp.Body.Close() }()
+		// A body that cannot be read stays a delivery: sending again could charge and text the buyer twice.
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 
 		switch {
 		case resp.StatusCode >= 200 && resp.StatusCode < 300:
-			return nil
+			return checkResponseBody(respBody)
 		case resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 			return fmt.Errorf("sms gateway transient error status=%d", resp.StatusCode)
 		default:
@@ -274,6 +277,38 @@ func (s *HTTPSender) SendOTP(ctx context.Context, msg OTPMessage) error {
 		slog.String("phone_masked", masked),
 	)
 	return nil
+}
+
+// checkResponseBody finds failures that a gateway reports in the JSON body of a 2xx response, as SpeedSMS does
+// (https://speedsms.vn/sms-api/). A body without a string "status" says nothing, and the HTTP status decides.
+// SECURITY: Only the provider's error code reaches the error; its message can repeat the phone number or the text.
+func checkResponseBody(body []byte) error {
+	var r struct {
+		Status string `json:"status"`
+		Code   any    `json:"code"`
+		Data   struct {
+			InvalidPhone []any `json:"invalidPhone"`
+		} `json:"data"`
+	}
+	// Unmarshal fills the fields that match even when others have another type, so its error does not matter here.
+	_ = json.Unmarshal(body, &r)
+
+	switch {
+	case strings.EqualFold(r.Status, "error"):
+		code := fmt.Sprint(r.Code)
+		if !providerCodeRe.MatchString(code) {
+			code = "unknown"
+		}
+		err := fmt.Errorf("sms gateway reported error code=%s", code)
+		if code == "500" { // "Internal error, please try again"
+			return err
+		}
+		return &resilience.NonRetryableError{Err: err}
+	case strings.EqualFold(r.Status, "success") && len(r.Data.InvalidPhone) > 0:
+		return &resilience.NonRetryableError{Err: errors.New("sms gateway reported an invalid phone number")}
+	default:
+		return nil
+	}
 }
 
 // FormatPhoneOTPSMSText formats a concise 1-segment GSM-7 compliant OTP SMS text

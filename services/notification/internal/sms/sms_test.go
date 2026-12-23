@@ -165,3 +165,101 @@ func TestSMSSender_HTTPAdapter_Template_LogRedaction_RetryAndCircuitBreaker(t *t
 		t.Fatalf("expected masked phone in logs:\n%s", logged)
 	}
 }
+
+// SpeedSMS contract: https://speedsms.vn/sms-api/. Failures arrive in the JSON body, so HTTP 200 alone proves nothing.
+func TestSMSSender_SpeedSMSRequestAndBodyErrors(t *testing.T) {
+	const phone, otp, auth = "0901234789", "654321", "Basic dGVzdC10b2tlbjp4"
+	const accepted = `{"status":"success","code":"00","data":{"tranId":1,"totalSMS":1,"totalPrice":250,"invalidPhone":[]}}`
+
+	cases := []struct {
+		name      string
+		responses []string // the last one repeats
+		wantCalls int
+		wantErr   string // empty = delivered
+		retryable bool
+	}{
+		{name: "accepted", responses: []string{accepted}, wantCalls: 1},
+		{name: "out of balance", responses: []string{`{"status":"error","code":"300","message":"no balance for 0901234789 654321"}`}, wantCalls: 1, wantErr: "code=300"},
+		{name: "numeric code", responses: []string{`{"status":"ERROR","code":105,"invalidPhone":["0901234789"]}`}, wantCalls: 1, wantErr: "code=105"},
+		{name: "code that is not a code", responses: []string{`{"status":"error","code":"bad 0901234789"}`}, wantCalls: 1, wantErr: "code=unknown"},
+		{name: "code that is a phone number", responses: []string{`{"status":"error","code":"0901234789"}`}, wantCalls: 1, wantErr: "code=unknown"},
+		{name: "missing code", responses: []string{`{"status":"error"}`}, wantCalls: 1, wantErr: "code=unknown"},
+		{name: "internal error then accepted", responses: []string{`{"status":"error","code":"500"}`, accepted}, wantCalls: 2},
+		{name: "internal error every time", responses: []string{`{"status":"error","code":"500"}`}, wantCalls: 3, wantErr: "code=500", retryable: true},
+		{name: "invalid phone", responses: []string{`{"status":"success","code":"00","data":{"invalidPhone":["0901234789"]}}`}, wantCalls: 1, wantErr: "invalid phone"},
+		{name: "plain text", responses: []string{"OK"}, wantCalls: 1},
+		{name: "empty body", responses: []string{""}, wantCalls: 1},
+		{name: "status of another type", responses: []string{`{"status":true,"data":[]}`}, wantCalls: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var (
+				calls  atomic.Int32
+				logBuf bytes.Buffer
+			)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				n := int(calls.Add(1))
+				var body struct {
+					To      []string `json:"to"`
+					Content string   `json:"content"`
+					SMSType int      `json:"sms_type"`
+					Sender  *string  `json:"sender"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode request: %v", err)
+				}
+				if r.Header.Get("Authorization") != auth || r.Header.Get("Content-Type") != "application/json" {
+					t.Errorf("unexpected headers: %v", r.Header)
+				}
+				if len(body.To) != 1 || body.To[0] != phone || body.SMSType != 4 || body.Sender == nil || *body.Sender != "" ||
+					!strings.Contains(body.Content, otp) {
+					t.Errorf("unexpected body: %+v", body)
+				}
+				_, _ = w.Write([]byte(tc.responses[min(n, len(tc.responses))-1]))
+			}))
+			defer srv.Close()
+
+			sender, err := NewHTTPSender(Config{
+				HTTPURL:       srv.URL + "/index.php/sms/send",
+				AuthValue:     auth,
+				BodyTemplate:  `{"to":["{{phone}}"],"content":"{{text}}","sms_type":4,"sender":""}`,
+				MaxAttempts:   3,
+				BaseBackoff:   time.Millisecond,
+				CBMaxFailures: tc.wantCalls, // one failure too many opens it
+				Logger:        slog.New(slog.NewJSONHandler(&logBuf, nil)),
+			})
+			if err != nil {
+				t.Fatalf("NewHTTPSender: %v", err)
+			}
+			err = sender.SendOTP(context.Background(), OTPMessage{ToPhone: phone, OTP: otp})
+
+			if int(calls.Load()) != tc.wantCalls {
+				t.Errorf("calls = %d, want %d", calls.Load(), tc.wantCalls)
+			}
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("want delivered, got %v", err)
+				}
+			} else {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want %q", err, tc.wantErr)
+				}
+				if resilience.IsNonRetryable(err) == tc.retryable {
+					t.Errorf("retryable = %v, want %v", !tc.retryable, tc.retryable)
+				}
+				if !tc.retryable && sender.CircuitState() != resilience.StateClosed {
+					t.Errorf("a rejected message must not open the circuit breaker")
+				}
+			}
+			out := logBuf.String()
+			if err != nil {
+				out += err.Error()
+			}
+			for _, secret := range []string{phone, otp, auth} {
+				if strings.Contains(out, secret) {
+					t.Errorf("leaked %q: %s", secret, out)
+				}
+			}
+		})
+	}
+}
