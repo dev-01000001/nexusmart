@@ -197,3 +197,17 @@ test("T15/L19: INVALID_PRICE preserves specific message and does not intercept F
   assert.equal(flashPrice.code, "FLASH_SALE_INVALID_PRICE");
   assert.match(flashPrice.message, /Flash Sale/);
 });
+
+test("Shipping with a carrier or service the buyer did not choose explains why", () => {
+  for (const message of [
+    `carrier_code "ghn" does not match buyer's selected carrier "mock_express"`,
+    `service_code "EXPRESS" does not match buyer's selected service "STANDARD"`,
+  ]) {
+    const mapped = sanitizeGatewayError(409, { error: { code: "FAILED_PRECONDITION", message } });
+    assert.equal(mapped.specific, true);
+    assert.equal(
+      mapped.message,
+      "Khách đã chọn đơn vị vận chuyển và gói dịch vụ khi đặt hàng nên không thể đổi. Vui lòng tạo vận đơn theo lựa chọn của khách."
+    );
+  }
+});

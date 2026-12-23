@@ -392,6 +392,9 @@ function resolveSpecificVietnameseMessage(
   }
 
   // Shipping & Cancel shipment domain mappings
+  if (lower.includes("does not match buyer's selected")) {
+    return "Khách đã chọn đơn vị vận chuyển và gói dịch vụ khi đặt hàng nên không thể đổi. Vui lòng tạo vận đơn theo lựa chọn của khách.";
+  }
   if (
     code === "ADDRESS_UPDATE_CARRIER_PICKED_UP" ||
     lower.includes("address_update_carrier_picked_up")

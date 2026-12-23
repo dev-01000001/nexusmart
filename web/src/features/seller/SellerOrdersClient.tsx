@@ -1856,10 +1856,16 @@ export function SellerOrdersClient({
                                       <span className="text-sm text-muted-foreground">
                                         Tạo vận đơn cho đơn{" "}
                                         <strong className="text-foreground">{o.order_code}</strong>
+                                        {carrierOptions.length === 1 ? (
+                                          <span className="block text-xs">
+                                            Khách đã chọn đơn vị vận chuyển này khi đặt hàng.
+                                          </span>
+                                        ) : null}
                                       </span>
                                       <div className="flex flex-wrap items-center gap-2">
                                         <Select
                                           value={carrierCode}
+                                          disabled={carrierOptions.length === 1}
                                           onValueChange={handleCarrierChange}
                                         >
                                           <SelectTrigger
@@ -1878,7 +1884,11 @@ export function SellerOrdersClient({
                                             ))}
                                           </SelectContent>
                                         </Select>
-                                        <Select value={serviceCode} onValueChange={setServiceCode}>
+                                        <Select
+                                          value={serviceCode}
+                                          disabled={activeCarrierOption.services.length === 1}
+                                          onValueChange={setServiceCode}
+                                        >
                                           <SelectTrigger
                                             aria-label="Chọn gói dịch vụ vận chuyển"
                                             className="h-8 w-auto min-w-40 bg-card text-xs"
@@ -2043,7 +2053,16 @@ export function SellerOrdersClient({
 
                             {showShipDrawer ? (
                               <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">
-                                <Select value={carrierCode} onValueChange={handleCarrierChange}>
+                                {carrierOptions.length === 1 ? (
+                                  <p className="text-xs text-muted-foreground">
+                                    Khách đã chọn đơn vị vận chuyển này khi đặt hàng.
+                                  </p>
+                                ) : null}
+                                <Select
+                                  value={carrierCode}
+                                  disabled={carrierOptions.length === 1}
+                                  onValueChange={handleCarrierChange}
+                                >
                                   <SelectTrigger className="w-full bg-card">
                                     <SelectValue>{activeCarrierOption.carrierLabel}</SelectValue>
                                   </SelectTrigger>
@@ -2055,7 +2074,11 @@ export function SellerOrdersClient({
                                     ))}
                                   </SelectContent>
                                 </Select>
-                                <Select value={serviceCode} onValueChange={setServiceCode}>
+                                <Select
+                                  value={serviceCode}
+                                  disabled={activeCarrierOption.services.length === 1}
+                                  onValueChange={setServiceCode}
+                                >
                                   <SelectTrigger className="w-full bg-card">
                                     <SelectValue>
                                       {activeCarrierOption.services.find(

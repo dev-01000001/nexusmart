@@ -38,7 +38,9 @@ import {
   resolveSellerShipmentFeeVnd,
 } from "./sellerApiTypes.ts";
 import {
+  CARRIER_OPTIONS,
   PAYMENT_METHOD_TEXT,
+  buildCarrierSelectOptions,
   buildSellerDiscountProgramUpdatePayload,
   buildSellerVoucherUpdatePayload,
   canSellerConfirmOrder,
@@ -946,5 +948,33 @@ test("endsWithSentencePunctuation prevents duplicate periods after rejection rea
   assert.ok(
     productFormSrc.includes("endsWithSentencePunctuation("),
     "ProductFormView must guard the trailing period with endsWithSentencePunctuation"
+  );
+});
+
+test("buildCarrierSelectOptions only offers the carrier and service the buyer chose", () => {
+  const codes = (order) =>
+    buildCarrierSelectOptions(order).map((c) => [
+      c.carrierCode,
+      c.services.map((s) => s.serviceCode),
+    ]);
+
+  assert.deepEqual(codes({ carrier_code: "mock_express", service_code: "STANDARD" }), [
+    ["mock_express", ["STANDARD"]],
+  ]);
+  assert.deepEqual(codes({ carrier_code: "GHN", service_code: "express" }), [["ghn", ["EXPRESS"]]]);
+  assert.deepEqual(codes({ carrier_code: "ghtk", service_code: "ROAD" }), [["ghtk", ["ROAD"]]]);
+  assert.deepEqual(codes({ carrier_code: "mock_express", service_code: "" }), [
+    ["mock_express", ["STANDARD", "FAST"]],
+  ]);
+
+  // order-service lets the seller choose when the buyer had no carrier or only a fallback quote.
+  const all = CARRIER_OPTIONS.map((c) => c.carrierCode);
+  assert.deepEqual(
+    codes({ carrier_code: "", service_code: "" }).map(([c]) => c),
+    all
+  );
+  assert.deepEqual(
+    codes({ carrier_code: "fallback", service_code: "STANDARD" }).map(([c]) => c),
+    [...all, "fallback"]
   );
 });

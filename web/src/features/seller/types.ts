@@ -163,10 +163,29 @@ export function resolveOrderShippingDefaults(
   };
 }
 
+/**
+ * Carriers and services the seller may pick for an order. order-service rejects anything other than
+ * the buyer's own choice, except when the buyer had no carrier or only a "fallback" quote.
+ */
 export function buildCarrierSelectOptions(
   order?: { carrier_code?: string; service_code?: string } | null
 ): typeof CARRIER_OPTIONS {
   const defaults = resolveOrderShippingDefaults(order);
+  const buyerCarrier = (order?.carrier_code ?? "").trim().toLowerCase();
+  if (buyerCarrier && buyerCarrier !== "fallback") {
+    const known = CARRIER_OPTIONS.find((c) => c.carrierCode === defaults.carrierCode);
+    const service = known?.services.find((s) => s.serviceCode === defaults.serviceCode) ?? {
+      serviceCode: defaults.serviceCode,
+      serviceLabel: defaults.serviceCode,
+    };
+    return [
+      {
+        carrierCode: defaults.carrierCode,
+        carrierLabel: formatCarrierLabel(defaults.carrierCode),
+        services: known && !order?.service_code?.trim() ? known.services : [service],
+      },
+    ];
+  }
   const hasCarrier = CARRIER_OPTIONS.some((c) => c.carrierCode === defaults.carrierCode);
   if (!hasCarrier) {
     return [

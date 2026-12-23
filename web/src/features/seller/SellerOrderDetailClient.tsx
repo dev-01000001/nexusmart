@@ -734,6 +734,7 @@ export function SellerOrderDetailClient({
                       <Field>
                         <FieldLabel htmlFor="detail-carrier">Đơn vị vận chuyển</FieldLabel>
                         <Select
+                          disabled={carrierOptions.length === 1}
                           value={carrierCode}
                           onValueChange={(nextCarrier) => {
                             setCarrierCode(nextCarrier);
@@ -755,7 +756,11 @@ export function SellerOrderDetailClient({
                       </Field>
                       <Field>
                         <FieldLabel htmlFor="detail-service">Gói dịch vụ</FieldLabel>
-                        <Select value={serviceCode} onValueChange={setServiceCode}>
+                        <Select
+                          value={serviceCode}
+                          disabled={activeCarrierOption.services.length === 1}
+                          onValueChange={setServiceCode}
+                        >
                           <SelectTrigger id="detail-service" className="w-full bg-card">
                             <SelectValue>
                               {activeCarrierOption.services.find(
@@ -772,6 +777,11 @@ export function SellerOrderDetailClient({
                           </SelectContent>
                         </Select>
                       </Field>
+                      {carrierOptions.length === 1 ? (
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          Khách đã chọn đơn vị vận chuyển này khi đặt hàng.
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
 
