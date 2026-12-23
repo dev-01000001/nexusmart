@@ -24,7 +24,10 @@ import {
   stripInternalDescribeAttributes,
   toEditableFormState,
   validateProductCategorySelection,
+  withSeoKeyword,
 } from "./ProductFormView.variants.ts";
+import { SEO_KEYWORD_ATTRIBUTE } from "./productSeo.ts";
+import { validateDescribeProductInput } from "../assistant/assistantTypes.ts";
 
 const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -348,6 +351,39 @@ test("UC-AI06: evaluateDescribeProductReadiness matches backend DescribeProduct 
     "utf8"
   );
   assert.ok(routeSrc.includes("INSUFFICIENT_PRODUCT_INPUT"));
+});
+
+test("SEO keyword reaches the AI request even with 20 attributes, and never counts as product information", () => {
+  const attrs = { "Màu sắc": "Trắng" };
+  assert.deepEqual(withSeoKeyword(attrs, "   "), attrs);
+  assert.deepEqual(withSeoKeyword(attrs, " áo thun nam "), {
+    "Màu sắc": "Trắng",
+    [SEO_KEYWORD_ATTRIBUTE]: "áo thun nam",
+  });
+  assert.deepEqual(attrs, { "Màu sắc": "Trắng" });
+
+  // A full list gives up its last attribute, and the keyword survives both BFF passes.
+  const full = Object.fromEntries(
+    Array.from({ length: MAX_DESCRIBE_ATTRIBUTES }, (_, i) => [`Thuộc tính ${i + 1}`, "x"])
+  );
+  const sent = withSeoKeyword(full, "áo thun nam");
+  assert.equal(Object.keys(sent).length, MAX_DESCRIBE_ATTRIBUTES);
+  const validated = validateDescribeProductInput({ name: "Áo thun", attributes: sent });
+  assert.ok(validated.ok);
+  const upstream = stripInternalDescribeAttributes(validated.data.attributes);
+  assert.equal(upstream[SEO_KEYWORD_ATTRIBUTE], "áo thun nam");
+  assert.equal(Object.keys(upstream).length, MAX_DESCRIBE_ATTRIBUTES);
+
+  // The form judges readiness before the keyword is added, and sends it nowhere else.
+  const formSrc = readFileSync(resolve(WEB_SRC, "features/seller/ProductFormView.tsx"), "utf8");
+  assert.ok(formSrc.includes("withSeoKeyword(describeReadiness.cleanAttributes, seoKeyword)"));
+  assert.deepEqual(formSrc.match(/\bseoKeyword\b.*/g), [
+    'seoKeyword, setSeoKeyword] = useState("");',
+    "seoKeyword),",
+    "seoKeyword}",
+  ]);
+  // The AI name goes through the same setter as typing, which clears the name error.
+  assert.equal(formSrc.match(/changeName\(aiDraftTitle\)/g)?.length, 2);
 });
 
 test("L3: create mode starts with empty category_id, edit mode preserves existing, and validation blocks empty/prohibited", () => {

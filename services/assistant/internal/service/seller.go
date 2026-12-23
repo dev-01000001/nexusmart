@@ -701,9 +701,18 @@ const (
 	maxDescribeAttributes       = 20
 	maxDescribeAttrKeyRunes     = 64
 	maxDescribeAttrValRunes     = 200
-	describeProductCacheVersion = "v2"
+	describeProductCacheVersion = "v3"
 	describeProductMaxTokens    = 1500
-	describeProductSystemPrompt = "Bạn là chuyên gia nội dung thương mại điện tử NexusMart. Viết bằng tiếng Việt chuẩn ngành, giọng trang trọng, trung tính; dùng đúng thuật ngữ (cửa hàng, website cửa hàng, mã giảm giá, đơn vị vận chuyển, phí vận chuyển). Chỉ dựa trên thông tin sản phẩm người bán cung cấp, không bịa thông số hay chứng nhận không có. Viết trực tiếp cho khách hàng (người mua); không nhắc tới người bán, không liệt kê thông tin còn thiếu, không thêm cảnh báo, ghi chú hay biểu tượng cảnh báo; thông tin nào không có thì bỏ qua. Trả về JSON hợp lệ."
+	// describeSeoKeywordAttribute is the attribute the product form uses to send the phrase buyers
+	// search for (SEO_KEYWORD_ATTRIBUTE in web/src/features/seller/productSeo.ts).
+	describeSeoKeywordAttribute = "Từ khóa khách hay tìm"
+	describeProductSystemPrompt = `Bạn là chuyên gia nội dung thương mại điện tử NexusMart. Viết bằng tiếng Việt chuẩn ngành, giọng trang trọng, trung tính; dùng đúng thuật ngữ (cửa hàng, website cửa hàng, mã giảm giá, đơn vị vận chuyển, phí vận chuyển). Chỉ dựa trên thông tin sản phẩm người bán cung cấp, không bịa thông số hay chứng nhận không có. Viết trực tiếp cho khách hàng (người mua); không nhắc tới người bán, không liệt kê thông tin còn thiếu, không thêm cảnh báo, ghi chú hay biểu tượng cảnh báo; thông tin nào không có thì bỏ qua. Trả về JSON hợp lệ.
+QUY TẮC BẮT BUỘC:
+1. "title_suggestion" là tên sản phẩm, không phải câu quảng cáo: dài 25 đến 70 ký tự, tính cả dấu cách. Loại hàng đứng đầu, sau đó tới chất liệu và đặc điểm; giữ thương hiệu và mã hàng có trong tên gốc. Không ghi tên cửa hàng, giá hay lời rao ("sale", "giá rẻ", "giảm giá", "hot", "freeship"); không viết hoa toàn bộ, không dùng biểu tượng cảm xúc hay dấu câu lặp.
+2. "description" dài 300 đến 900 ký tự, kể cả khi giọng văn ngắn gọn. Ít thông tin thì viết về công dụng và cách chọn chung của loại hàng, không thêm thông số.
+3. Câu đầu của "description" ngắn hơn 160 ký tự, chứa nguyên hai từ đầu của "title_suggestion", nói rõ sản phẩm là gì và hợp với ai.
+4. "highlights" gồm 3 đến 5 ý, mỗi ý dưới 80 ký tự.
+5. Khi có dòng "Từ khóa khách hay tìm" và cụm đó đúng với sản phẩm, dùng cụm đó tự nhiên một lần trong "title_suggestion" và một lần ở câu đầu của "description". Đó là cách khách gọi món hàng, không phải thông số: không đưa vào "highlights", không lặp thêm, không viết chữ "từ khóa". Cụm đó không đúng với sản phẩm thì bỏ qua.`
 )
 
 var allowedDescribeTones = map[string]bool{
@@ -894,8 +903,12 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 		cleanAttrs[ck] = cv
 	}
-	// UC-AI06: reject sparse input lacking both category and attributes.
-	if category == "" && len(cleanAttrs) == 0 {
+	// UC-AI06: reject sparse input lacking both category and attributes. A search phrase says nothing about the product.
+	factCount := len(cleanAttrs)
+	if _, ok := cleanAttrs[describeSeoKeywordAttribute]; ok {
+		factCount--
+	}
+	if category == "" && factCount == 0 {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Thông tin đầu vào quá ít: vui lòng bổ sung danh mục hoặc ít nhất một thuộc tính chính của sản phẩm.", 0)
 	}
 
@@ -970,13 +983,18 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		return nil, err
 	}
 
+	// The search phrase steers the wording and is not a property of the product: take it out here,
+	// so that neither the prompt nor the mock provider can print it as one.
+	keyword := cleanAttrs[describeSeoKeywordAttribute]
+	delete(cleanAttrs, describeSeoKeywordAttribute)
+
 	// Deterministic cache key for repeated description requests.
 	attrPairs := make([]string, 0, len(cleanAttrs))
 	for k, v := range cleanAttrs {
 		attrPairs = append(attrPairs, k+"="+v)
 	}
 	sort.Strings(attrPairs)
-	cacheKey := describeProductCacheKey(name, category, attrPairs, req.PriceVND, tone)
+	cacheKey := describeProductCacheKey(name, category, attrPairs, req.PriceVND, tone, keyword)
 
 	if s.quota != nil {
 		if raw, hit, err := s.quota.GetCache(ctx, cacheKey); err == nil && hit {
@@ -995,9 +1013,9 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		s.metrics.IncCache("describe_product", false)
 	}
 
-	prompt := buildDescribeProductPrompt(name, category, req.PriceVND, tone, attrPairs)
-	// Reserve system prompt (~160 tokens) + typical Vietnamese JSON output (~500 tokens) + actual prompt input.
-	resp, modelName, err := s.completeSellerDraft(ctx, cc, subject, int64(650+llm.EstimateTokens(prompt)), llm.CompleteRequest{
+	prompt := buildDescribeProductPrompt(name, category, req.PriceVND, tone, attrPairs, keyword)
+	// Reserve the input + typical Vietnamese JSON output (~700 tokens).
+	resp, modelName, err := s.completeSellerDraft(ctx, cc, subject, int64(700+llm.EstimateTokens(describeProductSystemPrompt+prompt)), llm.CompleteRequest{
 		Task:         "describe_product",
 		SystemPrompt: describeProductSystemPrompt,
 		Prompt:       prompt,
@@ -1946,7 +1964,7 @@ func buildSellerReportNarrative(shopName, period, question string, m SellerRepor
 	return b.String()
 }
 
-func describeProductCacheKey(name, category string, attrPairs []string, priceVND int64, tone string) string {
+func describeProductCacheKey(name, category string, attrPairs []string, priceVND int64, tone, keyword string) string {
 	return hashCacheKey(
 		"describe",
 		promptVersion,
@@ -1956,12 +1974,13 @@ func describeProductCacheKey(name, category string, attrPairs []string, priceVND
 		strings.Join(attrPairs, "|"),
 		fmt.Sprintf("%d", priceVND),
 		normalizeCacheQuery(tone),
+		normalizeCacheQuery(keyword),
 	)
 }
 
-func buildDescribeProductPrompt(name, category string, priceVND int64, tone string, attrPairs []string) string {
+func buildDescribeProductPrompt(name, category string, priceVND int64, tone string, attrPairs []string, keyword string) string {
 	lines := []string{
-		`Tạo bản nháp mô tả sản phẩm bằng tiếng Việt dạng JSON {"title_suggestion": "...", "description": "...", "highlights": ["..."]}.`,
+		`Tạo bản nháp tên và mô tả sản phẩm bằng tiếng Việt dạng JSON {"title_suggestion": "...", "description": "...", "highlights": ["..."]}.`,
 		"Tên sản phẩm: " + name,
 	}
 	if strings.TrimSpace(category) != "" {
@@ -1979,6 +1998,9 @@ func buildDescribeProductPrompt(name, category string, priceVND int64, tone stri
 	}
 	if len(cleanPairs) > 0 {
 		lines = append(lines, "Thuộc tính: "+strings.Join(cleanPairs, ", "))
+	}
+	if keyword != "" {
+		lines = append(lines, describeSeoKeywordAttribute+": "+keyword)
 	}
 	return strings.Join(lines, "\n")
 }

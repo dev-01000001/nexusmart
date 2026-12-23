@@ -70,6 +70,35 @@ export async function buildSellerFlows({ browser, port }) {
 
   const flows = [
     {
+      name: "seller:overview-seo-step",
+      fn: async () => {
+        await gotoPage(page, `${origin}/seller`);
+        await page
+          .getByRole("heading", { level: 1, name: /Tổng quan/i })
+          .waitFor({ state: "visible" });
+        const guideToggle = page.getByRole("button", {
+          name: /hướng dẫn thiết lập/i,
+        });
+        // The guide leaves the page when every required step is done.
+        if (!(await guideToggle.isVisible().catch(() => false))) {
+          return "cửa hàng đã thiết lập xong, thẻ hướng dẫn không hiện";
+        }
+        const seoStep = page.getByRole("button", {
+          name: /Tối ưu để khách tìm thấy trên Google/i,
+        });
+        if (!(await seoStep.isVisible().catch(() => false))) {
+          await guideToggle.click();
+        }
+        await seoStep.waitFor({ state: "visible", timeout: 5_000 });
+        if ((await seoStep.getAttribute("aria-expanded")) !== "true") {
+          await seoStep.click();
+        }
+        await page.getByRole("link", { name: "Xem và sửa" }).click();
+        await page.waitForURL(/\/seller\/site\?tab=seo/, { timeout: 15_000 });
+        return "bước SEO mở tab Tối ưu tìm kiếm";
+      },
+    },
+    {
       name: "seller:orders-filter",
       fn: async () => {
         await gotoPage(page, `${origin}/seller/orders`);
@@ -280,6 +309,10 @@ export async function buildSellerFlows({ browser, port }) {
           .getByRole("heading", { level: 1, name: /Thêm sản phẩm/i })
           .waitFor({ state: "visible" });
 
+        const seoScore = page.getByText(/^\d{1,3}\/100$/);
+        await seoScore.waitFor({ state: "visible", timeout: 10_000 });
+        const seoBefore = parseInt(await seoScore.textContent(), 10);
+
         await page.getByLabel(/Tên sản phẩm/i).fill(QA_PRODUCT_NAME);
         const catCombo = page.getByRole("combobox", {
           name: "Danh mục",
@@ -337,6 +370,16 @@ export async function buildSellerFlows({ browser, port }) {
           .getByRole("spinbutton", { name: /^Khối lượng/i })
           .fill("250");
 
+        // The SEO card scores the form while the seller types. No AI call here.
+        await page
+          .getByRole("button", { name: "Viết lại tên và mô tả bằng AI" })
+          .waitFor({ state: "visible", timeout: 5_000 });
+        const seoAfter = parseInt(await seoScore.textContent(), 10);
+        assert(
+          seoAfter > seoBefore,
+          `Điểm SEO không tăng sau khi nhập sản phẩm: ${seoBefore} → ${seoAfter}`,
+        );
+
         const submitBtn = page
           .getByRole("button", {
             name: /Đăng bán sản phẩm|Lưu nháp|Tạo sản phẩm/i,
@@ -361,7 +404,7 @@ export async function buildSellerFlows({ browser, port }) {
           .waitFor({ state: "visible", timeout: 10_000 });
 
         await cleanupQaProducts(page, origin);
-        return "tạo + xác nhận + dọn sạch";
+        return `Điểm SEO ${seoBefore} → ${seoAfter}, tạo + xác nhận + dọn sạch`;
       },
     },
     {

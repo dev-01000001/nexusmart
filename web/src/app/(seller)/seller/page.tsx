@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ErrorState, PageHeader } from "@/components/app";
 import { formatVnDateOffset } from "@/lib/format";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
+import { loadSellerSitePagesWithErrorServer } from "@/lib/server/sitePages";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerOverviewClient } from "@/features/seller/SellerOverviewClient";
 import { SellerShopOnboarding } from "@/features/seller/SellerShopOnboarding";
@@ -21,6 +22,9 @@ import {
   loadSellerReport,
   requireSellerPortalSession,
 } from "@/features/seller/sellerServer";
+import { buildSeoChecklist } from "@/features/seller/site/seoHelpers";
+import { createDefaultTemplateConfig } from "@/features/seller/site/siteEditorUtils";
+import { loadSellerSiteServer } from "@/features/seller/site/siteServer";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +110,8 @@ export default async function SellerOverviewPage({
     pendingReturnsCount,
     bankAccountRes,
     domainsRes,
+    siteRes,
+    sitePagesRes,
   ] = await Promise.all([
     loadSellerOrders(100, 1, true),
     loadSellerProducts(100),
@@ -114,10 +120,31 @@ export default async function SellerOverviewPage({
     loadSellerPendingReturnsCount(),
     loadSellerBankAccount(),
     loadSellerSiteDomainsServer(),
+    loadSellerSiteServer(),
+    loadSellerSitePagesWithErrorServer(50),
   ]);
 
   const loadError = ordersRes.error ?? productsRes.error;
   const productsTotal = productsRes.data?.total ?? productsRes.data?.items?.length ?? 0;
+
+  // Same inputs as the "Kiểm tra SEO" card in the site editor, so both show the same count.
+  const site = siteRes.site;
+  const seoError = siteRes.error ?? (site ? (sitePagesRes.error ?? productsRes.error) : null);
+  const seoChecks =
+    site && !seoError
+      ? buildSeoChecklist({
+          config:
+            site.draft_config ??
+            createDefaultTemplateConfig(
+              (siteRes.shop ?? shop)?.name ?? "",
+              (siteRes.shop ?? shop)?.description ?? ""
+            ),
+          published: site.status.toUpperCase() === "PUBLISHED",
+          pages: sitePagesRes.pages,
+          products: productsRes.data?.items ?? [],
+        })
+      : null;
+  const seoTodo = seoChecks?.filter((check) => !check.ok).map((check) => check.label) ?? [];
 
   return (
     <SellerSuspense>
@@ -134,6 +161,14 @@ export default async function SellerOverviewPage({
         bankAccountError={bankAccountRes.error}
         initialDomains={domainsRes.domains}
         domainsError={domainsRes.error}
+        initialSeo={
+          seoChecks && {
+            passed: seoChecks.length - seoTodo.length,
+            total: seoChecks.length,
+            todo: seoTodo,
+          }
+        }
+        seoError={seoError}
         initialReport={reportRes.data}
         initialReportError={reportRes.error}
         initialFromDate={defaultFrom}

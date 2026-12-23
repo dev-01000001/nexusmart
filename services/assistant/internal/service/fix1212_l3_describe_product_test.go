@@ -328,7 +328,7 @@ func TestL3_DescribeProduct_MockProviderAndQuotaReconciliation(t *testing.T) {
 }
 
 func TestL3_BuildDescribeProductPrompt_Pure(t *testing.T) {
-	noPriceNoAttrs := buildDescribeProductPrompt("Áo sơ mi", "Thời trang nam", 0, "chuyen_nghiep", nil)
+	noPriceNoAttrs := buildDescribeProductPrompt("Áo sơ mi", "Thời trang nam", 0, "chuyen_nghiep", nil, "")
 	if strings.Contains(noPriceNoAttrs, "0₫") {
 		t.Fatalf("prompt must not contain 0₫, got:\n%s", noPriceNoAttrs)
 	}
@@ -339,7 +339,7 @@ func TestL3_BuildDescribeProductPrompt_Pure(t *testing.T) {
 		t.Fatalf("prompt must not contain Thuộc tính: line when attrs empty, got:\n%s", noPriceNoAttrs)
 	}
 
-	withPriceAndAttrs := buildDescribeProductPrompt("Áo sơ mi", "Thời trang nam", 189000, "ngan_gon", []string{"Chất liệu=Linen", "Màu=Trắng"})
+	withPriceAndAttrs := buildDescribeProductPrompt("Áo sơ mi", "Thời trang nam", 189000, "ngan_gon", []string{"Chất liệu=Linen", "Màu=Trắng"}, "")
 	if !strings.Contains(withPriceAndAttrs, "Giá: 189.000₫") {
 		t.Fatalf("prompt must contain formatted price 189.000₫, got:\n%s", withPriceAndAttrs)
 	}

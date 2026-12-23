@@ -87,6 +87,8 @@ import {
   type DescribeProductResult,
 } from "@/features/assistant/assistantTypes";
 import { LeaveGuard } from "./LeaveGuard";
+import { scoreProductSeo } from "./productSeo";
+import { ProductSeoCard } from "./ProductSeoCard";
 import { useSellerContext } from "./SellerShell";
 import { endsWithSentencePunctuation } from "./sellerHelpers";
 import {
@@ -106,6 +108,7 @@ import {
   resolveInitialProductCategoryId,
   toEditableFormState,
   validateProductCategorySelection,
+  withSeoKeyword,
   type EditableSkuRow,
   type VariantOptionDraft,
 } from "./ProductFormView.variants";
@@ -278,6 +281,9 @@ export function ProductFormView({
   }>({ draft: null, error: null });
   const [aiAttempted, setAiAttempted] = useState(false);
   const aiDraft = aiPanel.draft;
+  const aiPanelRef = useRef<HTMLDivElement | null>(null);
+  // Only sent to the AI: not part of the product, so it stays out of the snapshot and the payload.
+  const [seoKeyword, setSeoKeyword] = useState("");
 
   const isDirty = useMemo(() => {
     const current: ProductFormSnapshot = {
@@ -354,6 +360,12 @@ export function ProductFormView({
       delete next[key];
       return next;
     });
+  };
+
+  const changeName = (nextName: string) => {
+    setName(nextName);
+    clearFieldError("name");
+    if (errorMsg) setErrorMsg(null);
   };
 
   const focusErrorField = (key: string) => {
@@ -603,14 +615,28 @@ export function ProductFormView({
 
   const aiNotice = aiPanelNotice(describeReadiness, aiAttempted, aiPanel.error);
 
-  const handleGenerateDescription = async () => {
+  const seoInput = {
+    name,
+    description,
+    images,
+    categoryName: selectedCategoryName,
+    // An empty field keeps the saved path on update; a new product gets one from its name.
+    slug: slug.trim() || currentProduct?.slug || "",
+  };
+
+  const aiDraftTitle = (aiDraft?.titleSuggestion ?? "").replace(/\s+/g, " ").trim();
+  const aiDraftText = aiDraft ? buildDraftCopy(aiDraft) : "";
+  const canApplyNameAndDescription = Boolean(aiDraftTitle && aiDraftText);
+
+  /** Returns false when product information is missing and nothing was sent. */
+  const handleGenerateDescription = async (): Promise<boolean> => {
     setAiAttempted(!describeReadiness.ready);
     if (!describeReadiness.ready) {
       setAiPanel({ draft: null, error: null });
       if (describeReadiness.focusField) {
         focusErrorField(describeReadiness.focusField);
       }
-      return;
+      return false;
     }
     const cleanName = name.trim();
     setAiPanel((prev) => ({ ...prev, error: null }));
@@ -624,7 +650,7 @@ export function ProductFormView({
         body: {
           name: cleanName,
           category_name: selectedCategoryName,
-          attributes: describeReadiness.cleanAttributes,
+          attributes: withSeoKeyword(describeReadiness.cleanAttributes, seoKeyword),
           price_vnd: minPrice,
           tone: aiTone,
         },
@@ -638,7 +664,7 @@ export function ProductFormView({
               "AI chưa tạo được mô tả phù hợp. Vui lòng bổ sung tên sản phẩm chi tiết hơn và thử lại.",
           })
         );
-        return;
+        return true;
       }
       setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "success", draft }));
     } catch (err) {
@@ -654,12 +680,21 @@ export function ProductFormView({
     } finally {
       setAiLoading(false);
     }
+    return true;
+  };
+
+  const handleSeoRewrite = async () => {
+    if (!(await handleGenerateDescription())) {
+      // The reason shows next to the description, far from the button of this card.
+      if (describeReadiness.reason) showToast(describeReadiness.reason);
+      return;
+    }
+    aiPanelRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
   const handleApplyAiDraft = (applyMode: "replace" | "append") => {
-    if (!aiDraft) return;
-    const text = buildDraftCopy(aiDraft);
-    if (!text) return;
+    if (!aiDraftText) return;
+    const text = aiDraftText;
     if (applyMode === "replace") {
       setDescription(text);
       showToast("Đã áp dụng bản nháp AI vào mô tả.");
@@ -668,6 +703,20 @@ export function ProductFormView({
       showToast("Đã chèn thêm bản nháp AI vào cuối mô tả.");
     }
     setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "clear_draft" }));
+  };
+
+  const handleApplyAiName = () => {
+    if (!aiDraftTitle) return;
+    changeName(aiDraftTitle);
+    showToast("Đã đổi tên sản phẩm. Nhớ lưu thay đổi.");
+  };
+
+  const handleApplyAiNameAndDescription = () => {
+    if (!canApplyNameAndDescription) return;
+    changeName(aiDraftTitle);
+    setDescription(aiDraftText);
+    setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "clear_draft" }));
+    showToast("Đã thay tên và mô tả sản phẩm. Nhớ lưu thay đổi.");
   };
 
   const handleDeleteProduct = async () => {
@@ -948,11 +997,7 @@ export function ProductFormView({
                         type="text"
                         data-error-key="name"
                         value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          clearFieldError("name");
-                          if (errorMsg) setErrorMsg(null);
-                        }}
+                        onChange={(e) => changeName(e.target.value)}
                         placeholder="Ví dụ: Bộ ấm trà gốm men lam"
                         aria-invalid={Boolean(fieldErrors.name)}
                       />
@@ -962,7 +1007,10 @@ export function ProductFormView({
                     <Field>
                       <FieldLabel htmlFor="prod-desc">Mô tả sản phẩm</FieldLabel>
 
-                      <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3">
+                      <div
+                        ref={aiPanelRef}
+                        className="scroll-mt-32 space-y-2.5 rounded-lg border border-border bg-muted/40 p-3"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                             <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
@@ -1022,10 +1070,21 @@ export function ProductFormView({
                                 Kiểm tra lại trước khi lưu
                               </span>
                             </div>
-                            {aiDraft.titleSuggestion && (
-                              <p className="text-xs font-medium text-brand">
-                                Gợi ý tiêu đề: {aiDraft.titleSuggestion}
-                              </p>
+                            {aiDraftTitle && (
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-medium text-brand">
+                                  Gợi ý tên: {aiDraftTitle}
+                                </p>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={name.trim() === aiDraftTitle}
+                                  onClick={handleApplyAiName}
+                                >
+                                  Dùng tên này
+                                </Button>
+                              </div>
                             )}
                             {aiDraft.description && (
                               <p className="text-sm text-foreground">{aiDraft.description}</p>
@@ -1037,9 +1096,34 @@ export function ProductFormView({
                                 ))}
                               </ul>
                             )}
+                            {canApplyNameAndDescription && (
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                Điểm SEO: {scoreProductSeo(seoInput).score} →{" "}
+                                <strong className="text-foreground">
+                                  {
+                                    scoreProductSeo({
+                                      ...seoInput,
+                                      name: aiDraftTitle,
+                                      description: aiDraftText,
+                                    }).score
+                                  }
+                                </strong>{" "}
+                                nếu dùng cả tên và mô tả
+                              </p>
+                            )}
                             <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {canApplyNameAndDescription && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  onClick={handleApplyAiNameAndDescription}
+                                >
+                                  Dùng cả tên và mô tả
+                                </Button>
+                              )}
                               <Button
                                 type="button"
+                                variant={canApplyNameAndDescription ? "outline" : "default"}
                                 size="xs"
                                 onClick={() => handleApplyAiDraft("replace")}
                               >
@@ -2023,7 +2107,17 @@ export function ProductFormView({
                 </CardContent>
               </Card>
 
-              {/* Aside Card 3: Xem trước thẻ sản phẩm */}
+              {/* Aside Card 3: Điểm SEO */}
+              <ProductSeoCard
+                {...seoInput}
+                shopName={shop?.name ?? ""}
+                keyword={seoKeyword}
+                onKeywordChange={setSeoKeyword}
+                aiLoading={aiLoading}
+                onRewrite={() => void handleSeoRewrite()}
+              />
+
+              {/* Aside Card 4: Xem trước thẻ sản phẩm */}
               <Card aria-label="Xem trước thẻ sản phẩm">
                 <CardHeader>
                   <CardTitle>Xem trước thẻ sản phẩm</CardTitle>

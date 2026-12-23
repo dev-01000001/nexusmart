@@ -33,7 +33,7 @@ func TestReviewR4_F14_NoTokenLeakOnBudgetOrLLMErrorAndHardBudgetCap(t *testing.T
 	// 1. DescribeProduct repeated ErrBudgetExceeded must NOT leak daily user token quota.
 	t.Run("describe_product_budget_exceeded_does_not_leak_tokens", func(t *testing.T) {
 		qm := quota.NewMemoryManager(quota.Config{
-			DailyUserTokenLimit: 1000,
+			DailyUserTokenLimit: 2000,
 			DailyCostLimitVND:   1000,
 		})
 		if _, err := qm.RecordCostVND(ctx, 1000); err != nil {
@@ -63,8 +63,8 @@ func TestReviewR4_F14_NoTokenLeakOnBudgetOrLLMErrorAndHardBudgetCap(t *testing.T
 			}
 		}
 
-		// User must still have full 1000 daily token quota available (0 leaked).
-		dec, err := qm.CheckAndReserveTokens(ctx, "user:seller-leak-1", 1000)
+		// User must still have full 2000 daily token quota available (0 leaked).
+		dec, err := qm.CheckAndReserveTokens(ctx, "user:seller-leak-1", 2000)
 		if err != nil {
 			t.Fatalf("CheckAndReserveTokens: %v", err)
 		}
@@ -76,7 +76,7 @@ func TestReviewR4_F14_NoTokenLeakOnBudgetOrLLMErrorAndHardBudgetCap(t *testing.T
 	// 2. DescribeProduct LLM error must refund reserved tokens.
 	t.Run("describe_product_llm_error_refunds_tokens", func(t *testing.T) {
 		qm := quota.NewMemoryManager(quota.Config{
-			DailyUserTokenLimit: 1000,
+			DailyUserTokenLimit: 2000,
 			DailyCostLimitVND:   500000,
 		})
 		svc := New(Deps{
@@ -102,7 +102,7 @@ func TestReviewR4_F14_NoTokenLeakOnBudgetOrLLMErrorAndHardBudgetCap(t *testing.T
 			}
 		}
 
-		dec, err := qm.CheckAndReserveTokens(ctx, "user:seller-leak-2", 1000)
+		dec, err := qm.CheckAndReserveTokens(ctx, "user:seller-leak-2", 2000)
 		if err != nil {
 			t.Fatalf("CheckAndReserveTokens: %v", err)
 		}
