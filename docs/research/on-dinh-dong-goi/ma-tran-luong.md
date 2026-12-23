@@ -5,25 +5,25 @@ Nguồn: `docs/spec.md` (tab Use case) và `docs/contracts.md`, đối chiếu v
 | Nhóm | File | Số UC | Đủ | Một phần | Chưa có |
 |---|---|---|---|---|---|
 | Quản trị | [ma-tran/A.md](ma-tran/A.md) | 16 | 12 | 2 | 2 |
-| Trợ lý AI | [ma-tran/AI.md](ma-tran/AI.md) | 14 | 9 | 4 | 1 |
+| Trợ lý AI | [ma-tran/AI.md](ma-tran/AI.md) | 14 | 10 | 4 | 0 |
 | Người mua | [ma-tran/B.md](ma-tran/B.md) | 27 | 19 | 6 | 2 |
 | Vận hành (AIOps, CI/CD) | [ma-tran/OPS.md](ma-tran/OPS.md) | 9 | 5 | 4 | 0 |
 | Thanh toán | [ma-tran/PAY.md](ma-tran/PAY.md) | 8 | 3 | 4 | 1 |
 | Người bán | [ma-tran/S.md](ma-tran/S.md) | 18 | 14 | 2 | 2 |
 | Vận chuyển | [ma-tran/SHIP.md](ma-tran/SHIP.md) | 8 | 3 | 5 | 0 |
-| **Tổng** | | **100** | **65** | **27** | **8** |
+| **Tổng** | | **100** | **66** | **27** | **7** |
 
 agy lập bảng bằng cách đọc code. Tôi kiểm tay 6 UC agy ghi "Chưa có" và sửa một chỗ: **UC-A10** là "Một phần", không phải "Chưa có". Đã có lọc từ cấm khi đăng đánh giá và log vi phạm `shop_violations`. Còn thiếu điểm phạt, ngưỡng tự khoá và khiếu nại. Bảng trên đã theo con số sau khi sửa.
+Cập nhật 23/12/2026: **UC-AI08** (tìm bằng hình ảnh) chuyển từ "Chưa có" sang "Đủ" trên nhánh `feat/image-search`. Chỗ lệch đặc tả: mô hình thị giác viết cụm từ rồi dùng tìm kiếm sẵn có, không dùng image embedding. Kết quả chỉ tính là khớp khi loại hàng trong ảnh có trong tên hoặc danh mục sản phẩm, vì tìm kiếm trả cả láng giềng lỏng. `docs/TEST_REPORT.md` giữ số 65/27/8 vì là báo cáo của bản cũ.
 
-## 8 UC chưa có: đều ưu tiên Thấp
+## 7 UC chưa có: đều ưu tiên Thấp
 
-`docs/spec.md:39` ghi: "Use case mức Thấp chỉ đặc tả, không bắt buộc cài đặt". Cả 8 UC dưới đây đều ở mức Thấp, nên **không vi phạm đặc tả**. Báo cáo nộp trường cần ghi rõ danh sách này.
+`docs/spec.md:39` ghi: "Use case mức Thấp chỉ đặc tả, không bắt buộc cài đặt". Cả 7 UC dưới đây đều ở mức Thấp, nên **không vi phạm đặc tả**. Báo cáo nộp trường cần ghi rõ danh sách này.
 
 | UC | Tên | Ghi chú |
 |---|---|---|
 | UC-A08 | Quản lý banner và trang chủ sàn | Đã bỏ sàn chung, nên UC này không còn chỗ áp dụng |
 | UC-A16 | Phát hiện gian lận | Không có job chấm điểm rủi ro |
-| UC-AI08 | Tìm kiếm bằng hình ảnh | Không có |
 | UC-B24 | Người mua báo cáo sản phẩm hoặc gian hàng | Không có |
 | UC-B27 | Xoá tài khoản, yêu cầu dữ liệu cá nhân | Không có |
 | UC-PAY08 | Xuất biên nhận đơn hàng | Không có |

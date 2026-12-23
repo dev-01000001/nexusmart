@@ -104,14 +104,21 @@ func (u *Usage) Add(other Usage) {
 	u.CostVND += other.CostVND
 }
 
+// ImageInput is one picture sent with a CompleteRequest. It must never be logged or cached.
+type ImageInput struct {
+	MediaType string // "image/jpeg" | "image/png" | "image/webp"
+	Data      []byte
+}
+
 // CompleteRequest is used for single-shot structured generation tasks
 // (review summary, product description, reply suggestion, handoff summary).
 type CompleteRequest struct {
-	Task         string // "review_summary" | "describe_product" | "suggest_seo" | "suggest_site_templates" | "suggest_reply" | "handoff_summary"
+	Task         string // "review_summary" | "describe_product" | "suggest_seo" | "suggest_site_templates" | "suggest_reply" | "handoff_summary" | "describe_search_image"
 	Model        string
 	SystemPrompt string
 	Prompt       string
 	Metadata     map[string]any
+	Image        *ImageInput // optional, sent ahead of Prompt in the user turn
 	MaxTokens    int
 	Temperature  float64
 }

@@ -523,6 +523,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.chat.v1.ChatService/GetShopResponseStats",
 		"/nexusmart.assistant.v1.AssistantService/GetReviewSummary",
 		"/nexusmart.assistant.v1.AssistantService/GetPublicAssistantProfile",
+		"/nexusmart.assistant.v1.AssistantService/DescribeSearchImage",
 	}
 
 	if got, want := len(expectedServiceAllowlist)+len(userOnlyInternalRPCs), len(internalRPCs); got != want {

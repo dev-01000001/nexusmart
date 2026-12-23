@@ -330,6 +330,8 @@ func (m *MockProvider) Complete(ctx context.Context, req CompleteRequest) (Compl
 		outText = completeHandoffSummary(req)
 	case "seller_report":
 		outText = completeSellerReport(req)
+	case "describe_search_image":
+		outText = completeDescribeSearchImage(req)
 	default:
 		outText = "Tôi đã tiếp nhận yêu cầu và tổng hợp thông tin dựa trên dữ liệu hợp lệ được cung cấp."
 	}
@@ -2500,6 +2502,19 @@ func completeSuggestSiteTemplates(req CompleteRequest) string {
 		})
 	}
 	encoded, _ := json.Marshal(map[string]any{"suggestions": out})
+	return string(encoded)
+}
+
+// completeDescribeSearchImage answers with the first category of the shop: the mock cannot see.
+func completeDescribeSearchImage(req CompleteRequest) string {
+	var categories []struct{ Slug, Name string }
+	_ = decodeInto(req.Metadata["categories"], &categories)
+
+	status, queries, slug := "unclear", []string{}, ""
+	if req.Image != nil && len(req.Image.Data) > 0 && len(categories) > 0 && categories[0].Name != "" {
+		status, queries, slug = "ok", []string{categories[0].Name}, categories[0].Slug
+	}
+	encoded, _ := json.Marshal(map[string]any{"status": status, "queries": queries, "category_slug": slug})
 	return string(encoded)
 }
 

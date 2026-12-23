@@ -24,6 +24,7 @@ const (
 	AssistantService_DescribeProduct_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
 	AssistantService_SuggestSeo_FullMethodName                       = "/nexusmart.assistant.v1.AssistantService/SuggestSeo"
 	AssistantService_SuggestSiteTemplates_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/SuggestSiteTemplates"
+	AssistantService_DescribeSearchImage_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/DescribeSearchImage"
 	AssistantService_SuggestReply_FullMethodName                     = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
 	AssistantService_GetReviewSummary_FullMethodName                 = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
 	AssistantService_RefreshReviewSummary_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
@@ -58,6 +59,7 @@ type AssistantServiceClient interface {
 	DescribeProduct(ctx context.Context, in *DescribeProductRequest, opts ...grpc.CallOption) (*DescribeProductResponse, error)
 	SuggestSeo(ctx context.Context, in *SuggestSeoRequest, opts ...grpc.CallOption) (*SuggestSeoResponse, error)
 	SuggestSiteTemplates(ctx context.Context, in *SuggestSiteTemplatesRequest, opts ...grpc.CallOption) (*SuggestSiteTemplatesResponse, error)
+	DescribeSearchImage(ctx context.Context, in *DescribeSearchImageRequest, opts ...grpc.CallOption) (*DescribeSearchImageResponse, error)
 	SuggestReply(ctx context.Context, in *SuggestReplyRequest, opts ...grpc.CallOption) (*SuggestReplyResponse, error)
 	GetReviewSummary(ctx context.Context, in *GetReviewSummaryRequest, opts ...grpc.CallOption) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(ctx context.Context, in *RefreshReviewSummaryRequest, opts ...grpc.CallOption) (*RefreshReviewSummaryResponse, error)
@@ -135,6 +137,16 @@ func (c *assistantServiceClient) SuggestSiteTemplates(ctx context.Context, in *S
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SuggestSiteTemplatesResponse)
 	err := c.cc.Invoke(ctx, AssistantService_SuggestSiteTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) DescribeSearchImage(ctx context.Context, in *DescribeSearchImageRequest, opts ...grpc.CallOption) (*DescribeSearchImageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DescribeSearchImageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_DescribeSearchImage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -380,6 +392,7 @@ type AssistantServiceServer interface {
 	DescribeProduct(context.Context, *DescribeProductRequest) (*DescribeProductResponse, error)
 	SuggestSeo(context.Context, *SuggestSeoRequest) (*SuggestSeoResponse, error)
 	SuggestSiteTemplates(context.Context, *SuggestSiteTemplatesRequest) (*SuggestSiteTemplatesResponse, error)
+	DescribeSearchImage(context.Context, *DescribeSearchImageRequest) (*DescribeSearchImageResponse, error)
 	SuggestReply(context.Context, *SuggestReplyRequest) (*SuggestReplyResponse, error)
 	GetReviewSummary(context.Context, *GetReviewSummaryRequest) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(context.Context, *RefreshReviewSummaryRequest) (*RefreshReviewSummaryResponse, error)
@@ -427,6 +440,9 @@ func (UnimplementedAssistantServiceServer) SuggestSeo(context.Context, *SuggestS
 }
 func (UnimplementedAssistantServiceServer) SuggestSiteTemplates(context.Context, *SuggestSiteTemplatesRequest) (*SuggestSiteTemplatesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SuggestSiteTemplates not implemented")
+}
+func (UnimplementedAssistantServiceServer) DescribeSearchImage(context.Context, *DescribeSearchImageRequest) (*DescribeSearchImageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DescribeSearchImage not implemented")
 }
 func (UnimplementedAssistantServiceServer) SuggestReply(context.Context, *SuggestReplyRequest) (*SuggestReplyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SuggestReply not implemented")
@@ -604,6 +620,24 @@ func _AssistantService_SuggestSiteTemplates_Handler(srv interface{}, ctx context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AssistantServiceServer).SuggestSiteTemplates(ctx, req.(*SuggestSiteTemplatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_DescribeSearchImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DescribeSearchImageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).DescribeSearchImage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_DescribeSearchImage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).DescribeSearchImage(ctx, req.(*DescribeSearchImageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1048,6 +1082,10 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SuggestSiteTemplates",
 			Handler:    _AssistantService_SuggestSiteTemplates_Handler,
+		},
+		{
+			MethodName: "DescribeSearchImage",
+			Handler:    _AssistantService_DescribeSearchImage_Handler,
 		},
 		{
 			MethodName: "SuggestReply",

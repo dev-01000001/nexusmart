@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDiscountPercent, formatInt, formatVnd, hasValidCompareAtPrice } from "@/lib/format";
 import { searchProducts, suggestSpelling } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { ImageSearchStrip } from "./ImageSearchStrip";
 import { SearchFilterControls } from "./SearchFilterControls";
 import { SiteSearchBar } from "./SiteSearchBar";
 import {
@@ -596,6 +597,13 @@ export function SiteSearchResults({
             onNavigate={handleSearchNavigate}
           />
         </div>
+
+        <ImageSearchStrip
+          query={query}
+          category={category}
+          categoryName={categoryLabelBySlug.get(category)}
+          onSelectQuery={handleSearchNavigate}
+        />
       </section>
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">

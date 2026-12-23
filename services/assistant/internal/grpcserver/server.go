@@ -12,6 +12,7 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/service"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -23,6 +24,7 @@ type AssistantBackend interface {
 	DescribeProduct(ctx context.Context, cc tools.CallContext, req service.DescribeProductRequest) (*service.DescribeProductResult, error)
 	SuggestSeo(ctx context.Context, cc tools.CallContext, req service.SuggestSeoRequest) (*service.SuggestSeoResult, error)
 	SuggestSiteTemplates(ctx context.Context, cc tools.CallContext, req service.SuggestSiteTemplatesRequest) (*service.SuggestSiteTemplatesResult, error)
+	DescribeSearchImage(ctx context.Context, cc tools.CallContext, clientIP string, req service.DescribeSearchImageRequest) (*service.DescribeSearchImageResult, error)
 	SuggestReply(ctx context.Context, cc tools.CallContext, req service.SuggestReplyRequest) (*service.SuggestReplyResult, error)
 	GetReviewSummary(ctx context.Context, productID string) (*service.ReviewSummaryResult, error)
 	RefreshReviewSummary(ctx context.Context, productID, shopID string, reviews []service.ReviewInput) (*service.ReviewSummaryResult, error)
@@ -227,6 +229,36 @@ func (s *Server) SuggestSiteTemplates(ctx context.Context, req *assistantv1.Sugg
 		Suggestions: suggestions,
 		AiGenerated: res.AIGenerated,
 		Usage:       toProtoUsage(res.Usage),
+	}, nil
+}
+
+// DescribeSearchImage is public: visitors who are not signed in are limited by client IP.
+// The image must never be logged.
+func (s *Server) DescribeSearchImage(ctx context.Context, req *assistantv1.DescribeSearchImageRequest) (*assistantv1.DescribeSearchImageResponse, error) {
+	var cc tools.CallContext
+	if _, ok := auth.ClaimsFromContext(ctx); ok {
+		var err error
+		if cc, err = requireAuthCallContext(ctx); err != nil {
+			return nil, err
+		}
+	}
+	categories := make([]service.SearchImageCategory, 0, len(req.GetCategories()))
+	for _, c := range req.GetCategories() {
+		categories = append(categories, service.SearchImageCategory{Slug: c.GetSlug(), Name: c.GetName()})
+	}
+	res, err := s.svc.DescribeSearchImage(ctx, cc, clientIPFromMetadata(ctx), service.DescribeSearchImageRequest{
+		ShopID:     req.GetShopId(),
+		Image:      req.GetImage(),
+		Categories: categories,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.DescribeSearchImageResponse{
+		Status:       res.Status,
+		Queries:      res.Queries,
+		CategorySlug: res.CategorySlug,
+		Usage:        toProtoUsage(res.Usage),
 	}, nil
 }
 
@@ -924,6 +956,14 @@ func requireAuthCallContext(ctx context.Context) (tools.CallContext, error) {
 		SellerShopID: claims.ShopID,
 		RawBearer:    rawBearer,
 	}, nil
+}
+
+// clientIPFromMetadata returns the client IP that the gateway resolved, or "" when absent.
+func clientIPFromMetadata(ctx context.Context) string {
+	if v := metadata.ValueFromIncomingContext(ctx, "x-client-ip"); len(v) > 0 {
+		return strings.TrimSpace(v[0])
+	}
+	return ""
 }
 
 func grpcErrorMessage(err error) string {
