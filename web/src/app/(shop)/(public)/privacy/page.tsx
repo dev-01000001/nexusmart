@@ -196,11 +196,11 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong className="text-foreground">Nhà cung cấp dịch vụ vận hành:</strong> Resend
-                (gửi email), Cloudflare (truyền tải và bảo vệ kết nối), Anthropic (mô hình AI tạo
-                câu trả lời cho Trợ lý AI, nhận nội dung bạn hỏi và dữ liệu cần để trả lời, ví dụ
-                thông tin sản phẩm hoặc đơn hàng bạn hỏi tới), Google hoặc Meta (khi bạn đăng nhập
-                bằng Google hoặc Facebook) và dịch vụ thông báo đẩy của trình duyệt nếu bạn bật
-                thông báo đẩy.
+                (gửi email), SpeedSMS (gửi mã xác thực tới số điện thoại của bạn), Cloudflare
+                (truyền tải và bảo vệ kết nối), Anthropic (mô hình AI tạo câu trả lời cho Trợ lý AI,
+                nhận nội dung bạn hỏi và dữ liệu cần để trả lời, ví dụ thông tin sản phẩm hoặc đơn
+                hàng bạn hỏi tới), Google hoặc Meta (khi bạn đăng nhập bằng Google hoặc Facebook) và
+                dịch vụ thông báo đẩy của trình duyệt nếu bạn bật thông báo đẩy.
               </li>
               <li>Cơ quan nhà nước có thẩm quyền khi có yêu cầu hợp pháp.</li>
             </ul>
