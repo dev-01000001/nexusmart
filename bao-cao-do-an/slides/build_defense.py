@@ -2,7 +2,7 @@
 Dựng slide bảo vệ đồ án (tối đa 20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (26 slide, khoảng 18,85 phút nói và demo) và slides/Slide_PhuLuc_NexusMart.pptx (17 slide, mở khi được hỏi).
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (26 slide, khoảng 18,9 phút nói và demo) và slides/Slide_PhuLuc_NexusMart.pptx (17 slide, mở khi được hỏi).
 Tái sử dụng class Deck và tiện ích của build_slides.py; mute_red() đổi tông đỏ của template sang xám.
 Ảnh trong slides/img/ chụp trên prod ngày 23/12 (trợ lý AI là Claude Sonnet 5.6 thật).
 """
@@ -267,7 +267,7 @@ def build():
                 member_ps = sh.text_frame.paragraphs[2:]
             for p, (sid, name, _) in zip(member_ps, MEMBERS):
                 set_para(p, f"{sid}\t{name}")
-    d.notes(cover, note(TIEP, "0,4", "Chào Hội đồng, giới thiệu đề tài, GVHD và 5 thành viên."))
+    d.notes(cover, note(TIEP, "0,45", "Chào Hội đồng, giới thiệu đề tài, GVHD và 5 thành viên."))
 
     toc_items = [
         "Bài toán và phạm vi (Tiệp)",
@@ -298,9 +298,9 @@ def build():
         ["Lên sàn thì mất thương hiệu, không giữ được khách",
          "Mỗi shop một website, một tên miền; dữ liệu tách theo shop_id lấy từ Host", "10–12"],
         ["Đông khách một lúc dễ bán vượt, trùng đơn",
-         "Saga có bù trừ, khoá lạc quan theo SKU, Lua nguyên tử trên Redis", "13–16"],
-        ["Khách ngại trả tiền trước cho web lạ",
-         "Giữ tiền 72 giờ với đơn trả qua nền tảng, sổ cái ghi kép", "17"],
+         "Saga có bù trừ, khoá lạc quan theo SKU, Lua nguyên tử trên Redis", "13–15"],
+        ["Tiền của khách, shop và nền tảng dễ lệch nhau",
+         "Chia tiền không lệch một đồng, sổ cái ghi kép cân ngay trong CSDL", "16–17"],
         ["Không có người trực tư vấn",
          "Trợ lý AI chỉ dùng dữ liệu của shop, kiểm căn cứ từng câu", "18–20"],
         ["Không có người trực máy chủ",
@@ -734,7 +734,7 @@ def build():
 
     # ============================================ 5 · TRỢ LÝ AI, CHAT (Tài)
     s = d.slide("Trợ lý AI: đường đi của một câu hỏi", notes=note(TAI, "0,95", (
-        "Nhấn hai điểm: bốn bước đầu chạy trước khi tốn tiền gọi Claude; và trợ lý không có quyền riêng, công cụ chạy bằng JWT của khách. "
+        "Nhấn hai điểm: ba bước đầu chạy trước khi tốn tiền gọi Claude; và trợ lý không có quyền riêng, công cụ chạy bằng JWT của khách. "
         "Bộ đệm không trả câu cũ khi giá hay tồn kho đã đổi: nó chạy lại phép tra và so mã băm. Hạn mức theo người là mức mặc định, "
         "prod nới lên 1.000.000 token để demo. Prod chạy Claude Sonnet 5.6, dự phòng Haiku 5.5. "
         "Code: services/assistant/internal/service/chat.go (StreamChat).")))
@@ -877,7 +877,7 @@ def build():
         ["Cơ chế", "Phép thử", "Kết quả"],
         ["Lua Flash Sale", "1.000 yêu cầu tranh 100 suất", "Bán đúng 100"],
         ["Tìm kiếm lai", "20.021 sản phẩm", "p95 42,97 ms (chỉ tiêu 200 ms)"],
-        ["Saga đặt hàng", "200 người cùng lúc", "p95 204,95 ms, 0 lỗi 5xx"],
+        ["Saga đặt hàng", "200 người cùng lúc", "p95 204,95 ms, 0 lỗi 5xx, có 429"],
         ["Saga, tắt giới hạn tần suất", "200 người, mỗi service 1 bản sao", "p95 7.946 ms: chưa đạt"],
         ["Sổ cái", "Gửi lại webhook 10 lần", "1 bút toán"],
         ["Chat", "1.000 kết nối WebSocket", "0 lỗi"],
@@ -892,8 +892,8 @@ def build():
         ["Hạn chế", "Nguyên nhân", "Hướng xử lý"],
         ["Đặt hàng chậm khi tắt giới hạn tần suất", "Nhiều đơn tranh cùng một dòng SKU",
          "Tách tồn kho SKU nóng thành nhiều phần"],
-        ["Trợ lý AI ra chữ đầu sau khoảng 5 giây", "Hai lượt gọi Claude: chọn công cụ, rồi trả lời",
-         "Thử mô hình nhanh hơn cho lượt đầu"],
+        ["Trợ lý AI ra chữ đầu sau khoảng 5 giây", "Gọi Claude hai lượt, chữ chỉ về khi mô hình viết xong lượt trả lời",
+         "Thử mô hình nhanh hơn, trả chữ dần"],
         ["Tìm kiếm chưa hiểu nghĩa", "Embedding còn giả lập", "Bật mô hình embedding thật"],
         ["Đơn VietQR không được giữ tiền", "Tiền vào thẳng tài khoản shop, nền tảng không đọc sao kê",
          "Nối dịch vụ đối soát ngân hàng"],

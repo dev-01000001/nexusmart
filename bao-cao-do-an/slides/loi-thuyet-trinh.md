@@ -10,22 +10,22 @@
 
 | Phần | Người nói | Slide | Phút |
 |---|---|---|---|
-| 1. Bài toán và phạm vi | Tiệp | 1–4 | 1,85 |
+| 1. Bài toán và phạm vi | Tiệp | 1–4 | 1,9 |
 | 2. Kiến trúc, sự kiện, AIOps | Tân | 5–9 | 4 |
 | 3. Đa cửa hàng, cô lập dữ liệu | Thái | 10–12 | 2,4 |
 | 4. Thuật toán đặt hàng, sổ cái | Tuấn | 13–17 | 3,55 |
 | 5. Trợ lý AI, chat | Tài | 18–20 | 2,5 |
 | 6. Tìm kiếm, demo, kết quả | Tiệp (demo cùng Tài) | 21–26 | 4,55 |
 
-Tổng 18,85 phút, còn khoảng 1,1 phút cho chuyển người và chờ mạng khi demo. Nếu đang trễ giờ: bỏ lời slide 16 (chia voucher) và slide 12 (giới hạn tần suất), chỉ đọc dòng kết quả rồi chuyển, tiết kiệm khoảng 1 phút.
+Tổng 18,9 phút, còn khoảng 1,1 phút cho chuyển người và chờ mạng khi demo. Nếu đang trễ giờ: bỏ lời slide 16 (chia voucher) và slide 12 (giới hạn tần suất), chỉ đọc dòng kết quả rồi chuyển, tiết kiệm khoảng 1 phút.
 
 ---
 
-## Phần 1 – Bài toán và phạm vi (Tiệp, 1,85 phút)
+## Phần 1 – Bài toán và phạm vi (Tiệp, 1,9 phút)
 
-### Slide 1 · Bìa · 0,4 phút
+### Slide 1 · Bìa · 0,45 phút
 
-Kính thưa Hội đồng, em là Thân Văn Tiệp, trưởng nhóm. Nhóm em gồm Tiệp, Thái, Tuấn, Tài và Tân, xin trình bày đồ án "Xây dựng nền tảng thương mại điện tử đa cửa hàng theo kiến trúc microservice, tích hợp trợ lý AI và giám sát thông minh AIOps", do thầy Lê Văn Vịnh hướng dẫn.
+Kính thưa Hội đồng, em là Thân Văn Tiệp, trưởng nhóm. Nhóm em gồm Tiệp, Thái, Tuấn, Tài và Tân, xin trình bày đồ án "Xây dựng nền tảng thương mại điện tử đa cửa hàng theo kiến trúc microservice, tích hợp trợ lý AI và giám sát thông minh AIOps", do thầy, TS. Lê Văn Vịnh hướng dẫn.
 
 ### Slide 2 · Mục lục · 0,15 phút
 
@@ -235,15 +235,15 @@ Sau đây nhóm em xin demo trên nexusmartai.store.
 
 **Bước 1 – Tiệp (khoảng 25 giây).** Đây là Kênh Người Bán. Em đổi màu chủ đạo rồi bấm Xuất bản. *[Mở website shop, tải lại sau khoảng 5 giây]* Website đổi ngay, vì giao diện chỉ là một cấu hình của shop.
 
-**Bước 2 – Tiệp (khoảng 40 giây).** Sang người mua. *[Gõ: ao thun den]* Gõ không dấu vẫn ra áo thun đen. Em thêm vào giỏ, đặt hàng, chọn VietQR. Lúc này saga vừa giữ hàng và tạo thanh toán. Mã QR trỏ thẳng vào tài khoản của shop.
+**Bước 2 – Tiệp (khoảng 40 giây).** Sang người mua. *[Gõ: ao thun den, chọn "Áo thun Oversize 260gsm Vai xuôi Đen tuyền và Đen than"]* Gõ không dấu vẫn ra áo thun đen. Em thêm vào giỏ, đặt hàng, chọn VietQR. Lúc này saga vừa giữ hàng và tạo thanh toán. Mã QR trỏ thẳng vào tài khoản của shop.
 
-**Bước 3 – Tiệp (khoảng 20 giây).** *[Sang tab người bán, mở đơn vừa đặt, bấm "Đã nhận tiền"]* Shop xác nhận đã nhận tiền. *[Quay lại tab người mua]* Trang đơn tự cập nhật, không cần tải lại.
+**Bước 3 – Tiệp (khoảng 20 giây).** *[Sang tab người bán, mở đơn vừa đặt, bấm "Đã nhận tiền"]* Ở đây nhóm em không chuyển tiền thật; em bấm thay bước shop kiểm tra tài khoản. *[Quay lại tab người mua]* Trang đơn tự cập nhật, không cần tải lại.
 
-**Bước 4 – Tài (khoảng 55 giây).** *[Ở trang áo thun, Hỗ trợ → Trợ lý AI, gõ: "Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trong lúc chờ, câu hỏi đang qua các lớp em vừa trình bày. *[Khi có câu trả lời]* Giá và tên áo ở đây đều đã được kiểm. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt, bằng quyền của chính người mua. *[Nhắn một tin cho shop, sang tab người bán]* Tin nhắn hiện ngay bên người bán.
+**Bước 4 – Tài (khoảng 55 giây).** *[Ở trang chiếc áo vừa đặt, Hỗ trợ → Trợ lý AI, gõ: "Mình mua áo này tặng bạn trai cao 1m75, nặng 70kg thì chọn size nào?"]* Trong lúc chờ, câu hỏi đang qua các lớp em vừa trình bày. *[Khi có câu trả lời]* Giá và tên áo ở đây đều đã được kiểm. *[Gõ: "Đơn hàng gần nhất của mình đang tới đâu rồi?"]* Trợ lý tra đúng đơn vừa đặt, bằng quyền của chính người mua. *[Nhắn một tin cho shop, sang tab người bán]* Tin nhắn hiện ngay bên người bán.
 
 > **Không quét mã, không chuyển tiền.** Mã VietQR trỏ vào tài khoản ngân hàng thật. Chỉ cho xem mã rồi sang tab người bán.
 >
-> **Phải tập trước bước 2 và bước 3.** Nhóm chưa chạy thử luồng "Đã nhận tiền" trên prod.
+> **Phải tập trước cả bốn bước.** Nhóm chưa chạy thử luồng "Đã nhận tiền" trên prod, và chưa đăng nhập thử tài khoản người bán của Kho Basic Sài Gòn. Thử cả nút Xuất bản.
 >
 > **Không dùng Xưởng Dệt Bạch Đằng.** Tài khoản người bán của shop này đã đổi email ngày 23/12, thông tin đăng nhập cũ không còn dùng được.
 >
@@ -311,6 +311,9 @@ Hệ thống mới chạy, chưa có đủ dữ liệu sự cố để huấn lu
 Mỗi service tối đa ba lần một giờ, cả hệ thống chín lần. Aiops chỉ được khởi động lại hoặc thêm bản sao, không có quyền với CSDL, Redis, NATS. Trong lúc deploy thì aiops ở trạng thái bảo trì.
 
 ### Trợ lý AI và chat
+
+**Vì sao trợ lý mất khoảng 5 giây mới ra chữ? (Tài)**
+Mỗi câu hỏi gọi Claude hai lượt: lượt đầu chọn công cụ khoảng 1,2 giây, tra dữ liệu dưới 0,4 giây, lượt trả lời 2,4 đến 3,9 giây. Lượt trả lời về cùng một lúc chứ không chảy dần, nên khách phải chờ hết lượt. Mô hình nhỏ hơn là Haiku 5.5 ra chữ đầu khoảng 1,8 giây ở lần đo 12/12; nhóm đang giữ Sonnet.
 
 **Quyển ghi "chưa chấm mô hình thật", sao slide có Claude thật? (Tài)**
 Số trong quyển là của bộ chấm chạy LLM giả lập: 109/109 và chặn 51/51. Nhóm chấm thêm trên Claude Sonnet 5.5 thật ngày 13/12: lần đầu 109/109, lần sau 108/109, chặn 45/45. Lúc đó bộ câu cài lệnh có 45 ca, nay là 51. Prod chạy Sonnet 5.6 từ 23/12, nhóm chưa chấm lại trên bản này.
