@@ -560,6 +560,14 @@ pub struct PaymentRecord {
     pub updated_at: DateTime<Utc>,
 }
 
+impl PaymentRecord {
+    /// The shop that received this payment on its own bank account, or `None` when the money goes
+    /// through the platform.
+    pub fn direct_shop_id(&self) -> Option<&str> {
+        (self.provider == PROVIDER_SHOP_DIRECT).then_some(self.storefront_shop_id.as_str())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct ShopAllocationRecord {
     pub id: Uuid,
@@ -611,6 +619,10 @@ pub struct PaymentWithAllocations {
 fn default_true() -> bool {
     true
 }
+
+/// `payments.provider` of VietQR payments the buyer transfers straight to the shop's own bank
+/// account. The platform never holds this money (ADR-0013).
+pub const PROVIDER_SHOP_DIRECT: &str = "shop_direct";
 
 #[derive(Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct RefundRecord {
@@ -667,6 +679,10 @@ pub struct RefundRecord {
     pub settlement_idempotency_key: Option<String>,
     #[serde(default = "default_true")]
     pub affects_escrow: bool,
+    /// Set by `list_refunds`: the shop received the money itself and must pay this refund itself.
+    #[serde(default)]
+    #[sqlx(default)]
+    pub direct_to_shop: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -1944,6 +1960,25 @@ pub fn format_seller_ledger_description(
             }
         }
         "refund" => format!("Hoàn tiền cho giao dịch {ref_id}"),
+        "direct_settle" => {
+            if account_code.starts_with("seller_fee_receivable:") {
+                format!("Phí nền tảng và vận chuyển đơn hàng {ref_id} (ghi công nợ, khấu trừ kỳ quyết toán sau)")
+            } else if account_code.starts_with("seller_available:") {
+                format!("Trợ giá của nền tảng cho đơn hàng {ref_id}")
+            } else {
+                format!("Khách đã chuyển khoản đơn hàng {ref_id} thẳng vào tài khoản cửa hàng")
+            }
+        }
+        "direct_refund" => {
+            if account_code.starts_with("seller_fee_receivable:") {
+                format!("Giảm công nợ phí do hoàn tiền đơn hàng {ref_id}")
+            } else {
+                format!("Cửa hàng tự hoàn tiền cho khách đơn hàng {ref_id}")
+            }
+        }
+        "direct_return_fee" => {
+            format!("Phí vận chuyển trả hàng ({ref_id}) (ghi công nợ, khấu trừ kỳ quyết toán sau)")
+        }
         "payout_hold" => format!("Tạm giữ tiền chờ phê duyệt rút tiền ({ref_id})"),
         "payout_reject" => format!("Hoàn số dư khả dụng do từ chối rút tiền ({ref_id})"),
         "payout" => format!("Rút tiền về tài khoản ngân hàng ({ref_id})"),
@@ -1971,10 +2006,12 @@ pub fn format_seller_ledger_description_with_order_code(
     shop_discount_vnd: i64,
 ) -> String {
     let display_ref = match reference_type.trim() {
-        "escrow_settle" | "escrow_release" | "refund" => order_code
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| reference_id.trim()),
+        "escrow_settle" | "escrow_release" | "refund" | "direct_settle" | "direct_refund" => {
+            order_code
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| reference_id.trim())
+        }
         _ => reference_id.trim(),
     };
     format_seller_ledger_description(
@@ -5570,6 +5607,7 @@ mod tests {
         let pid1 = Uuid::new_v4();
         let pid2 = Uuid::new_v4();
         let admin_refund = RefundRecord {
+            direct_to_shop: false,
             id: Uuid::new_v4(),
             payment_id: pid1,
             order_id: "ord-1".into(),
@@ -5899,6 +5937,7 @@ mod tests {
         // Custom Debug on RefundRecord never leaks bank_account_number
         let now = Utc::now();
         let rec = RefundRecord {
+            direct_to_shop: false,
             id: Uuid::new_v4(),
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),
@@ -6050,6 +6089,7 @@ mod tests {
         let now = Utc::now();
         let rf_id = Uuid::new_v4();
         let rf = RefundRecord {
+            direct_to_shop: false,
             id: rf_id,
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),

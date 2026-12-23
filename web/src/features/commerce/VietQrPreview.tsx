@@ -13,6 +13,8 @@ export interface VietQrPreviewProps {
   qrUrl?: string;
   qrCode?: string;
   expiresAt?: string;
+  /** The shop confirms the transfer by hand; nothing is confirmed automatically. */
+  directToShop?: boolean;
 }
 
 interface ParsedBankMeta {
@@ -99,7 +101,14 @@ type CopyKey = "amount" | "account" | "reference" | "qr";
  * Falls back to an explicit error + reload state when the image is unavailable
  * (never renders hardcoded fake bank accounts or unscannable noise QR).
  */
-export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: VietQrPreviewProps) {
+export function VietQrPreview({
+  amount,
+  reference,
+  qrUrl,
+  qrCode,
+  expiresAt,
+  directToShop = false,
+}: VietQrPreviewProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [copiedKey, setCopiedKey] = useState<CopyKey | null>(null);
@@ -318,8 +327,10 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
 
         <Alert className="border-border bg-muted/30">
           <AlertDescription className="text-xs leading-relaxed">
-            Mở ứng dụng ngân hàng để quét mã và chuyển đúng số tiền cùng nội dung chuyển khoản. Đơn
-            hàng sẽ được xác nhận tự động, không cần nhập số thẻ.
+            Mở ứng dụng ngân hàng để quét mã và chuyển đúng số tiền cùng nội dung chuyển khoản.{" "}
+            {directToShop
+              ? "Đơn hàng được xử lý sau khi cửa hàng xác nhận đã nhận tiền."
+              : "Đơn hàng sẽ được xác nhận tự động, không cần nhập số thẻ."}
           </AlertDescription>
         </Alert>
       </div>

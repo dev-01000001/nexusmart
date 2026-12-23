@@ -34,6 +34,8 @@ impl SwappableBankProvider {
     fn new(bank_name: &str, masked: &str, holder: &str) -> Self {
         Self {
             current: Mutex::new(VerifiedPayoutBankAccount {
+                bank_account_number: "0011000000123".into(),
+                bank_code: "VCB".into(),
                 bank_name: bank_name.to_string(),
                 bank_account_masked: masked.to_string(),
                 account_holder_name: holder.to_string(),
@@ -45,6 +47,8 @@ impl SwappableBankProvider {
     fn set(&self, bank_name: &str, masked: &str, holder: &str) {
         let mut guard = self.current.lock().expect("bank lock");
         *guard = VerifiedPayoutBankAccount {
+            bank_account_number: "0011000000123".into(),
+            bank_code: "VCB".into(),
             bank_name: bank_name.to_string(),
             bank_account_masked: masked.to_string(),
             account_holder_name: holder.to_string(),

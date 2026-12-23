@@ -129,6 +129,9 @@ message Refund {
   // True when this refund draws from order escrow (false for late-payment or non-escrow reconciliation refunds).
   // Absent on older servers defaults to true.
   optional bool affects_escrow = 24;
+  // True when the shop received the buyer's transfer directly and must pay this refund itself;
+  // the platform must not disburse it.
+  bool direct_to_shop = 25;
 }
 
 message AccountBalance {
@@ -330,6 +333,9 @@ message ListRefundsRequest {
   int32 page_size = 4;
   // Optional exact case-insensitive filter by human-readable order_code (e.g. NM-YYYYMMDD-XXXXXXXX).
   string order_code = 5;
+  // Seller callers only: list refunds the caller's own shop must transfer back to the buyer itself
+  // (direct_to_shop refunds), including the buyer's full bank_account_number.
+  bool own_shop_direct = 6;
 }
 
 message ListRefundsResponse {
@@ -358,6 +364,16 @@ message SettleRefundRequest {
 message SettleRefundResponse {
   Refund refund = 1;
   bool already_settled = 2;
+}
+
+// Seller confirms the buyer's transfer reached the shop's own bank account (payments with
+// provider "shop_direct"). The shop is taken from the caller's verified claims.
+message ConfirmDirectPaymentRequest {
+  string order_id = 1;
+}
+
+message ConfirmDirectPaymentResponse {
+  Payment payment = 1;
 }
 
 message ListReconciliationQueueRequest {
@@ -532,11 +548,17 @@ message PaymentMethodConfig {
   map<string, string> credential_previews = 12;
   // Timestamp of last encrypted DB credential update (omitted on public/service responses or when env-only; UC-A13).
   google.protobuf.Timestamp credentials_updated_at = 13;
+  // True for VIETQR when VIETQR_MODE=shop: buyers transfer straight to the shop's verified bank
+  // account and the shop confirms receipt via ConfirmDirectPayment (ADR-0013).
+  bool direct_to_shop = 14;
 }
 
 message GetPaymentMethodConfigsRequest {
   // Optional filter; PAYMENT_METHOD_UNSPECIFIED returns all configured methods.
   PaymentMethod method = 1;
+  // Optional: with VIETQR_MODE=shop, VIETQR is returned enabled=false when this shop has no verified,
+  // unlocked bank account to receive the transfer.
+  string shop_id = 2;
 }
 
 message GetPaymentMethodConfigsResponse {
@@ -703,6 +725,7 @@ service PaymentService {
   rpc ListRefunds(ListRefundsRequest) returns (ListRefundsResponse);
   rpc SubmitRefundBankAccount(SubmitRefundBankAccountRequest) returns (SubmitRefundBankAccountResponse);
   rpc SettleRefund(SettleRefundRequest) returns (SettleRefundResponse);
+  rpc ConfirmDirectPayment(ConfirmDirectPaymentRequest) returns (ConfirmDirectPaymentResponse);
   rpc ListReconciliationQueue(ListReconciliationQueueRequest) returns (ListReconciliationQueueResponse);
   rpc ResolveReconciliationItem(ResolveReconciliationItemRequest) returns (ResolveReconciliationItemResponse);
   rpc GetFeeConfig(GetFeeConfigRequest) returns (GetFeeConfigResponse);

@@ -1403,6 +1403,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
     // 1. Public caller vs `payment_methods.read` (`ops`) via gRPC
     let pub_resp = grpc
         .get_payment_method_configs(tonic::Request::new(pb::GetPaymentMethodConfigsRequest {
+            shop_id: String::new(),
             method: pb::PaymentMethod::Unspecified as i32,
         }))
         .await
@@ -1419,6 +1420,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
     let ops_resp = grpc
         .get_payment_method_configs(grpc_req_with_token(
             pb::GetPaymentMethodConfigsRequest {
+                shop_id: String::new(),
                 method: pb::PaymentMethod::Zalopay as i32,
             },
             &user_jwt("ops", "ops-1"),
@@ -2300,6 +2302,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
     let own_ref_by_ord = grpc
         .list_refunds(grpc_req_with_token(
             pb::ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: "ord-mod-own".into(),
                 order_code: String::new(),
@@ -2318,6 +2321,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
     let own_ref_all = grpc
         .list_refunds(grpc_req_with_token(
             pb::ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: String::new(),
                 order_code: String::new(),
@@ -2385,6 +2389,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
         let err_ref = grpc
             .list_refunds(grpc_req_with_token(
                 pb::ListRefundsRequest {
+                    own_shop_direct: false,
                     status: 0,
                     order_id: "ord-other-usr".into(),
                     order_code: String::new(),
@@ -2425,6 +2430,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
         let ok_ref = grpc
             .list_refunds(grpc_req_with_token(
                 pb::ListRefundsRequest {
+                    own_shop_direct: false,
                     status: 0,
                     order_id: "ord-other-usr".into(),
                     order_code: String::new(),

@@ -213,8 +213,13 @@ export function isAdminWalletRefundAutoPending(
  * - status is PENDING and NOT a ZaloPay wallet refund (provider_m_refund_id is empty).
  */
 export function isAdminRefundManuallySettleable(
-  refund?: { status?: string | null; provider_m_refund_id?: string | null } | null
+  refund?: {
+    status?: string | null;
+    provider_m_refund_id?: string | null;
+    direct_to_shop?: boolean;
+  } | null
 ): boolean {
+  if (refund?.direct_to_shop) return false; // the shop holds the money and pays this refund itself
   const key = normalizeAdminRefundStatus(refund?.status);
   if (key === "MANUAL_REVIEW") {
     return true;
@@ -227,7 +232,11 @@ export function isAdminRefundManuallySettleable(
 
 export function getAdminRefundStatusMeta(
   status: string,
-  refund?: { provider_m_refund_id?: string | null; bank_code?: string | null } | null
+  refund?: {
+    provider_m_refund_id?: string | null;
+    bank_code?: string | null;
+    direct_to_shop?: boolean;
+  } | null
 ): { label: string; tone: PillTone } {
   const key = normalizeAdminRefundStatus(status);
   const wallet = isAdminWalletRefund(refund);
@@ -253,6 +262,9 @@ export function getAdminRefundStatusMeta(
   if (key === "PENDING") {
     if (wallet) {
       return { label: "Đang hoàn về ví ZaloPay", tone: "warning" };
+    }
+    if (refund?.direct_to_shop) {
+      return { label: "Chờ cửa hàng tự hoàn", tone: "warning" };
     }
     return { label: "Chờ chuyển khoản", tone: "warning" };
   }

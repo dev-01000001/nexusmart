@@ -389,7 +389,11 @@ export interface PaymentStatusView {
   description: string;
 }
 
-export function getPaymentStatusView(rawStatus: string, method?: string): PaymentStatusView {
+export function getPaymentStatusView(
+  rawStatus: string,
+  method?: string,
+  directToShop = false
+): PaymentStatusView {
   const isZaloPay = (method ?? "").trim().toUpperCase() === "ZALOPAY";
   switch (rawStatus.toUpperCase()) {
     case "SUCCEEDED":
@@ -404,14 +408,17 @@ export function getPaymentStatusView(rawStatus: string, method?: string): Paymen
         tone: "warn",
         description: isZaloPay
           ? "Chọn Thanh toán qua ZaloPay bên dưới để mở cổng thanh toán. Hệ thống sẽ tự động xác nhận ngay khi nhận được kết quả."
-          : "Mở ứng dụng ngân hàng để quét mã VietQR bên dưới. Hệ thống sẽ tự động xác nhận ngay khi nhận được chuyển khoản.",
+          : directToShop
+            ? "Mở ứng dụng ngân hàng để quét mã VietQR bên dưới. Tiền chuyển thẳng vào tài khoản của cửa hàng. Vui lòng giữ nguyên nội dung chuyển khoản để cửa hàng đối chiếu và xác nhận."
+            : "Mở ứng dụng ngân hàng để quét mã VietQR bên dưới. Hệ thống sẽ tự động xác nhận ngay khi nhận được chuyển khoản.",
       };
     case "EXPIRED":
       return {
         label: "Hết hạn thanh toán",
         tone: "neg",
-        description:
-          "Giao dịch thanh toán đã quá thời hạn giữ đơn và đơn hàng đã tự động hủy. Vui lòng đặt đơn hàng mới từ giỏ hàng hoặc trang sản phẩm.",
+        description: directToShop
+          ? "Đơn hàng đã tự động hủy vì cửa hàng chưa xác nhận nhận tiền trong thời hạn. Nếu bạn đã chuyển khoản, vui lòng nhắn tin cho cửa hàng để được hoàn tiền."
+          : "Giao dịch thanh toán đã quá thời hạn giữ đơn và đơn hàng đã tự động hủy. Vui lòng đặt đơn hàng mới từ giỏ hàng hoặc trang sản phẩm.",
       };
     case "FAILED":
       return {

@@ -23,6 +23,7 @@ import {
   getAdminReturnStatusMeta,
   getAdminShopStatusMeta,
   getAdminUserStatusMeta,
+  isAdminRefundManuallySettleable,
 } from "./types.ts";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers.ts";
 import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
@@ -666,4 +667,11 @@ test("canonical admin status helpers match manager decisions and r-status matrix
   assert.equal(getAdminUserStatusMeta("UNKNOWN_USER_CODE").label, "Không xác định");
   assert.equal(formatUserActivityEventType("UNKNOWN_EVENT_TYPE"), "Hoạt động tài khoản");
   assert.equal(getVoucherScopeMeta("UNKNOWN_SCOPE_CODE").label, "Khuyến mãi");
+});
+
+test("a refund the shop pays itself is never offered to accountants for settlement", () => {
+  const refund = { status: "PENDING", direct_to_shop: true };
+  assert.equal(isAdminRefundManuallySettleable(refund), false);
+  assert.equal(getAdminRefundStatusMeta("PENDING", refund).label, "Chờ cửa hàng tự hoàn");
+  assert.equal(isAdminRefundManuallySettleable({ status: "PENDING" }), true);
 });

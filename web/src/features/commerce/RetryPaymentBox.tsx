@@ -604,7 +604,9 @@ export function RetryPaymentBox({
     );
   }
 
-  const statusView = getPaymentStatusView(payment.status, payment.method);
+  // Money goes straight to the shop's bank account, so only the shop can confirm it.
+  const directToShop = payment.provider === "shop_direct";
+  const statusView = getPaymentStatusView(payment.status, payment.method, directToShop);
   const transferRef = payment.provider_ref || payment.order_group_id || payment.payment_id;
   const currentOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
   const validatedPayUrl = isZaloPay ? validateSafePayUrl(payment.pay_url, currentOrigin) : null;
@@ -788,6 +790,7 @@ export function RetryPaymentBox({
             qrUrl={payment.qr_url}
             qrCode={payment.qr_code}
             expiresAt={payment.expires_at}
+            directToShop={directToShop}
           />
           <p
             className="flex items-center gap-2 text-xs text-muted-foreground"
@@ -798,7 +801,11 @@ export function RetryPaymentBox({
               className="inline-block size-2 shrink-0 rounded-full bg-brand"
               aria-hidden="true"
             />
-            <span>Đang tự động theo dõi trạng thái chuyển khoản từ ngân hàng...</span>
+            <span>
+              {directToShop
+                ? "Đang chờ cửa hàng xác nhận. Nếu đã chuyển khoản, vui lòng không hủy đơn hoặc đổi phương thức thanh toán."
+                : "Đang tự động theo dõi trạng thái chuyển khoản từ ngân hàng..."}
+            </span>
           </p>
         </div>
       )}
@@ -852,7 +859,8 @@ export function RetryPaymentBox({
           </>
         ) : (
           <>
-            {canRetry && canRetryCurrentMethod && (
+            {/* A new code would cancel the payment the buyer may already have transferred for. */}
+            {canRetry && canRetryCurrentMethod && !(directToShop && isPending) && (
               <Button
                 type="button"
                 variant={isPending ? "outline" : "default"}

@@ -3,6 +3,7 @@ import test from "node:test";
 import * as checkoutHelpers from "./helpers.ts";
 import { mapGatewayOrder } from "../account/orderView.ts";
 import * as addrB26 from "../account/orderAddressUpdateB26.ts";
+import { getPaymentStatusView } from "./messages.ts";
 
 const emptyLookups = {
   product: () => undefined,
@@ -144,4 +145,12 @@ test("B26 mapGatewayOrder preserves pending_address_change_payment_id and builds
   );
   assert.equal(mappedNone.pendingAddressChangePaymentId, undefined);
   assert.equal(addrB26.buildPendingAddressSurchargeHref(mappedNone), null);
+});
+
+test("direct-to-shop VietQR never promises automatic confirmation", () => {
+  const pending = getPaymentStatusView("PENDING", "VIETQR", true).description;
+  assert.doesNotMatch(pending, /tự động xác nhận/);
+  assert.match(pending, /cửa hàng/);
+  assert.match(getPaymentStatusView("EXPIRED", "VIETQR", true).description, /hoàn tiền/);
+  assert.match(getPaymentStatusView("PENDING", "VIETQR").description, /tự động xác nhận/);
 });

@@ -150,6 +150,8 @@ export interface SellerFinanceClientProps {
   initialPayoutsTotal?: number;
   payoutsLoadError?: string | null;
   loadError: string | null;
+  /** VietQR transfers go straight to the shop's verified bank account. */
+  vietQrDirect?: boolean;
 }
 
 export function SellerFinanceClient({
@@ -163,6 +165,7 @@ export function SellerFinanceClient({
   initialPayoutsTotal = 0,
   payoutsLoadError = null,
   loadError,
+  vietQrDirect = false,
 }: SellerFinanceClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1227,7 +1230,14 @@ export function SellerFinanceClient({
                       Tài khoản ngân hàng nhận tiền
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Xác thực OTP qua email và khóa giải ngân 24 giờ khi thay đổi.
+                      {vietQrDirect
+                        ? "Khách chuyển khoản VietQR thẳng vào tài khoản này, cửa hàng bấm Đã nhận tiền trong đơn hàng để xác nhận. Tiền rút từ số dư cũng về đây."
+                        : "Tài khoản này nhận tiền khi cửa hàng rút số dư."}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {vietQrDirect
+                        ? "Thay đổi tài khoản cần xác thực OTP qua email. Trong 24 giờ sau đó, cửa hàng tạm dừng nhận VietQR và rút tiền."
+                        : "Thay đổi tài khoản cần xác thực OTP qua email và tạm khóa rút tiền 24 giờ."}
                     </p>
                     <Button
                       type="button"
@@ -1302,7 +1312,8 @@ export function SellerFinanceClient({
                               <Lock className="size-4" aria-hidden="true" />
                               <AlertDescription>
                                 <p>
-                                  Tài khoản ngân hàng vừa thay đổi — lệnh giải ngân tạm khóa 24 giờ
+                                  Tài khoản ngân hàng vừa thay đổi.{" "}
+                                  {vietQrDirect ? "Nhận VietQR và rút tiền" : "Rút tiền"} tạm khóa
                                   đến{" "}
                                   <strong className="font-medium text-foreground tabular-nums">
                                     {formatDateTimeVi(bankAccount.payout_locked_until)}
@@ -1315,7 +1326,9 @@ export function SellerFinanceClient({
                         </div>
                       ) : (
                         <p className="text-sm text-muted-foreground">
-                          Chưa liên kết tài khoản ngân hàng nhận giải ngân.
+                          {vietQrDirect
+                            ? "Chưa liên kết tài khoản ngân hàng. Khách chưa thể chọn VietQR khi thanh toán."
+                            : "Chưa liên kết tài khoản ngân hàng nhận tiền."}
                         </p>
                       )}
 

@@ -88,6 +88,7 @@ import {
   validateSellerCancelReason,
 } from "./sellerOrdersUi";
 import { SellerDeadline } from "./SellerDeadline";
+import { SellerDirectPaymentCard } from "./SellerDirectPaymentCard";
 import { useSellerContext } from "./SellerShell";
 
 const EMPTY_DASH = "—";
@@ -530,6 +531,7 @@ export function SellerOrderDetailClient({
       />
 
       <SellerDeadline order={order} detailed />
+      <SellerDirectPaymentCard order={order} onConfirmed={() => reloadDetail({ silent: true })} />
 
       {/* Async Shipment Job Banner (QUEUED / FAILED) */}
       {isShipmentQueued || isShipmentFailed ? (

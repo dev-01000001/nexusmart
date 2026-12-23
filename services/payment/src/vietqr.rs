@@ -12,8 +12,9 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::config::{Config, VietQrMode};
-use crate::domain::{normalize_provider_tx_id, vn_offset, vn_today};
+use crate::domain::{normalize_provider_tx_id, vn_offset, vn_today, PROVIDER_SHOP_DIRECT};
 use crate::error::{PaymentError, Result};
+use crate::user_bank::VerifiedPayoutBankAccount;
 use crate::webhook_security::{
     compute_hmac_hex, compute_timestamped_hmac_hex, IncomingWebhookPayload,
 };
@@ -109,6 +110,61 @@ pub struct VietQrIntent {
     pub provider_order_code: String,
     pub qr_code: String,
     pub qr_url: String,
+}
+
+/// NAPAS BIN for the bank codes a shop can pick in Seller Finance (`VN_BANK_PRESETS`), per
+/// <https://api.vietqr.io/v2/banks>. Extend together with that list.
+fn bank_bin(bank_code: &str) -> Option<&'static str> {
+    Some(match bank_code.trim().to_ascii_uppercase().as_str() {
+        "VCB" => "970436",
+        "TCB" => "970407",
+        "ACB" => "970416",
+        "MBB" => "970422",
+        "BIDV" => "970418",
+        "CTG" => "970415",
+        "VPB" => "970432",
+        "TPB" => "970423",
+        _ => return None,
+    })
+}
+
+/// Returns the QR image base URL for a shop account, or `BankAccountNotReady` when the account
+/// cannot be encoded (unknown bank or malformed number).
+pub fn shop_account_qr_base(account: &VerifiedPayoutBankAccount) -> Result<String> {
+    let number = account.bank_account_number.trim();
+    match bank_bin(&account.bank_code) {
+        Some(bin) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => Ok(
+            format!("https://img.vietqr.io/image/{bin}-{number}-compact2.png"),
+        ),
+        _ => Err(PaymentError::BankAccountNotReady(
+            "shop bank account cannot receive VietQR transfers".to_string(),
+        )),
+    }
+}
+
+/// Builds the VietQR intent for a transfer straight to the shop's own account (`VIETQR_MODE=shop`).
+/// `qr_code` stays empty: only the image service produces a scannable EMVCo payload here.
+pub fn build_shop_direct_intent(
+    order_code: &str,
+    amount_vnd: i64,
+    account: &VerifiedPayoutBankAccount,
+) -> Result<VietQrIntent> {
+    let amount = amount_vnd.to_string();
+    let url = reqwest::Url::parse_with_params(
+        &shop_account_qr_base(account)?,
+        [
+            ("amount", amount.as_str()),
+            ("addInfo", order_code),
+            ("accountName", account.account_holder_name.trim()),
+        ],
+    )
+    .map_err(|e| PaymentError::Internal(format!("build shop VietQR url: {e}")))?;
+    Ok(VietQrIntent {
+        provider: PROVIDER_SHOP_DIRECT.to_string(),
+        provider_order_code: order_code.to_string(),
+        qr_code: String::new(),
+        qr_url: url.to_string(),
+    })
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -332,6 +388,10 @@ impl VietQrAdapter {
                 self.create_payos_link(&order_code, amount_vnd, expires_at)
                     .await
             }
+            // Order payments use `build_shop_direct_intent`; there is no platform account here.
+            VietQrMode::Shop => Err(PaymentError::ProviderUnsupported(
+                "VIETQR_MODE=shop has no platform account to receive this transfer".to_string(),
+            )),
         }
     }
 
@@ -344,7 +404,7 @@ impl VietQrAdapter {
         &self,
     ) -> Result<Option<Vec<ProviderTransaction>>> {
         match self.mode {
-            VietQrMode::Mock => Ok(Some(Vec::new())),
+            VietQrMode::Mock | VietQrMode::Shop => Ok(Some(Vec::new())),
             VietQrMode::PayOs => Ok(None),
             VietQrMode::Sepay => {
                 let min_date = vn_today(Utc::now())
@@ -371,7 +431,7 @@ impl VietQrAdapter {
         provider_order_code: &str,
     ) -> Result<Option<ProviderTransaction>> {
         match self.mode {
-            VietQrMode::Mock => Ok(None),
+            VietQrMode::Mock | VietQrMode::Shop => Ok(None),
             VietQrMode::PayOs => self.query_payos_status(provider_order_code).await,
             VietQrMode::Sepay => {
                 let list = self
@@ -391,7 +451,7 @@ impl VietQrAdapter {
         run_date: NaiveDate,
     ) -> Result<Vec<ProviderTransaction>> {
         match self.mode {
-            VietQrMode::Mock => Ok(Vec::new()),
+            VietQrMode::Mock | VietQrMode::Shop => Ok(Vec::new()),
             VietQrMode::PayOs => Err(PaymentError::ProviderUnsupported(
                 "Cổng chưa có dữ liệu: payOS chưa hỗ trợ truy vấn danh sách giao dịch để đối soát."
                     .to_string(),

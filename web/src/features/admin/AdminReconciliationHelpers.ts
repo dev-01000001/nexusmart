@@ -645,6 +645,7 @@ export function mapEscrowReleaseErrorMessage(err: unknown, fallback: string): st
 
 const SELLER_LEDGER_PREFIX_LABELS: Record<string, string> = {
   seller_pending: "Chờ giải ngân",
+  seller_direct: "Khách chuyển thẳng cho cửa hàng",
   seller_available: "Khả dụng",
   seller_payout_hold: "Tạm giữ chi trả",
 };

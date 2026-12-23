@@ -41,10 +41,11 @@ pub mod pb {
 use pb::payment_service_server::PaymentService as PaymentServiceTrait;
 use pb::{
     AccountBalance, AdjustCodShippingFeeRequest, AdjustCodShippingFeeResponse,
-    CancelPaymentRequest, CancelPaymentResponse, CreatePaymentRequest, CreatePaymentResponse,
-    CreateRefundRequest, CreateRefundResponse, DecideRefundApprovalRequest,
-    DecideRefundApprovalResponse, DecideSellerPayoutRequest, DecideSellerPayoutResponse,
-    GetFeeConfigRequest, GetFeeConfigResponse, GetLedgerSummaryRequest, GetLedgerSummaryResponse,
+    CancelPaymentRequest, CancelPaymentResponse, ConfirmDirectPaymentRequest,
+    ConfirmDirectPaymentResponse, CreatePaymentRequest, CreatePaymentResponse, CreateRefundRequest,
+    CreateRefundResponse, DecideRefundApprovalRequest, DecideRefundApprovalResponse,
+    DecideSellerPayoutRequest, DecideSellerPayoutResponse, GetFeeConfigRequest,
+    GetFeeConfigResponse, GetLedgerSummaryRequest, GetLedgerSummaryResponse,
     GetPaymentMethodConfigsRequest, GetPaymentMethodConfigsResponse, GetPaymentRequest,
     GetPaymentResponse, GetReconciliationRunItemsRequest, GetReconciliationRunItemsResponse,
     GetSellerBalanceRequest, GetSellerBalanceResponse, ImportCodReconciliationRequest,
@@ -110,6 +111,18 @@ impl CallerAuth {
     #[allow(clippy::result_large_err)]
     fn require_payment_read_access(&self, pwa: &PaymentWithAllocations) -> Result<(), Status> {
         require_payment_read_access(&self.caller, pwa).map_err(|e| e.to_tonic_status())
+    }
+
+    /// Returns the verified shop of a seller caller; rejects services and every other role.
+    #[allow(clippy::result_large_err)]
+    fn require_seller_shop(&self, rpc: &str) -> Result<&str, Status> {
+        if self.caller.is_service || self.caller.role != "seller" || self.caller.shop_id.is_empty()
+        {
+            return Err(Status::permission_denied(format!(
+                "forbidden: {rpc} requires seller role with shop_id"
+            )));
+        }
+        Ok(&self.caller.shop_id)
     }
 
     #[allow(clippy::result_large_err)]
@@ -680,6 +693,24 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     "order_id is required when ListRefunds is called by order-service",
                 ));
             }
+            if req.own_shop_direct {
+                let shop_id = caller.require_seller_shop("ListRefunds")?;
+                let order_id = order_id_filter.ok_or_else(|| {
+                    Status::invalid_argument("order_id is required with own_shop_direct")
+                })?;
+                let refunds: Vec<_> = self
+                    .service
+                    .list_direct_refunds(shop_id, &order_id)
+                    .await
+                    .map_err(|e| e.to_tonic_status())?
+                    .into_iter()
+                    .map(|r| to_proto_refund(r, true))
+                    .collect();
+                return Ok(Response::new(ListRefundsResponse {
+                    total: refunds.len() as i64,
+                    refunds,
+                }));
+            }
             let include_full_bank = !is_order_service && caller.has_capability(CAP_REFUNDS_READ);
             let out = self
                 .service
@@ -762,22 +793,28 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
         let result = async {
             let caller = caller?;
-            caller.require_capability(CAP_REFUNDS_SETTLE, "SettleRefund")?;
+            let direct_shop_id = match caller.require_seller_shop("SettleRefund") {
+                Ok(shop_id) => Some(shop_id),
+                Err(_) => {
+                    caller.require_capability(CAP_REFUNDS_SETTLE, "SettleRefund")?;
+                    None
+                }
+            };
 
             let refund_id = parse_required_uuid(&req.refund_id, "refund_id")
                 .map_err(|e| e.to_tonic_status())?;
-
-            let out = self
-                .service
-                .settle_refund(SettleRefundInput {
-                    refund_id,
-                    provider_refund_id: req.provider_refund_id,
-                    note: req.note,
-                    idempotency_key: req.idempotency_key,
-                    trace_id: trace_id.clone(),
-                })
-                .await
-                .map_err(|e| e.to_tonic_status())?;
+            let input = SettleRefundInput {
+                refund_id,
+                provider_refund_id: req.provider_refund_id,
+                note: req.note,
+                idempotency_key: req.idempotency_key,
+                trace_id: trace_id.clone(),
+            };
+            let out = match direct_shop_id {
+                Some(shop_id) => self.service.settle_direct_refund(shop_id, input).await,
+                None => self.service.settle_refund(input).await,
+            }
+            .map_err(|e| e.to_tonic_status())?;
 
             Ok(Response::new(SettleRefundResponse {
                 refund: Some(to_proto_refund(out.refund, true)),
@@ -788,6 +825,36 @@ impl PaymentServiceTrait for PaymentGrpcServer {
         .await;
 
         self.finish_rpc(&span, "SettleRefund", start, &trace_id, &result);
+        result
+    }
+
+    async fn confirm_direct_payment(
+        &self,
+        request: Request<ConfirmDirectPaymentRequest>,
+    ) -> Result<Response<ConfirmDirectPaymentResponse>, Status> {
+        let start = Instant::now();
+        let (span, trace_id) = start_rpc_span("ConfirmDirectPayment", &request);
+        let caller = CallerAuth::from_request(&self.auth, &request, "ConfirmDirectPayment");
+        let req = request.into_inner();
+
+        let result = async {
+            let caller = caller?;
+            let shop_id = caller.require_seller_shop("ConfirmDirectPayment")?;
+            let order_id = non_empty(&req.order_id)
+                .ok_or_else(|| Status::invalid_argument("order_id is required"))?;
+            let confirmed = self
+                .service
+                .confirm_direct_payment(order_id, shop_id, &trace_id)
+                .await
+                .map_err(|e| e.to_tonic_status())?;
+            Ok(Response::new(ConfirmDirectPaymentResponse {
+                payment: Some(to_proto_payment_for_caller(confirmed, &caller.caller)),
+            }))
+        }
+        .instrument(span.clone())
+        .await;
+
+        self.finish_rpc(&span, "ConfirmDirectPayment", start, &trace_id, &result);
         result
     }
 
@@ -1203,9 +1270,15 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 .await
                 .map_err(|e| e.to_tonic_status())?;
 
+            let shop_id = req.shop_id.trim();
+            let vietqr_ready =
+                shop_id.is_empty() || self.service.shop_can_receive_vietqr(shop_id).await;
             let configs = rows
                 .into_iter()
-                .map(|rec| to_proto_method_config(&self.service, rec, include_admin_fields))
+                .map(|mut rec| {
+                    rec.enabled &= vietqr_ready || rec.method != "VIETQR";
+                    to_proto_method_config(&self.service, rec, include_admin_fields)
+                })
                 .collect();
 
             Ok(Response::new(GetPaymentMethodConfigsResponse { configs }))
@@ -1806,6 +1879,8 @@ fn to_proto_method_config(
         "ZALOPAY" => PaymentMethod::Zalopay as i32,
         _ => PaymentMethod::Unspecified as i32,
     };
+    let direct_to_shop =
+        rec.method == "VIETQR" && service.vietqr().mode() == crate::config::VietQrMode::Shop;
     if include_admin_fields {
         let (credentials_configured, credential_preview, credential_previews) =
             service.method_credentials_view(&rec);
@@ -1823,6 +1898,7 @@ fn to_proto_method_config(
             version: rec.version,
             credential_previews,
             credentials_updated_at: rec.credentials_updated_at.map(chrono_to_proto),
+            direct_to_shop,
         }
     } else {
         // Public / service projection: strip admin/credential metadata per F6/F8/UC-A13.
@@ -1840,6 +1916,7 @@ fn to_proto_method_config(
             version: rec.version,
             credential_previews: Default::default(),
             credentials_updated_at: None,
+            direct_to_shop,
         }
     }
 }
@@ -1919,9 +1996,12 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
         "refunded" => PaymentStatus::Refunded as i32,
         _ => PaymentStatus::Unspecified as i32,
     };
+    let is_direct = p.direct_shop_id().is_some();
+    // Direct-to-shop payments have no bank transaction id; the transfer note is their reference.
     let full_provider_ref = p
         .provider_tx_id
         .clone()
+        .filter(|_| !is_direct)
         .unwrap_or_else(|| p.provider_order_code.clone());
 
     let payment_channel = if p.sales_channel.trim().is_empty() {
@@ -2024,7 +2104,12 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
                 String::new(),
                 String::new(),
                 String::new(),
-                String::new(),
+                // The shop looks this transfer note up in its own bank statement.
+                if is_direct {
+                    full_provider_ref
+                } else {
+                    String::new()
+                },
                 allocs,
                 None,
             )
@@ -2116,6 +2201,7 @@ fn to_proto_refund(r: RefundRecord, include_bank_account_number: bool) -> Refund
         provider_status: r.provider_status.unwrap_or_default(),
         order_code: r.order_code.unwrap_or_default(),
         affects_escrow: Some(r.affects_escrow),
+        direct_to_shop: r.direct_to_shop,
     }
 }
 
@@ -3086,6 +3172,7 @@ mod tests {
 
         let refund_pb = to_proto_refund(
             RefundRecord {
+                direct_to_shop: false,
                 id: Uuid::new_v4(),
                 payment_id: pid,
                 order_id: "ord-zp".into(),
@@ -3371,6 +3458,7 @@ mod tests {
         // Unauthenticated ListRefunds -> Unauthenticated
         let err = server
             .list_refunds(Request::new(ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: String::new(),
                 order_code: String::new(),
@@ -3442,6 +3530,7 @@ mod tests {
         // Buyer response masks full bank account number; admin response includes it
         let now = Utc::now();
         let rec = RefundRecord {
+            direct_to_shop: false,
             id: Uuid::new_v4(),
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),
@@ -4956,7 +5045,9 @@ mod tests {
                 ))
                 .await
                 .unwrap_err();
-            assert_rbac("SettleRefund", role, allowed, err);
+            // A seller passes the role check; the service then limits it to refunds its own shop pays
+            // (tests/pg_direct_shop_payment.rs).
+            assert_rbac("SettleRefund", role, allowed || role == "seller", err);
 
             // 11. ListRefunds -> staff without `refunds.read` (`moderator`) must NOT be blocked
             //     up-front so they can view their OWN refunds (`is_admin=false, caller_user_id=sub`);
@@ -4965,6 +5056,7 @@ mod tests {
                 let err = server
                     .list_refunds(with_auth(
                         ListRefundsRequest {
+                            own_shop_direct: false,
                             status: 0,
                             order_id: String::new(),
                             order_code: String::new(),

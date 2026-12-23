@@ -25,7 +25,7 @@ Unit test không cần DB thật (`http.rs` và `grpc.rs` dùng `PgPoolOptions::
 - **Sổ cái ghi kép (`src/ledger.rs`)**: tiền `i64` VND; `LedgerTransactionDraft::validate` và `post_transaction` đảm bảo mỗi giao dịch cân bằng debit = credit, kết hợp trigger DB `trg_ledger_entries_balanced` và `trg_ledger_*_immutable` (`migrations/0001_init.sql`). Hỗ trợ gắn và lọc `sales_channel` (`STOREFRONT`/`MARKETPLACE`).
 - **Webhook (`src/webhook_security.rs`, `src/zalopay.rs`)**: `verify_webhook_request` kiểm `X-Signature` (HMAC-SHA256 constant-time qua `verify_slice`) và bắt buộc `X-Timestamp` lệch ≤ 300 giây; `/webhooks/zalopay` xác minh MAC bằng `ZALOPAY_KEY2` và kiểm `server_time` (lệch > 300s gọi `/v2/query` xác thực lại); `decide_webhook_action` quyết định xác nhận, hoàn tiền trễ hay đẩy vào `reconciliation_queue`.
 - **Workers (`src/workers.rs`)**: 6 tác vụ nền Tokio — `run_outbox_relay` (`outbox_events` lease-based `FOR UPDATE SKIP LOCKED` → NATS `NEXUSMART`), `run_expiration_scanner` (`scan_expired_payments` + ZaloPay query & late-payment sweep), `run_reconciliation_scheduler` (`run_reconciliation` + dọn run COD treo), `run_escrow_hold_releaser` (chuyển `pending_release → released` sau `PAYMENT_SELLER_HOLD_HOURS`), `run_zalopay_refund_poller` (CAS lease dispatch/poll `/v2/refund` & `/v2/query_refund`), `run_nats_order_consumer` (idempotent qua `processed_nats_events` cho `order.{completed,cancelled,delivered,returned}`, retry 5 lần → `NEXUSMART_DLQ` + `dead_letter_events`).
-- **VietQR (`src/vietqr.rs`) & ZaloPay (`src/zalopay.rs`)**: `VietQrAdapter` hỗ trợ `VIETQR_MODE=mock|payos|sepay`; `ZaloPayAdapter` hỗ trợ `ZALOPAY_MODE=mock|sandbox` (live mode ngoài phạm vi đợt này); gọi ngoài đi qua `execute_with_retry` / `execute_http_json_with_retry` có timeout `reqwest`, exponential backoff và `CircuitBreaker`.
+- **VietQR (`src/vietqr.rs`) & ZaloPay (`src/zalopay.rs`)**: `VietQrAdapter` hỗ trợ `VIETQR_MODE=mock|payos|sepay|shop` (`shop`: QR trỏ thẳng vào tài khoản đã xác minh của cửa hàng, cửa hàng tự xác nhận, `payments.provider = 'shop_direct'`; luôn rẽ nhánh theo payment, không theo mode — ADR-0013); `ZaloPayAdapter` hỗ trợ `ZALOPAY_MODE=mock|sandbox` (live mode ngoài phạm vi đợt này); gọi ngoài đi qua `execute_with_retry` / `execute_http_json_with_retry` có timeout `reqwest`, exponential backoff và `CircuitBreaker`.
 
 ## Bố cục `src/`
 
@@ -35,13 +35,13 @@ Unit test không cần DB thật (`http.rs` và `grpc.rs` dùng `PgPoolOptions::
 - `src/auth.rs` — xác minh Bearer EdDSA (Ed25519) JWT người dùng (`USER_JWT_PUBLIC_JWKS`), token service (`SERVICE_PUBLIC_JWKS` theo `SERVICE_METHOD_ALLOWLIST`), ký token `payment-service` (`SERVICE_JWT_PRIVATE_KEY`), chặn khoá dev fail-closed và bảng `capabilities.json`.
 - `src/domain.rs` — kiểu dữ liệu miền, `sqlx::FromRow` structs, phân bổ/giới hạn hoàn tiền, phân loại đối soát và chuẩn hóa `sales_channel`.
 - `src/error.rs` — `PaymentError` ánh xạ sang HTTP JSON (không lộ lỗi DB) và `tonic::Status`.
-- `src/grpc.rs` — `PaymentGrpcServer` triển khai 23 RPC của `PaymentService`, kiểm quyền sở hữu/capability và ghi RED metrics.
+- `src/grpc.rs` — `PaymentGrpcServer` triển khai 24 RPC của `PaymentService`, kiểm quyền sở hữu/capability và ghi RED metrics.
 - `src/http.rs` — `build_router`: `/healthz`, `/readyz`, `/metrics`, `/webhooks/{payment,vietqr,zalopay}`, SSE `/payments/{id}/events`, `/internal/{ledger/summary,reconciliation/queue,reconciliation/run,reconciliation/reports}`.
 - `src/ledger.rs` — sổ cái ghi kép, các hàm builder/post/truy vấn số dư (`get_ledger_summary`, `get_seller_balance`, `list_seller_ledger`) và `InMemoryLedger`.
 - `src/metrics.rs` — đăng ký Prometheus RED metrics, `payment_webhooks_total`, `payment_ledger_transactions_total` và `red_metrics_middleware`.
 - `src/service.rs` — `PaymentService`: luồng DB chính (`create_payment`, `process_verified_webhook`, `create_refund`, `decide_refund_approval`, `settle_refund`, `adjust_cod_shipping_fee`, `import_cod_reconciliation`, `release_escrow`, `run_reconciliation`, `scan_expired_payments`, xử lý event đơn).
 - `src/telemetry.rs` — `init_telemetry` (JSON tracing + OTLP), `extract_or_generate_trace_id`, hàm che dữ liệu (`mask_secret`, `mask_phone`, `mask_email`, `mask_bank_account`, `sanitize_headers`).
-- `src/vietqr.rs` — `VietQrAdapter` (`mock|payos|sepay`), `CircuitBreaker` và `execute_with_retry`.
+- `src/vietqr.rs` — `VietQrAdapter` (`mock|payos|sepay|shop`), `CircuitBreaker` và `execute_with_retry`.
 - `src/zalopay.rs` (+ `src/zalopay_tests.rs`) — `ZaloPayAdapter` (`mock|sandbox`), `MockZaloPay`, xác minh MAC callback, `/v2/{create,query,refund,query_refund}`.
 - `src/webhook_security.rs` — xác minh chữ ký/replay webhook, parse `IncomingWebhookPayload`, `decide_webhook_action`.
 - `src/workers.rs` — 6 worker nền: hết hạn/quét trễ ZaloPay, outbox relay, đối soát định kỳ, giải phóng escrow, poll hoàn tiền ZaloPay và NATS consumer `order.{completed,cancelled,delivered,returned}`.

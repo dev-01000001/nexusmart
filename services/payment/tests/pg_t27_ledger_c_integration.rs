@@ -988,6 +988,7 @@ async fn pg_t27_p2_1_f11_approval_across_legs_surcharge_only_and_list_refunds_gr
     let list_resp = grpc
         .list_refunds(with_service_auth(
             ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: sur_b.to_string(),
                 order_code: String::new(),
@@ -1561,6 +1562,7 @@ async fn pg_t27j_list_refunds_includes_surcharge_legs_with_object_authz_and_stat
     let buyer_a_list = grpc
         .list_refunds(with_user_auth(
             ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: ord_a.to_string(),
                 order_code: String::new(),
@@ -1657,6 +1659,7 @@ async fn pg_t27j_list_refunds_includes_surcharge_legs_with_object_authz_and_stat
             let err = grpc
                 .list_refunds(with_user_auth(
                     ListRefundsRequest {
+                        own_shop_direct: false,
                         status: 0,
                         order_id: q_oid.to_string(),
                         order_code: String::new(),
@@ -1697,6 +1700,7 @@ async fn pg_t27j_list_refunds_includes_surcharge_legs_with_object_authz_and_stat
     let admin_list = grpc
         .list_refunds(with_user_auth(
             ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: ord_a.to_string(),
                 order_code: String::new(),

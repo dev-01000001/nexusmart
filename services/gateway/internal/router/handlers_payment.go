@@ -75,6 +75,7 @@ type publicPaymentMethodConfigDTO struct {
 	MaxOrderVND   int64  `json:"max_order_vnd"`
 	ExpiryMinutes int32  `json:"expiry_minutes"`
 	Version       int64  `json:"version"`
+	DirectToShop  bool   `json:"direct_to_shop"`
 }
 
 type adminPaymentMethodConfigDTO struct {
@@ -117,6 +118,7 @@ type refundDTO struct {
 	ApprovalNote      string `json:"approval_note"`
 	ProviderMRefundID string `json:"provider_m_refund_id"`
 	ProviderStatus    string `json:"provider_status"`
+	DirectToShop      bool   `json:"direct_to_shop"`
 }
 
 type reconciliationQueueItemDTO struct {
@@ -256,6 +258,7 @@ func mapPublicPaymentMethodConfig(c *paymentv1.PaymentMethodConfig) *publicPayme
 		MaxOrderVND:   c.GetMaxOrderVnd(),
 		ExpiryMinutes: c.GetExpiryMinutes(),
 		Version:       c.GetVersion(),
+		DirectToShop:  c.GetDirectToShop(),
 	}
 }
 
@@ -440,6 +443,7 @@ func mapRefund(rf *paymentv1.Refund, includeFullBankAccount bool) *refundDTO {
 		ApprovalNote:      rf.GetApprovalNote(),
 		ProviderMRefundID: rf.GetProviderMRefundId(),
 		ProviderStatus:    rf.GetProviderStatus(),
+		DirectToShop:      rf.GetDirectToShop(),
 	}
 }
 
@@ -1211,7 +1215,97 @@ func (h *handler) handleAdminListRefunds(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// providerShopDirect marks payments transferred straight to the shop's own bank account (ADR-0013).
+const providerShopDirect = "shop_direct"
+
+// directPaymentDTO is what a shop needs to match a buyer's transfer in its own bank statement.
+type directPaymentDTO struct {
+	PaymentID    string `json:"payment_id"`
+	Status       string `json:"status"`
+	AmountVND    int64  `json:"amount_vnd"`
+	TransferCode string `json:"transfer_code"`
+	ExpiresAt    string `json:"expires_at,omitempty"`
+}
+
+func mapDirectPayment(p *paymentv1.Payment) *directPaymentDTO {
+	return &directPaymentDTO{
+		PaymentID:    p.GetPaymentId(),
+		Status:       paymentStatusString(p.GetStatus()),
+		AmountVND:    p.GetAmountVnd(),
+		TransferCode: p.GetProviderRef(),
+		ExpiresAt:    httpx.FormatTimestamp(p.GetExpiresAt()),
+	}
+}
+
+// handleSellerGetDirectPayment returns the order's transfer to the shop's own bank account and the
+// refunds the shop must pay back itself; payment is null when the money went through the platform.
+func (h *handler) handleSellerGetDirectPayment(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	orderID := chi.URLParam(r, "id")
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	payResp, err := h.clients.Payment.GetPayment(ctx, &paymentv1.GetPaymentRequest{OrderId: orderID})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	refunds := []*refundDTO{}
+	if payResp.GetPayment().GetProvider() != providerShopDirect {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"payment": nil, "refunds": refunds})
+		return
+	}
+	refResp, err := h.clients.Payment.ListRefunds(ctx, &paymentv1.ListRefundsRequest{
+		OrderId:       orderID,
+		OwnShopDirect: true,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	for _, rf := range refResp.GetRefunds() {
+		refunds = append(refunds, mapRefund(rf, true))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"payment": mapDirectPayment(payResp.GetPayment()),
+		"refunds": refunds,
+	})
+}
+
+func (h *handler) handleSellerConfirmDirectPayment(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Payment.ConfirmDirectPayment(ctx, &paymentv1.ConfirmDirectPaymentRequest{
+		OrderId: chi.URLParam(r, "id"),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"payment": mapDirectPayment(resp.GetPayment())})
+}
+
 func (h *handler) handleAdminSettleRefund(w http.ResponseWriter, r *http.Request) {
+	h.captureRefundAuditBefore(r, chi.URLParam(r, "id"))
+	h.settleRefund(w, r)
+}
+
+// handleSellerSettleRefund records that the shop has paid back a direct-to-shop refund itself;
+// payment service rejects refunds of other shops and refunds paid by the platform.
+func (h *handler) handleSellerSettleRefund(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	h.settleRefund(w, r)
+}
+
+func (h *handler) settleRefund(w http.ResponseWriter, r *http.Request) {
 	idemKey := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	if idemKey == "" {
 		httpx.WriteError(w, r, http.StatusBadRequest, "MISSING_IDEMPOTENCY_KEY", "Idempotency-Key header is required")
@@ -1229,11 +1323,8 @@ func (h *handler) handleAdminSettleRefund(w http.ResponseWriter, r *http.Request
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
-	refundID := chi.URLParam(r, "id")
-	h.captureRefundAuditBefore(r, refundID)
-
 	resp, err := h.clients.Payment.SettleRefund(ctx, &paymentv1.SettleRefundRequest{
-		RefundId:         refundID,
+		RefundId:         chi.URLParam(r, "id"),
 		ProviderRefundId: body.ProviderRefundID,
 		Note:             body.Note,
 		IdempotencyKey:   idemKey,
@@ -1944,6 +2035,7 @@ func (h *handler) handleListPublicPaymentMethods(w http.ResponseWriter, r *http.
 
 	resp, err := h.clients.Payment.GetPaymentMethodConfigs(ctx, &paymentv1.GetPaymentMethodConfigsRequest{
 		Method: pm,
+		ShopId: strings.TrimSpace(r.URL.Query().Get("shop_id")),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

@@ -1,6 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
-import type { GatewaySellerPayoutListResponse } from "@/lib/gateway-types";
+import type {
+  GatewayPaymentMethodsResponse,
+  GatewaySellerPayoutListResponse,
+} from "@/lib/gateway-types";
 import { gw } from "@/lib/server/gateway";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerFinanceClient } from "@/features/seller/SellerFinanceClient";
@@ -21,7 +24,7 @@ export const metadata: Metadata = {
 export default async function SellerFinancePage() {
   await requireSellerPage();
 
-  const [balanceRes, bankRes, ordersRes, payoutsRes] = await Promise.all([
+  const [balanceRes, bankRes, ordersRes, payoutsRes, vietQrDirect] = await Promise.all([
     loadSellerBalance(),
     loadSellerBankAccount(),
     loadSellerOrders(100, 1, true),
@@ -33,6 +36,9 @@ export default async function SellerFinancePage() {
         data: null as GatewaySellerPayoutListResponse | null,
         error: "Không thể tải lịch sử rút tiền. Vui lòng thử lại.",
       })),
+    gw<GatewayPaymentMethodsResponse>("/api/v1/payment-methods", { auth: "none" })
+      .then((data) => (data.methods ?? []).some((m) => m.method === "VIETQR" && m.direct_to_shop))
+      .catch(() => false),
   ]);
 
   const completedTotal = extractCompletedOrderCount(ordersRes.data?.status_counts);
@@ -50,6 +56,7 @@ export default async function SellerFinancePage() {
         initialPayoutsTotal={payoutsRes.data?.total ?? 0}
         payoutsLoadError={payoutsRes.error}
         loadError={ordersRes.error}
+        vietQrDirect={vietQrDirect}
       />
     </SellerSuspense>
   );

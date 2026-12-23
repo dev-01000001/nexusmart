@@ -70,7 +70,10 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
   let initialFlashSales: GatewayFlashSale[] = [];
 
   const [pmRes, sdRes, fsRes, skuAttrsRes] = await Promise.allSettled([
-    gw<{ methods?: GatewayPaymentMethodConfig[] }>("/api/v1/payment-methods", { auth: "none" }),
+    gw<{ methods?: GatewayPaymentMethodConfig[] }>("/api/v1/payment-methods", {
+      auth: "none",
+      query: { shop_id: shopId },
+    }),
     gw<{ discounts?: GatewayActiveShopDiscount[] }>("/api/v1/shop-discounts/active", {
       auth: "none",
       query: { shop_id: shopId },

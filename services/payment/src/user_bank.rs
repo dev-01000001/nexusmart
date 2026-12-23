@@ -1,6 +1,7 @@
 //! Internal gRPC client to `services/user` for fetching verified shop bank accounts
 //! (`UserService.GetShopBankAccountForPayout`) using a signed service token.
-//! Never logs or persists raw bank account numbers.
+//! Never logs raw bank account numbers. The full number is only used to build the QR image URL of
+//! payments transferred straight to the shop (`VIETQR_MODE=shop`).
 
 use std::time::Duration;
 
@@ -28,12 +29,28 @@ const USER_BANK_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const USER_BANK_RPC_TIMEOUT: Duration = Duration::from_secs(5);
 const USER_BANK_MAX_RETRIES: u32 = 2;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct VerifiedPayoutBankAccount {
+    pub bank_code: String,
+    pub bank_account_number: String,
     pub bank_name: String,
     pub bank_account_masked: String,
     pub account_holder_name: String,
     pub payout_locked_until: Option<DateTime<Utc>>,
+}
+
+/// Custom Debug redacting the full account number so it can never leak into logs.
+impl std::fmt::Debug for VerifiedPayoutBankAccount {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VerifiedPayoutBankAccount")
+            .field("bank_code", &self.bank_code)
+            .field("bank_account_number", &"[REDACTED]")
+            .field("bank_name", &self.bank_name)
+            .field("bank_account_masked", &self.bank_account_masked)
+            .field("account_holder_name", &self.account_holder_name)
+            .field("payout_locked_until", &self.payout_locked_until)
+            .finish()
+    }
 }
 
 #[tonic::async_trait]
@@ -139,6 +156,8 @@ impl GrpcUserBankProvider {
             parse_payout_locked_until(acc.payout_locked_until).map_err(tonic::Status::internal)?;
 
         Ok(VerifiedPayoutBankAccount {
+            bank_code: acc.bank_code.trim().to_ascii_uppercase(),
+            bank_account_number: acc.account_number.trim().to_string(),
             bank_name,
             bank_account_masked: masked,
             account_holder_name: acc.account_holder_name.trim().to_string(),
@@ -213,6 +232,8 @@ impl StaticPayoutBankProvider {
     ) -> Self {
         Self {
             outcome: Ok(VerifiedPayoutBankAccount {
+                bank_code: "TCB".to_string(),
+                bank_account_number: "19001234567016".to_string(),
                 bank_name: bank_name.into(),
                 bank_account_masked: bank_account_masked.into(),
                 account_holder_name: account_holder_name.into(),
@@ -229,6 +250,8 @@ impl StaticPayoutBankProvider {
     ) -> Self {
         Self {
             outcome: Ok(VerifiedPayoutBankAccount {
+                bank_code: "TCB".to_string(),
+                bank_account_number: "19001234567016".to_string(),
                 bank_name: bank_name.into(),
                 bank_account_masked: bank_account_masked.into(),
                 account_holder_name: account_holder_name.into(),
@@ -282,6 +305,8 @@ mod tests {
     fn test_validate_bank_account_ready_checks_24h_lock() {
         let now = Utc::now();
         let ready = VerifiedPayoutBankAccount {
+            bank_code: "VCB".into(),
+            bank_account_number: "0011000000123".into(),
             bank_name: "Vietcombank".into(),
             bank_account_masked: "****0123".into(),
             account_holder_name: "NGUYEN VAN A".into(),

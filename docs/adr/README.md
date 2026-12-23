@@ -25,6 +25,7 @@ Mẫu ADR: [0000-template.md](0000-template.md).
 | [0009](0009-email-provider-resend.md)            | Nhà cung cấp gửi email giao dịch cho `services/notification` (SMTP / Resend) | Đề xuất, chờ chủ dự án duyệt     | 2026-11-26 |
 | [0011](0011-shadcn-ui-tailwind-v4.md)            | Hệ thống UI `shadcn/ui` + Tailwind CSS v4 cho `web/`                         | Đã duyệt (chủ dự án, 2026-11-26) | 2026-11-26 |
 | [0012](0012-sms-otp-provider.md)                 | Nhà cung cấp gửi SMS OTP cho `services/notification` (UC-PAY02)              | Đã duyệt (SpeedSMS)              | 2026-12-11 |
+| [0013](0013-vietqr-direct-to-shop.md)            | VietQR chuyển thẳng vào tài khoản từng cửa hàng, cửa hàng tự xác nhận         | Đã duyệt (chủ dự án)             | 2026-12-23 |
 
 ## Kiến trúc hợp nhất nhánh
 

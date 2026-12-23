@@ -204,8 +204,10 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
     sepay)
       require_prod_var SEPAY_API_TOKEN "required when VIETQR_MODE=sepay"
       ;;
+    shop)
+      ;; # pays into each shop's own verified account; no provider credentials
     *)
-      echo "ERROR: VIETQR_MODE must be 'payos' or 'sepay' for ${NAMESPACE} (got '${VIETQR_MODE}')" >&2
+      echo "ERROR: VIETQR_MODE must be 'payos', 'sepay' or 'shop' for ${NAMESPACE} (got '${VIETQR_MODE}')" >&2
       PROD_ERRORS=$((PROD_ERRORS + 1))
       ;;
   esac

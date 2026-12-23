@@ -817,6 +817,8 @@ export interface GatewayPaymentMethodConfig {
   updated_at?: string;
   note?: string;
   version: number;
+  /** The transfer goes straight to the shop's own bank account and the shop confirms it. */
+  direct_to_shop?: boolean;
 }
 
 export interface GatewayPaymentMethodsResponse {
@@ -922,6 +924,21 @@ export interface GatewayRefund {
   approved_by?: string;
   approved_at?: string;
   approval_note?: string;
+  /** The shop received this money itself, so the shop (not the platform) pays the refund. */
+  direct_to_shop?: boolean;
+}
+
+export interface GatewaySellerDirectPayment {
+  payment_id: string;
+  status: string;
+  amount_vnd: number;
+  transfer_code: string;
+  expires_at?: string;
+}
+
+export interface GatewaySellerDirectPaymentResponse {
+  payment: GatewaySellerDirectPayment | null;
+  refunds: GatewayRefund[];
 }
 
 export interface GatewayRefundResponse {

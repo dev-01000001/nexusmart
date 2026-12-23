@@ -893,6 +893,7 @@ const PAYMENT_PREVIEW_MODE_LABELS: Record<string, string> = {
   payos: "Đối tác PayOS",
   sepay: "Đối tác SePay",
   sandbox: "Môi trường thử nghiệm",
+  shop: "Chuyển thẳng vào tài khoản từng cửa hàng",
 };
 
 /**

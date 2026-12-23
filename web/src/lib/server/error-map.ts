@@ -86,6 +86,8 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "PAYMENT_NOT_INITIALIZED",
   "SHOP_SUSPENDED",
   "PAYMENT_METHOD_DISABLED",
+  "DIRECT_PAYMENT_CLOSED",
+  "NOT_DIRECT_PAYMENT",
   "ORDER_AMOUNT_OUT_OF_RANGE",
   "VERSION_CONFLICT",
   "MAKER_CHECKER_CONFLICT",
@@ -1120,6 +1122,12 @@ function resolveSpecificVietnameseMessage(
     lower.includes("shop_suspended")
   ) {
     return "Cửa hàng hiện đang tạm khóa nên không thể tiếp tục thao tác. Vui lòng quay lại sau hoặc liên hệ bộ phận hỗ trợ.";
+  }
+  if (code === "DIRECT_PAYMENT_CLOSED" || lower.includes("direct_payment_closed")) {
+    return "Đơn hàng đã hủy hoặc hết hạn thanh toán nên không thể xác nhận nhận tiền. Nếu tiền đã về tài khoản, vui lòng chuyển khoản hoàn lại cho khách.";
+  }
+  if (code === "NOT_DIRECT_PAYMENT" || lower.includes("not_direct_payment")) {
+    return "Đơn hàng này không chuyển khoản thẳng vào tài khoản cửa hàng nên cửa hàng không cần xác nhận.";
   }
   if (
     code === "PAYMENT_METHOD_DISABLED" ||

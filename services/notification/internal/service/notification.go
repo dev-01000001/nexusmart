@@ -2268,6 +2268,27 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 	case "order.return_updated":
 		return buildReturnUpdatedPlan(env.EventID, env.Payload, now)
 
+	case "payment.direct_pending":
+		// The buyer was shown the shop's own bank account; only the shop can see and confirm the transfer.
+		var p struct {
+			OrderID      string `json:"order_id"`
+			OrderCode    string `json:"order_code"`
+			ShopID       string `json:"shop_id"`
+			AmountVND    int64  `json:"amount_vnd"`
+			TransferCode string `json:"transfer_code"`
+			ExpiresAt    string `json:"expires_at"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil || p.OrderID == "" || p.ShopID == "" || p.TransferCode == "" {
+			return nil, fmt.Errorf("%w: invalid payment.direct_pending payload", ErrMalformedPayload)
+		}
+		body := fmt.Sprintf("Khách sẽ chuyển khoản %s vào tài khoản ngân hàng của cửa hàng, nội dung %s. Khi thấy tiền về, vui lòng bấm Đã nhận tiền trong đơn hàng.",
+			FormatVND(p.AmountVND), p.TransferCode)
+		if exp := formatVietnamTime(p.ExpiresAt); exp != "" {
+			body += fmt.Sprintf(" Hạn xác nhận: %s.", exp)
+		}
+		return directSellerPlan(p.ShopID, p.OrderID,
+			fmt.Sprintf("Chờ xác nhận chuyển khoản đơn hàng %s", orderLabel(p.OrderCode, p.OrderID)), body, now), nil
+
 	case "payment.succeeded":
 		var p struct {
 			PaymentID        string `json:"payment_id"`
@@ -2431,9 +2452,15 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			Reason           string `json:"reason"`
 			Status           string `json:"status"`
 			StorefrontShopID string `json:"storefront_shop_id"`
+			DirectToShop     bool   `json:"direct_to_shop"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil || p.UserID == "" {
 			return nil, fmt.Errorf("%w: invalid payment.refunded payload", ErrMalformedPayload)
+		}
+		if p.DirectToShop && p.StorefrontShopID != "" && p.OrderID != "" {
+			return directSellerPlan(p.StorefrontShopID, p.OrderID, "Cần hoàn tiền cho khách",
+				fmt.Sprintf("Cửa hàng cần chuyển khoản hoàn %s cho khách vì tiền đơn hàng đã về thẳng tài khoản cửa hàng. Mở đơn hàng để xem tài khoản nhận hoàn tiền và xác nhận sau khi chuyển.",
+					FormatVND(p.AmountVND)), now), nil
 		}
 		// qa-order4-06: Refund accrual in pending/manual_review awaits bank transfer or async
 		// ZaloPay settlement; do not tell buyer "Đã hoàn tiền" until payment.refund_settled arrives.
@@ -4788,6 +4815,27 @@ func orderLabel(code, id string) string {
 		return "#" + strings.ToUpper(hexOnly[len(hexOnly)-8:])
 	}
 	return id
+}
+
+// directSellerPlan notifies a shop about a transfer it must handle on its own bank account.
+func directSellerPlan(shopID, orderID, title, body string, now time.Time) *eventPlan {
+	return &eventPlan{
+		deliveries: []recipientDelivery{{
+			role:                 "seller",
+			shopID:               shopID,
+			category:             store.CategoryOrder,
+			sellerEmailPath:      sellerOrderLink(orderID),
+			sellerEmailLinkLabel: "Xem chi tiết đơn hàng",
+			inApp: &store.Notification{
+				Category:  store.CategoryOrder,
+				Title:     title,
+				Body:      body,
+				Link:      sellerOrderLink(orderID),
+				CreatedAt: now,
+			},
+			email: &mailer.Message{Subject: title, Body: body + "\n"},
+		}},
+	}
 }
 
 func sellerOrderLink(orderID string) string {

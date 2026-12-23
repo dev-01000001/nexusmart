@@ -75,7 +75,7 @@ use crate::domain::{
     COD_RECONCILE_DEADLOCK_MAX_RETRIES, ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED,
     EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
     PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
-    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
+    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED, PROVIDER_SHOP_DIRECT,
     REFUND_PROVIDER_STATUS_FAILED, REFUND_PROVIDER_STATUS_PENDING,
     REFUND_PROVIDER_STATUS_PROCESSING, REFUND_PROVIDER_STATUS_SUCCEEDED,
     ZALOPAY_DEFAULT_EXPIRY_MINUTES, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
@@ -84,7 +84,8 @@ use crate::domain::{
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
     self, build_buyer_return_shipping_fee_tx, build_cod_collect_tx, build_cod_reconcile_tx,
-    build_combined_buyer_return_shipping_fee_tx, build_escrow_release_tx,
+    build_combined_buyer_return_shipping_fee_tx, build_direct_refund_tx,
+    build_direct_return_fee_tx, build_direct_settle_tx, build_escrow_release_tx,
     build_escrow_settle_tx_with_fee_offset, build_late_payment_refund_tx,
     build_post_settlement_refund_tx, build_reconciliation_refund_tx, build_refund_settle_tx,
     build_refund_tx, build_return_shipping_fee_tx, build_seller_payout_approve_tx,
@@ -96,8 +97,9 @@ use crate::secretbox::{mask_credential_last4, SecretBox};
 use crate::telemetry::{mask_bank_account, mask_secret};
 use crate::user_bank::{GrpcUserBankProvider, PayoutBankAccountProvider};
 use crate::vietqr::{
-    extract_occurred_at_from_json, parse_provider_timestamp, ProviderTransaction, VietQrAdapter,
-    VietQrCredentialsOverride,
+    build_shop_direct_intent, extract_occurred_at_from_json, parse_provider_timestamp,
+    shop_account_qr_base, ProviderTransaction, VietQrAdapter, VietQrCredentialsOverride,
+    VietQrIntent,
 };
 use crate::webhook_security::{
     decide_webhook_action, IncomingWebhookPayload, WebhookDecision, WebhookEventStatus,
@@ -111,6 +113,9 @@ use crate::zalopay::{
     ZALOPAY_CALLBACK_RETURN_RETRY, ZALOPAY_CALLBACK_RETURN_SUCCESS, ZALOPAY_RETURN_FAIL,
     ZALOPAY_RETURN_PROCESSING, ZALOPAY_RETURN_SUCCESS,
 };
+
+/// `payments.provider_tx_id` prefix of transfers confirmed by the receiving shop itself.
+const SHOP_CONFIRM_TX_PREFIX: &str = "shop-confirm:";
 
 pub const FEE_CONFIG_ACTIVE_BY_METHOD_SQL: &str = r#"
 SELECT id, seq, payment_method, fee_bps, effective_from, created_by, note, created_at
@@ -410,13 +415,13 @@ impl PaymentService {
                             );
                         }
                     }
-                    VietQrMode::Mock => {}
+                    VietQrMode::Mock | VietQrMode::Shop => {}
                 }
                 for (k, v) in db_previews {
                     previews.insert(k.clone(), v.clone());
                 }
                 let configured = match self.config.vietqr_mode {
-                    VietQrMode::Mock => true,
+                    VietQrMode::Mock | VietQrMode::Shop => true,
                     VietQrMode::PayOs => {
                         previews.contains_key("client_id")
                             && previews.contains_key("api_key")
@@ -493,6 +498,7 @@ impl PaymentService {
         match method.trim().to_ascii_uppercase().as_str() {
             "COD" => (true, String::new()),
             "VIETQR" => match self.config.vietqr_mode {
+                VietQrMode::Shop => (true, "mode=shop".to_string()),
                 VietQrMode::Mock => (
                     true,
                     format!(
@@ -985,18 +991,23 @@ impl PaymentService {
 
         let (provider, provider_order_code, qr_code, qr_url, pay_url) = if initial_plan.create_qr {
             let effective_vietqr = self.effective_vietqr().await?;
-            let intent = effective_vietqr
-                .create_qr_intent(
-                    payment_id,
-                    &order_id,
-                    input.amount_vnd,
-                    expires_at.unwrap_or(now),
-                )
-                .await?;
+            let intent = if effective_vietqr.mode() == VietQrMode::Shop {
+                self.create_shop_direct_intent(&input, &channel, payment_id, &order_id)
+                    .await?
+            } else {
+                effective_vietqr
+                    .create_qr_intent(
+                        payment_id,
+                        &order_id,
+                        input.amount_vnd,
+                        expires_at.unwrap_or(now),
+                    )
+                    .await?
+            };
             (
                 intent.provider,
                 intent.provider_order_code,
-                Some(intent.qr_code),
+                (!intent.qr_code.is_empty()).then_some(intent.qr_code),
                 Some(intent.qr_url),
                 None,
             )
@@ -1375,6 +1386,25 @@ impl PaymentService {
             allocations.push(rec);
         }
 
+        if let (Some(shop_id), Some(alloc)) = (payment.direct_shop_id(), allocations.first()) {
+            insert_outbox_event(
+                &mut tx,
+                "payment.direct_pending",
+                &payment.order_group_id,
+                &input.trace_id,
+                json!({
+                    "payment_id": payment.id.to_string(),
+                    "order_id": alloc.order_id,
+                    "order_code": alloc.order_code,
+                    "shop_id": shop_id,
+                    "amount_vnd": payment.amount_vnd,
+                    "transfer_code": payment.provider_order_code,
+                    "expires_at": payment.expires_at,
+                }),
+            )
+            .await?;
+        }
+
         // Note (R2 COD & R1 0 VND):
         // - COD starts in `pending` / `awaiting_collection` with NO ledger posting until `order.delivered`.
         // - 0 VND starts in `succeeded` / `held` with NO QR and NO `gateway_clearing` posting.
@@ -1411,6 +1441,141 @@ impl PaymentService {
 
         Ok(PaymentWithAllocations {
             payment,
+            allocations,
+            awaiting_topup: None,
+        })
+    }
+
+    /// VietQR intent pointing at the shop's own verified bank account (`VIETQR_MODE=shop`).
+    /// Fails with `PAYMENT_METHOD_DISABLED` when the shop cannot receive this transfer.
+    async fn create_shop_direct_intent(
+        &self,
+        input: &CreatePaymentInput,
+        channel: &ChannelAttribution,
+        payment_id: Uuid,
+        order_id: &str,
+    ) -> Result<VietQrIntent> {
+        let disabled =
+            |m: &str| PaymentError::FailedPrecondition(format!("PAYMENT_METHOD_DISABLED: {m}"));
+        if is_address_surcharge_idempotency_key(input.idempotency_key.as_deref()) {
+            return Err(disabled(
+                "đơn đã chuyển khoản thẳng cho cửa hàng nên chưa thu thêm được phí đổi địa chỉ",
+            ));
+        }
+        let shop_id = match input.shop_allocations.as_slice() {
+            [alloc] if alloc.shop_id == channel.storefront_shop_id => alloc.shop_id.as_str(),
+            _ => {
+                return Err(disabled(
+                    "VietQR chỉ áp dụng cho đơn đặt trên website của một cửa hàng",
+                ))
+            }
+        };
+        let not_ready = |e| match e {
+            PaymentError::BankAccountNotReady(_) => {
+                disabled("cửa hàng chưa sẵn sàng nhận chuyển khoản VietQR")
+            }
+            other => other,
+        };
+        let account = self
+            .bank_provider
+            .get_verified_bank_account(shop_id)
+            .await
+            .map_err(not_ready)?;
+        build_shop_direct_intent(
+            &VietQrAdapter::generate_order_code(payment_id, order_id),
+            input.amount_vnd,
+            &account,
+        )
+        .map_err(not_ready)
+    }
+
+    /// Whether VietQR can be offered for this shop. Always true outside `VIETQR_MODE=shop`.
+    pub async fn shop_can_receive_vietqr(&self, shop_id: &str) -> bool {
+        if self.vietqr.mode() != VietQrMode::Shop {
+            return true;
+        }
+        match self.bank_provider.get_verified_bank_account(shop_id).await {
+            Ok(account) => shop_account_qr_base(&account).is_ok(),
+            Err(PaymentError::BankAccountNotReady(_)) => false,
+            Err(err) => {
+                warn!(shop_id = %shop_id, error = %err, "cannot check shop bank account; hiding VietQR");
+                false
+            }
+        }
+    }
+
+    /// The shop confirms that the buyer's transfer for `order_id` reached its own bank account
+    /// (`PROVIDER_SHOP_DIRECT` payments only). Idempotent once the payment has succeeded.
+    pub async fn confirm_direct_payment(
+        &self,
+        order_id: &str,
+        shop_id: &str,
+        trace_id: &str,
+    ) -> Result<PaymentWithAllocations> {
+        let found = self.get_payment(None, None, Some(order_id)).await?;
+        if !found.allocations.iter().any(|a| a.shop_id == shop_id) {
+            return Err(PaymentError::Forbidden(
+                "seller can only confirm payments of own shop".to_string(),
+            ));
+        }
+        if found.payment.direct_shop_id() != Some(shop_id) {
+            return Err(PaymentError::FailedPrecondition(
+                "NOT_DIRECT_PAYMENT: this order was not paid straight to the shop".to_string(),
+            ));
+        }
+
+        let provider_tx_id = format!("{SHOP_CONFIRM_TX_PREFIX}{}", found.payment.id);
+        let mut tx = self.pool.begin().await?;
+        lock_provider_tx_xact(&mut tx, &provider_tx_id).await?;
+        let group = lock_payment_group_tx(
+            &mut tx,
+            &found.payment.order_id,
+            &found.payment.order_group_id,
+        )
+        .await?;
+        let locked = group
+            .iter()
+            .find(|p| p.id == found.payment.id)
+            .cloned()
+            .ok_or_else(|| PaymentError::NotFound("payment not found".to_string()))?;
+        if matches!(locked.status.as_str(), "succeeded" | "refunded") {
+            tx.commit().await?;
+            return Ok(PaymentWithAllocations {
+                payment: locked,
+                ..found
+            });
+        }
+        if locked.status != "pending"
+            || has_conflicting_succeeded_payment(&group, &locked)
+            || has_cancelled_allocation_tx(&mut tx, locked.id).await?
+        {
+            return Err(PaymentError::FailedPrecondition(format!(
+                "DIRECT_PAYMENT_CLOSED: payment is '{}', the shop must return any received money to the buyer",
+                locked.status
+            )));
+        }
+        let confirmed = confirm_online_payment_tx(
+            &mut tx,
+            &locked,
+            &provider_tx_id,
+            None,
+            None,
+            trace_id,
+            &self.metrics,
+        )
+        .await?;
+        let allocations = fetch_allocations_tx(&mut tx, confirmed.id).await?;
+        tx.commit().await?;
+        self.emit_sse(&confirmed);
+        info!(
+            trace_id = %trace_id,
+            payment_id = %confirmed.id,
+            shop_id = %shop_id,
+            amount_vnd = confirmed.amount_vnd,
+            "shop confirmed a transfer received on its own bank account"
+        );
+        Ok(PaymentWithAllocations {
+            payment: confirmed,
             allocations,
             awaiting_topup: None,
         })
@@ -3727,8 +3892,12 @@ impl PaymentService {
                 Some(alloc)
                     if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
                 {
-                    let (pending_bal, available_bal) =
-                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
+                    let (pending_bal, available_bal) = if payment.direct_shop_id().is_some() {
+                        // Paid by the shop itself; covered by `post_direct_refund_tx` below.
+                        (0, input.amount_vnd)
+                    } else {
+                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?
+                    };
                     let split = compute_post_settlement_refund_split(
                         &alloc.order_id,
                         &alloc.shop_id,
@@ -3812,6 +3981,12 @@ impl PaymentService {
         // are locked `FOR UPDATE`, matching the exact ledger path posted below.
         let is_post_settlement = post_settlement_clawback.is_some();
         let channel = resolve_refund_channel_tx(&mut tx, &payment, &order_id).await?;
+        if let (Some(_), Some((shop_id, split))) =
+            (payment.direct_shop_id(), post_settlement_clawback.as_ref())
+        {
+            post_direct_refund_tx(&mut tx, &refund, shop_id, split, &channel, &self.metrics)
+                .await?;
+        }
 
         let draft = if let Some((shop_id, split)) = post_settlement_clawback {
             build_post_settlement_refund_tx(
@@ -4164,8 +4339,12 @@ impl PaymentService {
                 Some(alloc)
                     if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
                 {
-                    let (pending_bal, available_bal) =
-                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
+                    let (pending_bal, available_bal) = if payment.direct_shop_id().is_some() {
+                        // Paid by the shop itself; covered by `post_direct_refund_tx` below.
+                        (0, refund.amount_vnd)
+                    } else {
+                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?
+                    };
                     let split = compute_post_settlement_refund_split(
                         &alloc.order_id,
                         &alloc.shop_id,
@@ -4225,6 +4404,12 @@ impl PaymentService {
 
         let is_post_settlement = post_settlement_clawback.is_some();
         let channel = resolve_refund_channel_tx(&mut tx, &payment, &approved.order_id).await?;
+        if let (Some(_), Some((shop_id, split))) =
+            (payment.direct_shop_id(), post_settlement_clawback.as_ref())
+        {
+            post_direct_refund_tx(&mut tx, &approved, shop_id, split, &channel, &self.metrics)
+                .await?;
+        }
         let draft = if let Some((shop_id, split)) = post_settlement_clawback {
             build_post_settlement_refund_tx(
                 approved.id,
@@ -5199,7 +5384,9 @@ impl PaymentService {
                         )
                         ELSE NULL
                     END
-                ) AS order_code
+                ) AS order_code,
+                (p.provider = 'shop_direct' AND r.affects_escrow AND NOT r.is_late_payment)
+                    AS direct_to_shop
             FROM refunds r
             JOIN payments p ON p.id = r.payment_id
             WHERE ($1::TEXT IS NULL OR p.user_id = $1)
@@ -5428,6 +5615,60 @@ impl PaymentService {
         Ok(out)
     }
 
+    /// The shop that must pay this refund itself, because the buyer transferred straight to it.
+    async fn refund_paying_shop(&self, refund_id: Uuid) -> Result<Option<String>> {
+        Ok(sqlx::query_scalar(
+            r#"
+            SELECT p.storefront_shop_id
+            FROM refunds r
+            JOIN payments p ON p.id = r.payment_id
+            WHERE r.id = $1 AND p.provider = $2 AND r.affects_escrow AND NOT r.is_late_payment
+            "#,
+        )
+        .bind(refund_id)
+        .bind(PROVIDER_SHOP_DIRECT)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
+    /// The seller records that the shop has transferred a direct-to-shop refund back to the buyer.
+    pub async fn settle_direct_refund(
+        &self,
+        shop_id: &str,
+        input: SettleRefundInput,
+    ) -> Result<SettleRefundOutput> {
+        if self.refund_paying_shop(input.refund_id).await?.as_deref() != Some(shop_id) {
+            return Err(PaymentError::Forbidden(
+                "seller can only settle refunds paid by own shop".to_string(),
+            ));
+        }
+        self.settle_refund(input).await
+    }
+
+    /// Refunds of one order that `shop_id` must pay itself, newest first.
+    pub async fn list_direct_refunds(
+        &self,
+        shop_id: &str,
+        order_id: &str,
+    ) -> Result<Vec<RefundRecord>> {
+        Ok(sqlx::query_as::<_, RefundRecord>(
+            r#"
+            SELECT r.*, TRUE AS direct_to_shop
+            FROM refunds r
+            JOIN payments p ON p.id = r.payment_id
+            WHERE r.order_id = $1 AND p.provider = $2 AND p.storefront_shop_id = $3
+              AND r.affects_escrow AND NOT r.is_late_payment
+            ORDER BY r.created_at DESC, r.id DESC
+            LIMIT 100
+            "#,
+        )
+        .bind(order_id)
+        .bind(PROVIDER_SHOP_DIRECT)
+        .bind(shop_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     async fn settle_refund_inner(&self, input: SettleRefundInput) -> Result<SettleRefundOutput> {
         let provider_refund_id = input.provider_refund_id.trim();
         let idempotency_key = input.idempotency_key.trim();
@@ -5591,6 +5832,10 @@ impl PaymentService {
 
         let channel = ChannelAttribution::from_db(&pay_sales_channel, &pay_storefront_shop_id);
         let draft = build_refund_settle_tx(updated.id, updated.amount_vnd, channel);
+        let draft = match self.refund_paying_shop(updated.id).await?.as_deref() {
+            Some(shop_id) => draft.via_shop_account(shop_id),
+            None => draft,
+        };
         if ledger::post_transaction(&mut tx, &draft).await?.is_some() {
             self.metrics.record_ledger_tx("refund_settle");
         }
@@ -6658,6 +6903,23 @@ impl PaymentService {
                 for (payment, alloc, consumed_delta, already_consumed, alloc_payable) in
                     buyer_alloc_updates
                 {
+                    if consumed_delta > 0
+                        && alloc.escrow_status == "held"
+                        && payment.direct_shop_id().is_some()
+                    {
+                        let draft = build_direct_return_fee_tx(
+                            return_id,
+                            alloc.id,
+                            &alloc.shop_id,
+                            consumed_delta,
+                            ChannelAttribution::from_db(
+                                &alloc.sales_channel,
+                                &alloc.storefront_shop_id,
+                            ),
+                        )?;
+                        ledger::post_transaction(&mut tx, &draft).await?;
+                        self.metrics.record_ledger_tx("direct_return_fee");
+                    }
                     if consumed_delta > 0 {
                         sqlx::query(
                             r#"
@@ -7085,7 +7347,7 @@ impl PaymentService {
                 END AS shop_discount_vnd,
                 COALESCE(
                     CASE
-                        WHEN pe.reference_type IN ('escrow_settle', 'escrow_release') THEN (
+                        WHEN pe.reference_type IN ('escrow_settle', 'escrow_release', 'direct_settle') THEN (
                             SELECT NULLIF(BTRIM(psa.order_code), '')
                             FROM payment_shop_allocations psa
                             WHERE psa.order_id = pe.reference_id
@@ -7094,7 +7356,7 @@ impl PaymentService {
                             ORDER BY psa.created_at DESC
                             LIMIT 1
                         )
-                        WHEN pe.reference_type = 'refund' THEN (
+                        WHEN pe.reference_type IN ('refund', 'direct_refund') THEN (
                             SELECT NULLIF(BTRIM(psa.order_code), '')
                             FROM refunds r
                             JOIN payment_shop_allocations psa ON psa.order_id = r.order_id
@@ -9786,7 +10048,7 @@ impl PaymentService {
     pub fn online_vietqr_run_type(&self) -> &'static str {
         match self.vietqr.mode() {
             VietQrMode::PayOs => "payos",
-            VietQrMode::Sepay | VietQrMode::Mock => "vietqr",
+            VietQrMode::Sepay | VietQrMode::Mock | VietQrMode::Shop => "vietqr",
         }
     }
 
@@ -9840,7 +10102,7 @@ impl PaymentService {
         let provider_name = effective_vietqr.mode().as_str().to_string();
         let run_type = match effective_vietqr.mode() {
             VietQrMode::PayOs => "payos",
-            VietQrMode::Sepay | VietQrMode::Mock => "vietqr",
+            VietQrMode::Sepay | VietQrMode::Mock | VietQrMode::Shop => "vietqr",
         };
         let filter_str = channel_filter.map(SalesChannel::as_str).unwrap_or("");
         let run_id: Uuid = sqlx::query_scalar(
@@ -9859,7 +10121,8 @@ impl PaymentService {
 
         let run_res = async {
             let provider_txs: Vec<ProviderTransaction> = match effective_vietqr.mode() {
-                VietQrMode::Mock => {
+                // Shop mode has no platform feed; webhooks recorded before the switch still count.
+                VietQrMode::Mock | VietQrMode::Shop => {
                     self.load_mock_provider_transactions_for_vn_date(run_date)
                         .await?
                 }
@@ -10110,6 +10373,7 @@ impl PaymentService {
                 r#"
                 SELECT * FROM payments
                 WHERE method = $1
+                  AND provider <> 'shop_direct'
                   AND amount_vnd > 0
                   AND (
                       provider_tx_id = ANY($2)
@@ -10128,6 +10392,7 @@ impl PaymentService {
             r#"
             SELECT * FROM payments
             WHERE method = $1
+              AND provider <> 'shop_direct'
               AND amount_vnd > 0
               AND status IN ('succeeded', 'refunded')
               AND (
@@ -14324,6 +14589,14 @@ async fn confirm_online_payment_tx(
     trace_id: &str,
     metrics: &Metrics,
 ) -> Result<PaymentRecord> {
+    let direct_shop_id = payment.direct_shop_id();
+    if direct_shop_id.is_some() != provider_tx_id.starts_with(SHOP_CONFIRM_TX_PREFIX) {
+        return Err(PaymentError::Conflict(format!(
+            "payment {} was transferred straight to the shop and only the shop can confirm it",
+            payment.id
+        )));
+    }
+
     // P0-1 defense-in-depth: refuse to debit gateway_clearing for a provider_tx_id already
     // accounted for on payments, finalized reconciliation_queue, or tx-scoped refunds.
     let acct = check_provider_tx_accounting_tx(tx, provider_tx_id).await?;
@@ -14397,6 +14670,10 @@ async fn confirm_online_payment_tx(
                 build_vietqr_confirm_tx(updated.id, updated.amount_vnd, channel),
                 "payment_vietqr",
             )
+        };
+        let draft = match direct_shop_id {
+            Some(shop_id) => draft.via_shop_account(shop_id),
+            None => draft,
         };
         if ledger::post_transaction(tx, &draft).await?.is_some() {
             metrics.record_ledger_tx(metric_label);
@@ -14768,6 +15045,30 @@ async fn backfill_allocation_order_code_tx(
     Ok(())
 }
 
+/// Offsets a post-settlement refund of a direct-to-shop order, which the shop pays itself.
+async fn post_direct_refund_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    refund: &RefundRecord,
+    shop_id: &str,
+    split: &PostSettlementRefundSplit,
+    channel: &ChannelAttribution,
+    metrics: &Metrics,
+) -> Result<()> {
+    let (_, _, shop_debt_vnd) = ledger::lock_and_get_seller_fee_accounts_tx(tx, shop_id).await?;
+    let draft = build_direct_refund_tx(
+        refund.id,
+        shop_id,
+        refund.amount_vnd,
+        split.commission_reversal_vnd + split.shipping_reversal_vnd,
+        shop_debt_vnd,
+        channel.clone(),
+    )?;
+    if ledger::post_transaction(tx, &draft).await?.is_some() {
+        metrics.record_ledger_tx("direct_refund");
+    }
+    Ok(())
+}
+
 async fn settle_order_to_pending_tx(
     tx: &mut Transaction<'_, Postgres>,
     order_id: &str,
@@ -14901,9 +15202,12 @@ async fn settle_order_to_pending_tx(
             alloc.platform_discount_vnd,
             suborder_consumed,
         )?;
+        let is_direct = locked_payments_by_id
+            .get(&alloc.payment_id)
+            .is_some_and(|p| p.direct_shop_id().is_some());
 
         if split.total_debit_vnd() > 0 {
-            let fee_offset_vnd = if split.seller_net_vnd > 0 {
+            let fee_offset_vnd = if split.seller_net_vnd > 0 && !is_direct {
                 let (_, _, fee_receivable_vnd) =
                     ledger::lock_and_get_seller_fee_accounts_tx(tx, &alloc.shop_id).await?;
                 split.seller_net_vnd.min(fee_receivable_vnd.max(0))
@@ -14921,10 +15225,22 @@ async fn settle_order_to_pending_tx(
                 fee_offset_vnd,
                 split.commission_vnd,
                 split.shipping_fee_vnd,
-                channel,
+                channel.clone(),
             )?;
             if ledger::post_transaction(tx, &draft).await?.is_some() {
                 metrics.record_ledger_tx("escrow_settle");
+            }
+            if is_direct {
+                let draft = build_direct_settle_tx(
+                    &alloc.order_id,
+                    &alloc.shop_id,
+                    split.escrow_debit_vnd,
+                    split.seller_net_vnd,
+                    channel,
+                )?;
+                if ledger::post_transaction(tx, &draft).await?.is_some() {
+                    metrics.record_ledger_tx("direct_settle");
+                }
             }
         }
 
@@ -14955,8 +15271,9 @@ async fn settle_order_to_pending_tx(
         sqlx::query(
             r#"
             UPDATE payment_shop_allocations
-            SET escrow_status = 'pending_release',
+            SET escrow_status = CASE WHEN $3 THEN 'released' ELSE 'pending_release' END,
                 settled_at = NOW(),
+                released_at = CASE WHEN $3 THEN NOW() ELSE released_at END,
                 shop_discount_vnd = CASE
                     WHEN shop_discount_vnd = 0 AND $2 > 0 THEN $2
                     ELSE shop_discount_vnd
@@ -14966,6 +15283,8 @@ async fn settle_order_to_pending_tx(
         )
         .bind(alloc.id)
         .bind(shop_discount_vnd)
+        // Direct-to-shop: the shop already has the money, so there is nothing left to hold.
+        .bind(is_direct)
         .execute(&mut **tx)
         .await?;
 
@@ -15122,6 +15441,7 @@ fn build_payment_refunded_payload(
         "idempotency_key": refund.idempotency_key,
         "sales_channel": payment.sales_channel,
         "storefront_shop_id": payment.storefront_shop_id,
+        "direct_to_shop": payment.direct_shop_id().is_some(),
     })
 }
 
@@ -15563,6 +15883,7 @@ mod qa_order4_payload_tests {
     fn sample_refund(payment_id: Uuid, status: &str) -> RefundRecord {
         let now = Utc::now();
         RefundRecord {
+            direct_to_shop: false,
             id: Uuid::new_v4(),
             payment_id,
             order_id: "ord-qa-order4".to_string(),

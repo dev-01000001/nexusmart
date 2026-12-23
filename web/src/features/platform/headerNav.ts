@@ -99,7 +99,7 @@ export const HEADER_FEATURE_GROUPS: readonly HeaderFeatureGroup[] = [
         id: "vietqr",
         icon: "vietqr",
         title: "Chuyển khoản VietQR",
-        description: "Quét mã VietQR tự động xác nhận.",
+        description: "Khách quét mã VietQR bằng ứng dụng ngân hàng.",
         href: "/help#payment-reconciliation",
       },
       {

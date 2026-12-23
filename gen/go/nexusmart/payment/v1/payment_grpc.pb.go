@@ -30,6 +30,7 @@ const (
 	PaymentService_ListRefunds_FullMethodName               = "/nexusmart.payment.v1.PaymentService/ListRefunds"
 	PaymentService_SubmitRefundBankAccount_FullMethodName   = "/nexusmart.payment.v1.PaymentService/SubmitRefundBankAccount"
 	PaymentService_SettleRefund_FullMethodName              = "/nexusmart.payment.v1.PaymentService/SettleRefund"
+	PaymentService_ConfirmDirectPayment_FullMethodName      = "/nexusmart.payment.v1.PaymentService/ConfirmDirectPayment"
 	PaymentService_ListReconciliationQueue_FullMethodName   = "/nexusmart.payment.v1.PaymentService/ListReconciliationQueue"
 	PaymentService_ResolveReconciliationItem_FullMethodName = "/nexusmart.payment.v1.PaymentService/ResolveReconciliationItem"
 	PaymentService_GetFeeConfig_FullMethodName              = "/nexusmart.payment.v1.PaymentService/GetFeeConfig"
@@ -64,6 +65,7 @@ type PaymentServiceClient interface {
 	ListRefunds(ctx context.Context, in *ListRefundsRequest, opts ...grpc.CallOption) (*ListRefundsResponse, error)
 	SubmitRefundBankAccount(ctx context.Context, in *SubmitRefundBankAccountRequest, opts ...grpc.CallOption) (*SubmitRefundBankAccountResponse, error)
 	SettleRefund(ctx context.Context, in *SettleRefundRequest, opts ...grpc.CallOption) (*SettleRefundResponse, error)
+	ConfirmDirectPayment(ctx context.Context, in *ConfirmDirectPaymentRequest, opts ...grpc.CallOption) (*ConfirmDirectPaymentResponse, error)
 	ListReconciliationQueue(ctx context.Context, in *ListReconciliationQueueRequest, opts ...grpc.CallOption) (*ListReconciliationQueueResponse, error)
 	ResolveReconciliationItem(ctx context.Context, in *ResolveReconciliationItemRequest, opts ...grpc.CallOption) (*ResolveReconciliationItemResponse, error)
 	GetFeeConfig(ctx context.Context, in *GetFeeConfigRequest, opts ...grpc.CallOption) (*GetFeeConfigResponse, error)
@@ -195,6 +197,16 @@ func (c *paymentServiceClient) SettleRefund(ctx context.Context, in *SettleRefun
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SettleRefundResponse)
 	err := c.cc.Invoke(ctx, PaymentService_SettleRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) ConfirmDirectPayment(ctx context.Context, in *ConfirmDirectPaymentRequest, opts ...grpc.CallOption) (*ConfirmDirectPaymentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmDirectPaymentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_ConfirmDirectPayment_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -386,6 +398,7 @@ type PaymentServiceServer interface {
 	ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsResponse, error)
 	SubmitRefundBankAccount(context.Context, *SubmitRefundBankAccountRequest) (*SubmitRefundBankAccountResponse, error)
 	SettleRefund(context.Context, *SettleRefundRequest) (*SettleRefundResponse, error)
+	ConfirmDirectPayment(context.Context, *ConfirmDirectPaymentRequest) (*ConfirmDirectPaymentResponse, error)
 	ListReconciliationQueue(context.Context, *ListReconciliationQueueRequest) (*ListReconciliationQueueResponse, error)
 	ResolveReconciliationItem(context.Context, *ResolveReconciliationItemRequest) (*ResolveReconciliationItemResponse, error)
 	GetFeeConfig(context.Context, *GetFeeConfigRequest) (*GetFeeConfigResponse, error)
@@ -445,6 +458,9 @@ func (UnimplementedPaymentServiceServer) SubmitRefundBankAccount(context.Context
 }
 func (UnimplementedPaymentServiceServer) SettleRefund(context.Context, *SettleRefundRequest) (*SettleRefundResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SettleRefund not implemented")
+}
+func (UnimplementedPaymentServiceServer) ConfirmDirectPayment(context.Context, *ConfirmDirectPaymentRequest) (*ConfirmDirectPaymentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmDirectPayment not implemented")
 }
 func (UnimplementedPaymentServiceServer) ListReconciliationQueue(context.Context, *ListReconciliationQueueRequest) (*ListReconciliationQueueResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListReconciliationQueue not implemented")
@@ -712,6 +728,24 @@ func _PaymentService_SettleRefund_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PaymentServiceServer).SettleRefund(ctx, req.(*SettleRefundRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_ConfirmDirectPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmDirectPaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).ConfirmDirectPayment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_ConfirmDirectPayment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).ConfirmDirectPayment(ctx, req.(*ConfirmDirectPaymentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1072,6 +1106,10 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SettleRefund",
 			Handler:    _PaymentService_SettleRefund_Handler,
+		},
+		{
+			MethodName: "ConfirmDirectPayment",
+			Handler:    _PaymentService_ConfirmDirectPayment_Handler,
 		},
 		{
 			MethodName: "ListReconciliationQueue",

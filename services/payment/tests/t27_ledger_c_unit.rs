@@ -338,6 +338,7 @@ async fn test_t27_p0_1_list_refunds_order_service_auth_and_order_id_required() {
         let err = server
             .list_refunds(with_service_auth(
                 ListRefundsRequest {
+                    own_shop_direct: false,
                     status: 0,
                     order_id: "ord-1".into(),
                     order_code: String::new(),
@@ -360,6 +361,7 @@ async fn test_t27_p0_1_list_refunds_order_service_auth_and_order_id_required() {
         let err = server
             .list_refunds(with_service_auth(
                 ListRefundsRequest {
+                    own_shop_direct: false,
                     status: 0,
                     order_id: blank.into(),
                     order_code: String::new(),
@@ -381,6 +383,7 @@ async fn test_t27_p0_1_list_refunds_order_service_auth_and_order_id_required() {
     let err = server
         .list_refunds(with_service_auth(
             ListRefundsRequest {
+                own_shop_direct: false,
                 status: 0,
                 order_id: "ord-1".into(),
                 order_code: String::new(),

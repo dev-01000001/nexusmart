@@ -2700,7 +2700,9 @@ export function CheckoutClient({
                               {selected && <StatusBadge tone="info">Đang chọn</StatusBadge>}
                             </span>
                             <span className="text-xs leading-relaxed text-muted-foreground">
-                              {copy.description}
+                              {entry.config.direct_to_shop
+                                ? "Quét mã để chuyển khoản thẳng cho cửa hàng. Đơn hàng được xử lý sau khi cửa hàng xác nhận đã nhận tiền."
+                                : copy.description}
                               {minVnd > 0 && (
                                 <>
                                   {" "}

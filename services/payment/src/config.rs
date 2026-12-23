@@ -274,6 +274,9 @@ pub enum VietQrMode {
     Mock,
     PayOs,
     Sepay,
+    /// Buyers transfer straight to each shop's own verified bank account and the shop confirms
+    /// receipt itself (`ConfirmDirectPayment`, ADR-0013).
+    Shop,
 }
 
 impl VietQrMode {
@@ -281,6 +284,7 @@ impl VietQrMode {
         match raw.trim().to_ascii_lowercase().as_str() {
             "payos" => Self::PayOs,
             "sepay" => Self::Sepay,
+            "shop" => Self::Shop,
             _ => Self::Mock,
         }
     }
@@ -290,6 +294,7 @@ impl VietQrMode {
             Self::Mock => "vietqr_mock",
             Self::PayOs => "payos",
             Self::Sepay => "sepay",
+            Self::Shop => crate::domain::PROVIDER_SHOP_DIRECT,
         }
     }
 }
@@ -646,7 +651,7 @@ impl Config {
         match self.vietqr_mode {
             VietQrMode::Mock => {
                 return Err(
-                    "VIETQR_MODE must be 'payos' or 'sepay' (mock mode is forbidden in production)"
+                    "VIETQR_MODE must be 'payos', 'sepay' or 'shop' (mock mode is forbidden in production)"
                         .to_string(),
                 );
             }
@@ -669,6 +674,7 @@ impl Config {
                     );
                 }
             }
+            VietQrMode::Shop => {}
         }
 
         Ok(())
@@ -733,6 +739,13 @@ mod tests {
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
             .collect();
         move |k: &str| map.get(k).cloned()
+    }
+
+    #[test]
+    fn test_vietqr_mode_shop_is_recognised() {
+        assert_eq!(VietQrMode::parse(" Shop "), VietQrMode::Shop);
+        assert_eq!(VietQrMode::Shop.as_str(), "shop_direct");
+        assert_eq!(VietQrMode::parse("unknown"), VietQrMode::Mock);
     }
 
     #[test]

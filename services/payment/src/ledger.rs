@@ -38,6 +38,13 @@ pub fn account_seller_fee_receivable(shop_id: &str) -> String {
     format!("seller_fee_receivable:{shop_id}")
 }
 
+/// Asset account for money buyers transferred straight to the shop's own bank account
+/// (`PROVIDER_SHOP_DIRECT`). Takes the place of `gateway_clearing`, which such payments never touch.
+/// Its balance is the direct payments still open (in escrow or owed as refunds); 0 once all settled.
+pub fn account_seller_direct(shop_id: &str) -> String {
+    format!("seller_direct:{shop_id}")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum AccountType {
@@ -132,6 +139,18 @@ pub struct LedgerTransactionDraft {
 }
 
 impl LedgerTransactionDraft {
+    /// Books the bank side of a confirm or refund-settle draft on the shop's own account instead
+    /// of `gateway_clearing`, for payments the buyer transferred straight to the shop.
+    pub fn via_shop_account(mut self, shop_id: &str) -> Self {
+        for line in &mut self.lines {
+            if line.account_id == ACCOUNT_GATEWAY_CLEARING {
+                line.account_id = account_seller_direct(shop_id);
+                line.shop_id = Some(shop_id.to_string());
+            }
+        }
+        self
+    }
+
     /// Strict Rust-side double-entry validation BEFORE hitting PostgreSQL.
     /// Guarantees:
     /// 1. Non-empty idempotency key & valid channel attribution
@@ -688,6 +707,145 @@ pub fn build_escrow_release_tx(
                 AccountType::Liability,
                 Some(shop_id.to_string()),
                 seller_net_vnd,
+            ),
+        ],
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
+/// Posted right after `escrow_settle` of a direct-to-shop order: the shop already holds the buyer's
+/// `escrow_debit_vnd`, so its `seller_net_vnd` is not payable again. The excess (commission +
+/// shipping - platform discount) becomes shop debt; a shortfall (platform discount larger than the
+/// fees) is owed to the shop and becomes available.
+pub fn build_direct_settle_tx(
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    seller_net_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let shop = Some(shop_id.to_string());
+    let mut lines = Vec::with_capacity(3);
+    if seller_net_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_pending(shop_id),
+            AccountType::Liability,
+            shop.clone(),
+            seller_net_vnd,
+        ));
+    }
+    if escrow_debit_vnd > seller_net_vnd {
+        lines.push(LedgerLine::debit(
+            account_seller_fee_receivable(shop_id),
+            AccountType::Asset,
+            shop.clone(),
+            escrow_debit_vnd - seller_net_vnd,
+        ));
+    }
+    if escrow_debit_vnd > 0 {
+        lines.push(LedgerLine::credit(
+            account_seller_direct(shop_id),
+            AccountType::Asset,
+            shop.clone(),
+            escrow_debit_vnd,
+        ));
+    }
+    if seller_net_vnd > escrow_debit_vnd {
+        lines.push(LedgerLine::credit(
+            account_seller_available(shop_id),
+            AccountType::Liability,
+            shop,
+            seller_net_vnd - escrow_debit_vnd,
+        ));
+    }
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("direct-settle:{order_id}:{shop_id}"),
+        reference_type: "direct_settle".to_string(),
+        reference_id: order_id.to_string(),
+        description: format!("Order {order_id} was paid straight to shop {shop_id}"),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
+/// Posted right before the post-settlement refund accrual of a direct-to-shop order. The shop pays
+/// `amount_vnd` out of its own account, so the clawback of its share is offset, and the reversed
+/// platform fees reduce its debt (any excess over `shop_debt_vnd` becomes available).
+pub fn build_direct_refund_tx(
+    refund_id: Uuid,
+    shop_id: &str,
+    amount_vnd: i64,
+    fee_reversal_vnd: i64,
+    shop_debt_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let shop = Some(shop_id.to_string());
+    let debt_cut_vnd = fee_reversal_vnd.min(shop_debt_vnd.max(0));
+    let mut lines = vec![LedgerLine::debit(
+        account_seller_direct(shop_id),
+        AccountType::Asset,
+        shop.clone(),
+        amount_vnd,
+    )];
+    if debt_cut_vnd > 0 {
+        lines.push(LedgerLine::credit(
+            account_seller_fee_receivable(shop_id),
+            AccountType::Asset,
+            shop.clone(),
+            debt_cut_vnd,
+        ));
+    }
+    if amount_vnd > debt_cut_vnd {
+        lines.push(LedgerLine::credit(
+            account_seller_available(shop_id),
+            AccountType::Liability,
+            shop,
+            amount_vnd - debt_cut_vnd,
+        ));
+    }
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("direct-refund:{refund_id}"),
+        reference_type: "direct_refund".to_string(),
+        reference_id: refund_id.to_string(),
+        description: format!("Refund {refund_id} is paid by shop {shop_id} itself"),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
+/// Buyer-borne return shipping fee withheld from a direct-to-shop order still in escrow: the shop
+/// keeps the withheld money and owes the fee to the platform.
+pub fn build_direct_return_fee_tx(
+    return_id: &str,
+    allocation_id: Uuid,
+    shop_id: &str,
+    fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let shop = Some(shop_id.to_string());
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("direct-return-fee:{return_id}:{allocation_id}"),
+        reference_type: "direct_return_fee".to_string(),
+        reference_id: return_id.to_string(),
+        description: format!("Return {return_id} shipping fee withheld by shop {shop_id}"),
+        channel,
+        lines: vec![
+            LedgerLine::debit(
+                account_seller_fee_receivable(shop_id),
+                AccountType::Asset,
+                shop.clone(),
+                fee_vnd,
+            ),
+            LedgerLine::credit(
+                account_seller_direct(shop_id),
+                AccountType::Asset,
+                shop,
+                fee_vnd,
             ),
         ],
     };
