@@ -340,4 +340,5 @@ metadata: {name: host-access, namespace: nexusmart-production}
 spec:
   podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [web, gateway]}]}
   policyTypes: [Ingress]
-  ingress: [{from: [{ipBlock: {cidr: 172.16.0.0/12}}]}]
+  # 10.42.0.0: the address with which these ports reach a pod on the second machine.
+  ingress: [{from: [{ipBlock: {cidr: 172.16.0.0/12}}, {ipBlock: {cidr: 10.42.0.0/32}}]}]

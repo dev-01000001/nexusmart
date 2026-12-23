@@ -3,3 +3,6 @@ resources:
   limits: {cpu: "2", memory: 1Gi}
 # The home page calls the gateway: a slow backend must not restart web.
 probes: {liveness: {path: /icon.svg}}
+# One pod renders about 35 pages/s with 1.3 CPU; three held 90 pages/s. The target is a percentage of the request: 500 = half a CPU.
+# Only on the main machine: the CPU of the second one renders half as fast, and Kubernetes gives every pod the same share of the requests.
+hpa: {enabled: true, minReplicas: 2, targetCPUUtilizationPercentage: 500}

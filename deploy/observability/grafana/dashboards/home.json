@@ -578,7 +578,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"})",
+          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\",node=~\"k3d-.+\"})",
           "instant": true
         }
       ],
@@ -637,7 +637,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+          "expr": "1 - node_memory_MemAvailable_bytes{node=~\"k3d-.+\"} / node_memory_MemTotal_bytes",
           "instant": true
         }
       ],
@@ -696,7 +696,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\",node=~\"k3d-.+\"}[5m]))",
           "instant": true
         }
       ],

@@ -33,7 +33,9 @@
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {"name": "node", "label": "Machine", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": {"query": "label_values(node_memory_MemTotal_bytes, node)", "refId": "StandardVariableQuery"}, "refresh": 2, "sort": 1, "current": {"selected": true, "text": "k3d-nexusmart-server-0", "value": "k3d-nexusmart-server-0"}}
+    ]
   },
   "panels": [
     {
@@ -53,7 +55,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{node=\"$node\",mode=\"idle\"}[5m]))",
           "instant": true
         }
       ],
@@ -111,7 +113,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+          "expr": "1 - node_memory_MemAvailable_bytes{node=\"$node\"} / node_memory_MemTotal_bytes{node=\"$node\"}",
           "instant": true
         }
       ],
@@ -169,7 +171,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "min(node_filesystem_avail_bytes{mountpoint=\"/\"})",
+          "expr": "min(node_filesystem_avail_bytes{node=\"$node\",mountpoint=\"/\"})",
           "instant": true
         }
       ],
@@ -398,7 +400,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{node=\"$node\",mode=\"idle\"}[5m]))",
           "legendFormat": "used"
         }
       ],
@@ -462,12 +464,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "node_memory_MemTotal_bytes",
+          "expr": "node_memory_MemTotal_bytes{node=\"$node\"}",
           "legendFormat": "total"
         },
         {
           "refId": "B",
-          "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+          "expr": "node_memory_MemTotal_bytes{node=\"$node\"} - node_memory_MemAvailable_bytes{node=\"$node\"}",
           "legendFormat": "used"
         }
       ],
@@ -545,12 +547,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(node_disk_read_bytes_total{device!~\"dm-.*|loop.*\"}[5m]))",
+          "expr": "sum(rate(node_disk_read_bytes_total{node=\"$node\",device!~\"dm-.*|loop.*\"}[5m]))",
           "legendFormat": "read"
         },
         {
           "refId": "B",
-          "expr": "sum(rate(node_disk_written_bytes_total{device!~\"dm-.*|loop.*\"}[5m]))",
+          "expr": "sum(rate(node_disk_written_bytes_total{node=\"$node\",device!~\"dm-.*|loop.*\"}[5m]))",
           "legendFormat": "written"
         }
       ],
@@ -827,17 +829,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_cpu_waiting_seconds_total{node=\"$node\"}[5m])",
           "legendFormat": "cpu"
         },
         {
           "refId": "B",
-          "expr": "rate(node_pressure_io_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_io_waiting_seconds_total{node=\"$node\"}[5m])",
           "legendFormat": "io"
         },
         {
           "refId": "C",
-          "expr": "rate(node_pressure_memory_waiting_seconds_total[5m])",
+          "expr": "rate(node_pressure_memory_waiting_seconds_total{node=\"$node\"}[5m])",
           "legendFormat": "memory"
         }
       ],

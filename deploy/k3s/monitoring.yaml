@@ -304,6 +304,7 @@ spec:
     spec:
       enableServiceLinks: false
       serviceAccountName: promtail
+      tolerations: [{key: nexusmart.io/remote, operator: Exists}]  # the second machine
       containers:
         - name: promtail
           image: grafana/promtail:3.1.1
@@ -332,6 +333,7 @@ spec:
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
+      tolerations: [{key: nexusmart.io/remote, operator: Exists}]  # the second machine
       securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: node-exporter

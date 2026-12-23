@@ -136,6 +136,7 @@ const ICONS = [
   [/NotReady/, "📦"],
   [/Restarting|^AIOps_restart/, "🔄"],
   [/^AIOps_scale/, "🚀"],
+  [/NodeDown/, "🖥️"],
   [/Disk/, "💽"],
   [/Memory/i, "🧠"],
   [/CPU/i, "🥵"],
