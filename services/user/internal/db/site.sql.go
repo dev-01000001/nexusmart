@@ -46,6 +46,8 @@ FROM sites s
 JOIN shops sh ON sh.id = s.shop_id
 LEFT JOIN domains d ON d.site_id = s.id AND d.is_primary = TRUE AND d.status = 'ACTIVE'
 WHERE ($1::text = '' OR s.status = $1::text)
+  -- The same shops as in ListSites.
+  AND sh.status NOT IN ('PENDING', 'REJECTED')
   AND (
       $2::text = ''
       OR s.subdomain ILIKE '%' || $2::text || '%'
@@ -1024,6 +1026,8 @@ JOIN shops sh ON sh.id = s.shop_id
 LEFT JOIN domains d ON d.site_id = s.id AND d.is_primary = TRUE AND d.status = 'ACTIVE'
 LEFT JOIN site_versions v ON v.id = s.published_version_id
 WHERE ($1::text = '' OR s.status = $1::text)
+  -- Drafts of shops that are not approved yet must not push live sites out of the admin list.
+  AND sh.status NOT IN ('PENDING', 'REJECTED')
   AND (
       $2::text = ''
       OR s.subdomain ILIKE '%' || $2::text || '%'

@@ -57,6 +57,15 @@ type PublicShopDirectory interface {
 	GetShopName(ctx context.Context, shopID string) (string, error)
 }
 
+// SiteTemplate is what the AI needs to know about one platform website template.
+type SiteTemplate struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Category    string   `json:"category"`
+	Description string   `json:"description"`
+	Tags        []string `json:"tags"`
+}
+
 type cachedPolicyEntry struct {
 	chunks    []policy.Chunk
 	expiresAt time.Time
@@ -387,6 +396,29 @@ func (p *GRPCShopPolicyProvider) GetShopName(ctx context.Context, shopID string)
 	}
 	p.shopNameMu.Unlock()
 	return name, nil
+}
+
+// ListSiteTemplates reads the active website templates via UserService/ListSiteTemplates (public RPC, no JWT).
+func (p *GRPCShopPolicyProvider) ListSiteTemplates(ctx context.Context) ([]SiteTemplate, error) {
+	resp, err := resilience.CallWithRetry(
+		ctx,
+		p.cb,
+		2,
+		100*time.Millisecond,
+		p.timeout,
+		resilience.IsTransientGRPCError,
+		func(attemptCtx context.Context) (*userv1.ListSiteTemplatesResponse, error) {
+			return p.client.ListSiteTemplates(stripOutgoingAuth(attemptCtx), &userv1.ListSiteTemplatesRequest{})
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SiteTemplate, 0, len(resp.GetTemplates()))
+	for _, t := range resp.GetTemplates() {
+		out = append(out, SiteTemplate{ID: t.GetId(), Name: t.GetName(), Category: t.GetCategory(), Description: t.GetDescription(), Tags: t.GetTags()})
+	}
+	return out, nil
 }
 
 // StoreShopPolicyLookup adapts PublicShopPolicyProvider + store.Store to tools.ShopPolicyLookup.

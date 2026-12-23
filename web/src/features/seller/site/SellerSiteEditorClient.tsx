@@ -995,7 +995,6 @@ export function SellerSiteEditorClient({
           } as SiteTemplateConfig);
         const appliedSub = res.site.subdomain || cleanSub;
         resetConfigHistory(appliedCfg);
-        setSubdomain(appliedSub);
         setSectionPageKey("home");
         setPreviewPage("home");
         setSelectedSectionId(appliedCfg.sections[0]?.id ?? null);

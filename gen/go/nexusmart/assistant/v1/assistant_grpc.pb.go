@@ -23,6 +23,7 @@ const (
 	AssistantService_SellerReport_FullMethodName                     = "/nexusmart.assistant.v1.AssistantService/SellerReport"
 	AssistantService_DescribeProduct_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
 	AssistantService_SuggestSeo_FullMethodName                       = "/nexusmart.assistant.v1.AssistantService/SuggestSeo"
+	AssistantService_SuggestSiteTemplates_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/SuggestSiteTemplates"
 	AssistantService_SuggestReply_FullMethodName                     = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
 	AssistantService_GetReviewSummary_FullMethodName                 = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
 	AssistantService_RefreshReviewSummary_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
@@ -56,6 +57,7 @@ type AssistantServiceClient interface {
 	SellerReport(ctx context.Context, in *SellerReportRequest, opts ...grpc.CallOption) (*SellerReportResponse, error)
 	DescribeProduct(ctx context.Context, in *DescribeProductRequest, opts ...grpc.CallOption) (*DescribeProductResponse, error)
 	SuggestSeo(ctx context.Context, in *SuggestSeoRequest, opts ...grpc.CallOption) (*SuggestSeoResponse, error)
+	SuggestSiteTemplates(ctx context.Context, in *SuggestSiteTemplatesRequest, opts ...grpc.CallOption) (*SuggestSiteTemplatesResponse, error)
 	SuggestReply(ctx context.Context, in *SuggestReplyRequest, opts ...grpc.CallOption) (*SuggestReplyResponse, error)
 	GetReviewSummary(ctx context.Context, in *GetReviewSummaryRequest, opts ...grpc.CallOption) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(ctx context.Context, in *RefreshReviewSummaryRequest, opts ...grpc.CallOption) (*RefreshReviewSummaryResponse, error)
@@ -123,6 +125,16 @@ func (c *assistantServiceClient) SuggestSeo(ctx context.Context, in *SuggestSeoR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SuggestSeoResponse)
 	err := c.cc.Invoke(ctx, AssistantService_SuggestSeo_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) SuggestSiteTemplates(ctx context.Context, in *SuggestSiteTemplatesRequest, opts ...grpc.CallOption) (*SuggestSiteTemplatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SuggestSiteTemplatesResponse)
+	err := c.cc.Invoke(ctx, AssistantService_SuggestSiteTemplates_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -367,6 +379,7 @@ type AssistantServiceServer interface {
 	SellerReport(context.Context, *SellerReportRequest) (*SellerReportResponse, error)
 	DescribeProduct(context.Context, *DescribeProductRequest) (*DescribeProductResponse, error)
 	SuggestSeo(context.Context, *SuggestSeoRequest) (*SuggestSeoResponse, error)
+	SuggestSiteTemplates(context.Context, *SuggestSiteTemplatesRequest) (*SuggestSiteTemplatesResponse, error)
 	SuggestReply(context.Context, *SuggestReplyRequest) (*SuggestReplyResponse, error)
 	GetReviewSummary(context.Context, *GetReviewSummaryRequest) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(context.Context, *RefreshReviewSummaryRequest) (*RefreshReviewSummaryResponse, error)
@@ -411,6 +424,9 @@ func (UnimplementedAssistantServiceServer) DescribeProduct(context.Context, *Des
 }
 func (UnimplementedAssistantServiceServer) SuggestSeo(context.Context, *SuggestSeoRequest) (*SuggestSeoResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SuggestSeo not implemented")
+}
+func (UnimplementedAssistantServiceServer) SuggestSiteTemplates(context.Context, *SuggestSiteTemplatesRequest) (*SuggestSiteTemplatesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SuggestSiteTemplates not implemented")
 }
 func (UnimplementedAssistantServiceServer) SuggestReply(context.Context, *SuggestReplyRequest) (*SuggestReplyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SuggestReply not implemented")
@@ -570,6 +586,24 @@ func _AssistantService_SuggestSeo_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AssistantServiceServer).SuggestSeo(ctx, req.(*SuggestSeoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_SuggestSiteTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SuggestSiteTemplatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).SuggestSiteTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_SuggestSiteTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).SuggestSiteTemplates(ctx, req.(*SuggestSiteTemplatesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1010,6 +1044,10 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SuggestSeo",
 			Handler:    _AssistantService_SuggestSeo_Handler,
+		},
+		{
+			MethodName: "SuggestSiteTemplates",
+			Handler:    _AssistantService_SuggestSiteTemplates_Handler,
 		},
 		{
 			MethodName: "SuggestReply",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -250,23 +251,25 @@ func parseSeoSuggestions(raw string, seenTitles []string) []SeoSuggestion {
 	return out
 }
 
-// allowedSeoSuggestions drops suggestions with admin banned keywords or anything that looks like a secret.
+// allowedSeoSuggestions drops the suggestions that blockedDraft refuses.
 func (s *Service) allowedSeoSuggestions(ctx context.Context, shopID string, in []SeoSuggestion) []SeoSuggestion {
-	out := make([]SeoSuggestion, 0, len(in))
-	for _, sug := range in {
-		text := sug.Title + "\n" + sug.Description
-		if s.guardrail != nil {
-			if _, redacted := s.guardrail.FilterOutput(text); redacted {
-				continue
-			}
+	return slices.DeleteFunc(in, func(sug SeoSuggestion) bool {
+		return s.blockedDraft(ctx, shopID, suggestSeoEndpoint, sug.Title+"\n"+sug.Description)
+	})
+}
+
+// blockedDraft reports whether a drafted suggestion has an admin banned keyword or anything that looks like a secret.
+func (s *Service) blockedDraft(ctx context.Context, shopID, endpoint, text string) bool {
+	if s.guardrail != nil {
+		if _, redacted := s.guardrail.FilterOutput(text); redacted {
+			return true
 		}
-		if blocked, _ := s.bannedTerms(ctx, shopID, suggestSeoEndpoint, "suggestion", text); blocked {
-			s.metrics.IncGuardrailBlock("banned_keyword", "suggest_seo_output")
-			continue
-		}
-		out = append(out, sug)
 	}
-	return out
+	blocked, _ := s.bannedTerms(ctx, shopID, endpoint, "suggestion", text)
+	if blocked {
+		s.metrics.IncGuardrailBlock("banned_keyword", endpoint+"_output")
+	}
+	return blocked
 }
 
 // clipAtWord shortens s to maxRunes, ending on a whole word plus an ellipsis.

@@ -61,7 +61,7 @@ func setConfigThemeField(t *testing.T, cfg map[string]any, field, val string) {
 	theme[field] = val
 }
 
-func setFirstHeroCTAHref(t *testing.T, cfg map[string]any, href string) {
+func setFirstHeroProp(t *testing.T, cfg map[string]any, field, val string) {
 	t.Helper()
 	secs, ok := cfg["sections"].([]any)
 	if !ok {
@@ -74,12 +74,12 @@ func setFirstHeroCTAHref(t *testing.T, cfg map[string]any, href string) {
 		}
 		if secMap["type"] == "hero" {
 			if props, ok := secMap["props"].(map[string]any); ok {
-				props["cta_href"] = href
+				props[field] = val
 				return
 			}
 		}
 	}
-	t.Fatalf("no hero section found in template config to set cta_href")
+	t.Fatalf("no hero section found in template config to set %s", field)
 }
 
 func TestE2E_SiteTemplates_DiscoveryApplyPublishRollbackSecurityAndRBAC(t *testing.T) {
@@ -307,7 +307,7 @@ func TestE2E_SiteTemplates_DiscoveryApplyPublishRollbackSecurityAndRBAC(t *testi
 			{
 				name: "javascript scheme in hero cta_href",
 				mutate: func(t *testing.T, cfg map[string]any) {
-					setFirstHeroCTAHref(t, cfg, "javascript:alert(1)")
+					setFirstHeroProp(t, cfg, "cta_href", "javascript:alert(1)")
 				},
 			},
 			{

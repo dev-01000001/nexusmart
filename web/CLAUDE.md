@@ -1,6 +1,6 @@
 # Web Frontend (`web/`)
 
-Next.js 15 (`^15.5.29`) App Router, React 19 (`^19.1.0`), TypeScript 5.8 (`^5.8.3`, `strict: true`, alias `@/*` → `src/*`), runtime Node 24. Mô hình **đa cửa hàng độc lập theo tên miền phụ & tên miền riêng** (đã **bỏ sàn chung**): gồm **4 route group** với **71 `page.tsx`**, **2 chuyển hướng `308` (`route.ts`)** và **286 BFF API route handler tường minh (`src/app/api/**`)**:
+Next.js 15 (`^15.5.29`) App Router, React 19 (`^19.1.0`), TypeScript 5.8 (`^5.8.3`, `strict: true`, alias `@/*` → `src/*`), runtime Node 24. Mô hình **đa cửa hàng độc lập theo tên miền phụ & tên miền riêng** (đã **bỏ sàn chung**): gồm **4 route group** với **71 `page.tsx`**, **2 chuyển hướng `308` (`route.ts`)** và **287 BFF API route handler tường minh (`src/app/api/**`)**:
 
 - **`(shop)` — Host gốc nền tảng (`<SITE_ROOT_DOMAIN>`, mặc định `nexusmart.localhost`, hoặc `localhost`):** **9 trang** chia 2 nhóm layout và **2 chuyển hướng `308`**:
   - `(shop)/layout.tsx` bọc mọi trang host gốc bằng `PlatformHeader` / `PlatformFooter` trên nền sáng (`PLATFORM_PUBLIC_VARS` trong `src/features/platform/platformStyles.ts`).
@@ -87,7 +87,7 @@ Lưu ý:
 ## Hiện trạng dữ liệu và Hạ tầng
 
 - **Nối backend thật 100% qua BFF tường minh (đã bỏ `/api/gw/*` catch-all và bỏ dữ liệu mẫu thương mại):**
-  - Trình duyệt chỉ gọi các route tường minh trong `src/app/api/**` (286 route); Next server gọi Gateway qua mạng Docker nội bộ `bff` (`172.31.250.0/28`, `GATEWAY_URL=http://gateway-bff:8080`, 0 header CORS trên gateway).
+  - Trình duyệt chỉ gọi các route tường minh trong `src/app/api/**` (287 route); Next server gọi Gateway qua mạng Docker nội bộ `bff` (`172.31.250.0/28`, `GATEWAY_URL=http://gateway-bff:8080`, 0 header CORS trên gateway).
   - **Cô lập tenant theo `Host`:** BFF luôn suy ra `shop_id` từ header `Host` (theo `src/lib/site/host.ts` & `src/lib/server/siteLookup.ts`, chỉ chấp nhận site `PUBLISHED` của shop `ACTIVE`) và ép `sales_channel = "STOREFRONT"` + `storefront_shop_id` trên mọi thao tác mua sắm (`src/lib/server/storefront.ts`); không bao giờ gửi `MARKETPLACE` từ web.
   - **Phiên & bảo mật:** Cookie `HttpOnly`, `SameSite=Lax`, **host-only** (`__Host-nm_at`/`nm_at`, `__Host-nm_rt`/`nm_rt` trong `src/lib/server/config.ts`, `tokens.ts`, `session.ts`), xoay refresh token chống thu hồi nhầm token family; kiểm CSRF `Origin`/same-origin (`src/lib/server/http.ts`); `src/middleware.ts` và Server Component kiểm phiên + RBAC qua backend `/api/v1/users/me`.
   - **Dữ liệu thật đầy đủ:** danh sách cửa hàng & 8 mẫu Template JSON v2, sản phẩm/SKU/tồn kho/đánh giá/tóm tắt đánh giá AI, tìm kiếm cô lập theo cửa hàng (`services/search`), Flash Sale, mã giảm giá `SHOP`, chương trình giảm giá cửa hàng, giỏ hàng báo SKU không khả dụng, tính phí vận chuyển 2 cấp (34 tỉnh / 3.321 phường), checkout COD / VietQR / ZaloPay (`mock-zalopay` chỉ bật ở chế độ mock) + SSE chờ thanh toán `/checkout/pending/[id]`, đơn hàng/đổi địa chỉ/trả hàng-hoàn tiền 10 bước/giao lại/tra cứu đơn hàng, OTP SĐT, đổi email OTP & quản lý phiên đăng nhập (`UC-B19`), cài đặt thông báo, quên/đặt lại mật khẩu, tin nhắn 1-1 WebSocket, trợ lý AI SSE, cùng đầy đủ màn Kênh Người Bán (nhập CSV, tạo vận đơn hàng loạt, nhãn PDF A6, báo cáo, tài khoản ngân hàng, Thiết kế website, tên miền riêng, bộ sưu tập, CMS, CRM khách hàng) và Trang quản trị (6 vai trò, phê duyệt 2 người, hàng đợi phiếu hỗ trợ CSKH `/admin/support`, đối soát VietQR/COD CSV, từ khóa cấm, cài đặt phương thức thanh toán & đơn vị vận chuyển).
@@ -96,7 +96,7 @@ Lưu ý:
 
 ## Bố cục `src/`
 
-- `src/app/` — `layout.tsx` (nạp `fontVariableClassNames` từ `src/lib/fonts.ts`, `src/styles/ui.css`, `SessionProvider`, `StoreProvider`, `RevealObserver`), `not-found.tsx`, `robots.ts`, `sitemap.ts`, `api/` (286 BFF route handler tường minh) và 4 route group `(shop)` (gồm `(public)` và 4 trang auth đứng riêng), `(site)/s/[host]`, `(seller)`, `(admin)`.
+- `src/app/` — `layout.tsx` (nạp `fontVariableClassNames` từ `src/lib/fonts.ts`, `src/styles/ui.css`, `SessionProvider`, `StoreProvider`, `RevealObserver`), `not-found.tsx`, `robots.ts`, `sitemap.ts`, `api/` (287 BFF route handler tường minh) và 4 route group `(shop)` (gồm `(public)` và 4 trang auth đứng riêng), `(site)/s/[host]`, `(seller)`, `(admin)`.
 - `src/middleware.ts` — phân loại host, chuyển khách vào bằng `http://` sang `https://` (`308`, chỉ lượt vào qua Cloudflare), chặn đường dẫn trái host/trực tiếp `/s/*`, redirect `308` về custom `primary_host` và redirect `308` URL cũ sang URL mới (`src/lib/legacyPaths.ts`), rewrite sang `/s/[host]`, chủ động xoay refresh token và bảo vệ tuyến yêu cầu đăng nhập.
 - `src/components/` —
   - `ui/` — 36 primitive shadcn/ui (`accordion`, `alert`, `alert-dialog`, `avatar`, `badge`, `breadcrumb`, `button`, `card`, `checkbox`, `collapsible`, `command`, `dialog`, `dropdown-menu`, `field`, `input`, `label`, `navigation-menu`, `pagination`, `popover`, `progress`, `radio-group`, `scroll-area`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `sonner`, `switch`, `table`, `tabs`, `textarea`, `toggle`, `toggle-group`, `tooltip`, `ui-scope`);

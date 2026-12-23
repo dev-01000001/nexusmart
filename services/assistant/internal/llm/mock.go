@@ -322,6 +322,8 @@ func (m *MockProvider) Complete(ctx context.Context, req CompleteRequest) (Compl
 		outText = completeDescribeProduct(req)
 	case "suggest_seo":
 		outText = completeSuggestSeo(req)
+	case "suggest_site_templates":
+		outText = completeSuggestSiteTemplates(req)
 	case "suggest_reply":
 		outText = completeSuggestReply(req)
 	case "handoff_summary":
@@ -2451,6 +2453,50 @@ func completeSuggestSeo(req CompleteRequest) string {
 		out = append(out, suggestion{
 			Title:       title,
 			Description: fmt.Sprintf("%s: %s. Đặt hàng và theo dõi đơn ngay trên website.", topic, summary),
+		})
+	}
+	encoded, _ := json.Marshal(map[string]any{"suggestions": out})
+	return string(encoded)
+}
+
+// completeSuggestSiteTemplates puts the templates that share the most words with the shop's own text
+// first and fills fixed sentences with that text.
+func completeSuggestSiteTemplates(req CompleteRequest) string {
+	shop := metaString(req.Metadata, "shop_name")
+	about := metaString(req.Metadata, "description")
+	type template struct {
+		ID, Name, Category, Description string
+		Tags                            []string
+	}
+	var templates []template
+	_ = decodeInto(req.Metadata["templates"], &templates)
+
+	words := tokenizeForProductMatch(foldVI(shop + " " + about + " " + metaString(req.Metadata, "style")))
+	matches := func(t template) (n int) {
+		text := tokenizeForProductMatch(foldVI(strings.Join(append(t.Tags, t.Name, t.Category, t.Description), " ")))
+		for _, w := range words {
+			if !cartQueryStopWords[w] && slices.Contains(text, w) {
+				n++
+			}
+		}
+		return n
+	}
+	slices.SortStableFunc(templates, func(a, b template) int { return matches(b) - matches(a) })
+
+	shop = truncateRunes(shop, 45)
+	if about == "" {
+		about = "Sản phẩm của " + shop
+	}
+	about = strings.TrimRight(truncateRunes(about, 90), " .")
+	out := make([]map[string]string, 0, 3)
+	for i, t := range templates[:min(3, len(templates))] {
+		out = append(out, map[string]string{
+			"template_id":   t.ID,
+			"reason":        fmt.Sprintf("Mẫu %s hợp với %s: %s", t.Name, shop, t.Description),
+			"tagline":       about,
+			"hero_title":    [...]string{"Chào mừng đến với ", "Khám phá ", "Mua sắm tại "}[i] + shop,
+			"hero_subtitle": about + [...]string{". Xem sản phẩm và đặt hàng ngay trên website.", ". Chọn sản phẩm hợp với bạn.", ". Xem kỹ từng sản phẩm trước khi đặt mua."}[i],
+			"accent_color":  [...]string{"#1F5E4B", "#8A3B12", "#2B4C7E"}[i],
 		})
 	}
 	encoded, _ := json.Marshal(map[string]any{"suggestions": out})

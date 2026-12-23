@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { prefersReducedMotion } from "@/features/commerce/formFeedback";
 import { cn } from "@/lib/utils";
@@ -39,6 +46,11 @@ html, body {
 #nm-preview-root {
   min-height: 100%;
 }
+/* With reduced motion every element has a short transition, which would start here from the
+   black borders that the browser draws before the stylesheet arrives. */
+html, body, #nm-preview-root {
+  transition: none;
+}
 [data-reveal],
 [data-reveal="rows"] > *,
 [data-reveal="lines"] [data-line],
@@ -53,7 +65,10 @@ html, body {
   transition: none !important;
 }
 @media (max-width: 1024px) {
-  [data-site-preview="true"] header[data-site-header] nav[aria-label="Điều hướng cửa hàng"] {
+  [data-site-preview="true"] header[data-site-header] :is(
+    nav[aria-label="Điều hướng cửa hàng"],
+    div:has(> nav[aria-label="Điều hướng cửa hàng"]:only-child)
+  ) {
     display: none !important;
   }
 }
@@ -106,8 +121,9 @@ export function SitePreviewFrame({
   const [stageWidth, setStageWidth] = useState<number>(680);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
-  // Track available preview stage width for responsive down-scaling when stage < targetWidth
-  useEffect(() => {
+  // Track available preview stage width for responsive down-scaling when stage < targetWidth.
+  // Before paint, so a frame that just appeared or grew never shows at the wrong scale.
+  useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const measure = () => {
@@ -122,7 +138,7 @@ export function SitePreviewFrame({
     }
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, []);
+  }, [viewportHeight]);
 
   const syncIframeDocument = useCallback(() => {
     const iframe = iframeRef.current;
@@ -138,7 +154,8 @@ export function SitePreviewFrame({
     }
     doc.body.className = document.body.className;
 
-    setMountNode((prev) => (prev === root ? prev : root));
+    // A site is slow to draw: as a transition it lets animations on the page around it go on.
+    startTransition(() => setMountNode(root));
   }, []);
 
   useEffect(() => {
@@ -376,11 +393,13 @@ export function SitePreviewFrame({
     <div ref={stageRef} className="flex w-full min-w-0 justify-center">
       <div
         className={cn(
-          "mx-auto max-w-full overflow-hidden border bg-card transition-[width,border-radius] duration-200 ease-out",
+          "mx-auto max-w-full overflow-hidden border bg-card",
+          mountNode && "transition-[width,border-radius] duration-200 ease-out",
           frameBorderClass
         )}
         style={{ width: `${visualWidth}px` }}
         data-preview-device={device}
+        data-preview-ready={mountNode ? "" : undefined}
       >
         {showChromeBar && (
           <div className="flex h-8 items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 text-xs text-muted-foreground">

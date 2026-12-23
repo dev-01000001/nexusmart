@@ -167,6 +167,9 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 
 		authed.Post("/api/v1/assistant/handoff", ah.handleAssistantHandoff)
 		authed.Post("/api/v1/assistant/feedback", ah.handleAssistantFeedback)
+		// Same roles as POST /api/v1/shops/register, and no shop needed: it is asked before the shop exists.
+		authed.With(middleware.RequireRoles("buyer", "seller", "admin", "super_admin")).
+			Post("/api/v1/assistant/suggest-site-templates", ah.handleSuggestSiteTemplates)
 
 		authed.Group(func(seller chi.Router) {
 			seller.Use(middleware.RequireRoles("seller"))
@@ -589,6 +592,56 @@ func (h *assistantHandler) handleSellerSuggestSeo(w http.ResponseWriter, r *http
 		suggestions = append(suggestions, map[string]any{
 			"title":       sug.GetTitle(),
 			"description": sug.GetDescription(),
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"suggestions":  suggestions,
+		"ai_generated": resp.GetAiGenerated(),
+		"usage":        mapAssistantUsage(resp.GetUsage()),
+	})
+}
+
+func (h *assistantHandler) handleSuggestSiteTemplates(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ShopName        string   `json:"shop_name"`
+		Description     string   `json:"description"`
+		Style           string   `json:"style"`
+		SeenTemplateIDs []string `json:"seen_template_ids"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.SuggestSiteTemplates(ctx, &assistantv1.SuggestSiteTemplatesRequest{
+		ShopName:        body.ShopName,
+		Description:     body.Description,
+		Style:           body.Style,
+		SeenTemplateIds: body.SeenTemplateIDs,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	suggestions := make([]map[string]any, 0, len(resp.GetSuggestions()))
+	for _, sug := range resp.GetSuggestions() {
+		suggestions = append(suggestions, map[string]any{
+			"template_id":   sug.GetTemplateId(),
+			"reason":        sug.GetReason(),
+			"tagline":       sug.GetTagline(),
+			"hero_title":    sug.GetHeroTitle(),
+			"hero_subtitle": sug.GetHeroSubtitle(),
+			"accent_color":  sug.GetAccentColor(),
 		})
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{

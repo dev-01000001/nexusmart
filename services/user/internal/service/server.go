@@ -1585,10 +1585,18 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 		}
 	}
 
-	// Strict lock order: addresses (FOR SHARE) -> shops (INSERT / UPDATE), matching UpdateShopPickupAddress
-	// and serializing against DeleteAddress (addresses FOR UPDATE) with zero possibility of deadlock.
+	// Verified by resolveOwnerUserID. The caller can be an admin who acts for ownerID.
+	claims, _ := auth.ClaimsFromContext(ctx)
+
+	// Strict lock order: owner -> addresses (FOR SHARE) -> shops (INSERT / UPDATE) -> sites -> hosts -> domains, matching
+	// UpdateShopPickupAddress and SaveSiteDraft, and serializing against DeleteAddress (addresses FOR UPDATE)
+	// with zero possibility of deadlock.
 	var saved db.Shop
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
+		// One lock for each owner, so two forms at the same moment cannot create two shops. No host name has a colon.
+		if txErr := q.LockDomainHost(ctx, "shop-owner:"+ownerID); txErr != nil {
+			return txErr
+		}
 		addr, txErr := q.GetAddressByIDForShare(ctx, pickupAddressID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
@@ -1692,11 +1700,36 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 		if txErr != nil {
 			return txErr
 		}
-		return nil
+
+		if req.GetSiteConfigJson() == "" {
+			return nil
+		}
+		// The shop id is known only here. A refused config rolls the shop back.
+		cfg, configJSON, cfgErr := site.ValidateAndCanonicalizeConfigV2ForShop([]byte(req.GetSiteConfigJson()), saved.ID)
+		if cfgErr != nil {
+			return status.Error(codes.InvalidArgument, "INVALID_SITE_CONFIG: "+strings.TrimPrefix(cfgErr.Error(), "INVALID_SITE_CONFIG: "))
+		}
+		tmpl, txErr := loadActiveTemplate(ctx, q, cfg.TemplateID)
+		if status.Code(txErr) == codes.NotFound {
+			return status.Error(codes.InvalidArgument, "INVALID_SITE_CONFIG: template_id is not an active platform template")
+		}
+		if txErr != nil {
+			return txErr
+		}
+		existingSite, txErr := q.GetSiteByShopIDForUpdate(ctx, saved.ID)
+		if txErr != nil && !isNotFoundErr(txErr) {
+			return txErr
+		}
+		_, txErr = s.saveTemplateDraftTx(ctx, q, claims, saved, existingSite, "", tmpl.ID, configJSON)
+		return txErr
 	})
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
 			return nil, err
+		}
+		// A taken shop name or slug is reported inside the transaction, so this is the site's subdomain.
+		if isUniqueViolation(err) {
+			return nil, status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
 		}
 		s.log.ErrorContext(ctx, "register_shop: failed to register shop", slog.String("owner_user_id", ownerID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to register shop")

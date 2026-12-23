@@ -286,6 +286,9 @@ message RegisterShopRequest {
   string business_license_doc = 6;
   string slug = 7;
   repeated string kyc_doc_keys = 8;
+  // Theme JSON v2 for the shop's website draft, same format as SaveSiteDraftRequest.config_json.
+  // If it is empty, a new shop has no website, and a shop that registers again keeps its draft.
+  string site_config_json = 9;
 }
 
 message RegisterShopResponse {

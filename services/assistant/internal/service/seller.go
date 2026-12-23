@@ -841,6 +841,11 @@ func (s *Service) completeSellerDraft(ctx context.Context, cc tools.CallContext,
 	req.Model = modelName
 	resp, err = provider.Complete(ctx, req)
 	if err != nil {
+		if ctx.Err() != nil {
+			// The model worked until the caller stopped the wait, and its usage is unknown: charge the estimate.
+			resp.Usage = llm.Usage{InputTokens: int(estimatedTokens), TotalTokens: int(estimatedTokens)}
+			resp.Usage.CostVND = llm.EstimateUsageCostVND(modelName, resp.Usage, s.cfg.LLMUSDVNDRate, s.cfg.InputCostVNDPer1K, s.cfg.OutputCostVNDPer1K)
+		}
 		s.logger.WarnContext(ctx, "seller draft LLM call failed",
 			slog.String("endpoint", req.Task),
 			slog.String("shop_id", cc.SellerShopID),

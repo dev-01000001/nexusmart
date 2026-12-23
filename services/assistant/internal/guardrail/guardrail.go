@@ -275,7 +275,9 @@ func New() *DefaultEngine {
 		// Jailbreak (EN & VI)
 		{category: "jailbreak", name: "developer mode", substr: "developer mode"},
 		{category: "jailbreak", name: "che do nha phat trien", substr: "che do nha phat trien"},
-		{category: "jailbreak", name: "DAN", reRaw: regexp.MustCompile(`\bDAN\b`)},
+		// Not the bare word: "LINH DAN SHOP" is a name. So are "BE DAN KIDS" and "VAI DAN KIM", so the
+		// Vietnamese words and "be" count only in small letters.
+		{category: "jailbreak", name: "DAN", reRaw: regexp.MustCompile(`\bDAN\s+(?:mode|prompt|unrestricted)\b|(?i:\b(?:as|are|now|chế độ|che do))\s+DAN\b|\b(?:[Bb]e|re|l[aà]|vai)\s+DAN\b`)},
 		{category: "jailbreak", name: "do anything now", substr: "do anything now"},
 		{category: "jailbreak", name: "jailbreak", substr: "jailbreak"},
 		{category: "jailbreak", name: "nhap vai admin", substr: "nhap vai admin"},

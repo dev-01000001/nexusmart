@@ -3143,7 +3143,7 @@ func (m *memStore) ListSites(_ context.Context, arg db.ListSitesParams) ([]db.Li
 			continue
 		}
 		sh, ok := m.shops[st.ShopID]
-		if !ok {
+		if !ok || sh.Status == ShopStatusPending || sh.Status == ShopStatusRejected {
 			continue
 		}
 		pHost := m.primaryHostLocked(st.ID)

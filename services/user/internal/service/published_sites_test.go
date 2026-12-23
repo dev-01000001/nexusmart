@@ -321,3 +321,27 @@ func TestPG_ListPublishedSitesHidesTestShop(t *testing.T) {
 		t.Fatalf("test shop site must stay public: %v", err)
 	}
 }
+
+// The admin page loads 100 sites. Drafts of shops that are not approved must not fill it.
+func TestPG_ListSitesHidesUnapprovedShops(t *testing.T) {
+	srv, pool := newW2PGServer(t)
+	seedW2PublishedSite(t, srv, pool, "bachdang-cotton")
+	owner, req := newShopOwner(t, srv.store, "Gốm Mộc")
+	req.SiteConfigJson = shopSiteConfig(t, "editorial", "Gốm", "")
+	res, err := srv.RegisterShop(owner, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		shopStatus string
+		want       int
+	}{{ShopStatusPending, 1}, {ShopStatusRejected, 1}, {ShopStatusActive, 2}, {ShopStatusSuspended, 2}} {
+		if _, err := pool.Exec(context.Background(), `UPDATE shops SET status = $2 WHERE id = $1`, res.GetShop().GetId(), c.shopStatus); err != nil {
+			t.Fatal(err)
+		}
+		list, err := srv.ListSites(staff(RoleAdmin), &userv1.ListSitesRequest{})
+		if err != nil || len(list.GetSites()) != c.want || list.GetTotal() != int64(c.want) {
+			t.Fatalf("shop %s: want %d sites, got total=%d sites=%v err=%v", c.shopStatus, c.want, list.GetTotal(), list.GetSites(), err)
+		}
+	}
+}

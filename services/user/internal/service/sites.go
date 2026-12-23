@@ -1002,7 +1002,7 @@ func (s *Server) ListSiteVersions(ctx context.Context, req *userv1.ListSiteVersi
 	}, nil
 }
 
-// ListSites lists all sites for admin moderation with optional status/query filter.
+// ListSites lists the sites of approved shops for admin moderation with optional status/query filter.
 func (s *Server) ListSites(ctx context.Context, req *userv1.ListSitesRequest) (*userv1.ListSitesResponse, error) {
 	if _, err := s.requireCapability(ctx, auth.CapSitesRead); err != nil {
 		return nil, err

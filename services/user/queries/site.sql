@@ -196,6 +196,8 @@ JOIN shops sh ON sh.id = s.shop_id
 LEFT JOIN domains d ON d.site_id = s.id AND d.is_primary = TRUE AND d.status = 'ACTIVE'
 LEFT JOIN site_versions v ON v.id = s.published_version_id
 WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
+  -- Drafts of shops that are not approved yet must not push live sites out of the admin list.
+  AND sh.status NOT IN ('PENDING', 'REJECTED')
   AND (
       sqlc.arg(query)::text = ''
       OR s.subdomain ILIKE '%' || sqlc.arg(query)::text || '%'
@@ -211,6 +213,8 @@ FROM sites s
 JOIN shops sh ON sh.id = s.shop_id
 LEFT JOIN domains d ON d.site_id = s.id AND d.is_primary = TRUE AND d.status = 'ACTIVE'
 WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
+  -- The same shops as in ListSites.
+  AND sh.status NOT IN ('PENDING', 'REJECTED')
   AND (
       sqlc.arg(query)::text = ''
       OR s.subdomain ILIKE '%' || sqlc.arg(query)::text || '%'

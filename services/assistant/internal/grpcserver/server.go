@@ -22,6 +22,7 @@ type AssistantBackend interface {
 	SellerReport(ctx context.Context, cc tools.CallContext, question, period string) (*service.SellerReportResult, error)
 	DescribeProduct(ctx context.Context, cc tools.CallContext, req service.DescribeProductRequest) (*service.DescribeProductResult, error)
 	SuggestSeo(ctx context.Context, cc tools.CallContext, req service.SuggestSeoRequest) (*service.SuggestSeoResult, error)
+	SuggestSiteTemplates(ctx context.Context, cc tools.CallContext, req service.SuggestSiteTemplatesRequest) (*service.SuggestSiteTemplatesResult, error)
 	SuggestReply(ctx context.Context, cc tools.CallContext, req service.SuggestReplyRequest) (*service.SuggestReplyResult, error)
 	GetReviewSummary(ctx context.Context, productID string) (*service.ReviewSummaryResult, error)
 	RefreshReviewSummary(ctx context.Context, productID, shopID string, reviews []service.ReviewInput) (*service.ReviewSummaryResult, error)
@@ -191,6 +192,38 @@ func (s *Server) SuggestSeo(ctx context.Context, req *assistantv1.SuggestSeoRequ
 		suggestions = append(suggestions, &assistantv1.SeoSuggestion{Title: sug.Title, Description: sug.Description})
 	}
 	return &assistantv1.SuggestSeoResponse{
+		Suggestions: suggestions,
+		AiGenerated: res.AIGenerated,
+		Usage:       toProtoUsage(res.Usage),
+	}, nil
+}
+
+func (s *Server) SuggestSiteTemplates(ctx context.Context, req *assistantv1.SuggestSiteTemplatesRequest) (*assistantv1.SuggestSiteTemplatesResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.SuggestSiteTemplates(ctx, cc, service.SuggestSiteTemplatesRequest{
+		ShopName:        req.GetShopName(),
+		Description:     req.GetDescription(),
+		Style:           req.GetStyle(),
+		SeenTemplateIDs: req.GetSeenTemplateIds(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	suggestions := make([]*assistantv1.SiteTemplateSuggestion, 0, len(res.Suggestions))
+	for _, sug := range res.Suggestions {
+		suggestions = append(suggestions, &assistantv1.SiteTemplateSuggestion{
+			TemplateId:   sug.TemplateID,
+			Reason:       sug.Reason,
+			Tagline:      sug.Tagline,
+			HeroTitle:    sug.HeroTitle,
+			HeroSubtitle: sug.HeroSubtitle,
+			AccentColor:  sug.AccentColor,
+		})
+	}
+	return &assistantv1.SuggestSiteTemplatesResponse{
 		Suggestions: suggestions,
 		AiGenerated: res.AIGenerated,
 		Usage:       toProtoUsage(res.Usage),
@@ -897,7 +930,7 @@ func grpcErrorMessage(err error) string {
 	var de *service.DomainError
 	if errors.As(err, &de) && de.Code != "" {
 		switch de.Code {
-		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE", "GUARDRAIL_BLOCKED", "BANNED_CONTENT", "MODERATION_UNAVAILABLE", "SHOP_BUDGET_EXCEEDED":
+		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE", "GUARDRAIL_BLOCKED", "BANNED_CONTENT", "MODERATION_UNAVAILABLE", "SHOP_BUDGET_EXCEEDED", "ABUSE_LOCKED":
 			if de.Message != "" {
 				return de.Code + ": " + de.Message
 			}

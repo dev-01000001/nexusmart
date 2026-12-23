@@ -1456,17 +1456,23 @@ func (h *handler) handleDeleteAddress(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) handleRegisterShop(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name               string   `json:"name"`
-		Slug               string   `json:"slug"`
-		Description        string   `json:"description"`
-		PickupAddressID    string   `json:"pickup_address_id"`
-		ContactPhone       string   `json:"contact_phone"`
-		BusinessLicenseDoc string   `json:"business_license_doc"`
-		KYCDocKeys         []string `json:"kyc_doc_keys"`
+		Name               string          `json:"name"`
+		Slug               string          `json:"slug"`
+		Description        string          `json:"description"`
+		PickupAddressID    string          `json:"pickup_address_id"`
+		ContactPhone       string          `json:"contact_phone"`
+		BusinessLicenseDoc string          `json:"business_license_doc"`
+		KYCDocKeys         []string        `json:"kyc_doc_keys"`
+		SiteConfig         json.RawMessage `json:"site_config"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
+	}
+	// gRPC refuses a string that is not valid UTF-8.
+	siteConfig := strings.ToValidUTF8(string(body.SiteConfig), "\uFFFD")
+	if siteConfig == "null" {
+		siteConfig = ""
 	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
@@ -1480,6 +1486,7 @@ func (h *handler) handleRegisterShop(w http.ResponseWriter, r *http.Request) {
 		ContactPhone:       body.ContactPhone,
 		BusinessLicenseDoc: body.BusinessLicenseDoc,
 		KycDocKeys:         body.KYCDocKeys,
+		SiteConfigJson:     siteConfig,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

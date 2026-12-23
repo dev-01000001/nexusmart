@@ -32,7 +32,7 @@ func newSeoService(provider llm.Provider, fq *fakeQuota) *Service {
 	})
 }
 
-func seoAnswer(suggestions ...SeoSuggestion) *fakeLLM {
+func suggestionsAnswer[T any](suggestions ...T) *fakeLLM {
 	body, _ := json.Marshal(map[string]any{"suggestions": suggestions})
 	return &fakeLLM{completeFn: func(context.Context, llm.CompleteRequest) (llm.CompleteResponse, error) {
 		return llm.CompleteResponse{Text: "```json\n" + string(body) + "\n```", Usage: llm.Usage{InputTokens: 500, OutputTokens: 300, TotalTokens: 800, CostVND: 90}}, nil
@@ -41,7 +41,7 @@ func seoAnswer(suggestions ...SeoSuggestion) *fakeLLM {
 
 func TestSuggestSeo_KeepsOnlyWhatTheSiteCanStore(t *testing.T) {
 	good := "Áo thun Cotton Compact 220gsm | Xưởng Dệt Bạch Đằng"
-	fl := seoAnswer(
+	fl := suggestionsAnswer(
 		SeoSuggestion{Title: strings.Repeat("Áo thun ", 9) + "| Xưởng Dệt", Description: "Tiêu đề quá dài."},
 		SeoSuggestion{Title: "Đã xem | Xưởng Dệt Bạch Đằng", Description: "Lặp lại."},
 		SeoSuggestion{Title: "Áo hàng nhái giá tốt", Description: "Có từ bị cấm."},
@@ -89,7 +89,7 @@ func TestSuggestSeo_CacheAndEmptyAnswer(t *testing.T) {
 	ctx := context.Background()
 	req := SuggestSeoRequest{ShopName: "Xưởng Dệt", Summary: "Áo thun may tại xưởng"}
 	fq := newFakeQuota()
-	fl := seoAnswer(SeoSuggestion{Title: "Áo thun may tại xưởng | Xưởng Dệt", Description: "Áo thun cotton may tại Hải Phòng."})
+	fl := suggestionsAnswer(SeoSuggestion{Title: "Áo thun may tại xưởng | Xưởng Dệt", Description: "Áo thun cotton may tại Hải Phòng."})
 	svc := newSeoService(fl, fq)
 	for range 2 {
 		if res, err := svc.SuggestSeo(ctx, seoSeller, req); err != nil || len(res.Suggestions) != 1 || !res.AIGenerated {
