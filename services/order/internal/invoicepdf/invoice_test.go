@@ -97,6 +97,24 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestBarRuns(t *testing.T) {
+	bars, modules, err := barRuns("NM-20261221-22A252A2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Code 128: every symbol is 3 bars in 11 modules, the stop symbol is 4 bars in 13.
+	symbols := (modules - 13) / 11
+	if (modules-13)%11 != 0 || len(bars) != 3*symbols+4 {
+		t.Fatalf("%d bars in %d modules is not a Code 128 symbol", len(bars), modules)
+	}
+	if last := bars[len(bars)-1]; bars[0].start != 0 || last.start+last.width != modules {
+		t.Errorf("symbol must start and end with a bar: first %+v, last %+v, %d modules", bars[0], last, modules)
+	}
+	if w := float64(modules) * barModuleW; w > contentW/2 {
+		t.Errorf("barcode is %.1f mm wide, the header column is %.1f mm", w, contentW/2)
+	}
+}
+
 func TestPaymentLabel(t *testing.T) {
 	const (
 		cod    = orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD

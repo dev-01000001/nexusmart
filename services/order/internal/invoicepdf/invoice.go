@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boombuler/barcode/code128"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/signintech/gopdf"
 	"golang.org/x/text/unicode/norm"
@@ -24,6 +25,9 @@ const (
 	bold    = "bold"
 
 	mmPerPT = 25.4 / 72.0
+
+	barModuleW = 0.254 // narrowest bar: 3 dots on a 300 dpi printer
+	barcodeH   = 11.0
 )
 
 // Item table columns: left edge and width in mm.
@@ -116,6 +120,7 @@ func (w *writer) header(inv Invoice) {
 	if created := o.GetCreatedAt(); created != nil {
 		w.y += w.text(margin+halfW, halfW, gopdf.Right, "Ngày đặt: "+formatTime(created.AsTime()))
 	}
+	w.barcode(margin+contentW, o.GetOrderCode())
 
 	w.y = max(w.y, leftBottom) + 4
 	w.rule(margin, contentW, 0.3, ink)
@@ -444,4 +449,46 @@ func (w *writer) rule(x, width, thickness float64, c color) {
 	w.pdf.SetStrokeColor(c.r, c.g, c.b)
 	w.pdf.SetLineWidth(thickness)
 	w.pdf.Line(x, w.y, x+width, w.y)
+}
+
+// barcode draws the order code as Code 128 ending at the right edge, so a scanner can type it into
+// the order search box.
+func (w *writer) barcode(right float64, code string) {
+	if code == "" || w.err != nil {
+		return
+	}
+	bars, modules, err := barRuns(code)
+	if err != nil {
+		w.err = fmt.Errorf("encode barcode: %w", err)
+		return
+	}
+	w.y += 2.5
+	left := right - float64(modules)*barModuleW
+	w.pdf.SetFillColor(0, 0, 0)
+	for _, b := range bars {
+		w.pdf.RectFromUpperLeftWithStyle(left+float64(b.start)*barModuleW, w.y, float64(b.width)*barModuleW, barcodeH, "F")
+	}
+	w.y += barcodeH
+}
+
+type barRun struct{ start, width int }
+
+// barRuns returns the black bars of the Code 128 symbol for code, and the symbol's width, in modules.
+func barRuns(code string) (bars []barRun, modules int, err error) {
+	img, err := code128.Encode(code)
+	if err != nil {
+		return nil, 0, err
+	}
+	modules = img.Bounds().Dx()
+	for x := 0; x < modules; x++ {
+		if r, _, _, _ := img.At(x, 0).RGBA(); r != 0 {
+			continue
+		}
+		if n := len(bars); n > 0 && bars[n-1].start+bars[n-1].width == x {
+			bars[n-1].width++
+		} else {
+			bars = append(bars, barRun{x, 1})
+		}
+	}
+	return bars, modules, nil
 }
