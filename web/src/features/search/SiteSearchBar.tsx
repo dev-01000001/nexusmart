@@ -9,6 +9,8 @@ import { useSession } from "@/components/SessionProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { imageSearchHref } from "./imageSearch";
+import { ImageSearchButton, useImageSearch } from "./ImageSearchButton";
 import {
   addRecentSearch,
   filterDistinctTrending,
@@ -311,8 +313,26 @@ export function SiteSearchBar({
   const showDropdown =
     open && !commandOpen && (options.length > 0 || (!isShowingRecent && loading));
 
+  const {
+    busy: imageBusy,
+    message: imageMessage,
+    search: searchImage,
+    cancel: cancelImageSearch,
+  } = useImageSearch((result) => {
+    setValue(result.q);
+    router.push(imageSearchHref(result));
+    onNavigate?.(result.q, { categorySlug: result.category });
+  });
+
+  const startImageSearch = (file: File) => {
+    setOpen(false);
+    setActiveIndex(-1);
+    void searchImage(file);
+  };
+
   const executeSearch = useCallback(
     (rawQuery: string) => {
+      cancelImageSearch();
       const clean = rawQuery.trim();
       setValue(clean);
       setOpen(false);
@@ -328,7 +348,7 @@ export function SiteSearchBar({
       router.push(target);
       onNavigate?.(clean);
     },
-    [localRecentQueries, onNavigate, persistRecent, router]
+    [cancelImageSearch, localRecentQueries, onNavigate, persistRecent, router]
   );
 
   const executeOption = useCallback(
@@ -337,6 +357,7 @@ export function SiteSearchBar({
         executeSearch(opt.text);
         return;
       }
+      cancelImageSearch();
       const target = resolveSuggestionNavigationTarget({
         kind: opt.kind,
         text: opt.text,
@@ -356,7 +377,7 @@ export function SiteSearchBar({
         target.categorySlug ? { categorySlug: target.categorySlug } : undefined
       );
     },
-    [executeSearch, localRecentQueries, onNavigate, persistRecent, router]
+    [cancelImageSearch, executeSearch, localRecentQueries, onNavigate, persistRecent, router]
   );
 
   const handleQuickLink = useCallback(
@@ -407,6 +428,15 @@ export function SiteSearchBar({
       event.preventDefault();
       executeOption(options[activeIndex]);
     }
+  };
+
+  const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    // Office apps copy a picture next to the text: the text wins.
+    if (event.clipboardData.getData("text/plain")) return;
+    const photo = Array.from(event.clipboardData.files).find((f) => f.type.startsWith("image/"));
+    if (!photo) return;
+    event.preventDefault();
+    startImageSearch(photo);
   };
 
   const handleClearInput = () => {
@@ -477,19 +507,21 @@ export function SiteSearchBar({
               compact ? "h-10 pl-9 text-sm" : "h-11 pl-10 text-base",
               value.length > 0
                 ? showCommandTrigger
-                  ? "pr-11 sm:pr-26"
-                  : "pr-11"
+                  ? "pr-21 sm:pr-36"
+                  : "pr-21"
                 : showCommandTrigger
-                  ? "pr-3 sm:pr-14"
-                  : "pr-3"
+                  ? "pr-11 sm:pr-24"
+                  : "pr-11"
             )}
             placeholder="Tìm sản phẩm..."
             value={value}
             onFocus={() => setOpen(true)}
             onChange={(e) => {
               setValue(e.target.value);
+              cancelImageSearch();
               if (!open) setOpen(true);
             }}
+            onPaste={handlePaste}
             onKeyDown={handleKeyDown}
           />
 
@@ -506,6 +538,8 @@ export function SiteSearchBar({
                 <X className="size-4" aria-hidden="true" />
               </Button>
             )}
+
+            <ImageSearchButton busy={imageBusy} onPick={startImageSearch} />
 
             {showCommandTrigger && (
               <Button
@@ -528,12 +562,20 @@ export function SiteSearchBar({
           type="submit"
           className={cn(
             "shrink-0 font-semibold whitespace-nowrap",
-            compact ? "h-10 px-4 text-sm" : "h-11 px-5 text-base"
+            compact ? "h-10 px-4 text-sm" : "h-11 px-3.5 text-base sm:px-5"
           )}
         >
           {compact ? "Tìm" : "Tìm kiếm"}
         </Button>
       </form>
+
+      <div role="status">
+        {imageBusy ? (
+          <span className="sr-only">Đang tìm theo ảnh…</span>
+        ) : imageMessage ? (
+          <p className="mt-2 text-sm text-foreground">{imageMessage}</p>
+        ) : null}
+      </div>
 
       {showDropdown && (
         <div

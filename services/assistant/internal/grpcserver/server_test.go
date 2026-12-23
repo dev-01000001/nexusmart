@@ -1,7 +1,9 @@
 package grpcserver
 
 import (
+	"bytes"
 	"context"
+	"net"
 	"reflect"
 	"testing"
 	"time"
@@ -14,9 +16,12 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/service"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -28,6 +33,9 @@ type fakeBackend struct {
 	lastSeoReq    service.SuggestSeoRequest
 	lastSiteReq   service.SuggestSiteTemplatesRequest
 	siteErr       error
+	lastImageReq  service.DescribeSearchImageRequest
+	lastClientIP  string
+	imageErr      error
 }
 
 func (f *fakeBackend) Handoff(_ context.Context, cc tools.CallContext, req service.HandoffRequest) (*service.HandoffResult, error) {
@@ -91,6 +99,21 @@ func (f *fakeBackend) SuggestSiteTemplates(_ context.Context, cc tools.CallConte
 	return &service.SuggestSiteTemplatesResult{
 		Suggestions: []service.SiteTemplateSuggestion{{TemplateID: "id", Reason: "reason", Tagline: "tagline", HeroTitle: "title", HeroSubtitle: "subtitle", AccentColor: "#1F5E4B"}},
 		AIGenerated: true,
+	}, nil
+}
+
+func (f *fakeBackend) DescribeSearchImage(_ context.Context, cc tools.CallContext, clientIP string, req service.DescribeSearchImageRequest) (*service.DescribeSearchImageResult, error) {
+	f.lastCC = cc
+	f.lastClientIP = clientIP
+	f.lastImageReq = req
+	if f.imageErr != nil {
+		return nil, f.imageErr
+	}
+	return &service.DescribeSearchImageResult{
+		Status:       "ok",
+		Queries:      []string{"áo thun trắng", "áo thun"},
+		CategorySlug: "ao-thun",
+		Usage:        llm.Usage{InputTokens: 7, OutputTokens: 3, TotalTokens: 10, CostVND: 5},
 	}, nil
 }
 
@@ -404,6 +427,75 @@ func TestGRPCServerSuggestSiteTemplates(t *testing.T) {
 	_, err = srv.SuggestSiteTemplates(ctx, req)
 	if st := status.Convert(err); st.Code() != codes.ResourceExhausted || st.Message() != "ABUSE_LOCKED: locked" {
 		t.Fatalf("the gateway needs the code to answer 429 ABUSE_LOCKED, got %v", err)
+	}
+}
+
+func TestGRPCServerDescribeSearchImage(t *testing.T) {
+	backend := &fakeBackend{}
+	// A real connection with the default options proves that a 1 MiB photo fits the message limit.
+	lis := bufconn.Listen(1 << 20)
+	grpcSrv := grpc.NewServer()
+	assistantv1.RegisterAssistantServiceServer(grpcSrv, New(backend))
+	go func() { _ = grpcSrv.Serve(lis) }()
+	defer grpcSrv.Stop()
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	req := &assistantv1.DescribeSearchImageRequest{
+		ShopId:     "shop-1",
+		Image:      bytes.Repeat([]byte{0xFF}, 1<<20),
+		Categories: []*assistantv1.SearchImageCategory{{Slug: "ao-thun", Name: "Áo thun"}},
+	}
+	wantReq := service.DescribeSearchImageRequest{
+		ShopID:     "shop-1",
+		Image:      req.Image,
+		Categories: []service.SearchImageCategory{{Slug: "ao-thun", Name: "Áo thun"}},
+	}
+	want := &assistantv1.DescribeSearchImageResponse{
+		Status:       "ok",
+		Queries:      []string{"áo thun trắng", "áo thun"},
+		CategorySlug: "ao-thun",
+		Usage:        &assistantv1.UsageMetrics{InputTokens: 7, OutputTokens: 3, TotalTokens: 10, CostVnd: 5},
+	}
+
+	// Anonymous: empty CallContext, client IP from the gateway metadata.
+	anon := metadata.AppendToOutgoingContext(context.Background(), "x-client-ip", "203.0.113.9")
+	res, err := assistantv1.NewAssistantServiceClient(conn).DescribeSearchImage(anon, req)
+	if err != nil || !proto.Equal(res, want) {
+		t.Fatalf("anonymous call: res=%v err=%v", res, err)
+	}
+	if backend.lastCC != (tools.CallContext{}) || backend.lastClientIP != "203.0.113.9" || !reflect.DeepEqual(backend.lastImageReq, wantReq) {
+		t.Fatalf("cc=%+v ip=%q shop=%q categories=%v image=%d bytes", backend.lastCC, backend.lastClientIP,
+			backend.lastImageReq.ShopID, backend.lastImageReq.Categories, len(backend.lastImageReq.Image))
+	}
+
+	// Signed in: identity comes from the verified claims.
+	srv := New(backend)
+	claims := &auth.Claims{Role: "buyer"}
+	claims.Subject = "buyer-1"
+	ctx := auth.WithRawToken(auth.WithClaims(context.Background(), claims), "Bearer real-jwt")
+	if _, err := srv.DescribeSearchImage(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if wantCC := (tools.CallContext{UserID: "buyer-1", UserRole: "buyer", RawBearer: "Bearer real-jwt"}); backend.lastCC != wantCC || backend.lastClientIP != "" {
+		t.Fatalf("cc=%+v ip=%q", backend.lastCC, backend.lastClientIP)
+	}
+
+	for kind, code := range map[error]codes.Code{
+		service.ErrInvalidArgument: codes.InvalidArgument,
+		service.ErrRateLimited:     codes.ResourceExhausted,
+		service.ErrBudgetExceeded:  codes.ResourceExhausted,
+		service.ErrUnavailable:     codes.Unavailable,
+	} {
+		backend.imageErr = &service.DomainError{Kind: kind, Code: "X", Message: "x"}
+		if _, err := srv.DescribeSearchImage(context.Background(), req); status.Code(err) != code {
+			t.Fatalf("%v: want %v, got %v", kind, code, err)
+		}
 	}
 }
 

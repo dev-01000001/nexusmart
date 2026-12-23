@@ -141,16 +141,21 @@
 ---
 
 ## UC-AI08 Tìm kiếm bằng hình ảnh
-- Vai trò: Người mua.
-- Các bước trên UI: không có UI (kiểm tra `web/src/features/search/SiteSearchBar.tsx` và `SiteSearchResults.tsx`: không có nút tải ảnh/chụp ảnh).
-- BFF + Gateway REST: Không có (không tìm thấy route tìm kiếm bằng ảnh trong `web/src/app/api/` và `services/gateway/internal/router/`).
-- RPC: Không có (không tìm thấy RPC tìm kiếm bằng ảnh hay image embedding trong `proto/nexusmart/search/v1/search.proto` và `proto/nexusmart/assistant/v1/assistant.proto`).
+- Cập nhật 23/12/2026: đã làm trên nhánh `feat/image-search`.
+- Vai trò: Người mua (khách chưa đăng nhập vẫn dùng được).
+- Các bước trên UI: bấm nút máy ảnh trong ô tìm kiếm của website cửa hàng (`web/src/features/search/ImageSearchButton.tsx`), chọn hoặc chụp ảnh → trình duyệt thu ảnh về cạnh dài tối đa 1024 px, xuất JPEG (mất EXIF/GPS) → chuyển sang `/search?q=...` hoặc `/search?category=...` với dải "Kết quả theo ảnh của bạn" (`ImageSearchStrip.tsx`), lọc giá, danh mục, sắp xếp như tìm bằng chữ.
+- BFF + Gateway REST: BFF `POST /api/search/image` (`web/src/app/api/search/image/route.ts`, ép `shop_id` theo `Host`, host gốc trả 404) → Gateway `POST /api/v1/assistant/search-image` (đăng nhập tuỳ chọn, 20 lượt/phút/IP), rồi BFF tìm từng cụm từ bằng tìm kiếm sẵn có của cửa hàng.
+- RPC: `AssistantService.DescribeSearchImage` (công khai, từ chối token service, `publicRPCs` trong `pkg/common/auth/auth.go`).
 - Event NATS: Không có.
+- **Lệch đặc tả:** `docs/spec.md:67` yêu cầu image embedding và tìm vector gần nhất trong pgvector. Bản này dùng mô hình thị giác (Claude) viết tối đa 3 cụm từ tiếng Việt rồi dùng tìm kiếm sẵn có, **không tạo image embedding**. Vì vậy kết quả giống theo loại hàng, màu, kiểu dáng mà mô hình tả được, không so độ giống giữa hai ảnh.
+- **Luật khớp:** kết quả chỉ tính là khớp khi loại hàng trong ảnh (từ đầu của cụm từ) có trong tên hoặc danh mục sản phẩm, vì tìm kiếm trả cả láng giềng lỏng (tìm "tủ lạnh" ở cửa hàng áo thun vẫn ra áo thun).
+- Luồng ngoại lệ: ảnh mờ → `unclear`, yêu cầu ảnh khác; không cụm nào khớp → mở danh mục của món hàng trong ảnh, cửa hàng không có danh mục đó thì `no_match`; ảnh vi phạm → `unsafe`, từ chối.
+- Hậu điều kiện: ảnh không được lưu, cache hay ghi log ở tầng nào; cache chỉ giữ chữ, khoá có SHA-256 của ảnh.
 - Test phủ:
-  - e2e: KHÔNG CÓ.
-  - e2e-web: KHÔNG CÓ.
-- Mức hiện thực: Chưa có (mức ưu tiên Thấp trong `docs/spec.md:67`, không thuộc phạm vi bắt buộc theo `docs/spec.md:39`).
-- Nghi lỗi: Không có (chưa cài đặt).
+  - e2e: `tests/e2e/63_image_search_test.go:TestE2E_SearchImage`.
+  - e2e-web: `tests/e2e-web/27_image_search.test.mjs`.
+  - Cả hai chạy với LLM mock, nên chưa đo độ đúng của mô hình trên ảnh thật.
+- Mức hiện thực: Đủ (đủ luồng chính, 3 luồng ngoại lệ và hậu điều kiện, lệch cách làm ở bước 3 và 4 như trên).
 
 ---
 
@@ -293,7 +298,7 @@
 | UC-AI05 | Người mua; hệ thống; Người bán | `/s/[host]/products/[slug]`, `/seller/engagement` | `gateway`, `assistant`, `product` | `18_assistant_test.go` (chưa phủ đủ ≥10 đánh giá) | `06_search_chat_assistant.test.mjs` | Đủ |
 | UC-AI06 | Người bán | `/seller/products/new`, `/seller/products/[id]` | `gateway`, `assistant` | `18_assistant_test.go` | `07_returns_seller_admin.test.mjs` | Đủ |
 | UC-AI07 | Người mua | `/s/[host]`, `/s/[host]/products/[slug]` | `search` (`SimilarProducts` chưa nối UI) | KHÔNG CÓ | KHÔNG CÓ | Một phần |
-| UC-AI08 | Người mua | không có UI | không có | KHÔNG CÓ | KHÔNG CÓ | Chưa có |
+| UC-AI08 | Người mua | `/s/[host]/**` (ô tìm kiếm), `/s/[host]/search` | `gateway`, `assistant`, `search` | `63_image_search_test.go` | `27_image_search.test.mjs` | Đủ (không dùng image embedding) |
 | UC-AI09 | Người bán | `/seller/ai-reports` | `gateway`, `assistant`, `order`, `payment` | `18_assistant_test.go` | `07_returns_seller_admin.test.mjs` | Một phần |
 | UC-AI10 | Người bán | `/seller/chat`, `/seller/profile` | `gateway`, `assistant`, `product`, `user` | `18_assistant_test.go` | `07_returns_seller_admin.test.mjs` | Đủ |
 | UC-AI11 | Người mua; Người bán; Admin | `/s/[host]/**`, `/admin/policies` | `gateway`, `assistant` | KHÔNG CÓ | `06_search_chat_assistant.test.mjs`, `24_audit14_regressions.test.mjs` (chưa phủ admin CRUD) | Một phần |

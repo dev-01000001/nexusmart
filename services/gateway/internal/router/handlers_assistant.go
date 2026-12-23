@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -36,6 +37,11 @@ const (
 	defaultAssistantGRPCAddr = "assistant:50061"
 	defaultAssistantHTTPURL  = "http://assistant:8091"
 	defaultAssistantTimeout  = 30 * time.Second
+
+	maxSearchImageBytes      = 1 << 20
+	maxSearchImageCategories = 60
+	// Each call costs LLM money and needs no sign-in, so it has its own per-IP limit.
+	searchImageIPPerMin = 20
 )
 
 type assistantUpstreamOverride struct {
@@ -136,7 +142,7 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 		sse.Post("/api/v1/assistant/chat", ah.handleAssistantChatSSE)
 	})
 
-	// Public / optional-auth product review summary route.
+	// Public / optional-auth routes: review summary, assistant profile, search by photo.
 	r.Group(func(pub chi.Router) {
 		pub.Use(telemetry.HTTPMiddleware(serviceName))
 		pub.Use(middleware.Recoverer(deps.Logger))
@@ -150,6 +156,10 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 
 		pub.Get("/api/v1/products/{id}/review-summary", ah.handleGetReviewSummary)
 		pub.Get("/api/v1/assistant/shops/{shop_id}/profile", ah.handleGetPublicAssistantProfile)
+		pub.With(
+			middleware.RateLimitAuth(deps.RateLimiter, searchImageIPPerMin, deps.Logger, deps.TrustedProxies, "search_image"),
+			middleware.RateLimitByUser(deps.RateLimiter, deps.RateLimitUserPerMin, deps.Logger),
+		).Post("/api/v1/assistant/search-image", ah.handleSearchImage)
 	})
 
 	// Authenticated buyer & seller assistant routes.
@@ -648,6 +658,80 @@ func (h *assistantHandler) handleSuggestSiteTemplates(w http.ResponseWriter, r *
 		"suggestions":  suggestions,
 		"ai_generated": resp.GetAiGenerated(),
 		"usage":        mapAssistantUsage(resp.GetUsage()),
+	})
+}
+
+// handleSearchImage turns a photo into search phrases. The photo must never reach a log line.
+func (h *assistantHandler) handleSearchImage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ShopID      string `json:"shop_id"`
+		ImageBase64 string `json:"image_base64"`
+		Categories  []struct {
+			Slug string `json:"slug"`
+			Name string `json:"name"`
+		} `json:"categories"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	shopID := strings.TrimSpace(body.ShopID)
+	if uuid.Validate(shopID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id must be a valid UUID")
+		return
+	}
+	if len(body.Categories) > maxSearchImageCategories {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", fmt.Sprintf("categories must have at most %d items", maxSearchImageCategories))
+		return
+	}
+	image, err := base64.StdEncoding.DecodeString(body.ImageBase64)
+	if err != nil || len(image) == 0 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "image_base64 must be a non-empty base64 image")
+		return
+	}
+	if len(image) > maxSearchImageBytes {
+		httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "image must be at most 1 MiB")
+		return
+	}
+	switch http.DetectContentType(image) {
+	case "image/jpeg", "image/png", "image/webp":
+	default:
+		httpx.WriteError(w, r, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "image must be JPEG, PNG or WebP")
+		return
+	}
+	categories := make([]*assistantv1.SearchImageCategory, 0, len(body.Categories))
+	for _, cat := range body.Categories {
+		categories = append(categories, &assistantv1.SearchImageCategory{Slug: cat.Slug, Name: cat.Name})
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.DescribeSearchImage(ctx, &assistantv1.DescribeSearchImageRequest{
+		ShopId:     shopID,
+		Image:      image,
+		Categories: categories,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	queries := resp.GetQueries()
+	if queries == nil {
+		queries = []string{}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"status":        resp.GetStatus(),
+		"queries":       queries,
+		"category_slug": resp.GetCategorySlug(),
+		"usage":         mapAssistantUsage(resp.GetUsage()),
 	})
 }
 

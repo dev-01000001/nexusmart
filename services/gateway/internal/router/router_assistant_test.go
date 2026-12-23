@@ -2,7 +2,9 @@ package router
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +40,9 @@ type fakeAssistantClient struct {
 	lastSeoReq       *assistantv1.SuggestSeoRequest
 	lastSiteReq      *assistantv1.SuggestSiteTemplatesRequest
 	siteErr          error
+	lastImageReq     *assistantv1.DescribeSearchImageRequest
+	imageResp        *assistantv1.DescribeSearchImageResponse
+	imageErr         error
 	lastReviewProdID string
 	lastListTickets  *assistantv1.ListHandoffTicketsRequest
 	lastUpdateTicket *assistantv1.UpdateHandoffTicketRequest
@@ -113,6 +118,12 @@ func (f *fakeAssistantClient) SuggestSiteTemplates(ctx context.Context, in *assi
 		Suggestions: []*assistantv1.SiteTemplateSuggestion{{TemplateId: "editorial", Reason: "Ảnh lớn", Tagline: "Áo thun", HeroTitle: "Xin chào", HeroSubtitle: "Áo thun may tại xưởng.", AccentColor: "#1F5E4B"}},
 		AiGenerated: true,
 	}, nil
+}
+
+func (f *fakeAssistantClient) DescribeSearchImage(ctx context.Context, in *assistantv1.DescribeSearchImageRequest, _ ...grpc.CallOption) (*assistantv1.DescribeSearchImageResponse, error) {
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	f.lastImageReq = in
+	return f.imageResp, f.imageErr
 }
 
 func (f *fakeAssistantClient) SuggestReply(ctx context.Context, in *assistantv1.SuggestReplyRequest, _ ...grpc.CallOption) (*assistantv1.SuggestReplyResponse, error) {
@@ -818,5 +829,140 @@ func TestGatewayAdminSupportTicketsRBACAndFlow(t *testing.T) {
 	}
 	if got := assistMock.lastMD.Get(auth.MDAuthorization); len(got) == 0 || got[0] != "Bearer "+cskhTok {
 		t.Fatalf("expected forwarded Bearer token, got %v", got)
+	}
+}
+
+func TestGatewaySearchImage(t *testing.T) {
+	const shopID = "11111111-1111-4111-8111-111111111111"
+	authMgr, err := authtest.NewManager("search-image-secret", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("auth.NewManager: %v", err)
+	}
+	buyerTok, _, _, _ := authMgr.SignAccessToken("buyer-1", "buyer", "")
+	trusted, err := middleware.ParseTrustedProxies("172.31.250.0/28")
+	if err != nil {
+		t.Fatalf("ParseTrustedProxies: %v", err)
+	}
+	mock := &fakeAssistantClient{}
+	defer setAssistantTestUpstream(mock, "")()
+
+	var logs strings.Builder
+	h := New(Dependencies{
+		ServiceName:    "gateway-search-image-test",
+		AuthManager:    authMgr,
+		TrustedProxies: trusted,
+		RateLimiter:    newW2ARateLimiter(),
+		Logger:         logger.New("gateway-search-image-test", logger.WithWriter(&logs)),
+	})
+
+	// Every call comes from the BFF, so only X-Forwarded-For tells the visitors apart.
+	post := func(ip, tok, body string) *httptest.ResponseRecorder {
+		mock.lastImageReq, mock.lastMD = nil, nil
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/assistant/search-image", strings.NewReader(body))
+		req.RemoteAddr = "172.31.250.5:41001"
+		req.Header.Set("X-Forwarded-For", ip)
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	payload := func(shop string, image []byte, categories string) string {
+		return fmt.Sprintf(`{"shop_id":%q,"image_base64":%q,"categories":[%s]}`, shop, base64.StdEncoding.EncodeToString(image), categories)
+	}
+	jpeg := []byte("\xff\xd8\xff\xe0 photo")
+	const category = `{"slug":"ao-thun","name":"Áo thun"}`
+	good := payload(shopID, jpeg, category)
+
+	mock.imageResp = &assistantv1.DescribeSearchImageResponse{
+		Status: "ok", Queries: []string{"áo thun trắng", "áo thun"}, CategorySlug: "ao-thun",
+		Usage: &assistantv1.UsageMetrics{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CostVnd: 7},
+	}
+	wantReq := &assistantv1.DescribeSearchImageRequest{
+		ShopId: shopID, Image: jpeg, Categories: []*assistantv1.SearchImageCategory{{Slug: "ao-thun", Name: "Áo thun"}},
+	}
+	for _, tok := range []string{"", buyerTok} {
+		rec := post("203.0.113.10", tok, good)
+		if rec.Code != http.StatusOK || !proto.Equal(mock.lastImageReq, wantReq) {
+			t.Fatalf("token=%t: want 200, got %d (%s), sent %+v", tok != "", rec.Code, rec.Body.String(), mock.lastImageReq)
+		}
+		if want := `{"category_slug":"ao-thun","queries":["áo thun trắng","áo thun"],"status":"ok","usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15,"cost_vnd":7}}`; strings.TrimSpace(rec.Body.String()) != want {
+			t.Fatalf("want %s, got %s", want, rec.Body.String())
+		}
+		if got := mock.lastMD.Get(clients.MDClientIP); len(got) != 1 || got[0] != "203.0.113.10" {
+			t.Fatalf("want the visitor IP in metadata, got %v", got)
+		}
+		wantAuth := ""
+		if tok != "" {
+			wantAuth = "Bearer " + tok
+		}
+		if got := strings.Join(mock.lastMD.Get(auth.MDAuthorization), ","); got != wantAuth {
+			t.Fatalf("want authorization %q in metadata, got %q", wantAuth, got)
+		}
+	}
+
+	// PNG and WebP pass too, and an answer without queries still carries an array.
+	mock.imageResp = &assistantv1.DescribeSearchImageResponse{Status: "unclear"}
+	for _, image := range []string{"\x89PNG\r\n\x1a\n....", "RIFF\x00\x00\x00\x00WEBPVP8 ...."} {
+		if rec := post("203.0.113.11", "", payload(shopID, []byte(image), "")); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"queries":[]`) {
+			t.Fatalf("want 200 with an empty queries array, got %d (%s)", rec.Code, rec.Body.String())
+		}
+	}
+
+	atLimit := append([]byte{}, jpeg...)
+	atLimit = append(atLimit, make([]byte, maxSearchImageBytes-len(jpeg))...)
+	if rec := post("203.0.113.11", "", payload(shopID, atLimit, "")); rec.Code != http.StatusOK {
+		t.Fatalf("an image of exactly 1 MiB must pass, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	for name, tc := range map[string]struct {
+		body   string
+		status int
+		code   string
+	}{
+		"no shop":        {payload("", jpeg, ""), http.StatusBadRequest, "INVALID_ARGUMENT"},
+		"bad shop":       {payload("shop-1", jpeg, ""), http.StatusBadRequest, "INVALID_ARGUMENT"},
+		"bad base64":     {`{"shop_id":"` + shopID + `","image_base64":"data:image/jpeg;base64,/9j/"}`, http.StatusBadRequest, "INVALID_ARGUMENT"},
+		"no image":       {payload(shopID, nil, ""), http.StatusBadRequest, "INVALID_ARGUMENT"},
+		"61 categories":  {payload(shopID, jpeg, strings.Repeat(category+",", 60)+category), http.StatusBadRequest, "INVALID_ARGUMENT"},
+		"over 1 MiB":     {payload(shopID, append(atLimit, 0), ""), http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE"},
+		"over body size": {payload(shopID, make([]byte, 2<<20), ""), http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE"},
+		"gif":            {payload(shopID, []byte("GIF89a...."), ""), http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE"},
+		"svg":            {payload(shopID, []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"), ""), http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE"},
+	} {
+		rec := post("203.0.113.12", "", tc.body)
+		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), `"code":"`+tc.code+`"`) || mock.lastImageReq != nil {
+			t.Errorf("%s: want %d %s and no gRPC call, got %d (%.200s)", name, tc.status, tc.code, rec.Code, rec.Body.String())
+		}
+	}
+
+	if rec := post("203.0.113.13", "bad.token.here", good); rec.Code != http.StatusUnauthorized || mock.lastImageReq != nil {
+		t.Fatalf("want 401 for an invalid JWT, got %d", rec.Code)
+	}
+
+	mock.imageErr = status.Error(codes.ResourceExhausted, "ABUSE_LOCKED: locked")
+	if rec := post("203.0.113.13", "", good); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), `"code":"ABUSE_LOCKED"`) {
+		t.Fatalf("want 429 ABUSE_LOCKED, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	mock.imageErr = nil
+
+	// The strict limit counts each visitor behind the BFF, not the BFF, and a sign-in does not lift it.
+	for i := range searchImageIPPerMin {
+		if rec := post("203.0.113.20", "", good); rec.Code != http.StatusOK {
+			t.Fatalf("call %d: want 200, got %d (%s)", i+1, rec.Code, rec.Body.String())
+		}
+	}
+	for _, tok := range []string{"", buyerTok} {
+		if rec := post("203.0.113.20", tok, good); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || mock.lastImageReq != nil {
+			t.Fatalf("want 429 with Retry-After over the limit, got %d (%s)", rec.Code, rec.Body.String())
+		}
+	}
+	if rec := post("203.0.113.21", "", good); rec.Code != http.StatusOK {
+		t.Fatalf("another visitor must keep a separate limit, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	if out := logs.String(); out == "" || strings.Contains(out, base64.StdEncoding.EncodeToString(jpeg)) || strings.Contains(out, "photo") {
+		t.Fatalf("request logs must exist and must not hold the photo: %.500s", out)
 	}
 }

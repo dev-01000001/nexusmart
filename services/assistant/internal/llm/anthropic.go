@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -211,6 +212,17 @@ type anthropicTextBlock struct {
 	Text string `json:"text"`
 }
 
+type anthropicImageBlock struct {
+	Type   string               `json:"type"`
+	Source anthropicImageSource `json:"source"`
+}
+
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      []byte `json:"data"` // encoding/json writes standard base64
+}
+
 type anthropicToolUseBlock struct {
 	Type  string         `json:"type"`
 	ID    string         `json:"id"`
@@ -314,11 +326,21 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 		return CompleteResponse{}, errors.New("complete prompt must not be empty")
 	}
 
+	var content any = prompt
+	if req.Image != nil {
+		content = []any{
+			anthropicImageBlock{Type: "image", Source: anthropicImageSource{
+				Type: "base64", MediaType: req.Image.MediaType, Data: req.Image.Data,
+			}},
+			anthropicTextBlock{Type: "text", Text: prompt},
+		}
+	}
+
 	body := anthropicRequest{
 		Model:     model,
 		MaxTokens: outputLimit(model, req.MaxTokens),
 		Messages: []anthropicMessage{
-			{Role: RoleUser, Content: prompt},
+			{Role: RoleUser, Content: content},
 		},
 		Stream: false,
 	}
@@ -924,6 +946,9 @@ func (p *AnthropicProvider) newHTTPStatusError(statusCode int, rawBody []byte) e
 	}
 }
 
+// base64RunRe matches image data that an upstream error message echoes back.
+var base64RunRe = regexp.MustCompile(`[A-Za-z0-9+/]{64,}={0,2}`)
+
 func sanitizeAnthropicErrorField(raw, apiKey string, maxRunes int) string {
 	cleaned := strings.Join(strings.Fields(raw), " ")
 	if cleaned == "" {
@@ -932,6 +957,7 @@ func sanitizeAnthropicErrorField(raw, apiKey string, maxRunes int) string {
 	if len(apiKey) >= 8 {
 		cleaned = strings.ReplaceAll(cleaned, apiKey, "[REDACTED]")
 	}
+	cleaned = base64RunRe.ReplaceAllString(cleaned, "[REDACTED]")
 	runes := []rune(cleaned)
 	if maxRunes > 0 && len(runes) > maxRunes {
 		return string(runes[:maxRunes]) + "..."

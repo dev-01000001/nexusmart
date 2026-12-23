@@ -264,7 +264,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.chat.v1.ChatService/AdminListCaseMessages":   nil,
 	"/nexusmart.chat.v1.ChatService/SupportListMessages":     nil,
 	"/nexusmart.chat.v1.ChatService/SupportSendMessage":      nil,
-	// AssistantService (public: GetReviewSummary, GetPublicAssistantProfile)
+	// AssistantService (public: GetReviewSummary, GetPublicAssistantProfile, DescribeSearchImage)
 	"/nexusmart.assistant.v1.AssistantService/Handoff":                          nil,
 	"/nexusmart.assistant.v1.AssistantService/SellerReport":                     nil,
 	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":                  nil,
@@ -342,6 +342,7 @@ var publicRPCs = map[string]bool{
 	"/nexusmart.chat.v1.ChatService/GetShopResponseStats":                true,
 	"/nexusmart.assistant.v1.AssistantService/GetReviewSummary":          true,
 	"/nexusmart.assistant.v1.AssistantService/GetPublicAssistantProfile": true,
+	"/nexusmart.assistant.v1.AssistantService/DescribeSearchImage":       true,
 }
 
 var (

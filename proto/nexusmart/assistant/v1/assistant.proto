@@ -154,6 +154,32 @@ message SuggestSiteTemplatesResponse {
   UsageMetrics usage = 3;
 }
 
+// One category of the shop, so that the model uses the words the shop uses.
+message SearchImageCategory {
+  string slug = 1;
+  string name = 2;
+}
+
+// Turns a photo into search phrases for one shop. Open to visitors who are not signed in.
+// The photo is never stored or logged.
+message DescribeSearchImageRequest {
+  string shop_id = 1;
+  // JPEG, PNG or WebP, at most 1 MiB.
+  bytes image = 2;
+  // At most 60.
+  repeated SearchImageCategory categories = 3;
+}
+
+message DescribeSearchImageResponse {
+  // "ok", "unclear" (no product can be made out) or "unsafe" (refused).
+  string status = 1;
+  // At most 3 phrases, the most exact first, the most general last. Empty unless status is "ok".
+  repeated string queries = 2;
+  // Slug of one category of the request, or empty.
+  string category_slug = 3;
+  UsageMetrics usage = 4;
+}
+
 message ChatHistoryMessage {
   string sender = 1;
   string body = 2;
@@ -572,6 +598,7 @@ service AssistantService {
   rpc DescribeProduct(DescribeProductRequest) returns (DescribeProductResponse);
   rpc SuggestSeo(SuggestSeoRequest) returns (SuggestSeoResponse);
   rpc SuggestSiteTemplates(SuggestSiteTemplatesRequest) returns (SuggestSiteTemplatesResponse);
+  rpc DescribeSearchImage(DescribeSearchImageRequest) returns (DescribeSearchImageResponse);
   rpc SuggestReply(SuggestReplyRequest) returns (SuggestReplyResponse);
   rpc GetReviewSummary(GetReviewSummaryRequest) returns (GetReviewSummaryResponse);
   rpc RefreshReviewSummary(RefreshReviewSummaryRequest) returns (RefreshReviewSummaryResponse);
