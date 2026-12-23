@@ -4,9 +4,13 @@ mod common;
 
 use std::sync::Arc;
 
+use axum::body::{to_bytes, Body};
+use axum::http::{Request, StatusCode};
 use chrono::Utc;
+use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
+use tower::ServiceExt;
 use uuid::Uuid;
 
 use nexusmart_payment::config::{Config, VietQrMode};
@@ -15,6 +19,7 @@ use nexusmart_payment::domain::{
     ReturnFeeBearer, SettleRefundInput, ShopAllocationInput, PROVIDER_SHOP_DIRECT,
 };
 use nexusmart_payment::error::PaymentError;
+use nexusmart_payment::http::build_router;
 use nexusmart_payment::ledger::get_ledger_summary;
 use nexusmart_payment::metrics::Metrics;
 use nexusmart_payment::service::PaymentService;
@@ -24,6 +29,9 @@ const SHOP: &str = "shop-direct";
 // Order: goods 500,000 + shipping 30,000, seller-borne platform fee 25,000.
 const PAID: i64 = 530_000;
 const FEES: i64 = 55_000;
+/// Account of `ready_bank()`.
+const ACCOUNT: &str = "19001234567016";
+const SEPAY_KEY: &str = "sepay-key-for-tests-4f1c";
 
 struct Ctx {
     pool: PgPool,
@@ -71,6 +79,7 @@ async fn service(test: &str, bank: StaticPayoutBankProvider) -> Option<(PgPool, 
     cfg.database_url = url;
     common::apply_test_auth_config(&mut cfg);
     cfg.vietqr_mode = VietQrMode::Shop;
+    cfg.sepay_api_token = SEPAY_KEY.to_string();
     let svc =
         PaymentService::new(pool.clone(), cfg, Metrics::new()).with_bank_provider(Arc::new(bank));
     Some((pool, svc))
@@ -392,4 +401,290 @@ async fn platform_discount_above_fees_is_paid_out_to_the_shop() {
     c.complete().await;
     // Shop is owed 475,000 and received 430,000.
     c.assert_ledger(0, 0, 45_000, 0, 0).await;
+}
+
+/// A pending direct payment and the SePay webhook for it.
+struct Sepay {
+    pool: PgPool,
+    svc: PaymentService,
+    code: String,
+}
+
+impl Sepay {
+    async fn new(test: &str) -> Option<Self> {
+        let (pool, svc) = service(test, ready_bank()).await?;
+        let payment = svc
+            .create_payment(order_input("o1", 0))
+            .await
+            .unwrap()
+            .payment;
+        Some(Self {
+            pool,
+            svc,
+            code: payment.provider_order_code,
+        })
+    }
+
+    async fn post(&self, key: &str, patch: Value) -> (StatusCode, Value) {
+        post_sepay(&self.svc, &self.code, key, patch).await
+    }
+
+    /// Sends a webhook that SePay must not send again, and returns what became of it.
+    async fn accepted(&self, patch: Value) -> String {
+        let (status, body) = self.post(SEPAY_KEY, patch).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["success"], json!(true), "{body}");
+        body["status"].as_str().unwrap().to_string()
+    }
+
+    async fn count(&self, sql: &str) -> i64 {
+        sqlx::query_scalar(sql).fetch_one(&self.pool).await.unwrap()
+    }
+
+    async fn status(&self) -> String {
+        sqlx::query_scalar("SELECT status FROM payments")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// `confirmed` captures happened, and the platform neither owes nor queues anything.
+    async fn assert_booked(&self, confirmed: i64) {
+        assert_eq!(
+            self.count("SELECT COUNT(*) FROM ledger_transactions").await,
+            confirmed
+        );
+        assert_eq!(
+            self.count(
+                "SELECT COUNT(*) FROM outbox_events WHERE event_type <> 'payment.direct_pending'"
+            )
+            .await,
+            confirmed
+        );
+        assert_eq!(self.count("SELECT COUNT(*) FROM refunds").await, 0);
+        assert_eq!(
+            self.count("SELECT COUNT(*) FROM reconciliation_queue")
+                .await,
+            0
+        );
+        let summary = get_ledger_summary(&self.pool, None).await.unwrap();
+        assert!(summary.is_balanced);
+        for (account, expected) in [
+            (format!("seller_direct:{SHOP}"), PAID * confirmed),
+            ("gateway_clearing".to_string(), 0),
+        ] {
+            let balance = summary
+                .accounts
+                .iter()
+                .find(|a| a.account_id == account)
+                .map_or(0, |a| a.balance_vnd);
+            assert_eq!(balance, expected, "{account}");
+        }
+    }
+
+    async fn webhooks(&self) -> i64 {
+        self.count("SELECT COUNT(*) FROM webhook_events").await
+    }
+}
+
+async fn post_sepay(
+    svc: &PaymentService,
+    code: &str,
+    key: &str,
+    patch: Value,
+) -> (StatusCode, Value) {
+    let mut body = json!({
+        "id": 92704, "gateway": "Techcombank", "transactionDate": "2026-12-23 11:08:33",
+        "accountNumber": ACCOUNT, "subAccount": "", "code": null,
+        "content": format!("MBVCB.1.{code}FT26 chuyen tien"), "transferType": "in",
+        "description": "", "transferAmount": PAID, "accumulated": 987_654_321, "referenceCode": ""
+    });
+    for (k, v) in patch.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    let res = build_router(svc.clone(), common::test_auth())
+        .oneshot(
+            Request::post("/webhooks/vietqr")
+                .header("content-type", "application/json")
+                .header("authorization", format!("Apikey {key}"))
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = res.status();
+    let bytes = to_bytes(res.into_body(), 64 * 1024).await.unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn sepay_confirms_a_direct_payment_exactly_once() {
+    let Some(s) = Sepay::new("sepay_confirm").await else {
+        return;
+    };
+    // SePay may deliver the same transfer several times at once.
+    let results = futures_util::future::join_all((0..4).map(|_| s.accepted(json!({})))).await;
+    assert_eq!(
+        results.iter().filter(|r| *r == "processed").count(),
+        1,
+        "{results:?}"
+    );
+    for _ in 0..5 {
+        assert_eq!(s.accepted(json!({})).await, "duplicate_ignored");
+    }
+    s.assert_booked(1).await;
+    let (provider, tx_id, paid_at): (String, String, chrono::DateTime<Utc>) =
+        sqlx::query_as("SELECT provider, provider_tx_id, paid_at FROM payments")
+            .fetch_one(&s.pool)
+            .await
+            .unwrap();
+    assert_eq!(provider, PROVIDER_SHOP_DIRECT);
+    assert_eq!(tx_id, "shop-sepay:92704");
+    assert_eq!(paid_at.to_rfc3339(), "2026-12-23T04:08:33+00:00");
+
+    // Neither the balance nor the memo of the owner's account is kept.
+    let stored: Value = sqlx::query_scalar("SELECT raw_payload FROM webhook_events")
+        .fetch_one(&s.pool)
+        .await
+        .unwrap();
+    assert!(!stored.to_string().contains("987654321"), "{stored}");
+    assert!(!stored.to_string().contains("chuyen tien"), "{stored}");
+
+    // The shop pressing the button afterwards changes nothing.
+    s.svc.confirm_direct_payment("o1", SHOP, "t").await.unwrap();
+    s.assert_booked(1).await;
+}
+
+#[tokio::test]
+async fn sepay_after_the_shop_confirmed_by_hand_creates_no_refund() {
+    let Some(s) = Sepay::new("sepay_after_manual").await else {
+        return;
+    };
+    s.svc.confirm_direct_payment("o1", SHOP, "t").await.unwrap();
+    assert_eq!(s.accepted(json!({})).await, "already_confirmed");
+    s.assert_booked(1).await;
+    assert_eq!(s.status().await, "succeeded");
+}
+
+#[tokio::test]
+async fn sepay_and_the_shop_confirming_together_book_one_payment() {
+    let Some(s) = Sepay::new("sepay_race").await else {
+        return;
+    };
+    let (by_hand, by_sepay) = tokio::join!(
+        s.svc.confirm_direct_payment("o1", SHOP, "t"),
+        s.accepted(json!({}))
+    );
+    by_hand.unwrap();
+    assert!(
+        ["processed", "already_confirmed"].contains(&by_sepay.as_str()),
+        "{by_sepay}"
+    );
+    s.assert_booked(1).await;
+}
+
+#[tokio::test]
+async fn sepay_transfer_that_does_not_match_leaves_the_payment_to_the_shop() {
+    let Some(s) = Sepay::new("sepay_mismatch").await else {
+        return;
+    };
+    for (id, patch, expected) in [
+        (1, json!({ "transferAmount": PAID - 1 }), "amount_mismatch"),
+        (2, json!({ "transferAmount": PAID + 1 }), "amount_mismatch"),
+        (
+            3,
+            json!({ "accountNumber": "19009999999999" }),
+            "account_mismatch",
+        ),
+        (4, json!({ "accountNumber": "" }), "account_mismatch"),
+        (5, json!({ "accountNumber": null }), "account_mismatch"),
+    ] {
+        let mut patch = patch;
+        patch["id"] = json!(id);
+        patch["transactionDate"] = Value::Null; // counts as received today
+        assert_eq!(s.accepted(patch).await, expected);
+    }
+    assert_eq!(s.webhooks().await, 5);
+
+    // Private or unrelated transfers leave no trace at all.
+    for patch in [
+        json!({ "id": 6, "transferType": "out" }),
+        json!({ "id": 7, "content": "tien an trua" }),
+        json!({ "id": 8, "content": "NM0000000000" }),
+    ] {
+        assert_eq!(s.accepted(patch).await, "ignored");
+    }
+    assert_eq!(s.webhooks().await, 5);
+
+    // Reconciliation must not take these for platform money and queue them for a refund.
+    let report = s
+        .svc
+        .run_reconciliation(vn_today(Utc::now()), None)
+        .await
+        .unwrap();
+    assert!(report.items.is_empty(), "{:?}", report.items);
+    assert_eq!(s.status().await, "pending");
+    s.assert_booked(0).await;
+
+    s.svc.confirm_direct_payment("o1", SHOP, "t").await.unwrap();
+    s.assert_booked(1).await;
+}
+
+#[tokio::test]
+async fn sepay_transfer_for_a_closed_payment_books_nothing() {
+    for (test, sql) in [
+        ("sepay_expired", "UPDATE payments SET status = 'expired'"),
+        (
+            "sepay_cancelled",
+            "UPDATE payments SET status = 'cancelled'",
+        ),
+        (
+            "sepay_superseded",
+            "UPDATE payments SET status = 'superseded'",
+        ),
+        (
+            "sepay_allocation_cancelled",
+            "UPDATE payment_shop_allocations SET escrow_status = 'cancelled'",
+        ),
+    ] {
+        let Some(s) = Sepay::new(test).await else {
+            return;
+        };
+        sqlx::query(sql).execute(&s.pool).await.unwrap();
+        let before = s.status().await;
+        assert_eq!(s.accepted(json!({})).await, "payment_closed", "{test}");
+        assert_eq!(s.accepted(json!({})).await, "duplicate_ignored", "{test}");
+        assert_eq!(s.status().await, before, "{test}");
+        s.assert_booked(0).await;
+    }
+}
+
+#[tokio::test]
+async fn sepay_webhook_needs_the_real_key_and_a_valid_body() {
+    let Some(s) = Sepay::new("sepay_auth").await else {
+        return;
+    };
+    for key in ["", "wrong", "sandbox-sepay-token"] {
+        let (status, _) = s.post(key, json!({})).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{key}");
+    }
+    for patch in [json!({ "id": null }), json!({ "transferAmount": 0 })] {
+        let (status, _) = s.post(SEPAY_KEY, patch).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    // The key committed to the repository never works, also outside APP_ENV=production.
+    let mut cfg = s.svc.config().clone();
+    assert!(!cfg.is_production());
+    cfg.sepay_api_token = "sandbox-sepay-token".to_string();
+    let svc = PaymentService::new(s.pool.clone(), cfg, Metrics::new());
+    let (status, _) = post_sepay(&svc, &s.code, "sandbox-sepay-token", json!({})).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+
+    assert_eq!(s.webhooks().await, 0);
+    s.assert_booked(0).await;
+    assert_eq!(s.status().await, "pending");
 }

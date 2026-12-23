@@ -28,10 +28,10 @@ use crate::domain::{
     is_address_surcharge_payment, is_online_method, is_payment_already_cancelled_terminal,
     is_reconciliation_topup_idempotency_key, is_reconciliation_topup_payment,
     is_released_escrow_status, late_payment_refund_key, normalize_cod_carrier_code,
-    order_cancel_refund_key, order_cancel_surcharge_refund_key, order_expiry_candidate_indices,
-    parse_reconciliation_topup_item_id, payment_status_eligible_for_settlement,
-    plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
-    reconciliation_channel_matches, reconciliation_overpay_key,
+    normalize_provider_tx_id, order_cancel_refund_key, order_cancel_surcharge_refund_key,
+    order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
+    payment_status_eligible_for_settlement, plan_cod_shipping_fee_adjustment, plan_initial_payment,
+    plan_reconciliation_refund, reconciliation_channel_matches, reconciliation_overpay_key,
     reconciliation_provider_matches_method, reconciliation_refund_key,
     reconciliation_topup_idempotency_key, reconciliation_topup_order_ref,
     resolve_cod_payment_status, resolve_f11_linkage_target, select_payment_for_group_action,
@@ -98,11 +98,12 @@ use crate::telemetry::{mask_bank_account, mask_secret};
 use crate::user_bank::{GrpcUserBankProvider, PayoutBankAccountProvider};
 use crate::vietqr::{
     build_shop_direct_intent, extract_occurred_at_from_json, parse_provider_timestamp,
-    shop_account_qr_base, ProviderTransaction, VietQrAdapter, VietQrCredentialsOverride,
-    VietQrIntent,
+    shop_account_in_qr, shop_account_qr_base, ProviderTransaction, VietQrAdapter,
+    VietQrCredentialsOverride, VietQrIntent,
 };
 use crate::webhook_security::{
-    decide_webhook_action, IncomingWebhookPayload, WebhookDecision, WebhookEventStatus,
+    decide_webhook_action, IncomingWebhookPayload, ShopTransfer, WebhookDecision,
+    WebhookEventStatus,
 };
 use crate::zalopay::{
     check_server_time_window, generate_app_trans_id, generate_m_refund_id,
@@ -116,6 +117,8 @@ use crate::zalopay::{
 
 /// `payments.provider_tx_id` prefix of transfers confirmed by the receiving shop itself.
 const SHOP_CONFIRM_TX_PREFIX: &str = "shop-confirm:";
+/// `provider_tx_id` of a direct payment that SePay saw arriving on the shop's account.
+const SHOP_SEPAY_TX_PREFIX: &str = "shop-sepay:";
 
 pub const FEE_CONFIG_ACTIVE_BY_METHOD_SQL: &str = r#"
 SELECT id, seq, payment_method, fee_bps, effective_from, created_by, note, created_at
@@ -1545,10 +1548,7 @@ impl PaymentService {
                 ..found
             });
         }
-        if locked.status != "pending"
-            || has_conflicting_succeeded_payment(&group, &locked)
-            || has_cancelled_allocation_tx(&mut tx, locked.id).await?
-        {
+        if direct_payment_closed_tx(&mut tx, &group, &locked).await? {
             return Err(PaymentError::FailedPrecondition(format!(
                 "DIRECT_PAYMENT_CLOSED: payment is '{}', the shop must return any received money to the buyer",
                 locked.status
@@ -1578,6 +1578,146 @@ impl PaymentService {
             payment: confirmed,
             allocations,
             awaiting_topup: None,
+        })
+    }
+
+    /// SePay reported a transfer on a bank account. Confirms the direct payment it belongs to when
+    /// account, code and amount all match (`PROVIDER_SHOP_DIRECT` only, ADR-0013). Anything else
+    /// changes no money: the shop holds the transfer, so the platform books no refund and queues
+    /// nothing, and the shop can still confirm a pending payment by hand.
+    pub async fn process_shop_transfer(
+        &self,
+        transfer: &ShopTransfer,
+        trace_id: &str,
+    ) -> Result<WebhookProcessResult> {
+        let provider_tx_id =
+            normalize_provider_tx_id(&format!("{SHOP_SEPAY_TX_PREFIX}{}", transfer.sepay_id))?;
+        let mut tx = self.pool.begin().await?;
+        // Serializes retries of the same transfer, so the existence check below cannot race.
+        lock_provider_tx_xact(&mut tx, &provider_tx_id).await?;
+        let seen: Option<Option<Uuid>> =
+            sqlx::query_scalar("SELECT payment_id FROM webhook_events WHERE provider_tx_id = $1")
+                .bind(&provider_tx_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if let Some(payment_id) = seen {
+            self.metrics.record_webhook("duplicate_ignored");
+            return Ok(WebhookProcessResult {
+                status: "duplicate_ignored".to_string(),
+                provider_tx_id,
+                payment_id,
+                duplicate: true,
+            });
+        }
+
+        let found =
+            find_payment_for_webhook_tx(&mut tx, None, Some(&transfer.order_code), None, None)
+                .await?
+                .filter(|p| p.direct_shop_id().is_some());
+        let Some(found) = found else {
+            self.metrics.record_webhook("shop_transfer_unknown_code");
+            warn!(trace_id = %trace_id, "SePay transfer code matches no direct payment");
+            return Ok(WebhookProcessResult {
+                status: "ignored".to_string(),
+                provider_tx_id,
+                payment_id: None,
+                duplicate: false,
+            });
+        };
+        let group = lock_payment_group_tx(&mut tx, &found.order_id, &found.order_group_id).await?;
+        let payment = group
+            .iter()
+            .find(|p| p.id == found.id)
+            .cloned()
+            .ok_or_else(|| PaymentError::NotFound("payment not found".to_string()))?;
+
+        let own_account = payment.qr_url.as_deref().and_then(shop_account_in_qr);
+        let (status, event_status) = if own_account != Some(transfer.account_number.as_str()) {
+            ("account_mismatch", "mismatched")
+        } else if transfer.amount_vnd != payment.amount_vnd {
+            ("amount_mismatch", "mismatched")
+        } else if matches!(payment.status.as_str(), "succeeded" | "refunded") {
+            ("already_confirmed", "ignored")
+        } else if direct_payment_closed_tx(&mut tx, &group, &payment).await? {
+            ("payment_closed", "ignored")
+        } else {
+            ("processed", "processed")
+        };
+
+        let confirmed = if status == "processed" {
+            let paid_at = transfer
+                .transaction_date
+                .as_deref()
+                .and_then(parse_provider_timestamp);
+            Some(
+                confirm_online_payment_tx(
+                    &mut tx,
+                    &payment,
+                    &provider_tx_id,
+                    paid_at,
+                    None,
+                    trace_id,
+                    &self.metrics,
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
+        // Only what is needed to trace the transfer: the full payload carries the account balance
+        // and the buyer's name.
+        sqlx::query(
+            r#"
+            INSERT INTO webhook_events (
+                provider, provider_tx_id, payment_id, order_ref, amount_vnd, status, raw_payload,
+                signature_verified, processed_at
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, NOW())
+            "#,
+        )
+        .bind(PROVIDER_SHOP_DIRECT)
+        .bind(&provider_tx_id)
+        .bind(payment.id)
+        .bind(&transfer.order_code)
+        .bind(transfer.amount_vnd)
+        .bind(event_status)
+        .bind(json!({
+            "id": transfer.sepay_id,
+            "code": transfer.order_code,
+            "transferAmount": transfer.amount_vnd,
+            "transactionDate": transfer.transaction_date,
+            "result": status,
+        }))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+
+        if let Some(ref confirmed) = confirmed {
+            self.metrics.record_webhook("confirmed");
+            self.emit_sse(confirmed);
+            info!(
+                trace_id = %trace_id,
+                payment_id = %payment.id,
+                amount_vnd = payment.amount_vnd,
+                "SePay confirmed a transfer received on the shop's own bank account"
+            );
+        } else {
+            self.metrics.record_webhook(status);
+            warn!(
+                trace_id = %trace_id,
+                payment_id = %payment.id,
+                payment_status = %payment.status,
+                reason = status,
+                expected_amount_vnd = payment.amount_vnd,
+                actual_amount_vnd = transfer.amount_vnd,
+                "SePay transfer did not confirm the direct payment; the shop has to check it"
+            );
+        }
+        Ok(WebhookProcessResult {
+            status: status.to_string(),
+            provider_tx_id,
+            payment_id: Some(payment.id),
+            duplicate: false,
         })
     }
 
@@ -10949,6 +11089,7 @@ impl PaymentService {
             LEFT JOIN payments p ON p.id = w.payment_id
             WHERE w.signature_verified = TRUE
               AND LOWER(w.provider) NOT LIKE 'zalopay%'
+              AND w.provider <> 'shop_direct'
               AND (p.id IS NULL OR p.method = 'VIETQR')
               AND w.amount_vnd > 0
               AND w.received_at >= $1 - INTERVAL '1 day'
@@ -13099,6 +13240,17 @@ fn build_order_ref_set(order_id: &str, surcharge_refs: &[String]) -> Vec<String>
     refs
 }
 
+/// Whether a direct payment can no longer be confirmed, so the shop has to return the transfer.
+async fn direct_payment_closed_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    group: &[PaymentRecord],
+    locked: &PaymentRecord,
+) -> Result<bool> {
+    Ok(locked.status != "pending"
+        || has_conflicting_succeeded_payment(group, locked)
+        || has_cancelled_allocation_tx(tx, locked.id).await?)
+}
+
 async fn has_cancelled_allocation_tx(
     tx: &mut Transaction<'_, Postgres>,
     payment_id: Uuid,
@@ -14590,9 +14742,12 @@ async fn confirm_online_payment_tx(
     metrics: &Metrics,
 ) -> Result<PaymentRecord> {
     let direct_shop_id = payment.direct_shop_id();
-    if direct_shop_id.is_some() != provider_tx_id.starts_with(SHOP_CONFIRM_TX_PREFIX) {
+    let is_shop_tx = [SHOP_CONFIRM_TX_PREFIX, SHOP_SEPAY_TX_PREFIX]
+        .iter()
+        .any(|prefix| provider_tx_id.starts_with(prefix));
+    if direct_shop_id.is_some() != is_shop_tx {
         return Err(PaymentError::Conflict(format!(
-            "payment {} was transferred straight to the shop and only the shop can confirm it",
+            "payment {} was transferred straight to the shop and only its own account can confirm it",
             payment.id
         )));
     }

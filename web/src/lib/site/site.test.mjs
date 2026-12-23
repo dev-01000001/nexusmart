@@ -434,6 +434,7 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/shipping/labels/batch",
     "/api/shipping/labels/ghn",
     "/api/webhooks/shipping/ghn",
+    "/api/webhooks/vietqr",
     "/api/users",
     "/api/users/u-1",
     "/api/users/me",

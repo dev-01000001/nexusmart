@@ -128,14 +128,25 @@ fn bank_bin(bank_code: &str) -> Option<&'static str> {
     })
 }
 
+const SHOP_QR_IMAGE_BASE: &str = "https://img.vietqr.io/image/";
+
+/// Account number inside a QR image URL made by `build_shop_direct_intent`.
+pub fn shop_account_in_qr(qr_url: &str) -> Option<&str> {
+    qr_url
+        .strip_prefix(SHOP_QR_IMAGE_BASE)?
+        .split('-')
+        .nth(1)
+        .filter(|n| !n.is_empty())
+}
+
 /// Returns the QR image base URL for a shop account, or `BankAccountNotReady` when the account
 /// cannot be encoded (unknown bank or malformed number).
 pub fn shop_account_qr_base(account: &VerifiedPayoutBankAccount) -> Result<String> {
     let number = account.bank_account_number.trim();
     match bank_bin(&account.bank_code) {
-        Some(bin) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => Ok(
-            format!("https://img.vietqr.io/image/{bin}-{number}-compact2.png"),
-        ),
+        Some(bin) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
+            Ok(format!("{SHOP_QR_IMAGE_BASE}{bin}-{number}-compact2.png"))
+        }
         _ => Err(PaymentError::BankAccountNotReady(
             "shop bank account cannot receive VietQR transfers".to_string(),
         )),

@@ -7,6 +7,7 @@ use uuid::Uuid;
 use crate::config::is_placeholder_secret;
 use crate::domain::normalize_provider_tx_id;
 use crate::error::{PaymentError, Result};
+use crate::vietqr::parse_integer_vnd_amount;
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -424,6 +425,71 @@ pub fn parse_sepay_webhook_payload(raw_json: &serde_json::Value) -> Result<Incom
     })
 }
 
+/// Incoming transfer that SePay saw on a shop's own bank account (`VIETQR_MODE=shop`, ADR-0013).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShopTransfer {
+    /// SePay transaction id: the same on every retry and replay, unlike `referenceCode`.
+    pub sepay_id: String,
+    pub order_code: String,
+    pub account_number: String,
+    pub amount_vnd: i64,
+    pub transaction_date: Option<String>,
+}
+
+/// Finds a transfer code (`VietQrAdapter::generate_order_code`: `NM` + 10 hex digits) anywhere in a
+/// bank memo, because banks add their own text right next to it.
+fn find_transfer_code(memo: &str) -> Option<String> {
+    let memo = memo.to_ascii_uppercase();
+    memo.as_bytes()
+        .windows(12)
+        .find(|w| w.starts_with(b"NM") && w[2..].iter().all(u8::is_ascii_hexdigit))
+        .map(|w| String::from_utf8_lossy(w).into_owned())
+}
+
+/// Parses a SePay webhook for a shop account. `None` means the transfer has nothing to do with an
+/// order (outgoing, or no transfer code); it is the account owner's private business, so callers
+/// must not store or log it.
+pub fn parse_shop_transfer(raw_json: &serde_json::Value) -> Result<Option<ShopTransfer>> {
+    let text = |key: &str| {
+        raw_json
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    };
+    if !text("transferType").is_some_and(|t| t.eq_ignore_ascii_case("in")) {
+        return Ok(None);
+    }
+    let Some(order_code) = ["content", "code"]
+        .into_iter()
+        .find_map(|key| text(key).and_then(find_transfer_code))
+    else {
+        return Ok(None);
+    };
+    let sepay_id = match raw_json.get("id") {
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        _ => text("id").map(ToString::to_string).ok_or_else(|| {
+            PaymentError::Validation("SePay webhook missing transaction id".to_string())
+        })?,
+    };
+    let amount_vnd = raw_json
+        .get("transferAmount")
+        .and_then(parse_integer_vnd_amount)
+        .filter(|v| *v > 0)
+        .ok_or_else(|| {
+            PaymentError::Validation(
+                "SePay transferAmount must be a positive integer VND".to_string(),
+            )
+        })?;
+    Ok(Some(ShopTransfer {
+        sepay_id,
+        order_code,
+        account_number: text("accountNumber").unwrap_or_default().to_string(),
+        amount_vnd,
+        transaction_date: text("transactionDate").map(ToString::to_string),
+    }))
+}
+
 fn parse_timestamp(raw: &str) -> Result<DateTime<Utc>> {
     if let Ok(secs) = raw.parse::<i64>() {
         if secs <= 0 {
@@ -670,6 +736,63 @@ mod tests {
         assert_eq!(payload.effective_order_ref(), Some("grp-uuid"));
         assert!(payload.parsed_payment_id().is_some());
         assert!(!payload.is_failed_event());
+    }
+
+    #[test]
+    fn test_parse_shop_transfer() {
+        let parse = |patch: serde_json::Value| {
+            let mut body = serde_json::json!({
+                "id": 92704, "accountNumber": "19001234567016", "code": null,
+                "content": "NM0123ABCDEF chuyen tien", "transferType": "in",
+                "transferAmount": 530000, "transactionDate": "2026-12-23 11:08:33",
+                "referenceCode": ""
+            });
+            for (k, v) in patch.as_object().unwrap() {
+                body[k] = v.clone();
+            }
+            parse_shop_transfer(&body)
+        };
+        let code = |patch| parse(patch).unwrap().map(|t| t.order_code);
+
+        let ok = parse(serde_json::json!({})).unwrap().unwrap();
+        assert_eq!(ok.sepay_id, "92704");
+        assert_eq!(ok.order_code, "NM0123ABCDEF");
+        assert_eq!(ok.amount_vnd, 530_000);
+        for memo in [
+            "MBVCB.123.nm0123abcdef.CT tu 001",
+            "NGUYEN VAN A CKNM0123ABCDEFFT2612345",
+            "NMNM0123ABCDEF",
+        ] {
+            assert_eq!(
+                code(serde_json::json!({ "content": memo })).as_deref(),
+                Some("NM0123ABCDEF"),
+                "{memo}"
+            );
+        }
+        assert_eq!(
+            code(serde_json::json!({ "content": "tra tien", "code": "NM0123ABCDEF" })).as_deref(),
+            Some("NM0123ABCDEF")
+        );
+
+        // Private traffic of the account owner is ignored, not refused.
+        assert_eq!(code(serde_json::json!({ "transferType": "out" })), None);
+        for memo in [
+            "tien an trua",
+            "NM0123ABCDE",
+            "NM0123ABCXYZ",
+            "Tiền nhà tháng 12",
+        ] {
+            assert_eq!(code(serde_json::json!({ "content": memo })), None, "{memo}");
+        }
+
+        for bad in [
+            serde_json::json!({ "id": null }),
+            serde_json::json!({ "transferAmount": 0 }),
+            serde_json::json!({ "transferAmount": 1000.5 }),
+            serde_json::json!({ "transferAmount": null }),
+        ] {
+            assert!(parse(bad.clone()).is_err(), "{bad}");
+        }
     }
 
     #[test]

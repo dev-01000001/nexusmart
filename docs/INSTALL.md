@@ -205,3 +205,18 @@ Phần này dành cho người vận hành website và không bắt buộc. Khô
 5. Chờ khoảng 15 phút để GHN áp dụng.
 
 Chuyển từ tài khoản thử sang GHN thật chỉ cần đổi `GHN_BASE_URL`, `GHN_TOKEN`, `GHN_SHOP_ID` và đăng ký lại webhook trên cổng thật. `GHN_BASE_URL` thật là `https://online-gateway.ghn.vn/shiip/public-api`. Nếu quản trị viên đã lưu token GHN ở mục đơn vị vận chuyển của Trang quản trị (`/admin/settings`), token đó được ưu tiên hơn `GHN_TOKEN` nên cũng phải đổi ở đó. `GHN_MODE` vẫn là `sandbox`: giá trị này nghĩa là "gọi API của GHN", trái với `mock` (giả lập).
+
+## 10. Tự xác nhận chuyển khoản bằng SePay
+
+Không bắt buộc, chỉ dùng khi `VIETQR_MODE=shop`. Không cài thì cửa hàng tự bấm "Đã nhận tiền". Chỉ những cửa hàng có tài khoản ngân hàng đã nối vào tài khoản SePay này mới được tự xác nhận.
+
+1. Đăng nhập https://my.sepay.vn và liên kết tài khoản ngân hàng nhận tiền. SePay phải đọc được giao dịch của tài khoản chính, vì mã QR trỏ vào số tài khoản đó.
+2. Tạo khoá ngẫu nhiên: `openssl rand -hex 32`.
+3. Vào Trang quản trị `/admin/settings`, phần phương thức thanh toán VietQR, nhập khoá vào **Mã xác thực API (API Token)**. Khoá mẫu trong `.env.example` luôn bị từ chối.
+4. Trong SePay, tạo webhook:
+   - URL: `https://<tên miền>/api/webhooks/vietqr`
+   - Sự kiện: chỉ tiền vào. Không bật tuỳ chọn bỏ qua khi thiếu mã thanh toán, vì NexusMart tự tìm mã trong nội dung chuyển khoản.
+   - Kiểu dữ liệu: `application/json`. Xác thực: API Key, giá trị là khoá ở bước 2.
+5. Đặt một đơn nhỏ, quét QR và chuyển khoản thật. Đơn phải tự chuyển sang đã thanh toán.
+
+Tắt bằng cách xoá webhook trong SePay.

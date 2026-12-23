@@ -33,6 +33,16 @@
 - Đơn trả thẳng đã thanh toán không đổi được sang địa chỉ có phí vận chuyển cao hơn (`PAYMENT_METHOD_DISABLED`).
 - Script seed xác nhận VietQR bằng webhook ký chữ ký chỉ chạy với `VIETQR_MODE=mock`.
 
+## Bổ sung 2026-12-23: tự xác nhận qua SePay
+
+Chủ dự án muốn đơn tự xác nhận khi tiền về. Giữ nguyên phương án 1, thêm webhook SePay làm đường xác nhận thứ hai; nút "Đã nhận tiền" vẫn dùng được.
+
+- Tự xác nhận khi đúng tài khoản trong QR, đúng mã chuyển khoản và đúng số tiền. Sai một trong ba thì không đổi gì, cửa hàng tự kiểm tra.
+- Tiền vẫn về thẳng cửa hàng, nên chuyển trễ hay chuyển hai lần không tạo khoản hoàn của nền tảng.
+- Giao dịch riêng của chủ tài khoản (tiền ra, không có mã đơn) không được lưu.
+- **Giới hạn**: cả nền tảng dùng một khoá SePay, nên chỉ tự xác nhận cho cửa hàng có tài khoản đã nối vào tài khoản SePay đó. Muốn từng cửa hàng tự nối thì phải lưu khoá theo cửa hàng.
+- Tắt: xoá webhook trong SePay. Cửa hàng xác nhận tay như cũ.
+
 ## Quay lui
 
 Đặt `VIETQR_MODE=mock` (hoặc `sepay`, `payos`) rồi khởi động lại `payment`. Đơn `shop_direct` đã tạo vẫn do cửa hàng xác nhận và hoàn tiền như cũ. Không có migration.
