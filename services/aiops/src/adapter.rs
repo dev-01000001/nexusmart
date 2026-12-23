@@ -37,6 +37,10 @@ pub trait RuntimeAdapter: Send + Sync {
     fn name(&self) -> &'static str;
     async fn restart(&self, service: &str) -> Result<String, AdapterError>;
     async fn scale(&self, service: &str, replicas: u32) -> Result<String, AdapterError>;
+    /// Desired replica count before a scale. None when the runtime cannot tell.
+    async fn replicas(&self, _service: &str) -> Option<u32> {
+        None
+    }
 }
 
 pub fn build_runtime_adapter(
@@ -432,6 +436,23 @@ impl RuntimeAdapter for KubernetesAdapter {
             "scaled kubernetes deployment '{}/{}' to {replicas} replicas",
             self.namespace, service
         ))
+    }
+
+    async fn replicas(&self, service: &str) -> Option<u32> {
+        let headers = [(
+            "authorization".to_string(),
+            format!("Bearer {}", self.resolve_token().ok()?),
+        )];
+        let url = format!(
+            "{}/apis/apps/v1/namespaces/{}/deployments/{}/scale",
+            self.api_url, self.namespace, service
+        );
+        let scale: serde_json::Value = self
+            .http
+            .get_json("kubernetes", &url, &headers)
+            .await
+            .ok()?;
+        u32::try_from(scale["spec"]["replicas"].as_u64()?).ok()
     }
 }
 

@@ -114,6 +114,8 @@ pub struct RemediationRecord {
     pub action: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replicas: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_replicas: Option<u32>,
     pub mode: String,
     pub adapter: String,
     pub outcome: String,

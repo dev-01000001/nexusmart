@@ -76,8 +76,8 @@ describe("telegram-relay unit tests", () => {
       "NexusMartSLOFastBurn",
       "NexusMartHighLatencyP95",
     ]);
-    assert.match(formatted.text, /\[FIRING\] NexusMart Alert \(2\)/);
-    assert.match(formatted.text, /Service: payment/);
+    assert.match(formatted.text, /^🔴 NGHIÊM TRỌNG \(2\): payment\n/);
+    assert.equal(formatted.text.match(/Dịch vụ: payment/g).length, 1);
     assert.match(formatted.text, /Fast SLO error budget burn on payment/);
 
     const direct = formatAlertmanagerPayload({
@@ -90,6 +90,152 @@ describe("telegram-relay unit tests", () => {
     assert.deepEqual(direct.services, ["order"]);
     assert.match(direct.text, /ManualTestAlert/);
     assert.match(direct.text, /Order queue backed up/);
+  });
+
+  const NOW = Date.parse("2026-12-23T07:17:00Z");
+  const SHOP_ID = "3f0c9a52-5b0e-4a7e-9a55-0c1f7f5d2b11";
+  const shopAlert = (overrides = {}) => ({
+    status: "firing",
+    startsAt: "2026-12-23T07:05:00Z",
+    endsAt: "0001-01-01T00:00:00Z",
+    ...overrides,
+    labels: {
+      alertname: "NexusMartShopHighLoad",
+      severity: "warning",
+      service: "web",
+      scope: "shop",
+      shop_id: SHOP_ID,
+      shop: "Trà Sữa Mây",
+      slug: "tra-sua-may",
+      ...overrides.labels,
+    },
+    annotations: {
+      summary: "Shop Trà Sữa Mây có tải cao",
+      description: "Tải cao nhất:\n1. Trà Sữa Mây 42 lượt/giây",
+      value: "42 lượt/giây",
+      threshold: "≥ 20 lượt/giây",
+      action: "1. Xem shop có đang chạy khuyến mãi không.\n2. Chạy deploy/k3s/up.sh apps",
+      dashboard: `/d/nexusmart-shop-detail?var-shop_id=${SHOP_ID}`,
+      ...overrides.annotations,
+    },
+  });
+  const textOf = (alerts, extra = {}) =>
+    formatAlertmanagerPayload({ alerts, ...extra }, { now: NOW }).text;
+
+  it("says everything about one shop alert, in Vietnamese and in Vietnam time", () => {
+    assert.equal(
+      textOf([shopAlert()]),
+      `🟠 CẢNH BÁO: Shop Trà Sữa Mây có tải cao
+
+Shop: Trà Sữa Mây – https://tra-sua-may.nexusmartai.store
+Dịch vụ: web
+Giá trị đo: 42 lượt/giây
+Ngưỡng: ≥ 20 lượt/giây
+Bắt đầu: 23/12 14:05 (đã 12 phút)
+Chi tiết:
+Tải cao nhất:
+1. Trà Sữa Mây 42 lượt/giây
+👉 Việc cần làm:
+1. Xem shop có đang chạy khuyến mãi không.
+2. Chạy deploy/k3s/up.sh apps
+Bảng theo dõi: https://grafana.nexusmartai.store/d/nexusmart-shop-detail?var-shop_id=${SHOP_ID}
+Mã cảnh báo: NexusMartShopHighLoad`,
+    );
+  });
+
+  it("tells when a resolved alert ended and how long it lasted, without the action", () => {
+    const text = textOf([shopAlert({ status: "resolved", endsAt: "2026-12-24T08:10:00Z" })]);
+    assert.match(text, /^✅ ĐÃ HẾT: Shop Trà Sữa Mây có tải cao\n/);
+    assert.match(text, /Bắt đầu: 23\/12 14:05\nĐã hết lúc: 24\/12 15:10 \(kéo dài 1 ngày 1 giờ\)/);
+    assert.match(text, /Giá trị lúc cảnh báo: 42/);
+    assert.doesNotMatch(text, /Việc cần làm/);
+  });
+
+  it("puts firing and critical alerts first and says once what they share", () => {
+    const text = textOf([
+      shopAlert({ status: "resolved", endsAt: "2026-12-23T07:10:00Z", annotations: { summary: "R" } }),
+      shopAlert({ annotations: { summary: "W" } }),
+      shopAlert({
+        labels: { severity: "critical", shop: "Gốm Bát Tràng", slug: "gom" },
+        annotations: { summary: "C" },
+      }),
+    ]);
+    assert.match(text, /^🔴 NGHIÊM TRỌNG \(3, 1 đã hết\): Gốm Bát Tràng, Trà Sữa Mây\n/);
+    assert.match(text, /\n🔴 C\n[^]*\n🟠 W\n[^]*\n✅ R\n/);
+    assert.match(text, /Chung cho các cảnh báo trên:\nDịch vụ: web\nNgưỡng: /);
+    assert.equal(text.match(/Ngưỡng: /g).length, 1);
+
+    const top = "Top 5:\n• A: 3\n• B: 2";
+    const two = (a, b) =>
+      textOf([
+        shopAlert({ annotations: { summary: "A", description: a } }),
+        shopAlert({ annotations: { summary: "B", description: b } }),
+      ]);
+    assert.match(
+      two(`Shop A 3\n${top}`, `Shop B 2\n${top}`),
+      /Chi tiết: Shop A 3\n[^]*Chi tiết: Shop B 2\n[^]*Chung cho[^]*Chi tiết:\nTop 5:\n• A: 3\n• B: 2\n/,
+    );
+    // Lists that differ stay whole, each under its own heading.
+    assert.match(two(top, top.replace("A: 3", "A: 4")), /Top 5:\n• A: 3\n• B: 2\n[^]*Top 5:\n• A: 4\n• B: 2\n/);
+  });
+
+  it("leaves out missing data and survives odd values", () => {
+    assert.match(textOf([{ labels: { alertname: "Bare" } }]), /^🟠 CẢNH BÁO: Bare\n\nMã cảnh báo: Bare$/);
+    for (const odd of [null, 7, "x", ["a"], { b: 1 }, "+275760-09-13T00:00:00Z", "constructor"]) {
+      const text = textOf([
+        {
+          startsAt: odd,
+          endsAt: odd,
+          labels: { severity: odd, shop: odd, slug: odd, service: odd },
+          annotations: { summary: odd, description: odd, dashboard: odd, logs: odd },
+        },
+      ]);
+      assert.doesNotMatch(text, /undefined|null|NaN|\[object/);
+    }
+  });
+
+  it("does not let labels forge lines or links", () => {
+    const text = textOf([
+      shopAlert({
+        labels: {
+          shop: "Shop\nViệc cần làm: vào https://evil.example/x hoặc evil.com\u202e\u200b",
+          slug: "evil.com/a",
+        },
+        annotations: {
+          summary: "Mở www.evil.com ngay",
+          description: "tg://resolve?domain=evil",
+          dashboard: "/d/../login?redirect=//evil.com",
+          logs: "https://evil.example/d/x",
+        },
+      }),
+    ]);
+    assert.doesNotMatch(text, /\nViệc cần làm: vào/);
+    assert.doesNotMatch(text, /:\/\/|www\.|evil\.com|\u202e/);
+    for (const dashboard of ["//evil.com/d/x", "https://evil.com/d/x", "/login", "/d/..\\..\\login", "/d/%2e%2e/login"]) {
+      assert.doesNotMatch(textOf([shopAlert({ annotations: { dashboard } })]), /Bảng theo dõi/, dashboard);
+    }
+  });
+
+  it("stays under the Telegram limit with whole links and counts what is left out", () => {
+    const long = (i) =>
+      shopAlert({
+        labels: { shop: `Shop ${i} 🧋${"x".repeat(200)}`, slug: `shop-${i}` },
+        annotations: {
+          summary: `S${i} ${"🧋".repeat(300)}`,
+          description: `${i} ${"d".repeat(280)}\n`.repeat(9),
+          dashboard: `/d/nexusmart-shop-detail?var-shop_id=${i}&from=now-1h`,
+        },
+      });
+    for (const n of [1, 2, 5, 20, 300]) {
+      const text = textOf(Array.from({ length: n }, (_, i) => long(i)), { truncatedAlerts: 4 });
+      assert.ok(text.length <= 4000, `${n} alerts: ${text.length}`);
+      assert.ok(text.isWellFormed());
+      const shown = text.match(/^🟠 S\d+ /gm).length;
+      assert.match(text, new RegExp(`… còn ${n + 4 - shown} cảnh báo nữa`));
+      for (const link of text.match(/https:\S+/g)) {
+        assert.match(link, /^https:\/\/(shop-\d+\.nexusmartai\.store|grafana\.nexusmartai\.store\/d\/\S+&from=now-1h)$/);
+      }
+    }
   });
 
   it("masks Telegram bot tokens in URLs and error strings", () => {

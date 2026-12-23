@@ -215,6 +215,11 @@ impl Remediator {
         )
     }
 
+    /// Desired replica count of a service now. None when the runtime cannot tell.
+    pub async fn replicas(&self, service: &str) -> Option<u32> {
+        self.adapter.replicas(service).await
+    }
+
     pub async fn remediate(
         &self,
         incident_id: Option<Uuid>,
@@ -416,6 +421,10 @@ impl Remediator {
         }
 
         // 6. Live execution via selected RuntimeAdapter
+        let previous_replicas = match target_replicas {
+            Some(_) => self.adapter.replicas(&normalized_service).await,
+            None => None,
+        };
         let exec_res = match normalized_action.as_str() {
             "restart" => self.adapter.restart(&normalized_service).await,
             "scale" => {
@@ -448,7 +457,7 @@ impl Remediator {
                     detail.clone(),
                     incident_id,
                 );
-                let rec = self.build_record(
+                let mut rec = self.build_record(
                     incident_id,
                     &normalized_service,
                     &normalized_action,
@@ -457,6 +466,7 @@ impl Remediator {
                     "executed",
                     &detail,
                 );
+                rec.previous_replicas = previous_replicas;
                 (rec, Ok(()))
             }
             Err(e) => {
@@ -512,6 +522,7 @@ impl Remediator {
             service: service.to_string(),
             action: action.to_string(),
             replicas,
+            previous_replicas: None,
             mode: mode.to_string(),
             adapter: self.adapter.name().to_string(),
             outcome: outcome.to_string(),

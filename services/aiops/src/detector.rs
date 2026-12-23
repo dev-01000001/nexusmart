@@ -21,6 +21,14 @@ pub const METRIC_CPU_CORES: &str = "cpu_cores";
 pub const METRIC_MEMORY_BYTES: &str = "memory_bytes";
 
 const MIB: f64 = 1024.0 * 1024.0;
+
+// At or above these a value is an anomaly whatever its baseline is.
+pub const HARD_ERROR_RATE: f64 = 0.20;
+pub const HARD_HTTP_503_RATE: f64 = 0.05;
+pub const HARD_LATENCY_P95: f64 = 0.85;
+pub const HARD_CPU_CORES: f64 = 0.70;
+pub const HARD_MEMORY_BYTES: f64 = 512.0 * MIB;
+
 const MAX_BASELINE_POINTS_PER_QUERY: u64 = 10_000;
 
 const PROMQL_UP: &str = r#"up{job="nexusmart-services"}"#;
@@ -624,7 +632,7 @@ impl Detector {
                     0.01,
                     0.01,
                     0.05,
-                    0.20,
+                    HARD_ERROR_RATE,
                     now,
                 ) {
                     snapshot.anomalies.push(sig);
@@ -640,7 +648,7 @@ impl Detector {
                     0.01,
                     0.01,
                     0.03,
-                    0.05,
+                    HARD_HTTP_503_RATE,
                     now,
                 ) {
                     snapshot.anomalies.push(sig);
@@ -664,9 +672,16 @@ impl Detector {
             };
             if let Some(p95) = combined_p95 {
                 entry.insert(METRIC_LATENCY_P95.to_string(), p95);
-                if let Some(sig) =
-                    self.evaluate_metric(svc, METRIC_LATENCY_P95, p95, 0.02, 0.05, 0.45, 0.85, now)
-                {
+                if let Some(sig) = self.evaluate_metric(
+                    svc,
+                    METRIC_LATENCY_P95,
+                    p95,
+                    0.02,
+                    0.05,
+                    0.45,
+                    HARD_LATENCY_P95,
+                    now,
+                ) {
                     snapshot.anomalies.push(sig);
                 }
             }
@@ -674,9 +689,16 @@ impl Detector {
             // 4d. CPU cores
             if let Some(&cpu) = cpu_map.get(svc) {
                 entry.insert(METRIC_CPU_CORES.to_string(), cpu);
-                if let Some(sig) =
-                    self.evaluate_metric(svc, METRIC_CPU_CORES, cpu, 0.05, 0.05, 0.30, 0.70, now)
-                {
+                if let Some(sig) = self.evaluate_metric(
+                    svc,
+                    METRIC_CPU_CORES,
+                    cpu,
+                    0.05,
+                    0.05,
+                    0.30,
+                    HARD_CPU_CORES,
+                    now,
+                ) {
                     snapshot.anomalies.push(sig);
                 }
             }
@@ -691,7 +713,7 @@ impl Detector {
                     16.0 * MIB,
                     32.0 * MIB,
                     256.0 * MIB,
-                    512.0 * MIB,
+                    HARD_MEMORY_BYTES,
                     now,
                 ) {
                     snapshot.anomalies.push(sig);

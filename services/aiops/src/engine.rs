@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::{Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use tokio::sync::{watch, Mutex as AsyncMutex};
 use tracing::{info, info_span, warn, Instrument};
 use uuid::Uuid;
@@ -17,7 +17,10 @@ use crate::detector::{
     METRIC_HTTP_503_RATE, METRIC_LATENCY_P95, METRIC_SERVICE_UP,
 };
 use crate::http_client::ResilientHttpClient;
-use crate::llm::{build_llm_provider, notify_telegram_async, LlmError, LlmProvider, RcaRequest};
+use crate::llm::{
+    build_llm_provider, build_telegram_action_payload, build_telegram_alert_payload,
+    notify_telegram_async, LlmError, LlmProvider, RcaRequest,
+};
 use crate::metrics::Metrics;
 use crate::models::{
     AlertmanagerWebhook, AnomalySignal, AuditEntry, CorrelatedAlert, DeployRecord, GatheredContext,
@@ -36,6 +39,17 @@ const MAX_REMEDIATIONS_PER_INCIDENT: usize = 50;
 const MAX_ANOMALIES_PER_INCIDENT: usize = 100;
 const MIN_AUTO_SCALE_REPLICAS: u32 = 2;
 const HEALTHY_POLLS_TO_RESOLVE: u32 = 2;
+/// A symptom that comes back within this time is flapping and sends no new message ...
+const FLAPPING_MINUTES: i64 = 30;
+/// ... unless the new incident lasts this long: a service that stays down must not stay silent.
+const LASTING_MINUTES: i64 = 10;
+
+/// What the owner was told. In memory: after a restart of aiops the worst case is one repeated message.
+#[derive(Default)]
+struct Notices {
+    sent: HashMap<String, DateTime<Utc>>,
+    muted: HashSet<Uuid>,
+}
 
 #[derive(Clone)]
 pub struct AiopsEngine {
@@ -47,6 +61,7 @@ pub struct AiopsEngine {
     llm: Arc<dyn LlmProvider>,
     remediator: Arc<Remediator>,
     store: AiopsStore,
+    notices: Arc<Mutex<Notices>>,
 }
 
 impl AiopsEngine {
@@ -124,6 +139,7 @@ impl AiopsEngine {
             llm,
             remediator,
             store,
+            notices: Arc::default(),
         }
     }
 
@@ -278,6 +294,11 @@ impl AiopsEngine {
                     active_services.insert(inc.root_cause_service.clone());
                     self.store.save_incident(&inc).await;
                 }
+                if self.notices().muted.contains(&existing_id) {
+                    if let Some(inc) = self.store.get_incident(existing_id).await {
+                        self.announce_incident(&inc, &[]).await;
+                    }
+                }
                 touched_ids.push(existing_id);
                 continue;
             }
@@ -375,6 +396,12 @@ impl AiopsEngine {
                         .anomalies
                         .iter()
                         .any(|a| a.service.eq_ignore_ascii_case(&target_svc));
+                let min_replicas = if in_scope && target_action == "scale" {
+                    let current = self.remediator.replicas(&target_svc).await;
+                    current.unwrap_or(0).max(MIN_AUTO_SCALE_REPLICAS)
+                } else {
+                    MIN_AUTO_SCALE_REPLICAS
+                };
 
                 if !in_scope {
                     let msg = format!(
@@ -401,11 +428,9 @@ impl AiopsEngine {
                         record,
                         MAX_REMEDIATIONS_PER_INCIDENT,
                     );
-                } else if target_action == "scale"
-                    && rec_act.replicas.unwrap_or(0) < MIN_AUTO_SCALE_REPLICAS
-                {
+                } else if target_action == "scale" && rec_act.replicas.unwrap_or(0) < min_replicas {
                     let msg = format!(
-                        "auto-remediation blocked: automatic scale-down to {:?} replicas is forbidden without manual approval (minimum auto-scale replicas: {MIN_AUTO_SCALE_REPLICAS})",
+                        "auto-remediation blocked: automatic scale-down to {:?} replicas is forbidden without manual approval (minimum auto-scale replicas: {min_replicas})",
                         rec_act.replicas
                     );
                     warn!(
@@ -455,12 +480,8 @@ impl AiopsEngine {
                 "opened new AIOps incident"
             );
 
-            notify_telegram_async(
-                self.config.telegram_webhook_url.clone(),
-                self.http.clone(),
-                incident.clone(),
-            );
-
+            self.announce_incident(&incident, &incident.remediations)
+                .await;
             self.store.save_incident(&incident).await;
             touched_ids.push(incident_id);
         }
@@ -482,6 +503,77 @@ impl AiopsEngine {
             anomalies_detected: raw_anomaly_count,
             dependencies: snapshot.dependencies,
             incidents: touched_incidents,
+        }
+    }
+
+    fn notices(&self) -> std::sync::MutexGuard<'_, Notices> {
+        self.notices.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn is_news(&self, incident: &Incident) -> bool {
+        let symptoms = incident
+            .anomalies
+            .iter()
+            .map(|a| format!("{}|{}", a.service, a.metric));
+        // A refusal matters too: aiops gave up and the owner has to act.
+        let refusals = incident
+            .remediations
+            .iter()
+            .filter(|r| r.outcome.starts_with("blocked_"))
+            .map(|r| format!("{}|{}", incident.service, r.outcome));
+        let keys: Vec<String> = symptoms.chain(refusals).collect();
+
+        let now = incident.updated_at;
+        let mut notices = self.notices();
+        notices
+            .sent
+            .retain(|_, at| now - *at < ChronoDuration::minutes(FLAPPING_MINUTES));
+        let news = now - incident.opened_at >= ChronoDuration::minutes(LASTING_MINUTES)
+            || keys.iter().any(|k| !notices.sent.contains_key(k));
+        if news {
+            notices.sent.extend(keys.into_iter().map(|k| (k, now)));
+        }
+        news
+    }
+
+    /// Runs after the analysis (or its failure) and any automatic action. Sends one message about the incident
+    /// and one per automatic action that really ran. A flapping incident is muted; scan_once offers it again while it stays open.
+    async fn announce_incident(&self, incident: &Incident, auto_actions: &[RemediationRecord]) {
+        let mut payloads = Vec::new();
+        if self.is_news(incident) {
+            let day_ago = incident.updated_at - ChronoDuration::hours(24);
+            let earlier = self
+                .store
+                .list_incidents(Some(&incident.service), None)
+                .await
+                .iter()
+                .filter(|i| i.id != incident.id && i.opened_at >= day_ago)
+                .count();
+            payloads.push(build_telegram_alert_payload(incident, earlier));
+        }
+        let ran = auto_actions
+            .iter()
+            .filter(|r| r.mode == "live" && matches!(r.outcome.as_str(), "executed" | "failed"));
+        payloads.extend(ran.map(|r| build_telegram_action_payload(incident, r)));
+
+        if payloads.is_empty() {
+            self.notices().muted.insert(incident.id);
+        } else {
+            self.notices().muted.remove(&incident.id);
+        }
+        notify_telegram_async(self.config.telegram_webhook_url.clone(), payloads);
+    }
+
+    async fn announce_resolved(&self, incident: &Incident) {
+        let muted = self.notices().muted.remove(&incident.id);
+        if self.is_in_maintenance(&incident.service).await {
+            // Closed because its signals are suppressed, not because it is over. If it comes back, that is news.
+            self.notices().sent.clear();
+        } else if !muted {
+            notify_telegram_async(
+                self.config.telegram_webhook_url.clone(),
+                vec![build_telegram_alert_payload(incident, 0)],
+            );
         }
     }
 
@@ -523,6 +615,10 @@ impl AiopsEngine {
         active_services: &HashSet<String>,
         now: chrono::DateTime<Utc>,
     ) {
+        // No data is not good health, and the owner is told when an incident is over.
+        if !snapshot.prometheus_ok {
+            return;
+        }
         let open_incidents = self.store.list_open_incidents().await;
         for mut inc in open_incidents {
             if inc.status != IncidentStatus::Open {
@@ -562,6 +658,9 @@ impl AiopsEngine {
             }
             if inc.healthy_polls != prev_polls || inc.status == IncidentStatus::Resolved {
                 self.store.save_incident(&inc).await;
+            }
+            if inc.status == IncidentStatus::Resolved {
+                self.announce_resolved(&inc).await;
             }
         }
     }
@@ -1433,6 +1532,68 @@ mod tests {
             remediations: Vec::new(),
             correlated_alerts: Vec::new(),
             healthy_polls: 0,
+        }
+    }
+
+    #[test]
+    fn test_flapping_symptom_is_news_only_after_a_while_or_when_it_lasts() {
+        let engine = AiopsEngine::new(Config::default(), Metrics::new());
+        let start = Utc::now();
+        let at = |metric: &str, opened: i64, now: i64| {
+            let mut inc = dummy_incident("order", IncidentStatus::Open);
+            inc.opened_at = start + ChronoDuration::minutes(opened);
+            inc.updated_at = start + ChronoDuration::minutes(now);
+            inc.anomalies = vec![AnomalySignal {
+                service: "order".into(),
+                metric: metric.into(),
+                value: 1.0,
+                mean: 0.0,
+                std_dev: 0.0,
+                z_score: 0.0,
+                ewma: 0.0,
+                ewma_deviation: 0.0,
+                threshold_breached: true,
+                statistical_breached: false,
+                reason: String::new(),
+                observed_at: start,
+            }];
+            inc
+        };
+        assert!(engine.is_news(&at(METRIC_LATENCY_P95, 0, 0)));
+        assert!(!engine.is_news(&at(METRIC_LATENCY_P95, 5, 5)), "flapping");
+        assert!(
+            engine.is_news(&at(METRIC_SERVICE_UP, 6, 6)),
+            "a new symptom"
+        );
+        assert!(!engine.is_news(&at(METRIC_LATENCY_P95, 8, 17)));
+        assert!(
+            engine.is_news(&at(METRIC_LATENCY_P95, 8, 18)),
+            "it lasts 10 minutes"
+        );
+        assert!(!engine.is_news(&at(METRIC_LATENCY_P95, 47, 47)));
+        assert!(
+            engine.is_news(&at(METRIC_LATENCY_P95, 48, 48)),
+            "30 minutes after the last message"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_incident_stays_open_while_prometheus_gives_no_data() {
+        let engine = AiopsEngine::new(Config::default(), Metrics::new());
+        let inc = dummy_incident("order", IncidentStatus::Open);
+        engine.store.save_incident(&inc).await;
+        let mut snapshot = PollSnapshot::default();
+        for (prometheus_ok, expected) in [
+            (false, IncidentStatus::Open),
+            (true, IncidentStatus::Resolved),
+        ] {
+            snapshot.prometheus_ok = prometheus_ok;
+            for _ in 0..HEALTHY_POLLS_TO_RESOLVE {
+                engine
+                    .evaluate_auto_resolve(&snapshot, &HashSet::new(), Utc::now())
+                    .await;
+            }
+            assert_eq!(engine.get_incident(inc.id).await.unwrap().status, expected);
         }
     }
 
