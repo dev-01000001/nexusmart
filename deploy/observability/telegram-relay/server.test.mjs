@@ -96,6 +96,7 @@ describe("telegram-relay unit tests", () => {
 
   const NOW = Date.parse("2026-12-23T07:17:00Z");
   const SHOP_ID = "3f0c9a52-5b0e-4a7e-9a55-0c1f7f5d2b11";
+  const RANGE = `from=${Date.parse("2026-12-23T06:35:00Z")}&to=now`;
   const shopAlert = (overrides = {}) => ({
     status: "firing",
     startsAt: "2026-12-23T07:05:00Z",
@@ -117,7 +118,7 @@ describe("telegram-relay unit tests", () => {
       value: "42 lượt/giây",
       threshold: "≥ 20 lượt/giây",
       action: "1. Xem shop có đang chạy khuyến mãi không.\n2. Chạy deploy/k3s/up.sh apps",
-      dashboard: `/d/nexusmart-shops?var-shop_id=${SHOP_ID}`,
+      dashboard: `/d/nexusmart-shops?var-shop_id=${SHOP_ID}&viewPanel=13`,
       ...overrides.annotations,
     },
   });
@@ -141,7 +142,7 @@ Tải cao nhất:
 👉 Việc cần làm:
 1. Xem shop có đang chạy khuyến mãi không.
 2. Chạy deploy/k3s/up.sh apps
-📈 Bảng theo dõi: https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}
+📈 Shop và kinh doanh: https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}&viewPanel=13&${RANGE}
 🏷 Mã cảnh báo: #NexusMartShopHighLoad`,
     );
   });
@@ -183,8 +184,8 @@ Tải cao nhất:
         inline_keyboard: [
           [
             {
-              text: "📈 Bảng theo dõi",
-              url: `https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}`,
+              text: "📈 Shop và kinh doanh",
+              url: `https://grafana.nexusmartai.store/d/nexusmart-shops?var-shop_id=${SHOP_ID}&viewPanel=13&${RANGE}`,
               style: "primary",
             },
             { text: "🏪 Mở shop", url: "https://tra-sua-may.nexusmartai.store" },
@@ -202,8 +203,8 @@ Tải cao nhất:
     const buttons = many.reply_markup.inline_keyboard.flat();
     assert.deepEqual(buttons.map((b) => b.text), Array.from({ length: 8 }, (_, i) => `📈 Shop ${i}`));
     assert.deepEqual(many.text.match(/<a [^>]+>📈 Bảng theo dõi/g), [
-      '<a href="https://grafana.nexusmartai.store/d/x?a=1&amp;b=8">📈 Bảng theo dõi',
-      '<a href="https://grafana.nexusmartai.store/d/x?a=1&amp;b=9">📈 Bảng theo dõi',
+      `<a href="https://grafana.nexusmartai.store/d/x?a=1&amp;b=8&amp;${RANGE.replace("&", "&amp;")}">📈 Bảng theo dõi`,
+      `<a href="https://grafana.nexusmartai.store/d/x?a=1&amp;b=9&amp;${RANGE.replace("&", "&amp;")}">📈 Bảng theo dõi`,
     ]);
   });
 
@@ -229,6 +230,38 @@ Tải cao nhất:
     assert.match(text, /Bắt đầu: 23\/12 14:05\n🏁 Đã hết lúc: 24\/12 15:10 \(kéo dài 1 ngày 1 giờ\)/);
     assert.match(text, /Giá trị lúc cảnh báo: 42/);
     assert.doesNotMatch(text, /Việc cần làm/);
+  });
+
+  it("opens the chart at the time of the incident, once for alerts with the same chart", () => {
+    const at = (time) => Date.parse(`2026-12-23T${time}:00Z`);
+    const resolved = (startsAt, endsAt) =>
+      shopAlert({ status: "resolved", startsAt, endsAt, labels: { shop: startsAt } });
+    const urls = (alerts) => format(alerts).rich.reply_markup.inline_keyboard.flat().filter((b) => b.text.startsWith("📈")).map((b) => b.url);
+    const a = resolved("2026-12-23T05:00:00Z", "2026-12-23T05:20:00Z");
+    const b = resolved("2026-12-23T04:50:00Z", "2026-12-23T05:10:00Z");
+    assert.match(urls([a])[0], new RegExp(`viewPanel=13&from=${at("04:30")}&to=${at("05:30")}$`));
+    assert.match(urls([a, b]).join(" "), new RegExp(`^\\S+&from=${at("04:20")}&to=${at("05:30")}$`));
+    assert.match(urls([a, shopAlert()]).join(" "), new RegExp(`^\\S+&from=${at("04:30")}&to=now$`));
+  });
+
+  it("names every dashboard and finds every panel that the rules link to", () => {
+    const read = (dir) => {
+      const url = new URL(dir, import.meta.url);
+      return readdirSync(url).map((file) => readFileSync(new URL(file, url), "utf8"));
+    };
+    const boards = new Map(read("../grafana/dashboards/").map((json) => JSON.parse(json)).map((d) => [d.uid, d]));
+    const links = read("../prometheus/rules/").flatMap((file) => [...file.matchAll(/dashboard: "(\/d\/([\w-]+).*)"$/gm)]);
+    assert.ok(links.length > 20);
+    for (const [, link, uid] of links) {
+      const board = boards.get(uid);
+      const name = textOf([shopAlert({ annotations: { dashboard: `/d/${uid}` } })]).match(/📈 (.+): https/)[1];
+      const words = (text) => text.match(/[\p{L}\d]+/gu).join(" ");
+      assert.equal(words(name), words(board.title.replace("NexusMart — ", "")));
+      const ids = board.panels.flatMap((p) => [p, ...(p.panels ?? [])]).map((p) => p.id);
+      for (const [, id] of link.matchAll(/(?:viewPanel=|}})(\d+)/g)) assert.ok(ids.includes(Number(id)), link);
+      const variables = (board.templating?.list ?? []).map((v) => v.name);
+      for (const [, name] of link.matchAll(/var-(\w+)=/g)) assert.ok(variables.includes(name), link);
+    }
   });
 
   it("puts firing and critical alerts first and says once what they share", () => {
@@ -292,7 +325,7 @@ Tải cao nhất:
     assert.doesNotMatch(text, /\nViệc cần làm: vào/);
     assert.doesNotMatch(text, /:\/\/|www\.|evil\.com|\u202e/);
     for (const dashboard of ["//evil.com/d/x", "https://evil.com/d/x", "/login", "/d/..\\..\\login", "/d/%2e%2e/login"]) {
-      assert.doesNotMatch(textOf([shopAlert({ annotations: { dashboard } })]), /Bảng theo dõi/, dashboard);
+      assert.doesNotMatch(textOf([shopAlert({ annotations: { dashboard } })]), /📈/, dashboard);
     }
   });
 
@@ -314,7 +347,7 @@ Tải cao nhất:
       const shown = text.match(/^🟠 🔥 S\d+ /gm).length;
       assert.match(text, new RegExp(`… còn ${n + 4 - shown} cảnh báo nữa`));
       for (const link of text.match(/https:\S+/g)) {
-        assert.match(link, /^https:\/\/(shop-\d+\.nexusmartai\.store|grafana\.nexusmartai\.store\/d\/\S+&from=now-1h)$/);
+        assert.match(link, /^https:\/\/(shop-\d+\.nexusmartai\.store|grafana\.nexusmartai\.store\/d\/\S+&from=\d+&to=now)$/);
       }
     }
   });

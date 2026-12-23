@@ -202,16 +202,27 @@ function vnDuration(ms) {
     .join(" ");
 }
 
-function dashboardLink(base, path) {
+function dashboardLink(base, path, range = {}) {
   if (typeof path !== "string" || !path.startsWith("/d/")) return "";
   try {
     // URL resolves "..": check after that, so that the link cannot leave the dashboards. Too long is left out, never cut.
-    const { href } = new URL(base + path);
+    const url = new URL(base + path);
+    for (const [key, value] of Object.entries(range)) url.searchParams.set(key, value);
+    const { href } = url;
     return href.startsWith(`${base}/d/`) && href.length <= 350 ? href : "";
   } catch {
     return "";
   }
 }
+
+// The titles of the dashboards in ../grafana/dashboards, without "NexusMart — ".
+const BOARDS = {
+  "nexusmart-shops": "Shop và kinh doanh",
+  "nexusmart-traffic-logs": "Dịch vụ, lưu lượng và log",
+  "nexusmart-k3s-aiops": "Máy chủ, database và AIOps",
+  "nexusmart-assistant-llm": "AI (chi phí, hạn mức, chất lượng)",
+};
+const boardName = (url) => BOARDS[url.match(/\/d\/([\w-]+)/)?.[1]] ?? "Bảng theo dõi";
 
 const labelled = (label, text) => (text ? `${label}:${text.includes("\n") ? "\n" : " "}${text}` : "");
 
@@ -253,7 +264,7 @@ const richAction = (text) =>
   );
 
 // The lines of one alert in reading order: about, details, next. A line without data is left out.
-function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now, grafanaUrl, siteRoot }) {
+function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now, range, grafanaUrl, siteRoot }) {
   const firing = status !== "resolved";
   const slug = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(labels.slug) ? labels.slug : "";
   const shop = cleanText(labels.shop, 80) || cleanText(labels.shop_id, 40);
@@ -271,7 +282,7 @@ function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now,
   const value = cleanText(annotations.value, 200);
   const site = slug && `https://${slug}.${siteRoot}`;
   const logs = firing ? dashboardLink(grafanaUrl, annotations.logs) : "";
-  const dashboard = dashboardLink(grafanaUrl, annotations.dashboard);
+  const dashboard = dashboardLink(grafanaUrl, annotations.dashboard, range);
 
   return {
     level,
@@ -290,7 +301,7 @@ function describeAlert({ status, labels, annotations, startsAt, endsAt }, { now,
     action: firing ? labelled("👉 Việc cần làm", cleanLines(annotations.action, 600)) : "",
     links: [
       labelled("📜 Log", logs),
-      labelled("📈 Bảng theo dõi", dashboard),
+      labelled(`📈 ${boardName(dashboard)}`, dashboard),
       // As a hashtag: a tap lists all earlier messages of this alert.
       labelled("🏷 Mã cảnh báo", alertname && alertname.replace(/^\w+$/, "#$&")),
     ].filter(Boolean),
@@ -306,7 +317,7 @@ function makeButtons(items) {
   };
   for (const { urls, subject, level } of items) {
     const alone = items.every((i) => i.urls.dashboard === urls.dashboard);
-    add(urls.dashboard, `📈 ${(!alone && shorten(subject, 28)) || "Bảng theo dõi"}`, level.style);
+    add(urls.dashboard, `📈 ${(!alone && shorten(subject, 28)) || boardName(urls.dashboard)}`, level.style);
     if (items.length > 1) continue;
     add(urls.logs, "📜 Xem log");
     add(urls.site, "🏪 Mở shop");
@@ -415,10 +426,20 @@ function renderMessage(items, notSent) {
   return result(render, shown);
 }
 
+// The time of the incident, so that a message read hours later still opens the right part of the chart.
+// One range for the whole message: alerts with the same chart then share one button.
+function chartRange(alerts) {
+  const starts = alerts.map((a) => parseTime(a.startsAt)).filter(Boolean);
+  const ends = alerts.map((a) => a.status === "resolved" && parseTime(a.endsAt));
+  if (!starts.length) return {};
+  return { from: Math.min(...starts) - 30 * 60000, to: ends.every(Boolean) ? Math.max(...ends) + 10 * 60000 : "now" };
+}
+
 export function formatAlertmanagerPayload(payload, options = {}) {
   const normalized = normalizeAlerts(payload);
   const context = {
     now: options.now ?? Date.now(),
+    range: chartRange(normalized.alerts),
     grafanaUrl: (process.env.GRAFANA_PUBLIC_URL || DEFAULT_GRAFANA_URL).trim().replace(/\/+$/, ""),
     siteRoot: (process.env.SITE_ROOT_DOMAIN || DEFAULT_SITE_ROOT_DOMAIN).trim(),
   };

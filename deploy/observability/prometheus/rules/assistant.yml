@@ -59,7 +59,7 @@ groups:
           action: |-
             1. Xem shop nào dùng nhiều nhất trong danh sách. Nếu bất thường, giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI".
             2. Nếu là nhu cầu thật, tăng ASSISTANT_DAILY_COST_LIMIT_VND trong .env rồi deploy lại.
-          dashboard: "/d/nexusmart-assistant-llm"
+          dashboard: "/d/nexusmart-assistant-llm?viewPanel=6"
 
       # 100% critical threshold of default ASSISTANT_DAILY_COST_LIMIT_VND (500,000 VND/day)
       - alert: NexusMartAssistantDailyCostBudgetExceeded
@@ -76,7 +76,7 @@ groups:
           action: |-
             1. Xem shop nào dùng nhiều nhất trong danh sách và giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI".
             2. Nếu là nhu cầu thật, tăng ASSISTANT_DAILY_COST_LIMIT_VND trong .env rồi deploy lại. Ngân sách tự làm mới lúc 0 giờ.
-          dashboard: "/d/nexusmart-assistant-llm"
+          dashboard: "/d/nexusmart-assistant-llm?viewPanel=6"
 
       - alert: NexusMartAssistantDailyTokensHigh
         expr: nexusmart:assistant_tokens:increase24h > 1000000
@@ -92,7 +92,7 @@ groups:
           action: |-
             1. Xem tính năng và shop nào dùng nhiều nhất trong danh sách.
             2. Nếu một shop bất thường, giảm hạn mức ngày của shop đó ở /admin/support, tab "Chất lượng Trợ lý AI". Nếu chi phí vẫn thấp, không cần làm gì.
-          dashboard: "/d/nexusmart-assistant-llm"
+          dashboard: "/d/nexusmart-assistant-llm?viewPanel=12"
 
       - alert: NexusMartAssistantHighTTFT
         expr: nexusmart:assistant_ttft_p95:5m > 2.0
@@ -113,7 +113,7 @@ groups:
           action: |-
             1. Xem trang trạng thái của nhà cung cấp mô hình AI: chậm thường do phía họ.
             2. Nếu phía họ bình thường, xem log của assistant trên dashboard để tìm lần gọi lại hoặc lỗi.
-          dashboard: "/d/nexusmart-assistant-llm"
+          dashboard: "/d/nexusmart-assistant-llm?viewPanel=15"
 
       - alert: NexusMartAssistantGuardrailSpike
         expr: sum(rate(assistant_guardrail_blocks_total{job="nexusmart-services"}[5m])) > 0.5
@@ -136,4 +136,4 @@ groups:
           action: |-
             1. Xem lý do chặn: shop_budget_exceeded là shop hết hạn mức AI, tên bắt đầu bằng budget_ là cả sàn hết ngân sách, còn lại thường là khách thử phá trợ lý.
             2. Nếu khách thử phá: hệ thống tự khóa tài khoản vi phạm lặp lại, chỉ cần theo dõi.
-          dashboard: "/d/nexusmart-assistant-llm"
+          dashboard: "/d/nexusmart-assistant-llm?viewPanel=22"

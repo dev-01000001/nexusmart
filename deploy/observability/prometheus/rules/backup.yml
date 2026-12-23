@@ -21,7 +21,7 @@ groups:
           action: |-
             1. Xem log: kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }}
             2. Kiểm tra PostgreSQL, ổ nexusmart-postgres-backups, khóa mã hóa và tài khoản S3, rồi chạy lại sao lưu.
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?viewPanel=22"
 
       - alert: NexusMartPostgresBackupStale
         expr: >-
@@ -41,7 +41,7 @@ groups:
           action: |-
             1. Xem CronJob có chạy không: kubectl -n {{ $labels.namespace }} get cronjob,job
             2. Kiểm tra ổ nexusmart-postgres-backups và kết nối S3, rồi chạy tay: kubectl -n {{ $labels.namespace }} create job --from=cronjob/{{ $labels.cronjob }} backup-tay
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?viewPanel=22"
 
       - alert: NexusMartCnpgBackupStale
         expr: >-

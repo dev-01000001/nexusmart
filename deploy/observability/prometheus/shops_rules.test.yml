@@ -92,7 +92,7 @@ tests:
               action: |-
                 1. Mở dashboard của shop, xem loại yêu cầu nào tăng và tăng từ lúc nào.
                 2. Nếu là bot: chặn ở Cloudflare. Nếu là khách thật và web gần hết CPU: kubectl -n nexusmart-production scale deploy/web --replicas=2
-              dashboard: /d/nexusmart-shops?var-shop_id=a
+              dashboard: /d/nexusmart-shops?var-shop_id=a&viewPanel=13
       - eval_time: 20m
         alertname: NexusMartShopAIQuotaHigh
         exp_alerts:
@@ -109,7 +109,7 @@ tests:
               action: |-
                 1. Xem shop dùng AI thật hay bị khách gọi liên tục (dashboard của shop).
                 2. Nếu shop cần thêm: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
-              dashboard: /d/nexusmart-shops?var-shop_id=d
+              dashboard: /d/nexusmart-shops?var-shop_id=d&viewPanel=29
       - eval_time: 20m
         alertname: NexusMartShopAIQuotaExhausted
         exp_alerts:
@@ -128,7 +128,7 @@ tests:
               action: |-
                 1. Để trợ lý AI chạy lại ngay: vào /admin/support, tab "Chất lượng Trợ lý AI", tăng hạn mức ngày của shop.
                 2. Nếu không tăng: báo shop trả lời khách qua tin nhắn. Hạn mức tự làm mới lúc 0 giờ.
-              dashboard: /d/nexusmart-shops?var-shop_id=e
+              dashboard: /d/nexusmart-shops?var-shop_id=e&viewPanel=29
 
   - name: 6 requests/s are a high load for the busiest shop of a quiet site
     interval: 30s

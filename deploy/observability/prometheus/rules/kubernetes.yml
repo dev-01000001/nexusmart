@@ -27,7 +27,7 @@ groups:
           action: |-
             1. Xem trạng thái và sự kiện: kubectl -n {{ $labels.namespace }} describe pod {{ with printf `kube_pod_container_status_ready{namespace=%q,container=%q}` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }}
             2. Xem log: kubectl -n {{ $labels.namespace }} logs {{ with printf `kube_pod_container_status_ready{namespace=%q,container=%q}` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }} --tail=100
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?viewPanel=17"
 
       - alert: NexusMartContainerRestarting
         expr: >-
@@ -48,7 +48,7 @@ groups:
           action: |-
             1. Xem log trước khi dừng: kubectl -n {{ $labels.namespace }} logs {{ with printf `topk(1, increase(kube_pod_container_status_restarts_total{namespace=%q,container=%q}[15m]))` $labels.namespace $labels.service | query }}{{ first . | label "pod" }}{{ else }}-l app.kubernetes.io/name={{ $labels.service }}{{ end }} --previous --tail=100
             2. Nếu lý do là OOMKilled, tăng giới hạn bộ nhớ của {{ $labels.service }}. Nếu vừa deploy, quay lại bản trước.
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?viewPanel=17"
 
       # The disk is shared with other work on the machine. deploy.sh stops below 8 GiB, kubelet evicts pods below 1 GiB.
       - alert: NexusMartNodeDiskLow
@@ -69,7 +69,7 @@ groups:
           action: |-
             1. Tìm thư mục lớn: docker system df, rồi du -xh --max-depth=2 / | sort -h | tail
             2. Xóa image cũ trong cụm: deploy/k3s/up.sh prune. Không xóa volume khi chưa có bản sao lưu.
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?var-node={{ $labels.node }}&viewPanel=11"
 
       # Only the second machine can be reported: without the first one there is no Prometheus.
       - alert: NexusMartNodeDown
@@ -87,7 +87,7 @@ groups:
           action: |-
             1. Kiểm tra máy có bật và có mạng không.
             2. Chạy deploy/k3s/up.sh node2 trên máy chính để khởi động lại phần còn thiếu.
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?var-node={{ $labels.node }}&viewPanel=15"
 
       - alert: NexusMartNodeMemoryLow
         expr: min by (node) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.05
@@ -111,4 +111,4 @@ groups:
           action: |-
             1. Máy này chạy cả việc khác: xem tiến trình nào chiếm bộ nhớ bằng ps aux --sort=-rss | head
             2. Dừng việc không cần. Nếu một dịch vụ ở trên tăng bất thường, khởi động lại dịch vụ đó.
-          dashboard: "/d/nexusmart-k3s-aiops"
+          dashboard: "/d/nexusmart-k3s-aiops?var-node={{ $labels.node }}&viewPanel=7"
