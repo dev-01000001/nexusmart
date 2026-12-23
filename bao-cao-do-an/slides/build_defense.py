@@ -2,7 +2,7 @@
 Dựng slide bảo vệ đồ án (tối đa 20 phút, 5 người) từ template PTIT Final Project - Light Red 4:3.
 
 Chạy: python -X utf8 build_defense.py
-Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (10 slide, nói khoảng 6 phút tính cả chuyển người, rồi demo) và slides/Slide_PhuLuc_NexusMart.pptx (slide chi tiết, mở khi được hỏi).
+Đầu ra: slides/Slide_BaoVe_NexusMart.pptx (10 slide, lời đọc nằm trong ghi chú, lấy từ loi-thuyet-trinh.md; đọc xong rồi demo) và slides/Slide_PhuLuc_NexusMart.pptx (slide chi tiết, mở khi được hỏi).
 Tái sử dụng class Deck và tiện ích của build_slides.py; mute_red() đổi tông đỏ của template sang xám.
 Ảnh trong slides/img/ chụp trên prod ngày 23/12 (trợ lý AI là Claude Sonnet 5.6 thật).
 """
@@ -239,10 +239,6 @@ def result(d, s, txt, y=6.45):
     d.text(s, X0, y, W0, 0.4, txt, size=16, bold=True, color=RGBColor(0xC0, 0, 0), align=PP_ALIGN.CENTER)
 
 
-def note(who, minutes, body):
-    return f"[{who} · {minutes} phút]\n{body}"
-
-
 def ask(who, body):
     return f"[Phụ lục · chỉ mở khi được hỏi]\n{who}: {body}"
 
@@ -271,9 +267,8 @@ def build():
                 member_ps = sh.text_frame.paragraphs[2:]
             for p, (sid, name, _) in zip(member_ps, MEMBERS):
                 set_para(p, f"{sid}\t{name}")
-    d.notes(cover, note(TIEP, "0,35", "Chào Hội đồng, giới thiệu đề tài và nhóm."))
 
-    s = d.slide("Bài toán của người bán nhỏ", notes=note(TIEP, "0,45", "Bốn bài toán kỹ thuật, mỗi bài toán một cơ chế."))
+    s = d.slide("Bài toán của người bán nhỏ")
     rows = [("Lên sàn thì mất thương hiệu", "Website riêng cho từng shop"),
             ("Đông khách: bán vượt, trùng đơn", "Saga và script Lua"),
             ("Không có người tư vấn", "Trợ lý AI có kiểm căn cứ"),
@@ -287,9 +282,7 @@ def build():
         box(s, X0 + W0 - 4.4, y, 4.4, 0.9, b, size=18, special=True)
     big(d, s, "Riêng ở mặt tiền, chung ở hạ tầng", "")
 
-    s = d.slide("Kiến trúc hệ thống", notes=note(TAN, "0,5", (
-        "Chỉ ba ô màu: BFF biết khách đang ở shop nào; mỗi service một CSDL; aiops đứng ngoài đường gọi của khách. "
-        "Hỏi sâu: mở phụ lục phần Tân.")))
+    s = d.slide("Kiến trúc hệ thống")
     problem(d, s, "một service hỏng không được kéo sập cả hệ thống")
     fr = box(s, X0, 1.55, W0, 3.35, "", fill="FFFFFF"); fr.line.width = Pt(1)
     bw = 1.95
@@ -307,9 +300,7 @@ def build():
     arrow(s, 5.0, 4.9, 5.0, 5.35, dashed=True, lw=2)
     big(d, s, "aiops hay thông báo hỏng, khách vẫn mua được")
 
-    s = d.slide("AIOps: tự phát hiện và xử lý sự cố", notes=note(TAN, "0,6", (
-        "Thêm ngưỡng cứng: vượt là báo ngay, kể cả khi chưa có dữ liệu nền. 19,2 giây đo trên Docker Compose. "
-        "Prod bật tự xử lý từ 23/12.")))
+    s = d.slide("AIOps: tự phát hiện và xử lý sự cố")
     problem(d, s, "shop nhỏ không có ai trực khi hệ thống lỗi")
     flow = [("Quét", ["10 giây một lần"]), ("Gom", ["về service gốc"]), ("Claude", ["tìm nguyên nhân"]),
             ("Kiểm luật", ["được làm không"]), ("Xử lý", ["khởi động lại"])]
@@ -327,8 +318,7 @@ def build():
     ], size=18, title="Khi nào coi là bất thường")
     big(d, s, "gây 5 kiểu lỗi ở môi trường thử, phát hiện đủ 5")
 
-    s = d.slide("Mỗi shop một website, dữ liệu tách riêng", notes=note(THAI, "0,65", (
-        "Khách không được tự khai mình ở shop nào. Hỏi sâu: mở phụ lục phần Thái.")))
+    s = d.slide("Mỗi shop một website, dữ liệu tách riêng")
     problem(d, s, "nhiều shop chung hệ thống mà không lẫn dữ liệu")
     for i, t in enumerate(["shop-a.nexusmartai.store", "shop-b.nexusmartai.store", "tên miền lạ"]):
         box(s, X0, 1.65 + i * 0.95, 2.9, 0.75, t, size=15)
@@ -344,8 +334,7 @@ def build():
     ], size=20, spacing=1.15)
     big(d, s, "24 website riêng chạy chung một mã nguồn")
 
-    s = d.slide("Đặt hàng: hỏng ở đâu, trả lại từ đó", notes=note(TUAN, "0,6", (
-        "Bấm Đặt hàng hai lần: cùng Idempotency-Key và cùng nội dung thì trả lại đơn cũ. Hỏi sâu: mở phụ lục phần Tuấn.")))
+    s = d.slide("Đặt hàng: hỏng ở đâu, trả lại từ đó")
     problem(d, s, "đơn hỏng giữa chừng thì treo hàng; bấm hai lần thì trùng đơn")
     st = [("Khoá đơn", "order"), ("Giữ tồn", "product"), ("Giữ voucher", "promotion"), ("Lưu đơn", "order"),
           ("Thanh toán", "payment")]
@@ -367,8 +356,7 @@ def build():
     ], size=18, title="Hai người mua chiếc cuối cùng")
     big(d, s, "không treo hàng, bấm hai lần vẫn chỉ một đơn")
 
-    s = d.slide("Flash Sale: kiểm hết rồi mới trừ", notes=note(TUAN, "0,4", (
-        "Redis chạy trọn script rồi mới nhận lệnh khác. Người thứ 500 chờ (500 − 50) / 50 = 9 giây.")))
+    s = d.slide("Flash Sale: kiểm hết rồi mới trừ")
     problem(d, s, "hàng nghìn người tranh vài suất trong một giây")
     for i, (t, l) in enumerate([("Hàng chờ", ["50 người mỗi giây"]),
                                 ("Pha 1: kiểm tất cả", ["suất, giới hạn, voucher"]),
@@ -383,9 +371,7 @@ def build():
     d.text(s, X0, 5.1, W0, 0.6, "1.000 yêu cầu tranh 100 suất", size=26, align=PP_ALIGN.CENTER)
     d.text(s, X0, 5.7, W0, 0.9, "Bán đúng 100", size=34, bold=True, color=RGBColor(0xC0, 0, 0), align=PP_ALIGN.CENTER)
 
-    s = d.slide("Trợ lý AI: kiểm từng câu trước khi hiện", notes=note(TAI, "1", (
-        "Câu 239.000đ là câu giả định để minh hoạ. Điểm chấm ngày 13/12 trên Claude Sonnet 5.5; prod nay chạy 5.6, chưa chấm lại. "
-        "Hỏi sâu: mở phụ lục phần Tài.")))
+    s = d.slide("Trợ lý AI: kiểm từng câu trước khi hiện")
     problem(d, s, "AI có thể bịa giá, lộ dữ liệu, bị khách cài lệnh")
     for i, (t, l) in enumerate([("Lọc câu hỏi", ["chặn cài lệnh"]), ("Claude", ["dùng quyền của khách"]),
                                 ("Kiểm từng câu", ["giá, tên, mã"]), ("Khách", [])]):
@@ -403,8 +389,7 @@ def build():
     d.caption(s, 6.95, iy + ih + 0.02, 2.85, "Từ chối câu cài lệnh (prod)")
     big(d, s, "đạt 108–109/109 câu, chặn 45/45 câu cài lệnh")
 
-    s = d.slide("Đã giải quyết tới đâu", notes=note(TIEP, "0,45", (
-        "Nói luôn phần chưa đạt. 7,9 giây là p95 với 200 người đặt cùng lúc khi tắt giới hạn tần suất; bật thì 205 ms, phần vượt hạn mức nhận 429. Bảng đủ số đo và hạn chế ở phụ lục slide 4, 5.")))
+    s = d.slide("Đã giải quyết tới đâu")
     d.banner(s, X0, 1.25, half, "Đã giải quyết", [
         "Thương hiệu: 24 website riêng",
         "Bán vượt: 100 suất, bán đúng 100",
@@ -419,17 +404,28 @@ def build():
     ], size=18, body_h=3.3)
     big(d, s, "Riêng ở mặt tiền, chung ở hạ tầng", "")
 
-    s = d.slide("Demo: nexusmartai.store", notes=note(f"{TIEP} thao tác, {TAI} nói bước 4", "4", (
-        "Dùng shop Kho Basic Sài Gòn (saigon-basics), không dùng Bạch Đằng. Đăng nhập sẵn tab người bán và tab người mua. "
-        "VietQR là tài khoản thật: KHÔNG chuyển tiền. Mạng lỗi: video trong .runs/walkthrough-2312b/video.")))
+    s = d.slide("Demo: nexusmartai.store")
     for i, t in enumerate(["Đổi giao diện website", "Tìm áo, đặt hàng, trả VietQR", "Shop xác nhận tiền",
                            "Hỏi trợ lý AI, chat với shop"], 1):
         d.numbered(s, 1.5 + (i - 1) * 1.2, i, t, size=24)
 
     d.drop_template_slides(keep_ids={id(cover)})
+    read_aloud_notes(d)
     mute_red(d.prs)
     d.prs.save(OUT)
     print("saved", OUT, len(d.prs.slides), "slides")
+
+
+def read_aloud_notes(d):
+    """Ghi chú dưới slide là lời đọc nguyên văn trong loi-thuyet-trinh.md, để chỉ sửa ở một nơi."""
+    md = (HERE / "loi-thuyet-trinh.md").read_text(encoding="utf-8").replace("**", "").replace("`", "")
+    talk, demo = md.split("\n# Phần nói\n")[1].split("\n# Phần demo\n")
+    parts = [p.split("\n---")[0].strip() for p in talk.split("\n### ")[1:]]
+    parts.append("Demo\n\n" + demo.split("\n---")[0].replace("### ", "").strip())
+    slides = list(d.prs.slides)
+    assert len(parts) == len(slides), (len(parts), len(slides))
+    for s, txt in zip(slides, parts):
+        d.notes(s, txt)
 
 
 def problem(d, s, txt):
