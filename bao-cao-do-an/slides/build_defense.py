@@ -305,7 +305,7 @@ def build():
     arrow(s, xs[3] + bw / 2, 2.8, xs[3] + bw / 2, 3.6, lw=2, both=True)
     box(s, X0, 5.35, W0, 0.7, "aiops: đứng ngoài đường gọi của khách", size=17, special=True)
     arrow(s, 5.0, 4.9, 5.0, 5.35, dashed=True, lw=2)
-    big(d, s, "13 service tự viết, chạy trên hai máy", "")
+    big(d, s, "aiops hay thông báo hỏng, khách vẫn mua được")
 
     s = d.slide("AIOps: tự phát hiện và xử lý sự cố", notes=note(TAN, "0,6", (
         "Thêm ngưỡng cứng: vượt là báo ngay, kể cả khi chưa có dữ liệu nền. 19,2 giây đo trên Docker Compose. "
@@ -325,7 +325,7 @@ def build():
         "!bất thường khi  x ≥ mức tối thiểu",
         "!           và  (z ≥ 3  hoặc  d ≥ 2,5)",
     ], size=18, title="Khi nào coi là bất thường")
-    big(d, s, "gây 5 kiểu lỗi, phát hiện đủ 5, trung bình 19,2 giây")
+    big(d, s, "gây 5 kiểu lỗi ở môi trường thử, phát hiện đủ 5")
 
     s = d.slide("Mỗi shop một website, dữ liệu tách riêng", notes=note(THAI, "0,65", (
         "Khách không được tự khai mình ở shop nào. Hỏi sâu: mở phụ lục phần Thái.")))
@@ -409,10 +409,10 @@ def build():
         "Thương hiệu: 24 website riêng",
         "Bán vượt: 100 suất, bán đúng 100",
         "Tư vấn: AI trả lời có căn cứ",
-        "Trực máy: phát hiện 5/5 kiểu lỗi",
+        "Trực máy: phát hiện 5/5 lỗi thử",
     ], size=18, body_h=3.3)
     d.banner(s, X0 + half + 0.3, 1.25, half, "Chưa giải quyết xong", [
-        "Tắt giới hạn tần suất: 7,9 giây",
+        "Đặt hàng khi tắt giới hạn: 7,9 giây",
         "Dữ liệu chỉ nằm ở một máy",
         "Trợ lý AI trả lời sau khoảng 5 giây",
         "ZaloPay, SMS, embedding còn giả lập",

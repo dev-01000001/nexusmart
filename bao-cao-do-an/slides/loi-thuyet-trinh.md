@@ -30,9 +30,9 @@ NexusMart cho mỗi shop một website riêng, còn hạ tầng thì dùng chung
 
 ### Slide 3 · Kiến trúc hệ thống (Tân) · 0,5 phút
 
-Em là Phạm Ngọc Tân. Hệ thống có mười ba service. Bài toán đầu tiên là một service hỏng thì không được kéo sập cả hệ thống.
+Em là Phạm Ngọc Tân. Hệ thống có mười ba service. Các shop dùng chung hạ tầng, nên một service hỏng không được kéo sập tất cả.
 
-Vì vậy mỗi service giữ CSDL riêng, không đọc chéo của nhau. Việc không cần trả lời ngay thì gửi qua NATS, bên nhận xử lý sau. Còn aiops đứng ngoài đường gọi của khách, nên aiops hỏng thì khách vẫn mua hàng được.
+Vì vậy mỗi service giữ CSDL riêng, không đọc chéo của nhau. Việc không cần trả lời ngay, như gửi thông báo, thì đi qua NATS, bên nhận xử lý sau. Còn aiops đứng ngoài đường gọi của khách. Vì vậy thông báo hay aiops hỏng thì khách vẫn mua hàng được.
 
 > Hỏi sâu: phụ lục 11 đến 13. Nói thẳng nếu được hỏi: CSDL, Redis, NATS chỉ nằm ở máy 1, máy 1 hỏng thì hệ thống dừng.
 
@@ -40,7 +40,7 @@ Vì vậy mỗi service giữ CSDL riêng, không đọc chéo của nhau. Việ
 
 Shop nhỏ không có ai trực, nên hệ thống phải tự trực. Mười giây một lần, aiops so từng service với chính nó: lệch xa mức trung bình, hoặc tăng vọt so với vừa rồi, thì coi là bất thường.
 
-Khi payment chết, gateway cũng báo lỗi theo. Aiops gom hai tín hiệu về đúng payment. Claude tìm nguyên nhân, còn luật cố định trong code quyết định có được khởi động lại hay không. Nhóm em gây năm kiểu lỗi, hệ thống phát hiện đủ năm, trung bình 19 giây.
+Khi payment chết, gateway cũng báo lỗi theo. Aiops gom hai tín hiệu về đúng payment. Claude tìm nguyên nhân, còn luật cố định trong code quyết định có được khởi động lại hay không. Nhóm em gây năm kiểu lỗi trên môi trường thử, hệ thống phát hiện đủ năm, trung bình sau 19 giây.
 
 > Hỏi sâu: phụ lục 14, 15. Ngoài công thức trên slide còn có ngưỡng cứng: vượt là báo ngay. Số 19,2 giây đo trên Docker Compose, lúc đó aiops chưa bật tự xử lý; prod bật từ 23/12.
 
@@ -94,7 +94,7 @@ Sau đây nhóm em xin demo.
 
 ## Demo · slide 10 (Tiệp thao tác, Tài nói bước 4; khoảng 4 phút)
 
-*[Trước buổi: đăng nhập sẵn tab người bán và tab người mua của Kho Basic Sài Gòn (`saigon-basics.nexusmartai.store`). Tập đủ bốn bước ít nhất một lượt.]*
+*[Trước buổi: đăng nhập sẵn tab người bán và tab người mua của Kho Basic Sài Gòn (`saigon-basics.nexusmartai.store`). Tập đủ bốn bước ít nhất một lượt, sau khi prod đã deploy xong bản mới nhất.]*
 
 **Bước 1 – Mỗi shop một website (Tiệp, khoảng 40 giây).** Đây là Kênh Người Bán. Em đổi màu chủ đạo rồi bấm Xuất bản. *[Mở website shop, tải lại sau khoảng 5 giây]* Website đổi ngay, không cần sửa code, vì giao diện chỉ là một cấu hình của shop.
 
