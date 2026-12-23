@@ -2580,7 +2580,13 @@ func (m *MemoryStore) ApplyShipmentUpdate(_ context.Context, params ShipmentUpda
 		}
 
 	default:
-		if params.TrackingCode != "" {
+		if shipStatus == "cancelled" {
+			if curTracking != "" && (cur == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || cur == orderv1.OrderStatus_ORDER_STATUS_PREPARING) {
+				ord.TrackingCode, ord.LabelURL = "", ""
+				ord.ConfirmedAt, ord.UpdatedAt = &now, now
+				m.orders[ord.ID] = ord
+			}
+		} else if params.TrackingCode != "" {
 			ord.TrackingCode = params.TrackingCode
 			ord.UpdatedAt = now
 			m.orders[ord.ID] = ord

@@ -120,8 +120,10 @@ type Shipment struct {
 	ToProvinceCode    string
 	ToWardCode        string
 	LastEventAt       *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// ExpectedDeliveryAt is the delivery date the carrier gave; nil when it gives none.
+	ExpectedDeliveryAt *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // ShipmentEvent represents a status transition entry in a shipment timeline.
@@ -146,6 +148,7 @@ type ShopShippingSettings struct {
 	FreeShipEnabled     bool
 	FreeShipMinOrderVND int64
 	FreeShipMaxVND      int64
+	InspectionPolicy    string // carrier.Inspection*; empty in an update keeps the saved value
 	UpdatedAt           time.Time
 }
 
@@ -284,6 +287,7 @@ type Repository interface {
 	ApplyWebhookEvent(ctx context.Context, params WebhookUpdateParams) (*Shipment, WebhookUpdateOutcome, error)
 	ListActiveShipments(ctx context.Context, limit int, afterUpdatedAt *time.Time, afterID string) ([]Shipment, error)
 	ClaimActiveShipmentsForPoll(ctx context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]Shipment, error)
+	SetExpectedDelivery(ctx context.Context, shipmentID string, at time.Time) error
 
 	GetActiveShipmentCreateJob(ctx context.Context, orderID, direction string) (*ShipmentCreateJob, error)
 	GetShipmentCreateJobByID(ctx context.Context, jobID string) (*ShipmentCreateJob, error)
@@ -1030,7 +1034,7 @@ const shipmentColumns = `
 	status, fee_vnd, cod_amount_vnd, weight_grams,
 	from_name, from_phone, from_street_address, from_province_code, from_ward_code,
 	to_name, to_phone, to_street_address, to_province_code, to_ward_code,
-	last_event_at, created_at, updated_at
+	last_event_at, expected_delivery_at, created_at, updated_at
 `
 
 const shipmentReturningColumns = `
@@ -1039,7 +1043,7 @@ const shipmentReturningColumns = `
 	s.status, s.fee_vnd, s.cod_amount_vnd, s.weight_grams,
 	s.from_name, s.from_phone, s.from_street_address, s.from_province_code, s.from_ward_code,
 	s.to_name, s.to_phone, s.to_street_address, s.to_province_code, s.to_ward_code,
-	s.last_event_at, s.created_at, s.updated_at
+	s.last_event_at, s.expected_delivery_at, s.created_at, s.updated_at
 `
 
 func scanShipment(row pgx.Row) (*Shipment, error) {
@@ -1072,6 +1076,7 @@ func scanShipment(row pgx.Row) (*Shipment, error) {
 		&sh.ToProvinceCode,
 		&sh.ToWardCode,
 		&sh.LastEventAt,
+		&sh.ExpectedDeliveryAt,
 		&sh.CreatedAt,
 		&sh.UpdatedAt,
 	)
@@ -1083,6 +1088,35 @@ func scanShipment(row pgx.Row) (*Shipment, error) {
 	}
 	sh.Direction = NormalizeDirection(sh.Direction)
 	return &sh, nil
+}
+
+// insertShipment adds sh unless the order already has an active shipment in that direction, and reports whether it did.
+func insertShipment(ctx context.Context, tx pgx.Tx, sh *Shipment) (bool, error) {
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO shipments (
+			id, order_id, order_code, shop_id, buyer_id, direction, return_request_id, redelivery_count,
+			carrier_code, service_code, tracking_code, label_url,
+			status, fee_vnd, cod_amount_vnd, weight_grams,
+			from_name, from_phone, from_street_address, from_province_code, from_ward_code,
+			to_name, to_phone, to_street_address, to_province_code, to_ward_code,
+			expected_delivery_at, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
+		ON CONFLICT (order_id, direction) WHERE status <> 'cancelled' AND NOT (direction = 'RETURN' AND status = 'returned') DO NOTHING
+	`,
+		sh.ID, sh.OrderID, sh.OrderCode, sh.ShopID, sh.BuyerID, sh.Direction, sh.ReturnRequestID, sh.RedeliveryCount,
+		sh.CarrierCode, sh.ServiceCode, sh.TrackingCode, sh.LabelURL,
+		sh.Status, sh.FeeVND, sh.CODAmountVND, sh.WeightGrams,
+		sh.FromName, sh.FromPhone, sh.FromStreetAddress, sh.FromProvinceCode, sh.FromWardCode,
+		sh.ToName, sh.ToPhone, sh.ToStreetAddress, sh.ToProvinceCode, sh.ToWardCode,
+		sh.ExpectedDeliveryAt, sh.CreatedAt, sh.UpdatedAt,
+	)
+	return tag.RowsAffected() > 0, err
+}
+
+// SetExpectedDelivery saves the carrier's latest delivery date. It leaves updated_at alone: nothing happened to the parcel.
+func (s *PGStore) SetExpectedDelivery(ctx context.Context, shipmentID string, at time.Time) error {
+	_, err := s.pool.Exec(ctx, `UPDATE shipments SET expected_delivery_at = $2 WHERE id = $1`, shipmentID, at)
+	return err
 }
 
 // GetShipmentByID retrieves a shipment by its primary key ID.
@@ -1195,29 +1229,12 @@ func (s *PGStore) CreateShipment(ctx context.Context, sh *Shipment, initialEvent
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	tag, err := tx.Exec(ctx, `
-		INSERT INTO shipments (
-			id, order_id, order_code, shop_id, buyer_id, direction, return_request_id, redelivery_count,
-			carrier_code, service_code, tracking_code, label_url,
-			status, fee_vnd, cod_amount_vnd, weight_grams,
-			from_name, from_phone, from_street_address, from_province_code, from_ward_code,
-			to_name, to_phone, to_street_address, to_province_code, to_ward_code,
-			created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
-		ON CONFLICT (order_id, direction) WHERE status <> 'cancelled' AND NOT (direction = 'RETURN' AND status = 'returned') DO NOTHING
-	`,
-		sh.ID, sh.OrderID, sh.OrderCode, sh.ShopID, sh.BuyerID, sh.Direction, sh.ReturnRequestID, sh.RedeliveryCount,
-		sh.CarrierCode, sh.ServiceCode, sh.TrackingCode, sh.LabelURL,
-		sh.Status, sh.FeeVND, sh.CODAmountVND, sh.WeightGrams,
-		sh.FromName, sh.FromPhone, sh.FromStreetAddress, sh.FromProvinceCode, sh.FromWardCode,
-		sh.ToName, sh.ToPhone, sh.ToStreetAddress, sh.ToProvinceCode, sh.ToWardCode,
-		sh.CreatedAt, sh.UpdatedAt,
-	)
+	inserted, err := insertShipment(ctx, tx, sh)
 	if err != nil {
 		return nil, false, fmt.Errorf("insert shipment: %w", err)
 	}
 
-	if tag.RowsAffected() == 0 {
+	if !inserted {
 		existing, fetchErr := scanShipment(tx.QueryRow(ctx, `
 			SELECT `+shipmentColumns+`
 			FROM shipments
@@ -1811,7 +1828,7 @@ func (s *PGStore) GetShopShippingSettings(ctx context.Context, shopID string) (*
 		SELECT shop_id, enabled_carrier_codes, default_weight_grams,
 		       default_length_cm, default_width_cm, default_height_cm,
 		       free_ship_enabled, free_ship_min_order_vnd, free_ship_max_vnd,
-		       updated_at
+		       inspection_policy, updated_at
 		FROM shop_shipping_settings
 		WHERE shop_id = $1
 	`, shopID).Scan(
@@ -1824,6 +1841,7 @@ func (s *PGStore) GetShopShippingSettings(ctx context.Context, shopID string) (*
 		&cfg.FreeShipEnabled,
 		&cfg.FreeShipMinOrderVND,
 		&cfg.FreeShipMaxVND,
+		&cfg.InspectionPolicy,
 		&cfg.UpdatedAt,
 	)
 	if err != nil {
@@ -1844,8 +1862,8 @@ func (s *PGStore) UpsertShopShippingSettings(ctx context.Context, settings *Shop
 			shop_id, enabled_carrier_codes, default_weight_grams,
 			default_length_cm, default_width_cm, default_height_cm,
 			free_ship_enabled, free_ship_min_order_vnd, free_ship_max_vnd,
-			updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			updated_at, inspection_policy
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE(NULLIF($11, ''), 'VIEW_ONLY'))
 		ON CONFLICT (shop_id) DO UPDATE
 		SET enabled_carrier_codes = EXCLUDED.enabled_carrier_codes,
 		    default_weight_grams = EXCLUDED.default_weight_grams,
@@ -1855,11 +1873,12 @@ func (s *PGStore) UpsertShopShippingSettings(ctx context.Context, settings *Shop
 		    free_ship_enabled = EXCLUDED.free_ship_enabled,
 		    free_ship_min_order_vnd = EXCLUDED.free_ship_min_order_vnd,
 		    free_ship_max_vnd = EXCLUDED.free_ship_max_vnd,
+		    inspection_policy = COALESCE(NULLIF($11, ''), shop_shipping_settings.inspection_policy),
 		    updated_at = EXCLUDED.updated_at
 		RETURNING shop_id, enabled_carrier_codes, default_weight_grams,
 		          default_length_cm, default_width_cm, default_height_cm,
 		          free_ship_enabled, free_ship_min_order_vnd, free_ship_max_vnd,
-		          updated_at
+		          inspection_policy, updated_at
 	`,
 		settings.ShopID,
 		settings.EnabledCarrierCodes,
@@ -1871,6 +1890,7 @@ func (s *PGStore) UpsertShopShippingSettings(ctx context.Context, settings *Shop
 		settings.FreeShipMinOrderVND,
 		settings.FreeShipMaxVND,
 		now,
+		settings.InspectionPolicy,
 	).Scan(
 		&saved.ShopID,
 		&saved.EnabledCarrierCodes,
@@ -1881,6 +1901,7 @@ func (s *PGStore) UpsertShopShippingSettings(ctx context.Context, settings *Shop
 		&saved.FreeShipEnabled,
 		&saved.FreeShipMinOrderVND,
 		&saved.FreeShipMaxVND,
+		&saved.InspectionPolicy,
 		&saved.UpdatedAt,
 	)
 	if err != nil {

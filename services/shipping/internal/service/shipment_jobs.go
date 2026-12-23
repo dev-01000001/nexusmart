@@ -117,17 +117,11 @@ func (s *ShippingService) createForwardShipment(ctx context.Context, in CreateSh
 		return s.enqueueShipmentCreateJob(ctx, in, provider.Code(), clientOrderCode, s.nowFn(), "")
 	}
 
-	res, err := provider.CreateShipment(ctx, carrier.ShipmentRequest{
-		OrderID:         in.OrderID,
-		ClientOrderCode: clientOrderCode,
-		ShopID:          in.ShopID,
-		ServiceCode:     in.ServiceCode,
-		CODAmountVND:    in.CODAmountVND,
-		WeightGrams:     in.WeightGrams,
-		FromAddress:     in.FromAddress,
-		ToAddress:       in.ToAddress,
-		ItemsSummary:    in.ItemsSummary,
-	})
+	carrierReq, err := s.carrierRequest(ctx, in, clientOrderCode)
+	if err != nil {
+		return nil, err
+	}
+	res, err := provider.CreateShipment(ctx, carrierReq)
 	if err != nil {
 		if enqueueOnTransient && s.isTransientCreateCarrierError(ctx, err) {
 			return s.enqueueShipmentCreateJob(ctx, in, provider.Code(), clientOrderCode, s.nowFn().Add(s.createRetryBackoff(0)), err.Error())
@@ -141,6 +135,28 @@ func (s *ShippingService) createForwardShipment(ctx context.Context, in CreateSh
 		return nil, fmt.Errorf("persist shipment: %w", err)
 	}
 	return &CreateShipmentOutcome{Shipment: saved, AlreadyExisted: alreadyExisted}, nil
+}
+
+// carrierRequest is what the carrier gets for a forward shipment, both at once and from a queued job.
+func (s *ShippingService) carrierRequest(ctx context.Context, in CreateShipmentInput, clientOrderCode string) (carrier.ShipmentRequest, error) {
+	st, err := s.GetShopShippingSettings(ctx, in.ShopID)
+	if err != nil {
+		return carrier.ShipmentRequest{}, fmt.Errorf("load shop shipping settings: %w", err)
+	}
+	return carrier.ShipmentRequest{
+		OrderID:          in.OrderID,
+		ClientOrderCode:  clientOrderCode,
+		ShopID:           in.ShopID,
+		ServiceCode:      in.ServiceCode,
+		CODAmountVND:     in.CODAmountVND,
+		WeightGrams:      in.WeightGrams,
+		Size:             parcelSize(st),
+		FromAddress:      in.FromAddress,
+		ToAddress:        in.ToAddress,
+		ItemsSummary:     in.ItemsSummary,
+		InspectionPolicy: st.InspectionPolicy,
+		PickupShift:      in.PickupShift,
+	}, nil
 }
 
 func (s *ShippingService) resolveForwardCarrier(ctx context.Context, rawCode string) (carrier.Carrier, error) {
@@ -268,8 +284,10 @@ func (s *ShippingService) buildCreatedForwardShipment(in CreateShipmentInput, re
 		ToStreetAddress:   strings.TrimSpace(in.ToAddress.StreetAddress),
 		ToProvinceCode:    in.ToAddress.ProvinceCode,
 		ToWardCode:        in.ToAddress.WardCode,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+
+		ExpectedDeliveryAt: timeOrNil(res.ExpectedDeliveryAt),
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 	initEv := &store.ShipmentEvent{
 		ID:          uuid.NewString(),
@@ -389,17 +407,12 @@ func (s *ShippingService) executeClaimedShipmentCreateJob(ctx context.Context, j
 	s.enrichGHNAddress(ctx, &in.FromAddress)
 	s.enrichGHNAddress(ctx, &in.ToAddress)
 
-	res, err := provider.CreateShipment(ctx, carrier.ShipmentRequest{
-		OrderID:         in.OrderID,
-		ClientOrderCode: job.ClientOrderCode, // Immutable per job so carrier deduplicates retries.
-		ShopID:          in.ShopID,
-		ServiceCode:     in.ServiceCode,
-		CODAmountVND:    in.CODAmountVND,
-		WeightGrams:     in.WeightGrams,
-		FromAddress:     in.FromAddress,
-		ToAddress:       in.ToAddress,
-		ItemsSummary:    in.ItemsSummary,
-	})
+	// The client order code stays the same for all attempts of a job so that the carrier deduplicates them.
+	carrierReq, err := s.carrierRequest(ctx, in, job.ClientOrderCode)
+	if err != nil {
+		return err
+	}
+	res, err := provider.CreateShipment(ctx, carrierReq)
 	if err != nil {
 		// If OUR worker/per-job context expired (shutdown or tick timeout), do NOT burn a retry attempt.
 		// Genuine carrier timeouts inside ResilientCarrier (attemptCtx) leave ctx.Err() == nil and STILL count.
@@ -434,7 +447,7 @@ func (s *ShippingService) executeClaimedShipmentCreateJob(ctx context.Context, j
 		// E18 race compensation: order was cancelled while carrier.CreateShipment was in-flight.
 		// Cancel the newly created carrier shipment immediately so no orphan remains at the carrier.
 		cancelCtx, cancelCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		cancelErr := provider.CancelShipment(cancelCtx, res.TrackingCode)
+		cancelErr := provider.CancelShipment(cancelCtx, res.TrackingCode, "Đơn hàng đã hủy trong lúc tạo vận đơn")
 		cancelCancel()
 		if cancelErr == nil {
 			s.logger.InfoContext(ctx, "compensated shipment created for cancelled order",

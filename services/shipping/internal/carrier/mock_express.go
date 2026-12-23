@@ -206,7 +206,7 @@ func (m *MockExpressAdapter) CreateShipment(ctx context.Context, req ShipmentReq
 	}, nil
 }
 
-func (m *MockExpressAdapter) CancelShipment(_ context.Context, _ string) error {
+func (m *MockExpressAdapter) CancelShipment(_ context.Context, _, _ string) error {
 	return nil
 }
 

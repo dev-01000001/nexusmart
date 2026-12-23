@@ -100,13 +100,24 @@ export interface GwAdminOrder {
   payment_status: string;
   subtotal_vnd: number;
   commission_vnd: number;
+  shipping_fee_vnd?: number;
   total_payable_vnd: number;
+  carrier_code?: string;
+  tracking_code?: string;
   replacement_for_order_id?: string;
   items?: GwAdminOrderItem[];
   shipping_address?: { recipient_name?: string; recipient_phone?: string } | null;
   sales_channel?: SalesChannel | string;
   storefront_shop_id?: string;
   created_at?: string;
+}
+
+/** What the carrier charged and paid for an order's parcel; dates are "" until they happen. */
+export interface GwCarrierSettlement {
+  available: boolean;
+  actual_fee_vnd: number;
+  cod_collected_at: string;
+  cod_transferred_at: string;
 }
 
 export function normalizeAdminOrder(order: GwAdminOrder): GwAdminOrder {

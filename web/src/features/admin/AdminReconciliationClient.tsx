@@ -182,6 +182,7 @@ import {
   pillToneToStatusTone,
   refundStatusTone,
 } from "./config/adminUiHelpers";
+import { CarrierSettlementLookup } from "./finance/CarrierSettlementLookup";
 import { CodCsvImportDialog } from "./finance/CodCsvImportDialog";
 import { useAdminShopNames } from "./useAdminShopNames";
 import { getSellerPayoutStatusMeta } from "@/features/seller/SellerFinancePayoutHelpers";
@@ -1970,6 +1971,8 @@ function ReconciliationContent({
                 </CardHeader>
               </Card>
             ) : null}
+
+            {canReadOrders ? <CarrierSettlementLookup /> : null}
 
             {codResult ? (
               <section className="space-y-3" aria-label="Kết quả đối soát COD vừa nhập">

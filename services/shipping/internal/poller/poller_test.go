@@ -246,6 +246,9 @@ func (m *pollerMemRepo) ListActiveShipments(_ context.Context, limit int, afterU
 	}
 	return active, nil
 }
+func (m *pollerMemRepo) SetExpectedDelivery(_ context.Context, _ string, _ time.Time) error {
+	return nil
+}
 func (m *pollerMemRepo) ClaimActiveShipmentsForPoll(_ context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]store.Shipment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -378,7 +381,7 @@ func (f *fakeLiveCarrier) UpdateShipment(_ context.Context, _ carrier.UpdateShip
 func (f *fakeLiveCarrier) SupportsPickup(_ context.Context, _ carrier.Address) (bool, string) {
 	return true, ""
 }
-func (f *fakeLiveCarrier) CancelShipment(_ context.Context, _ string) error { return nil }
+func (f *fakeLiveCarrier) CancelShipment(_ context.Context, _, _ string) error { return nil }
 func (f *fakeLiveCarrier) GetStatus(ctx context.Context, trackingCode string) (*carrier.TrackingStatus, error) {
 	f.pollCalls.Add(1)
 	if f.statusFn != nil {

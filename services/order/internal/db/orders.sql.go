@@ -4642,6 +4642,21 @@ func (q *Queries) ReleaseOrderAddressChangeWithBackoff(ctx context.Context, arg 
 	return result.RowsAffected(), nil
 }
 
+const releaseOrderShipment = `-- name: ReleaseOrderShipment :exec
+UPDATE orders
+SET tracking_code = '',
+    label_url = '',
+    confirmed_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1
+`
+
+// The carrier dropped the waybill before pickup: the seller needs a new one, and a new deadline for it.
+func (q *Queries) ReleaseOrderShipment(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, releaseOrderShipment, id)
+	return err
+}
+
 const releaseOutboxEventClaims = `-- name: ReleaseOutboxEventClaims :execrows
 UPDATE outbox_events
 SET claimed_until = NULL,

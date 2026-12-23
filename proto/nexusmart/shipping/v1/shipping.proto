@@ -80,7 +80,7 @@ message Shipment {
   ShipmentDirection direction = 13;
   string return_request_id = 14;
   int32 redelivery_count = 15;
-  // created_at plus the delivery days quoted at checkout for this service and route.
+  // The date the carrier gave, or created_at plus the delivery days quoted at checkout when it gave none.
   // Set only while the first delivery attempt is still ahead (created, picking, delivering).
   google.protobuf.Timestamp estimated_delivery_at = 16;
   // "LOST" or "DAMAGED" while status is FAILED because the carrier lost or broke the parcel; empty otherwise.
@@ -115,6 +115,8 @@ message ShopShippingSettings {
   bool free_ship_enabled = 8;
   int64 free_ship_min_order_vnd = 9;
   int64 free_ship_max_vnd = 10;
+  // What the buyer may do with the parcel before paying the courier: NOT_ALLOWED, VIEW_ONLY (default) or TRY_ON.
+  string inspection_policy = 11;
 }
 
 message ShipmentEvent {
@@ -219,6 +221,9 @@ message CreateShipmentRequest {
   bool enqueue_only = 11;
   // Populated by order service from the order record (e.g. NM-YYYYMMDD-XXXXXXXX) for shipping label display.
   string order_code = 12;
+  // One of GetShipmentOptionsResponse.pickup_shifts. The carrier picks up in its earliest slot
+  // when this is empty or the slot has passed.
+  string pickup_shift = 13;
 }
 
 message CreateShipmentResponse {
@@ -305,6 +310,8 @@ message UpdateShopShippingSettingsRequest {
   bool free_ship_enabled = 7;
   int64 free_ship_min_order_vnd = 8;
   int64 free_ship_max_vnd = 9;
+  // NOT_ALLOWED, VIEW_ONLY or TRY_ON; empty keeps the saved value.
+  string inspection_policy = 10;
 }
 
 message UpdateShopShippingSettingsResponse {
@@ -330,6 +337,46 @@ message UpdateShipmentRequest {
 message UpdateShipmentResponse {
   Shipment shipment = 1;
   bool updated = 2;
+}
+
+// --- GHN: what a seller can choose or should know before creating a waybill ---
+
+message GetShipmentOptionsRequest {
+  string carrier_code = 1;
+  // The buyer's address, only used to ask the carrier about delays there.
+  string to_ward_code = 2;
+  string to_street_address = 3;
+}
+
+message GetShipmentOptionsResponse {
+  // Pickup slots the carrier offers, earliest first. Empty when there is nothing to choose.
+  repeated string pickup_shifts = 1;
+  // The carrier's own notice about delays at the delivery address. Empty when there is none.
+  string delivery_warning = 2;
+}
+
+message RequestShipmentReturnRequest {
+  string order_id = 1;
+}
+
+message RequestShipmentReturnResponse {
+  Shipment shipment = 1;
+}
+
+message AdminGetCarrierSettlementRequest {
+  string order_id = 1;
+}
+
+// What the carrier charged and paid for the forward shipment, read live from the carrier.
+message AdminGetCarrierSettlementResponse {
+  // False when the carrier has no such API; the other fields are then empty.
+  bool available = 1;
+  // The current total charged, after reweighing, return and address-change fees.
+  int64 actual_fee_vnd = 2;
+  // Unset until the carrier has collected the COD amount from the buyer.
+  google.protobuf.Timestamp cod_collected_at = 3;
+  // Unset until the carrier has transferred the COD amount to the platform.
+  google.protobuf.Timestamp cod_transferred_at = 4;
 }
 
 message AdminListCarriersRequest {}
@@ -375,4 +422,7 @@ service ShippingService {
   rpc AdminUpdateCarrier(AdminUpdateCarrierRequest) returns (AdminUpdateCarrierResponse);
   rpc AdminTestCarrier(AdminTestCarrierRequest) returns (AdminTestCarrierResponse);
   rpc UpdateShipment(UpdateShipmentRequest) returns (UpdateShipmentResponse);
+  rpc GetShipmentOptions(GetShipmentOptionsRequest) returns (GetShipmentOptionsResponse);
+  rpc RequestShipmentReturn(RequestShipmentReturnRequest) returns (RequestShipmentReturnResponse);
+  rpc AdminGetCarrierSettlement(AdminGetCarrierSettlementRequest) returns (AdminGetCarrierSettlementResponse);
 }

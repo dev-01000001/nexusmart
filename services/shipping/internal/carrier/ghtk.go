@@ -277,7 +277,7 @@ func (g *GHTKAdapter) SupportsPickup(_ context.Context, addr Address) (bool, str
 	return true, ""
 }
 
-func (g *GHTKAdapter) CancelShipment(ctx context.Context, trackingCode string) error {
+func (g *GHTKAdapter) CancelShipment(ctx context.Context, trackingCode, _ string) error {
 	tok, sandbox := g.sandboxToken()
 	if !sandbox {
 		return nil

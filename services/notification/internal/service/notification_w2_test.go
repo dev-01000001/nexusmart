@@ -1064,3 +1064,58 @@ func TestPreferenceGuardServerEnforcedUCB23(t *testing.T) {
 		t.Fatalf("expected 0 non-security emails when order_email=false and system_email=false, got %+v", mail.sent)
 	}
 }
+
+// GHN refuses a redelivery request while it still retries by itself, so the buyer is told to ask only after that.
+func TestFailedDeliveryTellsTheBuyerWhatComesNext(t *testing.T) {
+	for _, c := range []struct{ carrier, raw, want string }{
+		{"ghn", "delivery_fail", "Đơn vị vận chuyển sẽ giao lại trong lần tới."},
+		{"ghn", "waiting_to_return", "Bạn có thể yêu cầu giao lại"},
+		{"ghtk", "delivery_fail", "Bạn có thể yêu cầu giao lại"},
+	} {
+		svc := NewNotificationService(newMemRepo(), &recordingMailer{}, &stubUserResolver{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		processOrderEvent(t, svc, "evt-next", "shipment.updated", map[string]any{
+			"order_id": "ord-f", "order_code": "NM-F-1", "buyer_id": "buyer-f", "shop_id": "shop-f", "carrier_code": c.carrier,
+			"tracking_code": "T1", "status": "failed", "raw_status": c.raw, "direction": "FORWARD",
+		})
+		got, _, _, _ := svc.ListNotifications(context.Background(), "buyer-f", store.CategoryOrder, false, 1, 10)
+		if len(got) != 1 || !strings.Contains(got[0].Body, c.want) {
+			t.Errorf("%s %s: got %+v, want %q", c.carrier, c.raw, got, c.want)
+		}
+	}
+}
+
+func TestCarrierPickupProblemsTellOnlyTheSeller(t *testing.T) {
+	for _, c := range []struct{ status, raw, direction, desc, wantSeller, wantBuyer string }{
+		{"cancelled", "cancel", "FORWARD", "Đơn vị vận chuyển đã hủy vận đơn: Không liên hệ được cửa hàng", "Vận đơn của đơn NM-P-1 đã bị hủy", ""},
+		{"picking", "pickup_failed", "FORWARD", "Lấy hàng chưa thành công: Cửa hàng hẹn ngày khác", "Chưa lấy được hàng của đơn NM-P-1", ""},
+		{"returning", "return_fail", "FORWARD", "Trả hàng về cửa hàng chưa thành công: Cửa hàng đóng cửa", "Đơn hàng NM-P-1 đang hoàn về kho", ""},
+		{"picking", "picking", "FORWARD", "", "", "Đơn hàng NM-P-1: Đang lấy hàng"},
+		{"picking", "pickup_failed", "RETURN", "Lấy hàng chưa thành công: Khách hẹn ngày khác", "", "Vận đơn trả hàng đơn NM-P-1: Đang lấy hàng trả"},
+	} {
+		t.Run(c.direction+" "+c.raw, func(t *testing.T) {
+			repo := newMemRepo()
+			mail := &recordingMailer{txChecker: &repo.inTx}
+			svc := NewNotificationService(repo, mail, &stubUserResolver{
+				emails:     map[string]string{"buyer-p": "buyer@nexusmart.local", "seller-p": "seller@nexusmart.local"},
+				shopOwners: map[string]string{"shop-p": "seller-p"},
+				txChecker:  &repo.inTx,
+			}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			processOrderEvent(t, svc, "evt-"+c.raw, "shipment.updated", map[string]any{
+				"order_id": "ord-p", "order_code": "NM-P-1", "buyer_id": "buyer-p", "shop_id": "shop-p", "carrier_code": "ghn",
+				"tracking_code": "GHN1", "status": c.status, "raw_status": c.raw, "direction": c.direction, "description": c.desc,
+			})
+			for user, want := range map[string]string{"seller-p": c.wantSeller, "buyer-p": c.wantBuyer} {
+				got, _, _, _ := svc.ListNotifications(context.Background(), user, store.CategoryOrder, false, 1, 10)
+				switch {
+				case want == "" && len(got) != 0:
+					t.Errorf("%s got %+v, want nothing", user, got)
+				case want != "" && (len(got) != 1 || got[0].Title != want || !strings.HasSuffix(got[0].Body, c.desc)):
+					t.Errorf("%s got %+v, want %q ending with %q", user, got, want, c.desc)
+				}
+			}
+			if wantMail := c.wantSeller != ""; wantMail != (len(mail.sent) == 1 && mail.sent[0].To == "seller@nexusmart.local") {
+				t.Errorf("emails = %+v", mail.sent)
+			}
+		})
+	}
+}

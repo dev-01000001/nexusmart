@@ -45,6 +45,15 @@ func TestQuoteCacheKeyRequiresRealOriginAndDestination(t *testing.T) {
 		t.Fatalf("quoteCacheKey() = %q, want %q", validKey, want)
 	}
 
+	// 19,950 g and 20,000 g share a bucket but not a GHN service, and heavy parcels are priced by size.
+	heavy := carrier.FeeRequest{FromProvinceCode: "79", ToProvinceCode: "79", WeightGrams: 20_000, Size: carrier.Dimensions{LengthCM: 40, WidthCM: 30, HeightCM: 20}}
+	light, bigger := heavy, heavy
+	light.WeightGrams = 19_950
+	bigger.Size.HeightCM = 60
+	if k := quoteCacheKey(heavy); k == quoteCacheKey(light) || k == quoteCacheKey(bigger) {
+		t.Fatalf("heavy parcel shares key %q with a light or a bigger one", k)
+	}
+
 	// Distinct COD amounts must produce distinct cache keys (GHN insurance fee depends on COD amount).
 	kCOD0 := quoteCacheKey(carrier.FeeRequest{
 		FromProvinceCode: "79", FromWardCode: "26740",

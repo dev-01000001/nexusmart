@@ -127,6 +127,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "INVALID_GIFT_PROGRAM",
   "GIFT_PROGRAM_OVERLAP",
   "GIFT_PROGRAM_ENDED",
+  "SHIPMENT_RETURN_NOT_ALLOWED",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -243,8 +244,8 @@ function resolveSpecificVietnameseMessage(
 ): string | null {
   const lower = rawMessage.toLowerCase();
 
-  // "Mua X tặng Y" programs (services/promotion/internal/service/gifts.go)
   switch (code) {
+    // "Mua X tặng Y" programs (services/promotion/internal/service/gifts.go)
     case "GIFT_CHANGED":
       return "Quà tặng của đơn vừa thay đổi. Vui lòng xem lại quà rồi đặt hàng lại.";
     case "GIFT_PROGRAM_OVERLAP":
@@ -252,10 +253,11 @@ function resolveSpecificVietnameseMessage(
     case "GIFT_PROGRAM_ENDED":
       return "Chương trình đã kết thúc nên không thể chỉnh sửa.";
     case "INVALID_GIFT_PROGRAM":
+    case "SHIPMENT_RETURN_NOT_ALLOWED": // services/shipping/internal/service/ghn.go
       // The service writes this reason in Vietnamese for the seller; it holds no internal detail.
       return (
         rawMessage
-          .replace(/^INVALID_GIFT_PROGRAM:/, "")
+          .replace(/^[A-Z_]+:/, "")
           .replace(CONTROL_CHAR_RE, " ")
           .trim()
           .slice(0, 200) || null
@@ -452,6 +454,9 @@ function resolveSpecificVietnameseMessage(
       lower.includes("exceeded"))
   ) {
     return "Đơn hàng đã đạt số lần yêu cầu giao lại tối đa (3 lần). Vui lòng liên hệ cửa hàng hoặc đơn vị vận chuyển nếu cần hỗ trợ.";
+  }
+  if (lower.includes("không cho phép yêu cầu giao lại")) {
+    return "Đơn vị vận chuyển chưa nhận yêu cầu giao lại cho vận đơn này. Có thể họ đang tự giao lại; vui lòng chờ hoặc nhắn cửa hàng.";
   }
   if (lower.includes("redelivery") || lower.includes("giao lại")) {
     return "Chỉ có thể yêu cầu giao lại khi vận đơn đang ở trạng thái giao thất bại.";

@@ -2963,7 +2963,13 @@ func (s *PostgresStore) ApplyShipmentUpdate(ctx context.Context, params Shipment
 		}
 
 	default:
-		if params.TrackingCode != "" {
+		if shipStatus == "cancelled" {
+			if curTracking != "" && (curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING) {
+				if err := q.ReleaseOrderShipment(ctx, ord.ID); err != nil {
+					return nil, err
+				}
+			}
+		} else if params.TrackingCode != "" {
 			if err := q.UpdateOrderTrackingCode(ctx, db.UpdateOrderTrackingCodeParams{
 				ID:           ord.ID,
 				TrackingCode: params.TrackingCode,

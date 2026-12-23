@@ -913,3 +913,43 @@ func TestPostgresW3B_ReviewP1_QueuedCancelGuardAndCancelledDeliveringOrphan(t *t
 		}
 	}
 }
+
+func TestPostgresCarrierCancelReleasesTheOrder(t *testing.T) {
+	st, pool := openTempPostgresStore(t)
+	ctx := context.Background()
+	seedPostgresOrder(t, st, "buyer-1", "shop-1", "ord-dropped", "COD", "CONFIRMED")
+	apply := func(event, tracking, status string) db.Order {
+		t.Helper()
+		out, err := st.ApplyShipmentUpdate(ctx, ShipmentUpdateParams{
+			EventID: event, EventType: events.SubjectShipmentUpdated, OrderID: "ord-dropped", CarrierCode: "ghn", ServiceCode: "standard",
+			TrackingCode: tracking, LabelURL: "/labels/" + tracking, ShipmentStatus: status, Now: time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", event, err)
+		}
+		if out.Order == nil {
+			return db.Order{}
+		}
+		return out.Order.Order
+	}
+	if ord := apply("evt-1", "GHN1", "created"); ord.TrackingCode != "GHN1" {
+		t.Fatalf("tracking code = %q", ord.TrackingCode)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE orders SET confirmed_at = NOW() - INTERVAL '100 hours' WHERE id = 'ord-dropped'`); err != nil {
+		t.Fatal(err)
+	}
+	if ord := apply("evt-2", "GHN1", "cancelled"); ord.Status != "PREPARING" || ord.TrackingCode != "" || ord.LabelURL != "" {
+		t.Fatalf("status=%q tracking=%q label=%q", ord.Status, ord.TrackingCode, ord.LabelURL)
+	}
+	if ids, err := st.FindUnshippedOrdersForAutoCancel(ctx, time.Now().Add(-96*time.Hour), 10); err != nil || len(ids) != 0 {
+		t.Fatalf("overdue orders = %v, err = %v", ids, err)
+	}
+	if ord := apply("evt-3", "GHN2", "created"); ord.TrackingCode != "GHN2" {
+		t.Fatalf("new tracking code = %q", ord.TrackingCode)
+	}
+	apply("evt-4", "GHN1", "cancelled") // about the old waybill
+	var tracking string
+	if err := pool.QueryRow(ctx, `SELECT tracking_code FROM orders WHERE id = 'ord-dropped'`).Scan(&tracking); err != nil || tracking != "GHN2" {
+		t.Fatalf("tracking code = %q, err = %v", tracking, err)
+	}
+}

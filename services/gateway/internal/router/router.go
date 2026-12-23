@@ -391,7 +391,7 @@ func New(deps Dependencies) http.Handler {
 					}
 					deps.ShippingLabelProxy.ServeHTTP(w, req)
 				})
-				authed.Post("/shipping/labels/batch", func(w http.ResponseWriter, req *http.Request) {
+				printLabels := func(w http.ResponseWriter, req *http.Request) {
 					claims, _ := auth.ClaimsFromContext(req.Context())
 					isSellerWithShop := auth.HasRole(claims, auth.RoleSeller) && strings.TrimSpace(claims.ShopID) != ""
 					isAuthorizedStaff := auth.HasCapability(claims, auth.CapOrdersRead) || auth.HasCapability(claims, auth.CapCarriersRead)
@@ -404,7 +404,9 @@ func New(deps Dependencies) http.Handler {
 						return
 					}
 					deps.ShippingLabelProxy.ServeHTTP(w, req)
-				})
+				}
+				authed.Post("/shipping/labels/batch", printLabels)
+				authed.Post("/shipping/labels/carrier", printLabels)
 				authed.Post("/orders/{id}/redelivery", h.handleRequestRedelivery)
 
 				// Section 4.8 Notifications & Web Push (UC-B23 / UC-B14)
@@ -514,6 +516,7 @@ func New(deps Dependencies) http.Handler {
 					seller.Post("/orders/{id}/direct-payment/confirm", h.handleSellerConfirmDirectPayment)
 					seller.Post("/refunds/{id}/settle", h.handleSellerSettleRefund)
 					seller.Post("/orders/{id}/ship", h.handleSellerShipOrder)
+					seller.Post("/orders/{id}/shipment/return", h.handleSellerRequestShipmentReturn)
 					seller.Get("/returns", h.handleSellerListReturns)
 					seller.Get("/returns/{id}", h.handleSellerGetReturn)
 					seller.Post("/returns/{id}/respond", h.handleSellerRespondReturn)
@@ -531,6 +534,7 @@ func New(deps Dependencies) http.Handler {
 					// Section 4.7 Seller Shipping Settings
 					seller.Get("/shipping-settings", h.handleSellerGetShippingSettings)
 					seller.Put("/shipping-settings", h.handleSellerUpdateShippingSettings)
+					seller.Post("/shipping/options", h.handleSellerShipmentOptions)
 				})
 
 				// --- Admin / Internal Staff routes (capability matrix per pkg/common/auth/capabilities.json, F9) ---
@@ -606,6 +610,7 @@ func New(deps Dependencies) http.Handler {
 					// Section 4.5 Admin Orders, Manual Review, Reports & Returns
 					admin.With(middleware.RequireCapability(auth.CapOrdersRead)).Get("/orders", h.handleAdminListOrders)
 					admin.With(middleware.RequireCapability(auth.CapOrdersRead)).Get("/orders/needs-review", h.handleAdminListOrdersNeedingReview)
+					admin.With(middleware.RequireCapability(auth.CapOrdersRead)).Get("/orders/{id}/carrier-settlement", h.handleAdminGetCarrierSettlement)
 					admin.With(middleware.RequireCapability(auth.CapOrdersReviewResolve)).Post("/orders/{id}/resolve-review", h.handleAdminResolveOrderReview)
 					admin.With(middleware.RequireCapability(auth.CapReportsRead)).Get("/reports", h.handleAdminReports)
 					admin.With(middleware.RequireCapability(auth.CapReportsRead)).Get("/reports/export", h.handleAdminReportsExport)

@@ -360,6 +360,8 @@ message SellerShipOrderRequest {
   string seller_user_id = 3;
   string carrier_code = 4;
   string service_code = 5;
+  // Passed on to shipping.v1.CreateShipmentRequest.pickup_shift.
+  string pickup_shift = 6;
 }
 
 message SellerShipOrderResponse {

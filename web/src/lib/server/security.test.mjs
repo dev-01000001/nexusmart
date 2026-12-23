@@ -1826,6 +1826,27 @@ test("error-map §4.2 matcher bugs #1-#11 & #13 map backend errors accurately wi
   assert.match(r7.message, /không hỗ trợ yêu cầu giao lại/);
   assert.doesNotMatch(r7.message, /chỉ có thể yêu cầu giao lại khi/i);
 
+  // The carrier refused: neither "wrong status" nor "not supported"
+  const refused = sanitizeGatewayError(409, {
+    error: {
+      code: "FAILED_PRECONDITION",
+      message:
+        "shipment is not in failed status for redelivery: đơn vị vận chuyển không cho phép yêu cầu giao lại cho vận đơn này",
+    },
+  });
+  assert.equal(refused.specific, true);
+  assert.match(refused.message, /chưa nhận yêu cầu giao lại/);
+
+  const noReturn = sanitizeGatewayError(409, {
+    error: {
+      code: "SHIPMENT_RETURN_NOT_ALLOWED",
+      message:
+        "SHIPMENT_RETURN_NOT_ALLOWED: Kiện hàng bị thất lạc hoặc hư hỏng nên không thể hoàn.",
+    },
+  });
+  assert.equal(noReturn.code, "SHIPMENT_RETURN_NOT_ALLOWED");
+  assert.equal(noReturn.message, "Kiện hàng bị thất lạc hoặc hư hỏng nên không thể hoàn.");
+
   // #8: generic "not supported" must NOT trigger reconciliation/PayOS message
   const r8Generic = sanitizeGatewayError(400, {
     error: { code: "INVALID_ARGUMENT", message: "feature X is not supported" },

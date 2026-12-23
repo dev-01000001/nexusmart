@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,6 +60,7 @@ var (
 	ErrRedeliveryNotAllowed        = errors.New("shipment is not in failed status for redelivery")
 	ErrRedeliveryUnsupported       = errors.New("Đơn vị vận chuyển không hỗ trợ yêu cầu giao lại trực tuyến.")
 	ErrRedeliveryAlreadyRequested  = errors.New("Đã có yêu cầu giao lại cho lần giao thất bại hiện tại.")
+	ErrReturnRequestNotAllowed     = errors.New("SHIPMENT_RETURN_NOT_ALLOWED")
 	ErrMaxRedeliveryExceeded       = errors.New("maximum redelivery attempts reached")
 	ErrUpdateUnsupported           = errors.New("UNSUPPORTED: Đơn vị vận chuyển không hỗ trợ cập nhật vận đơn trực tiếp.")
 	ErrShipmentPickedUp            = errors.New("ADDRESS_UPDATE_CARRIER_PICKED_UP: Đơn hàng đã được đơn vị vận chuyển lấy hàng, không thể cập nhật vận đơn trực tiếp.")
@@ -111,6 +113,7 @@ type ShippingService struct {
 	pollWorkers           int
 	pollShipmentTimeout   time.Duration
 	pollLease             time.Duration
+	ghnCallbacks          bool // GHN's webhook is registered and tells why a delivery failed
 	logger                *slog.Logger
 	nowFn                 func() time.Time
 
@@ -503,6 +506,7 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	if req.WeightGrams > MaxParcelWeightGrams {
 		return nil, false, fmt.Errorf("%w: weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
 	}
+	req.Size = parcelSize(shopSettings)
 
 	// Resolve origin from ward or shop pickup address when from_province_code is omitted (SHP-B1).
 	originFromShop := false
@@ -719,7 +723,8 @@ type CreateShipmentInput struct {
 	FromAddress  carrier.Address
 	ToAddress    carrier.Address
 	ItemsSummary string
-	EnqueueOnly  bool `json:"-"`
+	PickupShift  string // title of a GHN pickup slot; empty means the earliest
+	EnqueueOnly  bool   `json:"-"`
 }
 
 // CreateShipment creates a FORWARD carrier shipment idempotently keyed by active (order_id, FORWARD) (UC-SHIP03).
@@ -809,6 +814,11 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 
 	s.enrichGHNAddress(ctx, &in.FromAddress)
 	s.enrichGHNAddress(ctx, &in.ToAddress)
+	shopSettings, err := s.GetShopShippingSettings(ctx, in.ShopID)
+	if err != nil {
+		return nil, false, fmt.Errorf("load shop shipping settings: %w", err)
+	}
+	size := parcelSize(shopSettings)
 
 	platformEnabled, platformMap, err := s.platformEnabledCarriers(ctx)
 	if err != nil {
@@ -848,6 +858,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		ToLegacyDistrict:   in.ToAddress.LegacyDistrict,
 		ToLegacyWard:       in.ToAddress.LegacyWard,
 		WeightGrams:        in.WeightGrams,
+		Size:               size,
 		CODAmountVND:       0,
 		AllowedCarriers:    quoteCarriers,
 	}
@@ -957,6 +968,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 			ServiceCode:     cand.serviceCode,
 			CODAmountVND:    0,
 			WeightGrams:     in.WeightGrams,
+			Size:            size,
 			FromAddress:     in.FromAddress,
 			ToAddress:       in.ToAddress,
 			ItemsSummary:    in.ItemsSummary,
@@ -1007,8 +1019,10 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		ToStreetAddress:   strings.TrimSpace(in.ToAddress.StreetAddress),
 		ToProvinceCode:    in.ToAddress.ProvinceCode,
 		ToWardCode:        in.ToAddress.WardCode,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+
+		ExpectedDeliveryAt: timeOrNil(res.ExpectedDeliveryAt),
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 	initEv := &store.ShipmentEvent{
 		ID:          uuid.NewString(),
@@ -1145,19 +1159,26 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 		ProvinceCode:  in.NewAddress.ProvinceCode,
 		WardCode:      in.NewAddress.WardCode,
 	})
+	shopSettings, err := s.GetShopShippingSettings(ctx, sh.ShopID)
+	if err != nil {
+		return nil, false, fmt.Errorf("load shop shipping settings: %w", err)
+	}
+	size := parcelSize(shopSettings)
 	weightGrams := sh.WeightGrams
 	if weightGrams <= 0 {
-		weightGrams = s.resolveDefaultWeight(ctx, sh.ShopID)
+		weightGrams = cmp.Or(shopSettings.DefaultWeightGrams, defaultWeightGrams)
 	}
 
 	updRes, updErr := provider.UpdateShipment(ctx, carrier.UpdateShipmentRequest{
-		TrackingCode:    sh.TrackingCode,
-		ServiceCode:     sh.ServiceCode,
-		WeightGrams:     weightGrams,
-		FromAddress:     fromAddr,
-		ToAddress:       toAddr,
-		CODAmountVND:    effectiveCOD,
-		HasCODAmountVND: in.HasCODAmountVND,
+		TrackingCode: sh.TrackingCode,
+		ServiceCode:  sh.ServiceCode,
+		WeightGrams:  weightGrams,
+		Size:         size,
+		FromAddress:  fromAddr,
+		ToAddress:    toAddr,
+		CODAmountVND: effectiveCOD,
+		// Carriers limit COD changes, so an unchanged amount must not count as one.
+		HasCODAmountVND: effectiveCOD != sh.CODAmountVND,
 	})
 	if updErr != nil {
 		switch {
@@ -1196,6 +1217,7 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 			ToLegacyDistrict:   toAddr.LegacyDistrict,
 			ToLegacyWard:       toAddr.LegacyWard,
 			WeightGrams:        weightGrams,
+			Size:               size,
 			CODAmountVND:       effectiveCOD,
 		}
 		if quotes, feeErr := provider.CalculateFee(ctx, feeReq); feeErr == nil && len(quotes) > 0 {
@@ -1278,6 +1300,13 @@ func (s *ShippingService) CancelShipment(ctx context.Context, orderID, direction
 				return nil, fmt.Errorf("recheck cancel active shipment create jobs: %w", reCancelErr)
 			}
 		}
+	} else {
+		// syncShipment takes this lock to tell our own cancellation from the carrier's.
+		unlock, lockErr := s.repo.AcquireOrderDirectionLock(ctx, orderID, dir)
+		if lockErr != nil {
+			return nil, fmt.Errorf("%w: lock return shipment cancel: %w", ErrCarrierUnavailable, lockErr)
+		}
+		defer unlock()
 	}
 
 	sh, err := s.repo.GetShipmentByOrderID(ctx, orderID, dir)
@@ -1294,7 +1323,7 @@ func (s *ShippingService) CancelShipment(ctx context.Context, orderID, direction
 	_, _, _ = s.loadCachedConfigs(ctx)
 
 	if provider, ok := s.aggregator.Get(sh.CarrierCode); ok {
-		if err := provider.CancelShipment(ctx, sh.TrackingCode); err != nil {
+		if err := provider.CancelShipment(ctx, sh.TrackingCode, reason); err != nil {
 			if !errors.Is(err, carrier.ErrInvalidCarrierToken) && carrier.IsNonRetryable(err) {
 				return nil, fmt.Errorf("%w: đơn vị vận chuyển từ chối hủy vận đơn này (kiện hàng có thể đã được lấy)", ErrNotCancellable)
 			}
@@ -1520,7 +1549,27 @@ func (s *ShippingService) GetShopShippingSettings(ctx context.Context, shopID st
 		FreeShipEnabled:     false,
 		FreeShipMinOrderVND: 0,
 		FreeShipMaxVND:      0,
+		InspectionPolicy:    carrier.InspectionViewOnly,
 	}, nil
+}
+
+// parcelSize is the shop's default parcel size, or the platform's for a shop without one.
+func parcelSize(st *store.ShopShippingSettings) carrier.Dimensions {
+	if st == nil {
+		st = &store.ShopShippingSettings{}
+	}
+	return carrier.Dimensions{
+		LengthCM: cmp.Or(st.DefaultLengthCM, defaultLengthCM),
+		WidthCM:  cmp.Or(st.DefaultWidthCM, defaultWidthCM),
+		HeightCM: cmp.Or(st.DefaultHeightCM, defaultHeightCM),
+	}
+}
+
+func timeOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 // UpdateShopShippingSettingsResult carries saved settings plus any pickup-area auto-disable warnings (UC-SHIP06).
@@ -1558,6 +1607,11 @@ func (s *ShippingService) UpdateShopShippingSettingsWithResult(ctx context.Conte
 	}
 	if in.FreeShipEnabled && in.FreeShipMaxVND <= 0 {
 		return nil, fmt.Errorf("%w: free_ship_max_vnd must be > 0 when free_ship_enabled is true", ErrInvalidArgument)
+	}
+	switch in.InspectionPolicy {
+	case "", carrier.InspectionNotAllowed, carrier.InspectionViewOnly, carrier.InspectionTryOn:
+	default:
+		return nil, fmt.Errorf("%w: inspection_policy must be NOT_ALLOWED, VIEW_ONLY or TRY_ON", ErrInvalidArgument)
 	}
 
 	cleaned := make([]string, 0, len(in.EnabledCarrierCodes))
@@ -1693,6 +1747,7 @@ func (s *ShippingService) UpdateShopShippingSettingsWithResult(ctx context.Conte
 		FreeShipEnabled:     in.FreeShipEnabled,
 		FreeShipMinOrderVND: in.FreeShipMinOrderVND,
 		FreeShipMaxVND:      in.FreeShipMaxVND,
+		InspectionPolicy:    in.InspectionPolicy,
 	})
 	if err != nil {
 		return nil, err
@@ -2035,7 +2090,7 @@ func (s *ShippingService) HandleOrderCancelled(ctx context.Context, eventID, ord
 	if sh.Status != carrier.StatusCancelled && carrier.IsCancellableStatus(sh.Status) {
 		_, _, _ = s.loadCachedConfigs(ctx)
 		if provider, ok := s.aggregator.Get(sh.CarrierCode); ok {
-			if cancelErr := provider.CancelShipment(ctx, sh.TrackingCode); cancelErr != nil {
+			if cancelErr := provider.CancelShipment(ctx, sh.TrackingCode, reason); cancelErr != nil {
 				return fmt.Errorf("carrier cancel shipment: %w", cancelErr)
 			}
 		}
@@ -2177,59 +2232,138 @@ func (s *ShippingService) pollSingleShipment(ctx context.Context, sh store.Shipm
 	if !shouldPoll {
 		return
 	}
+	if sh.CarrierCode == carrier.CodeGHN && strings.HasPrefix(sh.TrackingCode, "GHN-") {
+		return // made in mock mode: GHN does not know it, and asking about many of them uses up its rate limit
+	}
 
 	shipCtx, cancel := context.WithTimeout(ctx, perShipmentTimeout)
 	defer cancel()
-
-	st, pollErr := provider.GetStatus(shipCtx, sh.TrackingCode)
-	if pollErr != nil {
-		s.logger.WarnContext(shipCtx, "fallback poll failed",
+	if err := s.syncShipment(shipCtx, provider, sh, "", ""); err != nil {
+		s.logger.WarnContext(shipCtx, "shipment status poll failed",
 			slog.String("tracking_code", sh.TrackingCode),
 			slog.String("carrier", sh.CarrierCode),
-			slog.String("error", pollErr.Error()),
+			slog.String("error", err.Error()),
 		)
-		return
+	}
+}
+
+// ghnCallbackGrace is how long a poll leaves a failure to the GHN callback, which also says why it happened.
+const ghnCallbackGrace = 2 * time.Minute
+
+// syncShipment records what changed since the carrier was last asked. A GHN callback passes the status it reports
+// and the reason; the reason counts only while GHN still reports that status.
+func (s *ShippingService) syncShipment(ctx context.Context, provider carrier.Carrier, sh store.Shipment, claimedRaw, reason string) error {
+	st, err := provider.GetStatus(ctx, sh.TrackingCode)
+	if err != nil {
+		return fmt.Errorf("read carrier status: %w", err)
 	}
 	if st == nil || !st.Changed || st.Status == "" {
-		return
-	}
-	exceptionKind := carrier.ExceptionKind(st.RawStatus)
-	if st.Status == sh.Status {
-		if exceptionKind == "" {
-			return
+		if st != nil && st.RawStatus != "" {
+			s.logger.WarnContext(ctx, "carrier reports a status this service does not know",
+				slog.String("tracking_code", sh.TrackingCode),
+				slog.String("raw_status", st.RawStatus),
+			)
 		}
-		// The parcel had already failed and is now lost or damaged: record that once.
-		evs, evErr := s.repo.ListShipmentEvents(shipCtx, sh.ID)
-		if evErr != nil || ShipmentExceptionKind(&sh, evs) == exceptionKind {
-			return
+		return nil
+	}
+	if at := timeOrNil(st.ExpectedDeliveryAt); at != nil && (sh.ExpectedDeliveryAt == nil || !at.Equal(*sh.ExpectedDeliveryAt)) {
+		if err := s.repo.SetExpectedDelivery(ctx, sh.ID, *at); err != nil {
+			return fmt.Errorf("save expected delivery date: %w", err)
+		}
+	}
+
+	raw := cmp.Or(strings.TrimSpace(st.RawStatus), st.Status)
+	if !strings.EqualFold(claimedRaw, raw) {
+		reason = ""
+	}
+	if raw == "ready_to_pick" && reason != "" {
+		raw = carrier.RawPickupFailed
+	}
+	exceptionKind := carrier.ExceptionKind(raw)
+	if st.Status == sh.Status {
+		switch {
+		case exceptionKind != "":
+			// The parcel had already failed and is now lost or damaged: record that once.
+			evs, evErr := s.repo.ListShipmentEvents(ctx, sh.ID)
+			if evErr != nil || ShipmentExceptionKind(&sh, evs) == exceptionKind {
+				return evErr
+			}
+		case raw == carrier.RawWaitingToReturn:
+			// GHN has stopped trying by itself, so from now on the buyer may ask for another attempt.
+			evs, evErr := s.repo.ListShipmentEvents(ctx, sh.ID)
+			if last, _ := latestFailedRawStatus(evs); evErr != nil || last != "delivery_fail" {
+				return evErr
+			}
+		case reason != "" && (raw == carrier.RawPickupFailed || raw == "return_fail"):
+			// Another failed attempt, after which the parcel waits in the same status for the next one.
+		default:
+			return nil
 		}
 	}
 	occurredAt := st.OccurredAt.UTC()
 	if occurredAt.IsZero() {
 		occurredAt = s.nowFn()
 	}
-	rawStatus := strings.TrimSpace(st.RawStatus)
-	if rawStatus == "" {
-		rawStatus = st.Status
+	if reason == "" && s.ghnCallbacks && sh.CarrierCode == carrier.CodeGHN &&
+		(st.Status == carrier.StatusFailed || st.Status == carrier.StatusCancelled) &&
+		s.nowFn().Sub(occurredAt) < ghnCallbackGrace {
+		return nil
 	}
+	if st.Status == carrier.StatusCancelled {
+		// Our own cancellation keeps this lock until the shipment is saved as cancelled. One that is still active
+		// after that was cancelled by the carrier.
+		unlock, lockErr := s.repo.AcquireOrderDirectionLock(ctx, sh.OrderID, sh.Direction)
+		if lockErr != nil {
+			return lockErr
+		}
+		defer unlock()
+		fresh, getErr := s.repo.GetShipmentByID(ctx, sh.ID)
+		if getErr != nil {
+			return getErr
+		}
+		if fresh.Status == carrier.StatusCancelled {
+			return nil
+		}
+	}
+
+	// A poll and a callback that see the same change make the same ID, so it is recorded once.
 	eventID := fmt.Sprintf("poll:%s:%s:%d", sh.TrackingCode, st.Status, occurredAt.Unix())
 	if exceptionKind != "" {
 		eventID += ":" + exceptionKind
+	} else if raw == carrier.RawPickupFailed || raw == carrier.RawWaitingToReturn || raw == "return_fail" {
+		eventID += ":" + raw
 	}
-	if _, _, err := s.HandleWebhook(shipCtx, WebhookInput{
+	_, _, err = s.HandleWebhook(ctx, WebhookInput{
 		EventID:      eventID,
 		CarrierCode:  sh.CarrierCode,
 		TrackingCode: sh.TrackingCode,
 		OrderID:      sh.OrderID,
-		RawStatus:    rawStatus,
-		Description:  st.Description,
+		RawStatus:    raw,
+		Description:  syncDescription(raw, st, reason),
 		OccurredAt:   occurredAt,
-	}); err != nil {
-		s.logger.WarnContext(shipCtx, "apply polled shipment status failed",
-			slog.String("tracking_code", sh.TrackingCode),
-			slog.String("error", err.Error()),
-		)
+	})
+	return err
+}
+
+// syncDescription is the timeline text of a status read from the carrier.
+func syncDescription(raw string, st *carrier.TrackingStatus, reason string) string {
+	text := st.Description
+	switch {
+	case raw == carrier.RawPickupFailed:
+		text = "Lấy hàng chưa thành công"
+	case raw == "return_fail":
+		text = "Trả hàng về cửa hàng chưa thành công"
+	case raw == carrier.RawWaitingToReturn:
+		text = "Đơn vị vận chuyển đã ngừng giao, kiện hàng đang chờ hoàn về cửa hàng"
+	case st.Status == carrier.StatusCancelled:
+		text = "Đơn vị vận chuyển đã hủy vận đơn"
+	case carrier.ExceptionKind(raw) != "":
+		text = carrier.ExceptionDescriptionVI(carrier.ExceptionKind(raw))
 	}
+	if reason != "" {
+		text += ": " + reason
+	}
+	return text
 }
 
 func (s *ShippingService) classifyCarrierCreateError(ctx context.Context, carrierCode string, err error) error {

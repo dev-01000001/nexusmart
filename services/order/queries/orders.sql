@@ -564,6 +564,15 @@ SET tracking_code = CASE WHEN sqlc.arg(tracking_code)::text <> '' THEN sqlc.arg(
     updated_at = NOW()
 WHERE id = $1;
 
+-- name: ReleaseOrderShipment :exec
+-- The carrier dropped the waybill before pickup: the seller needs a new one, and a new deadline for it.
+UPDATE orders
+SET tracking_code = '',
+    label_url = '',
+    confirmed_at = NOW(),
+    updated_at = NOW()
+WHERE id = $1;
+
 -- name: UpdateOrderPaymentStatus :exec
 UPDATE orders
 SET payment_status = $2,

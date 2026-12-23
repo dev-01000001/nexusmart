@@ -553,6 +553,16 @@ func (m *memRepo) ListActiveShipments(_ context.Context, limit int, afterUpdated
 	}
 	return out, nil
 }
+func (m *memRepo) SetExpectedDelivery(_ context.Context, shipmentID string, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, sh := range m.shipments {
+		if sh.ID == shipmentID {
+			sh.ExpectedDeliveryAt = &at
+		}
+	}
+	return nil
+}
 func (m *memRepo) ClaimActiveShipmentsForPoll(_ context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]store.Shipment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -959,9 +969,9 @@ func (c *countingCarrier) CreateShipment(ctx context.Context, req carrier.Shipme
 	return c.Carrier.CreateShipment(ctx, req)
 }
 
-func (c *countingCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
+func (c *countingCarrier) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	c.cancelCalls.Add(1)
-	return c.Carrier.CancelShipment(ctx, trackingCode)
+	return c.Carrier.CancelShipment(ctx, trackingCode, reason)
 }
 
 func TestCreateShipmentIdempotentByOrderID(t *testing.T) {
@@ -1557,7 +1567,7 @@ func (n *nonRetryableCarrier) UpdateShipment(_ context.Context, _ carrier.Update
 func (n *nonRetryableCarrier) SupportsPickup(_ context.Context, _ carrier.Address) (bool, string) {
 	return true, ""
 }
-func (n *nonRetryableCarrier) CancelShipment(_ context.Context, _ string) error { return nil }
+func (n *nonRetryableCarrier) CancelShipment(_ context.Context, _, _ string) error { return nil }
 func (n *nonRetryableCarrier) GetStatus(_ context.Context, _ string) (*carrier.TrackingStatus, error) {
 	return nil, nil
 }
@@ -1588,11 +1598,11 @@ type hookCancelCarrier struct {
 	feeFn    func(ctx context.Context, req carrier.FeeRequest) ([]carrier.Quote, error)
 }
 
-func (h *hookCancelCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
+func (h *hookCancelCarrier) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	if h.cancelFn != nil {
 		return h.cancelFn(ctx, trackingCode)
 	}
-	return h.Carrier.CancelShipment(ctx, trackingCode)
+	return h.Carrier.CancelShipment(ctx, trackingCode, reason)
 }
 
 func (h *hookCancelCarrier) CalculateFee(ctx context.Context, req carrier.FeeRequest) ([]carrier.Quote, error) {
@@ -2158,11 +2168,11 @@ func (r *reviewRecordingCarrier) CalculateFee(ctx context.Context, req carrier.F
 	return r.Carrier.CalculateFee(ctx, req)
 }
 
-func (r *reviewRecordingCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
+func (r *reviewRecordingCarrier) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	if r.cancelFn != nil {
 		return r.cancelFn(ctx, trackingCode)
 	}
-	return r.Carrier.CancelShipment(ctx, trackingCode)
+	return r.Carrier.CancelShipment(ctx, trackingCode, reason)
 }
 
 func (r *reviewRecordingCarrier) SetToken(token string) {

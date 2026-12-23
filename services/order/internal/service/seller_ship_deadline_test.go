@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
+	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -205,5 +207,61 @@ func TestActionDeadlineAt_AudienceAndDueBefore(t *testing.T) {
 	}
 	if n := dueCount(want.Add(time.Hour)); n != 0 {
 		t.Fatalf("shipped order still listed as due (%d)", n)
+	}
+}
+
+// The carrier drops the waybill after the first deadline has passed: the sweep must not cancel the order, and the
+// seller can create another waybill.
+func TestCarrierCancelFreesTheOrderForANewWaybill(t *testing.T) {
+	fx := newPreparingOrder(t, orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD)
+	fx.h.shipping.onCreateShipment = func(req *shippingv1.CreateShipmentRequest) (*shippingv1.CreateShipmentResponse, error) {
+		code := fmt.Sprintf("GHN%d", len(fx.h.shipping.createShipCalls))
+		return &shippingv1.CreateShipmentResponse{Shipment: &shippingv1.Shipment{
+			OrderId: req.GetOrderId(), CarrierCode: "ghn", TrackingCode: code, LabelUrl: "/labels/" + code,
+		}}, nil
+	}
+	ship := func(shift string) {
+		t.Helper()
+		if _, err := fx.h.svc.SellerShipOrder(ctxWithUser("seller-1", "seller", "shop-1"), &orderv1.SellerShipOrderRequest{
+			OrderId: fx.orderID, PickupShift: shift,
+		}); err != nil {
+			t.Fatalf("SellerShipOrder: %v", err)
+		}
+	}
+	const note = "Đơn vị vận chuyển đã hủy vận đơn: Không liên hệ được cửa hàng"
+	carrierCancels := func(eventID string) {
+		t.Helper()
+		if err := fx.h.svc.HandleShipmentUpdated(context.Background(), eventID, events.ShipmentUpdatedPayload{
+			OrderID: fx.orderID, CarrierCode: "ghn", TrackingCode: "GHN1", Status: "cancelled", Description: note,
+		}); err != nil {
+			t.Fatalf("HandleShipmentUpdated: %v", err)
+		}
+	}
+
+	ship("Ca lấy 05-12-2026 (7h00 - 12h00)")
+	if got := fx.h.shipping.createShipCalls[0].GetPickupShift(); got != "Ca lấy 05-12-2026 (7h00 - 12h00)" {
+		t.Errorf("pickup shift = %q", got)
+	}
+	fx.now = fx.now.Add(100 * time.Hour)
+	carrierCancels("evt-1")
+	agg := fx.order(t)
+	if ord := agg.Order; ord.Status != "PREPARING" || ord.TrackingCode != "" || ord.LabelURL != "" {
+		t.Fatalf("status=%q tracking=%q label=%q", ord.Status, ord.TrackingCode, ord.LabelURL)
+	}
+	if last := agg.Timeline[len(agg.Timeline)-1]; last.Note != "[cancelled] "+note {
+		t.Errorf("timeline note = %q", last.Note)
+	}
+	if n := fx.sweep(t); n != 0 {
+		t.Fatal("the sweep cancelled the order before the seller could ship it again")
+	}
+
+	ship("")
+	carrierCancels("evt-2") // about the old waybill
+	if got := fx.order(t).Order.TrackingCode; got != "GHN2" {
+		t.Errorf("tracking code = %q, want the new waybill", got)
+	}
+	fx.now = fx.now.Add(96 * time.Hour)
+	if n := fx.sweep(t); n != 0 {
+		t.Error("the sweep cancelled a shipped order")
 	}
 }

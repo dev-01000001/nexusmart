@@ -13,7 +13,7 @@ Thanh toán đầu tiên giữ COD + VietQR (payOS/SePay mock mặc định); v�
 ## 1. Implement adapter sau interface có sẵn
 
 - [ ] **Shipping (Go)** — theo mẫu `services/shipping/internal/carrier/`:
-  - Implement interface `carrier.Carrier` (`carrier.go`: `Code`, `Name`, `IsMock`, `CalculateFee`, `CreateShipment`, `CancelShipment`, `GetStatus`) trong `services/shipping/internal/carrier/<provider>.go` (mẫu `ghn.go`, `mock_express.go`).
+  - Implement interface `carrier.Carrier` (`carrier.go`: `Code`, `Name`, `IsMock`, `CalculateFee`, `CreateShipment`, `UpdateShipment`, `CancelShipment`, `GetStatus`, `RequestRedelivery`, `SupportsPickup`, `TestConnection`, `SetToken`) trong `services/shipping/internal/carrier/<provider>.go` (mẫu `ghn.go`, `mock_express.go`).
   - Map trạng thái raw của hãng về trạng thái chuẩn trong `MapCarrierStatus` (`carrier.go`).
   - Bọc adapter bằng `carrier.NewResilientCarrier(...)` và đăng ký vào `carrier.NewAggregator(...)` trong `services/shipping/cmd/server/main.go`.
 - [ ] **Payment (Rust)** — theo mẫu `services/payment/src/vietqr.rs`:
@@ -37,6 +37,7 @@ Thanh toán đầu tiên giữ COD + VietQR (payOS/SePay mock mặc định); v�
   - Payment: `verify_webhook_request` (`services/payment/src/webhook_security.rs`, dùng `hmac::Mac::verify_slice`, hỗ trợ `<hex>` hoặc `sha256=<hex>`, hỗ trợ ký raw body hoặc `"{ts}.{raw_body}"`).
   - Shipping: `VerifySignature` (`services/shipping/internal/webhook/handler.go`, dùng `hmac.Equal`).
   - Thiếu hoặc sai `X-Signature` → trả `401`. Không log raw secret/signature (che bằng `mask_secret` như `services/payment/src/http.rs`).
+  - Ngoại lệ GHN: callback không có chữ ký. `handler.go` so `X-GHN-Webhook-Token` với `GHN_WEBHOOK_TOKEN` (thời gian hằng) rồi luôn đọc lại trạng thái từ API GHN, không tin trạng thái trong callback (chỉ giữ `Reason` khi trạng thái khớp) (không cần `X-Timestamp` vì gửi lại vô hại). Đường công khai là BFF `web/src/app/api/webhooks/shipping/ghn/route.ts`.
 - [ ] **Chống replay bằng `X-Timestamp`**: bắt buộc có header `X-Timestamp` (Unix seconds), lệch tối đa **300 giây (5 phút)**; thiếu hoặc quá hạn → trả `401`.
 - [ ] **Idempotency ở DB (trong cùng transaction xử lý)**:
   - Payment: `INSERT INTO webhook_events (...) ON CONFLICT (provider_tx_id) DO NOTHING RETURNING id` (`provider_tx_id UNIQUE` trong `services/payment/migrations/0001_init.sql`, xử lý ở `process_verified_webhook` trong `services/payment/src/service.rs`). Gửi lặp → trả `200 OK` (`duplicate: true`), không tạo thêm bút toán sổ cái hay outbox event.

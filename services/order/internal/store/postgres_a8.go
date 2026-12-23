@@ -967,6 +967,9 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 		if lbl == "" {
 			lbl = strings.TrimSpace(ord.LabelURL)
 		}
+		if ord.TrackingCode == "" {
+			trk, lbl = "", "" // the carrier cancelled this waybill after it was updated
+		}
 		updatedOrd, err = q.UpdateOrderAddressAndFeesKeepShipment(ctx, db.UpdateOrderAddressAndFeesKeepShipmentParams{
 			ID:                  ord.ID,
 			ShippingAddressJSON: ch.NewAddressJSON,

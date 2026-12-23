@@ -180,6 +180,7 @@ import {
   VN_BANK_OPTIONS,
   buildShippingLabelHref,
   canRequestRedelivery,
+  carrierRetriesDelivery,
   canSubmitBuyerRefundBankAccount,
   getBuyerOrderDetailStatusMeta,
   getPaymentMethodLabel,
@@ -1483,7 +1484,9 @@ function OrderDetailInner({
         returnType: returnExtras?.return_type,
       })
     : null;
-  const canRedeliver = canRequestRedelivery(shipment);
+  const deliveryFailed = canRequestRedelivery(shipment);
+  const carrierRetries = deliveryFailed && carrierRetriesDelivery(shipment, shipmentEvents);
+  const canRedeliver = deliveryFailed && !carrierRetries;
   const redeliveryPending = Boolean(pendingRedelivery) || redeliverySent;
   const reviewableItems = order.items.filter((item) => !item.isGift);
   const hasGifts = reviewableItems.length < order.items.length;
@@ -1551,6 +1554,12 @@ function OrderDetailInner({
         statusMeta={statusMeta}
         onCopy={(value, label) => void copyValue(value, label)}
       >
+        {carrierRetries && (
+          <p className="text-sm text-foreground">
+            Giao Hàng Nhanh sẽ giao lại trong lần tới. Bạn vui lòng để ý điện thoại, hoặc nhắn cửa
+            hàng nếu cần hỗ trợ.
+          </p>
+        )}
         {canRedeliver && redeliveryPending && (
           <Alert role="status">
             <AlertTitle>Đã gửi yêu cầu giao lại</AlertTitle>

@@ -165,9 +165,9 @@ func (r *ResilientCarrier) UpdateShipment(ctx context.Context, req UpdateShipmen
 }
 
 // CancelShipment invokes CancelShipment with timeout, retry/backoff, and circuit breaker protection.
-func (r *ResilientCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
+func (r *ResilientCarrier) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	_, err := r.execute(ctx, "CancelShipment", func(attemptCtx context.Context) (any, error) {
-		return nil, r.inner.CancelShipment(attemptCtx, trackingCode)
+		return nil, r.inner.CancelShipment(attemptCtx, trackingCode, reason)
 	})
 	return err
 }

@@ -1164,6 +1164,7 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/orders", "/api/v1/admin/orders", auth.CapOrdersRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/orders/needs-review", "/api/v1/admin/orders/needs-review", auth.CapOrdersRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/orders/{id}/resolve-review", "/api/v1/admin/orders/ord-1/resolve-review", auth.CapOrdersReviewResolve, "", `{"note":"ok"}`, nil},
+		{http.MethodGet, "/api/v1/admin/orders/{id}/carrier-settlement", "/api/v1/admin/orders/ord-1/carrier-settlement", auth.CapOrdersRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/reports", "/api/v1/admin/reports", auth.CapReportsRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/reports/export", "/api/v1/admin/reports/export", auth.CapReportsRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/returns", "/api/v1/admin/returns", auth.CapReturnsRead, "", "", nil},

@@ -87,11 +87,19 @@ import {
   isOtherCancelReasonChoice,
   validateSellerCancelReason,
 } from "./sellerOrdersUi";
+import { GhnPickupOptions, GhnReturnRequest } from "./SellerGhnControls";
+import { GHN_LABEL_SIZES, buildGhnLabelHref, canRequestGhnReturn, isGhn } from "./ghnShipping";
 import { SellerDeadline } from "./SellerDeadline";
 import { SellerDirectPaymentCard } from "./SellerDirectPaymentCard";
 import { useSellerContext } from "./SellerShell";
 
 const EMPTY_DASH = "—";
+
+/** Carrier updates whose shipment status alone would not say what happened. */
+const SHIPMENT_EVENT_TITLES: Record<string, string> = {
+  redelivery_requested: "Khách yêu cầu giao lại",
+  pickup_failed: "Lấy hàng chưa thành công",
+};
 
 export interface SellerOrderDetailClientProps {
   initialOrder: GwSellerOrder | null;
@@ -120,6 +128,7 @@ export function SellerOrderDetailClient({
   const initialDefaults = useMemo(() => resolveOrderShippingDefaults(initialOrder), [initialOrder]);
   const [carrierCode, setCarrierCode] = useState(initialDefaults.carrierCode);
   const [serviceCode, setServiceCode] = useState(initialDefaults.serviceCode);
+  const [pickupShift, setPickupShift] = useState("");
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelChoice, setCancelChoice] = useState("");
@@ -309,6 +318,7 @@ export function SellerOrderDetailClient({
         body: {
           carrier_code: carrierCode,
           service_code: serviceCode,
+          pickup_shift: pickupShift,
         },
       });
       if (res.order) setOrder(res.order);
@@ -409,6 +419,12 @@ export function SellerOrderDetailClient({
       onSelect: () => void copyValue(order.order_code, `mã đơn ${order.order_code}`),
     },
   ];
+  if (labelHref && isGhn(order.carrier_code)) {
+    for (const { size, label } of GHN_LABEL_SIZES) {
+      const href = buildGhnLabelHref(order.tracking_code, size);
+      moreActions.push({ label, onSelect: () => void window.open(href, "_blank", "noopener") });
+    }
+  }
   if (canCancel) {
     moreActions.push({
       label: cancelOpen ? "Đóng biểu mẫu hủy" : "Hủy đơn hàng",
@@ -432,16 +448,25 @@ export function SellerOrderDetailClient({
   orderTimelineItems.reverse();
 
   const shipmentTimelineItems: TimelineItem[] = shipmentEvents.map((ev) => {
-    const stInfo = getShipmentStatusInfo(ev.status);
-    const description = [ev.description, ev.location].filter(Boolean).join(" · ");
+    const title =
+      SHIPMENT_EVENT_TITLES[ev.raw_status ?? ""] ?? getShipmentStatusInfo(ev.status).label;
+    // "Giao thất bại: khách hẹn lại" under the title "Giao thất bại" reads "khách hẹn lại"
+    const text = ev.description.replace(`${title}: `, "");
+    const description = [text, ev.location].filter(Boolean).join(" · ");
     return {
       id: ev.id,
       at: ev.occurred_at ? formatDateTimeVi(ev.occurred_at) : EMPTY_DASH,
-      title: ev.raw_status === "redelivery_requested" ? "Khách yêu cầu giao lại" : stInfo.label,
-      description: description && description !== stInfo.label ? description : undefined,
+      title,
+      description: description && description !== title ? description : undefined,
     };
   });
   shipmentTimelineItems.reverse();
+
+  const needsNewWaybill =
+    canShip &&
+    !isShipmentQueued &&
+    !isShipmentFailed &&
+    (shipment?.status ?? "").toUpperCase() === "CANCELLED";
 
   return (
     <PageContainer size="detail">
@@ -550,6 +575,17 @@ export function SellerOrderDetailClient({
             {isShipmentQueued
               ? "Hệ thống đang tự động thử lại theo chu kỳ. Có thể chọn Thử tạo lại ngay ở đầu trang."
               : "Vui lòng kiểm tra địa chỉ kho lấy hàng và thử tạo lại vận đơn."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {needsNewWaybill ? (
+        <Alert variant="destructive">
+          <AlertTriangle className="size-4" aria-hidden="true" />
+          <AlertTitle>Vận đơn {shipment?.tracking_code} đã bị hủy</AlertTitle>
+          <AlertDescription>
+            {shipmentEvents.at(-1)?.description || "Vận đơn không còn hiệu lực"}. Bạn cần tạo vận
+            đơn mới cho đơn này.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -783,6 +819,14 @@ export function SellerOrderDetailClient({
                         <p className="text-xs text-muted-foreground sm:col-span-2">
                           Khách đã chọn đơn vị vận chuyển này khi đặt hàng.
                         </p>
+                      ) : null}
+                      {isGhn(carrierCode) ? (
+                        <GhnPickupOptions
+                          address={order.shipping_address}
+                          value={pickupShift}
+                          onChange={setPickupShift}
+                          disabled={busy}
+                        />
                       ) : null}
                     </div>
                   ) : null}
@@ -1059,6 +1103,16 @@ export function SellerOrderDetailClient({
                       </div>
                     ) : null}
                   </dl>
+                ) : null}
+
+                {canRequestGhnReturn(shipment) ? (
+                  <>
+                    <Separator />
+                    <GhnReturnRequest
+                      orderId={order.id}
+                      onRequested={() => void reloadDetail({ silent: true })}
+                    />
+                  </>
                 ) : null}
 
                 {localizedCancelReason ? (

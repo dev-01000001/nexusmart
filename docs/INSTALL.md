@@ -184,3 +184,24 @@ Hành vi của `services/assistant` đối chiếu trực tiếp từ mã nguồ
   - Vì chuỗi khoá không rỗng, `services/assistant/cmd/server/main.go:397-426` vẫn khởi tạo `AnthropicProvider`. Khi khách hàng nhắn tin, lời gọi Anthropic trả lỗi (ví dụ HTTP 401); `StreamChat` thử lại với model dự phòng (`services/assistant/internal/service/chat.go:574-593`), nếu vẫn lỗi trước khi phát token thì hạ cấp sang `streamKeywordFallback` (`services/assistant/internal/service/chat.go:622-628,901-972`): trả câu `"Trợ lý đang bận, đây là các sản phẩm khớp từ khóa của bạn."` kèm kết quả tìm kiếm sản phẩm theo từ khoá (hoặc thông báo không tìm thấy sản phẩm kèm liên kết `/search`, `services/assistant/internal/service/chat.go:31-33`) với `model="keyword-fallback"`. Các tính năng phụ gọi `Complete` (soạn mô tả sản phẩm `services/assistant/internal/service/seller.go:904-910`, gợi ý trả lời `services/assistant/internal/service/seller.go:1510-1516`, tóm tắt đánh giá khi chưa có bản cũ `services/assistant/internal/service/reviews.go:286-292`) trả lỗi khi gọi Anthropic thất bại; riêng báo cáo AI cho người bán giữ phần tóm tắt số liệu dự phòng (`services/assistant/internal/service/seller.go:270-301`).
 - **Khi bật `EMBEDDING_MODE=openai` nhưng để trống `EMBEDDING_API_KEY`:**
   - Khác với `LLM_MODE=anthropic`, `NewOpenAIEmbedder` trả lỗi `"EMBEDDING_API_KEY is required when EMBEDDING_MODE=openai"` (`services/assistant/internal/policy/embedder.go:135-139`), khiến `services/assistant/cmd/server/main.go:128-132` thoát với mã `1` ngay lúc khởi động.
+
+---
+
+## 9. Đăng ký webhook GHN
+
+Phần này dành cho người vận hành website và không bắt buộc. Không đăng ký thì vận đơn vẫn được theo dõi bằng cách hỏi GHN mỗi 60 giây. Webhook chỉ có tác dụng khi `GHN_MODE=sandbox` và website có tên miền HTTPS công khai.
+
+1. Tạo token ngẫu nhiên tối thiểu 32 ký tự:
+   ```bash
+   openssl rand -hex 32
+   ```
+2. Ghi vào `.env`: `GHN_WEBHOOK_TOKEN=<token>`, rồi tạo lại service shipping để nạp biến mới:
+   - Docker Compose: `docker compose up -d shipping` (`docker compose restart` không đọc lại `.env`).
+   - Cụm k3s: xem mục áp dụng thay đổi `.env` trong `deploy/k3s/README.md`.
+3. Đăng nhập cổng GHN (tài khoản thử: https://developer.ghn.dev, tài khoản thật: https://developer.ghn.vn; đây là hai tài khoản riêng). Mở menu tài khoản, chọn **Webhook configuration**, tab **Order** rồi điền:
+   - URL: `https://<tên miền>/api/webhooks/shipping/ghn`
+   - Custom header: `X-GHN-Webhook-Token`, giá trị là token ở bước 1.
+4. Bấm **Create webhook**.
+5. Chờ khoảng 15 phút để GHN áp dụng.
+
+Chuyển từ tài khoản thử sang GHN thật chỉ cần đổi `GHN_BASE_URL`, `GHN_TOKEN`, `GHN_SHOP_ID` và đăng ký lại webhook trên cổng thật. `GHN_BASE_URL` thật là `https://online-gateway.ghn.vn/shiip/public-api`. Nếu quản trị viên đã lưu token GHN ở mục đơn vị vận chuyển của Trang quản trị (`/admin/settings`), token đó được ưu tiên hơn `GHN_TOKEN` nên cũng phải đổi ở đó. `GHN_MODE` vẫn là `sandbox`: giá trị này nghĩa là "gọi API của GHN", trái với `mock` (giả lập).

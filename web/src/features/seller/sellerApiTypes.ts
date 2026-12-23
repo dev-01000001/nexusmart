@@ -310,6 +310,7 @@ export interface GwShopShippingSettings {
   free_ship_enabled: boolean;
   free_ship_min_order_vnd: number;
   free_ship_max_vnd: number;
+  inspection_policy?: string;
   updated_at?: string;
 }
 
@@ -395,6 +396,12 @@ export interface GwOrderShipment {
 export interface SellerShipmentPayload {
   shipment: GwOrderShipment | null;
   events: GwShipmentEvent[];
+}
+
+/** What the carrier offers before a waybill is created; both are empty when it offers nothing. */
+export interface SellerShipmentOptions {
+  pickup_shifts: string[];
+  delivery_warning: string;
 }
 
 function asNonNegInt(value: unknown): number {

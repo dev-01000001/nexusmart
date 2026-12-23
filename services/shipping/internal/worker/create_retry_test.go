@@ -39,6 +39,9 @@ func (r *workerTestRepo) CountInactiveShipmentsByOrder(context.Context, string, 
 func (r *workerTestRepo) ListCarrierConfigs(context.Context) ([]store.CarrierConfig, error) {
 	return []store.CarrierConfig{{CarrierCode: carrier.CodeMockExpress, Name: "Mock Express", Enabled: true}}, nil
 }
+func (r *workerTestRepo) GetShopShippingSettings(context.Context, string) (*store.ShopShippingSettings, error) {
+	return nil, store.ErrNotFound
+}
 func (r *workerTestRepo) ListFallbackRates(context.Context, string) ([]store.FallbackRate, error) {
 	return nil, nil
 }

@@ -41,6 +41,7 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 		"000010_shipment_order_code.sql",
 		"000011_shipment_poll_lease.sql",
 		"000012_legacy_address_mappings_v2.sql",
+		"000013_ghn_delivery_date_and_inspection.sql",
 	}
 	if len(sqlFiles) != len(wantOrder) {
 		t.Fatalf("expected %d migrations (%v), got %v", len(wantOrder), wantOrder, sqlFiles)
@@ -686,10 +687,10 @@ func TestPGStorePhase0bUpgradeAndDoubleRun(t *testing.T) {
 		t.Fatalf("recreating FORWARD shipment after phase-0b cancelled row must succeed: sh=%+v existed=%v err=%v", recreated, existed, err)
 	}
 
-	// Verify schema_migrations recorded all 12 migrations.
+	// Verify schema_migrations recorded all 13 migrations.
 	var migCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 12 {
-		t.Fatalf("schema_migrations count = (%d, %v), want 12", migCount, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 13 {
+		t.Fatalf("schema_migrations count = (%d, %v), want 13", migCount, err)
 	}
 }
 

@@ -231,6 +231,9 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.shipping.v1.ShippingService/AdminListCarriers":          nil,
 	"/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier":         nil,
 	"/nexusmart.shipping.v1.ShippingService/AdminTestCarrier":           nil,
+	"/nexusmart.shipping.v1.ShippingService/GetShipmentOptions":         nil,
+	"/nexusmart.shipping.v1.ShippingService/RequestShipmentReturn":      nil,
+	"/nexusmart.shipping.v1.ShippingService/AdminGetCarrierSettlement":  nil,
 	// NotificationService (all RPCs require authentication)
 	"/nexusmart.notification.v1.NotificationService/ListNotifications":          nil,
 	"/nexusmart.notification.v1.NotificationService/MarkRead":                   nil,

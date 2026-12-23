@@ -652,7 +652,7 @@ func (s *OrderService) driveAddressChange(
 					return ch, nil, aErr
 				}
 				ch = *upd
-			} else if uErr != nil && !isUpdateShipmentUnsupported(uErr) {
+			} else if uErr != nil && !isUpdateShipmentUnsupported(uErr) && status.Code(uErr) != codes.NotFound {
 				if status.Code(uErr) == codes.FailedPrecondition {
 					aborted, aErr := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
 						ID:                     ch.ID,
@@ -680,7 +680,8 @@ func (s *OrderService) driveAddressChange(
 				s.releaseAddressChangeRetry(ctx, ch, uErr.Error())
 				return ch, nil, uErr
 			} else {
-				// UpdateShipment returned UNSUPPORTED / Unimplemented (or updated=false): fall back to CancelShipment + CreateShipment.
+				// UpdateShipment returned UNSUPPORTED / Unimplemented (or updated=false), or NotFound because the carrier
+				// cancelled the waybill meanwhile: fall back to CancelShipment + CreateShipment.
 				cancelCtx, cancelTimeout, leaseErr := s.prepareAddressChangeRPCContext(ctx, &ch)
 				if leaseErr != nil {
 					return ch, nil, leaseErr

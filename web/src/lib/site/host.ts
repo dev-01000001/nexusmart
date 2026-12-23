@@ -300,7 +300,10 @@ const SITE_BLOCKED_PAGE_PREFIXES = ["/seller", "/admin", "/s"] as const;
 
 /** Buyer + auth BFF APIs allowed on a PUBLISHED site host (never rewritten to `/s/[host]`). */
 export function isSiteApiPath(pathname: string): boolean {
-  if (matchesPrefix(pathname, "/api/shipping/labels/batch")) {
+  if (
+    matchesPrefix(pathname, "/api/shipping/labels/batch") ||
+    matchesPrefix(pathname, "/api/shipping/labels/ghn")
+  ) {
     return false;
   }
   return SITE_ALLOWED_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));

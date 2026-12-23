@@ -3757,6 +3757,7 @@ type shipmentUpdatedPayload struct {
 	CarrierCode      string `json:"carrier_code"`
 	TrackingCode     string `json:"tracking_code"`
 	Status           string `json:"status"`
+	RawStatus        string `json:"raw_status"`
 	Description      string `json:"description"`
 	Direction        string `json:"direction"`
 	ReturnRequestID  string `json:"return_request_id"`
@@ -3800,10 +3801,13 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 	// for returned) must not send a duplicate buyer notification/email from shipment.updated. Redelivery
 	// (delivering with redelivery_count > 0 or carrier auto-redelivery after a prior failure with
 	// failed_attempts > 0) stays notified because order is already SHIPPING and does not re-emit
-	// order.shipped. Shipping-only milestones (created, picking, failed, returning, cancelled), seller
+	// order.shipped. Shipping-only milestones (created, picking, failed, returning), seller
 	// alerts (failed, returning, returned), and all RETURN shipments are preserved.
-	skipBuyer := dir == "FORWARD" && (st == "delivered" || st == "returned" || (st == "delivering" && p.RedeliveryCount <= 0 && p.FailedAttempts <= 0))
-	needsSeller := st == "failed" || st == "returning" || st == "returned"
+	// Only the seller can act when the carrier cancelled the waybill, left without the parcel or could not hand a
+	// returned one back. (Cancelling an order cancels its waybill without this event.)
+	sellerOnly := dir == "FORWARD" && (st == "cancelled" || p.RawStatus == "pickup_failed" || p.RawStatus == "return_fail")
+	skipBuyer := sellerOnly || (dir == "FORWARD" && (st == "delivered" || st == "returned" || (st == "delivering" && p.RedeliveryCount <= 0 && p.FailedAttempts <= 0)))
+	needsSeller := sellerOnly || st == "failed" || st == "returning" || st == "returned"
 	if skipBuyer && !needsSeller {
 		return &eventPlan{}, nil
 	}
@@ -3972,7 +3976,11 @@ func buildForwardShipmentDeliveries(
 		switch st {
 		case "failed":
 			buyerTitle = fmt.Sprintf("Đơn hàng %s: %s", orderRef, statusLabel)
-			buyerBody = fmt.Sprintf("Đơn hàng %s%s giao hàng không thành công. Bạn có thể yêu cầu giao lại trong chi tiết đơn hàng.%s", orderRef, parcelClause, descSuffix)
+			next := "Bạn có thể yêu cầu giao lại trong chi tiết đơn hàng."
+			if strings.EqualFold(p.CarrierCode, "ghn") && p.RawStatus == "delivery_fail" {
+				next = "Đơn vị vận chuyển sẽ giao lại trong lần tới." // GHN refuses requests until it has given up
+			}
+			buyerBody = fmt.Sprintf("Đơn hàng %s%s giao hàng không thành công. %s%s", orderRef, parcelClause, next, descSuffix)
 			buyerEmail = &mailer.Message{
 				Subject: fmt.Sprintf("Giao hàng thất bại đơn hàng %s", orderRef),
 				Body:    buyerBody + "\n",
@@ -4039,6 +4047,14 @@ func buildForwardShipmentDeliveries(
 			sellerTitle = fmt.Sprintf("Hàng hoàn đơn %s đã về kho", orderRef)
 			sellerBody = fmt.Sprintf("Đơn hàng %s%s đã hoàn về kho cửa hàng.%s", orderRef, parcelClause, descSuffix)
 			sellerSubj = fmt.Sprintf("Hàng hoàn đã về kho (%s)", orderRef)
+		case "cancelled":
+			sellerTitle = fmt.Sprintf("Vận đơn của đơn %s đã bị hủy", orderRef)
+			sellerBody = fmt.Sprintf("Vận đơn của đơn hàng %s%s đã bị hủy. Nếu chưa bàn giao hàng, vui lòng tạo vận đơn mới trong chi tiết đơn hàng.%s", orderRef, parcelClause, descSuffix)
+			sellerSubj = sellerTitle
+		case "picking":
+			sellerTitle = fmt.Sprintf("Chưa lấy được hàng của đơn %s", orderRef)
+			sellerBody = fmt.Sprintf("Đơn vị vận chuyển chưa lấy được hàng của đơn hàng %s%s. Vui lòng chuẩn bị sẵn kiện hàng cho lần lấy tiếp theo.%s", orderRef, parcelClause, descSuffix)
+			sellerSubj = sellerTitle
 		}
 		deliveries = append(deliveries, recipientDelivery{
 			role:                 "seller",

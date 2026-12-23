@@ -67,7 +67,12 @@ func quoteCacheKey(req carrier.FeeRequest) string {
 			carriersPart = strings.Join(sorted, ",")
 		}
 	}
-	return fmt.Sprintf("shipping:quotes:v2:%s:%s:%s:%s:%s:%d:%d",
+	// GHN prices heavy parcels by size too, and differently from a light one that rounds up to the same bucket.
+	heavySize := ""
+	if req.WeightGrams >= carrier.GHNHeavyGrams {
+		heavySize = fmt.Sprintf(":%dx%dx%d", req.Size.LengthCM, req.Size.WidthCM, req.Size.HeightCM)
+	}
+	return fmt.Sprintf("shipping:quotes:v2:%s:%s:%s:%s:%s:%d:%d%s",
 		carriersPart,
 		fromProv,
 		strings.TrimSpace(req.FromWardCode),
@@ -75,6 +80,7 @@ func quoteCacheKey(req carrier.FeeRequest) string {
 		strings.TrimSpace(req.ToWardCode),
 		weightBucket,
 		codAmount,
+		heavySize,
 	)
 }
 

@@ -276,6 +276,7 @@ SMS_HTTP_AUTH_VALUE="$(optional_env SMS_HTTP_AUTH_VALUE)"
 METRICS_TOKEN="$(optional_env METRICS_TOKEN)"
 # Carrier tokens are enforced via require_prod_var above in nexusmart-production; optional/empty in staging mock mode.
 GHN_TOKEN="$(optional_env GHN_TOKEN)"
+GHN_WEBHOOK_TOKEN="$(optional_env GHN_WEBHOOK_TOKEN)"
 GHTK_TOKEN="$(optional_env GHTK_TOKEN)"
 ANTHROPIC_API_KEY="$(optional_env ANTHROPIC_API_KEY)"
 EMBEDDING_API_KEY="$(optional_env EMBEDDING_API_KEY)"
@@ -393,6 +394,7 @@ apply_secret nexusmart-shipping-secret \
   "SHIPPING_WEBHOOK_SECRET=${SHIPPING_WEBHOOK_SECRET}" \
   "SHIPPING_CONFIG_KEY=${SHIPPING_CONFIG_KEY}" \
   "GHN_TOKEN=${GHN_TOKEN}" \
+  "GHN_WEBHOOK_TOKEN=${GHN_WEBHOOK_TOKEN}" \
   "GHTK_TOKEN=${GHTK_TOKEN}"
 
 apply_secret nexusmart-notification-secret \

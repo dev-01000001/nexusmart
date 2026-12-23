@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -156,6 +157,7 @@ func (s *Server) CreateShipment(ctx context.Context, req *shippingv1.CreateShipm
 		ItemsSummary: req.GetItemsSummary(),
 		FromAddress:  fromProtoAddress(req.GetFromAddress()),
 		ToAddress:    fromProtoAddress(req.GetToAddress()),
+		PickupShift:  req.GetPickupShift(),
 		EnqueueOnly:  req.GetEnqueueOnly(),
 	}
 
@@ -382,6 +384,7 @@ func (s *Server) UpdateShopShippingSettings(ctx context.Context, req *shippingv1
 		FreeShipEnabled:     req.GetFreeShipEnabled(),
 		FreeShipMinOrderVND: req.GetFreeShipMinOrderVnd(),
 		FreeShipMaxVND:      req.GetFreeShipMaxVnd(),
+		InspectionPolicy:    req.GetInspectionPolicy(),
 	})
 	if err != nil {
 		return nil, mapError(err)
@@ -391,6 +394,67 @@ func (s *Server) UpdateShopShippingSettings(ctx context.Context, req *shippingv1
 		Warnings:             res.Warnings,
 		DisabledCarrierCodes: res.DisabledCarrierCodes,
 	}, nil
+}
+
+// sellerShopID returns the shop of the seller who calls.
+func sellerShopID(ctx context.Context) (string, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return "", status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if claims.Service != "" || !auth.HasRole(claims, auth.RoleSeller) || claims.ShopID == "" {
+		return "", status.Error(codes.PermissionDenied, "only the seller of a shop may do this")
+	}
+	return claims.ShopID, nil
+}
+
+func (s *Server) GetShipmentOptions(ctx context.Context, req *shippingv1.GetShipmentOptionsRequest) (*shippingv1.GetShipmentOptionsResponse, error) {
+	if _, err := sellerShopID(ctx); err != nil {
+		return nil, err
+	}
+	opts := s.svc.GetShipmentOptions(ctx, req.GetCarrierCode(), req.GetToWardCode(), req.GetToStreetAddress())
+	return &shippingv1.GetShipmentOptionsResponse{
+		PickupShifts:    opts.PickupShifts,
+		DeliveryWarning: opts.DeliveryWarning,
+	}, nil
+}
+
+func (s *Server) RequestShipmentReturn(ctx context.Context, req *shippingv1.RequestShipmentReturnRequest) (*shippingv1.RequestShipmentReturnResponse, error) {
+	shopID, err := sellerShopID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sh, err := s.svc.RequestShipmentReturn(ctx, shopID, req.GetOrderId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &shippingv1.RequestShipmentReturnResponse{Shipment: toProtoShipment(sh)}, nil
+}
+
+func (s *Server) AdminGetCarrierSettlement(ctx context.Context, req *shippingv1.AdminGetCarrierSettlementRequest) (*shippingv1.AdminGetCarrierSettlementResponse, error) {
+	if err := requireCapability(ctx, auth.CapOrdersRead); err != nil {
+		return nil, err
+	}
+	st, err := s.svc.CarrierSettlement(ctx, req.GetOrderId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	if st == nil {
+		return &shippingv1.AdminGetCarrierSettlementResponse{}, nil
+	}
+	return &shippingv1.AdminGetCarrierSettlementResponse{
+		Available:        true,
+		ActualFeeVnd:     st.ActualFeeVND,
+		CodCollectedAt:   timestampOrNil(st.CODCollectedAt),
+		CodTransferredAt: timestampOrNil(st.CODTransferredAt),
+	}, nil
+}
+
+func timestampOrNil(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
 }
 
 func (s *Server) AdminListCarriers(ctx context.Context, _ *shippingv1.AdminListCarriersRequest) (*shippingv1.AdminListCarriersResponse, error) {
@@ -550,6 +614,10 @@ func toProtoShipment(sh *store.Shipment) *shippingv1.Shipment {
 	switch sh.Status {
 	case carrier.StatusCreated, carrier.StatusPicking, carrier.StatusDelivering:
 		if sh.RedeliveryCount == 0 && store.NormalizeDirection(sh.Direction) == store.DirectionForward {
+			if sh.ExpectedDeliveryAt != nil {
+				out.EstimatedDeliveryAt = timestamppb.New(*sh.ExpectedDeliveryAt)
+				break
+			}
 			days := carrier.EstimatedDeliveryDays(sh.ServiceCode, sh.FromProvinceCode, sh.ToProvinceCode)
 			out.EstimatedDeliveryAt = timestamppb.New(sh.CreatedAt.AddDate(0, 0, int(days)))
 		}
@@ -568,6 +636,7 @@ func toProtoShopSettings(st *store.ShopShippingSettings) *shippingv1.ShopShippin
 		FreeShipEnabled:     st.FreeShipEnabled,
 		FreeShipMinOrderVnd: st.FreeShipMinOrderVND,
 		FreeShipMaxVnd:      st.FreeShipMaxVND,
+		InspectionPolicy:    st.InspectionPolicy,
 	}
 	if !st.UpdatedAt.IsZero() {
 		out.UpdatedAt = timestamppb.New(st.UpdatedAt)
@@ -659,6 +728,7 @@ func mapError(err error) error {
 		errors.Is(err, service.ErrLegacyShipmentNoBuyer),
 		errors.Is(err, store.ErrLegacyNoBuyer),
 		errors.Is(err, service.ErrRedeliveryNotAllowed),
+		errors.Is(err, service.ErrReturnRequestNotAllowed),
 		errors.Is(err, store.ErrRedeliveryNotAllowed),
 		errors.Is(err, service.ErrRedeliveryUnsupported),
 		errors.Is(err, service.ErrRedeliveryAlreadyRequested),

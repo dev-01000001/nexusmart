@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -51,6 +52,7 @@ import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
+import { DEFAULT_INSPECTION_POLICY, INSPECTION_POLICIES } from "@/features/seller/ghnShipping";
 import {
   getShopStatusLabel,
   type GwSellerShop,
@@ -104,6 +106,7 @@ interface ShippingSnapshot {
   defaultLengthStr: string;
   defaultWidthStr: string;
   defaultHeightStr: string;
+  inspectionPolicy: string;
   freeShipEnabled: boolean;
   freeShipMinOrderStr: string;
   freeShipMaxStr: string;
@@ -166,6 +169,8 @@ function buildShippingSnapshot(settings: GwShopShippingSettings | null): Shippin
     defaultLengthStr: String(settings?.default_length_cm || 25),
     defaultWidthStr: String(settings?.default_width_cm || 20),
     defaultHeightStr: String(settings?.default_height_cm || 10),
+    // "" keeps the saved choice when the settings could not be loaded.
+    inspectionPolicy: settings ? settings.inspection_policy || DEFAULT_INSPECTION_POLICY : "",
     freeShipEnabled: Boolean(settings?.free_ship_enabled),
     freeShipMinOrderStr: String(settings?.free_ship_min_order_vnd ?? 199000),
     freeShipMaxStr: String(settings?.free_ship_max_vnd ?? 25000),
@@ -304,6 +309,7 @@ function SellerProfileContent({
   const [defaultLengthStr, setDefaultLengthStr] = useState(initialShipSnap.defaultLengthStr);
   const [defaultWidthStr, setDefaultWidthStr] = useState(initialShipSnap.defaultWidthStr);
   const [defaultHeightStr, setDefaultHeightStr] = useState(initialShipSnap.defaultHeightStr);
+  const [inspectionPolicy, setInspectionPolicy] = useState(initialShipSnap.inspectionPolicy);
   const [freeShipEnabled, setFreeShipEnabled] = useState(initialShipSnap.freeShipEnabled);
   const [freeShipMinOrderStr, setFreeShipMinOrderStr] = useState(
     initialShipSnap.freeShipMinOrderStr
@@ -333,6 +339,7 @@ function SellerProfileContent({
       defaultLengthStr: String(settings.default_length_cm || 25),
       defaultWidthStr: String(settings.default_width_cm || 20),
       defaultHeightStr: String(settings.default_height_cm || 10),
+      inspectionPolicy: settings.inspection_policy || DEFAULT_INSPECTION_POLICY,
       freeShipEnabled: Boolean(settings.free_ship_enabled),
       freeShipMinOrderStr: String(settings.free_ship_min_order_vnd ?? 0),
       freeShipMaxStr: String(settings.free_ship_max_vnd ?? 0),
@@ -343,6 +350,7 @@ function SellerProfileContent({
     setDefaultLengthStr(snap.defaultLengthStr);
     setDefaultWidthStr(snap.defaultWidthStr);
     setDefaultHeightStr(snap.defaultHeightStr);
+    setInspectionPolicy(snap.inspectionPolicy);
     setFreeShipEnabled(snap.freeShipEnabled);
     setFreeShipMinOrderStr(snap.freeShipMinOrderStr);
     setFreeShipMaxStr(snap.freeShipMaxStr);
@@ -478,6 +486,7 @@ function SellerProfileContent({
           default_length_cm: length,
           default_width_cm: width,
           default_height_cm: height,
+          inspection_policy: inspectionPolicy,
           free_ship_enabled: freeShipEnabled,
           free_ship_min_order_vnd: freeshipParsed.minOrderVnd,
           free_ship_max_vnd: freeshipParsed.maxVnd,
@@ -493,6 +502,7 @@ function SellerProfileContent({
           defaultLengthStr: String(length),
           defaultWidthStr: String(width),
           defaultHeightStr: String(height),
+          inspectionPolicy,
           freeShipEnabled,
           freeShipMinOrderStr: String(freeshipParsed.minOrderVnd),
           freeShipMaxStr: String(freeshipParsed.maxVnd),
@@ -717,6 +727,7 @@ function SellerProfileContent({
     defaultLengthStr !== savedShipping.defaultLengthStr ||
     defaultWidthStr !== savedShipping.defaultWidthStr ||
     defaultHeightStr !== savedShipping.defaultHeightStr ||
+    inspectionPolicy !== savedShipping.inspectionPolicy ||
     freeShipEnabled !== savedShipping.freeShipEnabled ||
     freeShipMinOrderStr !== savedShipping.freeShipMinOrderStr ||
     freeShipMaxStr !== savedShipping.freeShipMaxStr;
@@ -745,6 +756,7 @@ function SellerProfileContent({
       setDefaultLengthStr(savedShipping.defaultLengthStr);
       setDefaultWidthStr(savedShipping.defaultWidthStr);
       setDefaultHeightStr(savedShipping.defaultHeightStr);
+      setInspectionPolicy(savedShipping.inspectionPolicy);
       setFreeShipEnabled(savedShipping.freeShipEnabled);
       setFreeShipMinOrderStr(savedShipping.freeShipMinOrderStr);
       setFreeShipMaxStr(savedShipping.freeShipMaxStr);
@@ -1431,6 +1443,46 @@ function SellerProfileContent({
                             />
                           </Field>
                         </div>
+                      </CardContent>
+                    </Card>
+                  </section>
+
+                  <Separator />
+
+                  <section className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                    <div className="space-y-1">
+                      <h3
+                        id="ship-inspection-heading"
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        Kiểm hàng khi nhận
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Khách được làm gì trước khi trả tiền cho bưu tá. Áp dụng cho vận đơn Giao
+                        Hàng Nhanh tạo sau khi lưu.
+                      </p>
+                    </div>
+
+                    <Card>
+                      <CardContent className="pt-4">
+                        <RadioGroup
+                          value={inspectionPolicy}
+                          onValueChange={setInspectionPolicy}
+                          disabled={shipSettingsSaving}
+                          aria-labelledby="ship-inspection-heading"
+                          className="gap-2"
+                        >
+                          {INSPECTION_POLICIES.map(({ value, label }) => (
+                            <label
+                              key={value}
+                              htmlFor={`ship-inspection-${value}`}
+                              className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent/50"
+                            >
+                              <RadioGroupItem id={`ship-inspection-${value}`} value={value} />
+                              <span>{label}</span>
+                            </label>
+                          ))}
+                        </RadioGroup>
                       </CardContent>
                     </Card>
                   </section>

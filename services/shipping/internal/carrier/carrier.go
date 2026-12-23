@@ -137,6 +137,20 @@ func IsNonRetryable(err error) bool {
 	return errors.As(err, &nr)
 }
 
+// What the buyer may do with the parcel before paying the courier.
+const (
+	InspectionNotAllowed = "NOT_ALLOWED"
+	InspectionViewOnly   = "VIEW_ONLY"
+	InspectionTryOn      = "TRY_ON"
+)
+
+// Dimensions is the size of a packed parcel in centimetres.
+type Dimensions struct {
+	LengthCM int32
+	WidthCM  int32
+	HeightCM int32
+}
+
 // FeeRequest contains route and package parameters for shipping fee calculation.
 type FeeRequest struct {
 	ShopID                string
@@ -155,6 +169,7 @@ type FeeRequest struct {
 	ToLegacyDistrict      string
 	ToLegacyWard          string
 	WeightGrams           int32
+	Size                  Dimensions
 	CODAmountVND          int64
 	FallbackWeightItemQty int32
 	AllowedCarriers       []string
@@ -192,6 +207,7 @@ type UpdateShipmentRequest struct {
 	TrackingCode    string
 	ServiceCode     string
 	WeightGrams     int32
+	Size            Dimensions
 	FromAddress     Address
 	ToAddress       Address
 	CODAmountVND    int64
@@ -205,37 +221,42 @@ type UpdateShipmentResult struct {
 
 // ShipmentRequest contains parameters to create a shipment with a carrier.
 type ShipmentRequest struct {
-	OrderID         string
-	ClientOrderCode string
-	ShopID          string
-	Direction       string
-	ReturnRequestID string
-	ServiceCode     string
-	CODAmountVND    int64
-	WeightGrams     int32
-	FromAddress     Address
-	ToAddress       Address
-	ItemsSummary    string
+	OrderID          string
+	ClientOrderCode  string
+	ShopID           string
+	Direction        string
+	ReturnRequestID  string
+	ServiceCode      string
+	CODAmountVND     int64
+	WeightGrams      int32
+	Size             Dimensions
+	FromAddress      Address
+	ToAddress        Address
+	ItemsSummary     string
+	InspectionPolicy string // one of the Inspection constants; empty means InspectionViewOnly
+	PickupShift      string // title of a pickup slot; empty means the carrier's earliest
 }
 
 // ShipmentResult is returned by a carrier after creating a shipment.
 type ShipmentResult struct {
-	CarrierCode  string
-	ServiceCode  string
-	TrackingCode string
-	LabelURL     string
-	FeeVND       int64
-	Status       string
+	CarrierCode        string
+	ServiceCode        string
+	TrackingCode       string
+	LabelURL           string
+	FeeVND             int64
+	Status             string
+	ExpectedDeliveryAt time.Time // zero when the carrier gives no date
 }
 
 // TrackingStatus is returned by carrier polling.
 type TrackingStatus struct {
-	TrackingCode string
-	Status       string
-	RawStatus    string
-	Description  string
-	OccurredAt   time.Time
-	Changed      bool
+	TrackingCode       string
+	Status             string
+	RawStatus          string
+	Description        string
+	OccurredAt         time.Time
+	Changed            bool
+	ExpectedDeliveryAt time.Time // zero when the carrier gives no date
 }
 
 // Carrier defines the uniform shipping provider adapter interface.
@@ -246,7 +267,7 @@ type Carrier interface {
 	CalculateFee(ctx context.Context, req FeeRequest) ([]Quote, error)
 	CreateShipment(ctx context.Context, req ShipmentRequest) (*ShipmentResult, error)
 	UpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error)
-	CancelShipment(ctx context.Context, trackingCode string) error
+	CancelShipment(ctx context.Context, trackingCode, reason string) error
 	GetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error)
 	RequestRedelivery(ctx context.Context, trackingCode, preferredDate, note string) error
 	SupportsPickup(ctx context.Context, addr Address) (bool, string)
@@ -254,23 +275,31 @@ type Carrier interface {
 	SetToken(token string)
 }
 
+// RawPickupFailed is recorded when the carrier came for the parcel and left without it. GHN reports this
+// as "ready_to_pick" with a reason, which is otherwise the status of an order nobody has come for yet.
+const RawPickupFailed = "pickup_failed"
+
+// RawWaitingToReturn is GHN's status for a parcel it no longer tries to deliver by itself.
+const RawWaitingToReturn = "waiting_to_return"
+
 // MapCarrierStatus maps raw provider statuses (GHN, GHTK, Mock Express, or canonical) to internal statuses.
 // Per w2-plan §1.1 & DECISIONS: "picked", GHTK "3", and "da_lay_hang" map to delivering
 // (carrier already holds parcel, no longer cancellable); "ready_to_pick", "picking", and GHTK "12"/"127"/"128"
-// remain picking (cancellable).
+// remain picking (cancellable). "waiting_to_return" is failed: the parcel is still at the carrier's warehouse
+// and this is where GHN accepts both a new delivery attempt and a return request.
 func MapCarrierStatus(raw string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "created", "new", "1", "2", "chua_tiep_nhan", "da_tiep_nhan":
 		return StatusCreated, true
-	case "ready_to_pick", "picking", "money_collect_picking", "12", "127", "128", "da_dieu_phoi_lay_hang":
+	case "ready_to_pick", "picking", "money_collect_picking", RawPickupFailed, "12", "127", "128", "da_dieu_phoi_lay_hang":
 		return StatusPicking, true
 	case "picked", "3", "da_lay_hang", "storing", "transporting", "sorting", "delivering", "money_collect_delivering", "in_transit", "out_for_delivery", "shipping", "4", "5", "123", "da_dieu_phoi_giao_hang", "dang_giao_hang":
 		return StatusDelivering, true
 	case "delivered", "completed", "6", "45", "da_giao_hang", "da_doi_soat":
 		return StatusDelivered, true
-	case "delivery_fail", "failed", "delivery_failed", "exception", "damage", "lost", "9", "10", "49", "khong_giao_duoc_hang", "delay_giao_hang":
+	case "delivery_fail", "failed", "delivery_failed", RawWaitingToReturn, "exception", "damage", "lost", "scrap", "9", "10", "49", "khong_giao_duoc_hang", "delay_giao_hang":
 		return StatusFailed, true
-	case "waiting_to_return", "return", "return_transporting", "return_sorting", "returning", "return_fail", "13", "20", "dang_tra_hang":
+	case "return", "return_transporting", "return_sorting", "returning", "return_fail", "13", "20", "dang_tra_hang":
 		return StatusReturning, true
 	case "returned", "11", "21", "da_tra_hang":
 		return StatusReturned, true
@@ -346,7 +375,7 @@ func ExceptionKind(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "lost":
 		return ExceptionLost
-	case "damage":
+	case "damage", "scrap":
 		return ExceptionDamaged
 	default:
 		return ""

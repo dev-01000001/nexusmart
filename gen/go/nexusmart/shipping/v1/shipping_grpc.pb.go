@@ -34,6 +34,9 @@ const (
 	ShippingService_AdminUpdateCarrier_FullMethodName         = "/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier"
 	ShippingService_AdminTestCarrier_FullMethodName           = "/nexusmart.shipping.v1.ShippingService/AdminTestCarrier"
 	ShippingService_UpdateShipment_FullMethodName             = "/nexusmart.shipping.v1.ShippingService/UpdateShipment"
+	ShippingService_GetShipmentOptions_FullMethodName         = "/nexusmart.shipping.v1.ShippingService/GetShipmentOptions"
+	ShippingService_RequestShipmentReturn_FullMethodName      = "/nexusmart.shipping.v1.ShippingService/RequestShipmentReturn"
+	ShippingService_AdminGetCarrierSettlement_FullMethodName  = "/nexusmart.shipping.v1.ShippingService/AdminGetCarrierSettlement"
 )
 
 // ShippingServiceClient is the client API for ShippingService service.
@@ -55,6 +58,9 @@ type ShippingServiceClient interface {
 	AdminUpdateCarrier(ctx context.Context, in *AdminUpdateCarrierRequest, opts ...grpc.CallOption) (*AdminUpdateCarrierResponse, error)
 	AdminTestCarrier(ctx context.Context, in *AdminTestCarrierRequest, opts ...grpc.CallOption) (*AdminTestCarrierResponse, error)
 	UpdateShipment(ctx context.Context, in *UpdateShipmentRequest, opts ...grpc.CallOption) (*UpdateShipmentResponse, error)
+	GetShipmentOptions(ctx context.Context, in *GetShipmentOptionsRequest, opts ...grpc.CallOption) (*GetShipmentOptionsResponse, error)
+	RequestShipmentReturn(ctx context.Context, in *RequestShipmentReturnRequest, opts ...grpc.CallOption) (*RequestShipmentReturnResponse, error)
+	AdminGetCarrierSettlement(ctx context.Context, in *AdminGetCarrierSettlementRequest, opts ...grpc.CallOption) (*AdminGetCarrierSettlementResponse, error)
 }
 
 type shippingServiceClient struct {
@@ -215,6 +221,36 @@ func (c *shippingServiceClient) UpdateShipment(ctx context.Context, in *UpdateSh
 	return out, nil
 }
 
+func (c *shippingServiceClient) GetShipmentOptions(ctx context.Context, in *GetShipmentOptionsRequest, opts ...grpc.CallOption) (*GetShipmentOptionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShipmentOptionsResponse)
+	err := c.cc.Invoke(ctx, ShippingService_GetShipmentOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shippingServiceClient) RequestShipmentReturn(ctx context.Context, in *RequestShipmentReturnRequest, opts ...grpc.CallOption) (*RequestShipmentReturnResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestShipmentReturnResponse)
+	err := c.cc.Invoke(ctx, ShippingService_RequestShipmentReturn_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shippingServiceClient) AdminGetCarrierSettlement(ctx context.Context, in *AdminGetCarrierSettlementRequest, opts ...grpc.CallOption) (*AdminGetCarrierSettlementResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminGetCarrierSettlementResponse)
+	err := c.cc.Invoke(ctx, ShippingService_AdminGetCarrierSettlement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ShippingServiceServer is the server API for ShippingService service.
 // All implementations must embed UnimplementedShippingServiceServer
 // for forward compatibility.
@@ -234,6 +270,9 @@ type ShippingServiceServer interface {
 	AdminUpdateCarrier(context.Context, *AdminUpdateCarrierRequest) (*AdminUpdateCarrierResponse, error)
 	AdminTestCarrier(context.Context, *AdminTestCarrierRequest) (*AdminTestCarrierResponse, error)
 	UpdateShipment(context.Context, *UpdateShipmentRequest) (*UpdateShipmentResponse, error)
+	GetShipmentOptions(context.Context, *GetShipmentOptionsRequest) (*GetShipmentOptionsResponse, error)
+	RequestShipmentReturn(context.Context, *RequestShipmentReturnRequest) (*RequestShipmentReturnResponse, error)
+	AdminGetCarrierSettlement(context.Context, *AdminGetCarrierSettlementRequest) (*AdminGetCarrierSettlementResponse, error)
 	mustEmbedUnimplementedShippingServiceServer()
 }
 
@@ -288,6 +327,15 @@ func (UnimplementedShippingServiceServer) AdminTestCarrier(context.Context, *Adm
 }
 func (UnimplementedShippingServiceServer) UpdateShipment(context.Context, *UpdateShipmentRequest) (*UpdateShipmentResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateShipment not implemented")
+}
+func (UnimplementedShippingServiceServer) GetShipmentOptions(context.Context, *GetShipmentOptionsRequest) (*GetShipmentOptionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShipmentOptions not implemented")
+}
+func (UnimplementedShippingServiceServer) RequestShipmentReturn(context.Context, *RequestShipmentReturnRequest) (*RequestShipmentReturnResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RequestShipmentReturn not implemented")
+}
+func (UnimplementedShippingServiceServer) AdminGetCarrierSettlement(context.Context, *AdminGetCarrierSettlementRequest) (*AdminGetCarrierSettlementResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminGetCarrierSettlement not implemented")
 }
 func (UnimplementedShippingServiceServer) mustEmbedUnimplementedShippingServiceServer() {}
 func (UnimplementedShippingServiceServer) testEmbeddedByValue()                         {}
@@ -580,6 +628,60 @@ func _ShippingService_UpdateShipment_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ShippingService_GetShipmentOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShipmentOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).GetShipmentOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_GetShipmentOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).GetShipmentOptions(ctx, req.(*GetShipmentOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ShippingService_RequestShipmentReturn_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestShipmentReturnRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).RequestShipmentReturn(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_RequestShipmentReturn_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).RequestShipmentReturn(ctx, req.(*RequestShipmentReturnRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ShippingService_AdminGetCarrierSettlement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminGetCarrierSettlementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).AdminGetCarrierSettlement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_AdminGetCarrierSettlement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).AdminGetCarrierSettlement(ctx, req.(*AdminGetCarrierSettlementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ShippingService_ServiceDesc is the grpc.ServiceDesc for ShippingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -646,6 +748,18 @@ var ShippingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateShipment",
 			Handler:    _ShippingService_UpdateShipment_Handler,
+		},
+		{
+			MethodName: "GetShipmentOptions",
+			Handler:    _ShippingService_GetShipmentOptions_Handler,
+		},
+		{
+			MethodName: "RequestShipmentReturn",
+			Handler:    _ShippingService_RequestShipmentReturn_Handler,
+		},
+		{
+			MethodName: "AdminGetCarrierSettlement",
+			Handler:    _ShippingService_AdminGetCarrierSettlement_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

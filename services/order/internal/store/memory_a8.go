@@ -823,7 +823,7 @@ func (m *MemoryStore) ApplyAddressChangeToOrder(_ context.Context, params ApplyA
 	ord.TotalPayableVND = ch.NewTotalPayableVND
 	ord.CarrierCode = ch.CarrierCode
 	ord.ServiceCode = ch.ServiceCode
-	if keepShip {
+	if keepShip && ord.TrackingCode != "" { // empty: the carrier cancelled this waybill after it was updated
 		if trk := strings.TrimSpace(params.TrackingCode); trk != "" {
 			ord.TrackingCode = trk
 		}

@@ -42,7 +42,7 @@ func TestUCSHIP01_GHNCancelRefusedAfterPickup(t *testing.T) {
 	}))
 	defer srv.Close()
 	ghn := NewGHNAdapter(GHNConfig{Mode: ModeSandbox, BaseURL: srv.URL, Token: "valid-ghn-token"})
-	if err := ghn.CancelShipment(context.Background(), "LY1"); err == nil || !IsNonRetryable(err) || !strings.Contains(err.Error(), message) {
+	if err := ghn.CancelShipment(context.Background(), "LY1", ""); err == nil || !IsNonRetryable(err) || !strings.Contains(err.Error(), message) {
 		t.Fatalf("a refused cancel must be a non-retryable error, got %v", err)
 	}
 }
@@ -174,6 +174,9 @@ func TestUCSHIP01_GHNWardLookup(t *testing.T) {
 		}
 		if err := ghn.CheckGHNWard(ctx, ward); !IsCircuitBreakerOpen(err) || calls.Load() != 4 {
 			t.Fatalf("expected an open circuit breaker without a request, got %v after %d calls", err, calls.Load())
+		}
+		if ok, reason := ghn.SupportsPickup(ctx, Address{ProvinceCode: "79", WardCode: ward}); !ok {
+			t.Fatalf("GHN being down turned pickup off: %s", reason)
 		}
 	})
 }

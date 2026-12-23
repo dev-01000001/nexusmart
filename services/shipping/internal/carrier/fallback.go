@@ -221,9 +221,8 @@ func FallbackQuotesWithRates(req FeeRequest, rates []FallbackRate) []Quote {
 
 const fallbackServiceStd = "FALLBACK_STD"
 
-// EstimatedDeliveryDays is the delivery time quoted at checkout for one service on one route. A shipment's
-// expected date is derived from it when read, so checkout and tracking always agree.
-// ponytail: route table only; store the carrier's own date once a live carrier returns one we trust.
+// EstimatedDeliveryDays is the delivery time quoted at checkout for one service on one route when the carrier
+// gives none. A shipment without the carrier's own date derives it from here too, so checkout and tracking agree.
 func EstimatedDeliveryDays(serviceCode, fromProv, toProv string) int32 {
 	_, days := routeRegionAndDays(fromProv, toProv)
 	switch strings.ToUpper(strings.TrimSpace(serviceCode)) {

@@ -10,6 +10,7 @@ interface UpdateShippingSettingsBody {
   default_length_cm?: unknown;
   default_width_cm?: unknown;
   default_height_cm?: unknown;
+  inspection_policy?: unknown;
   free_ship_enabled?: unknown;
   free_ship_min_order_vnd?: unknown;
   free_ship_max_vnd?: unknown;
@@ -89,6 +90,9 @@ export const PUT = apiRoute(
           default_length_cm: length,
           default_width_cm: width,
           default_height_cm: height,
+          // An empty value keeps the saved one.
+          inspection_policy:
+            typeof raw?.inspection_policy === "string" ? raw.inspection_policy.slice(0, 32) : "",
           free_ship_enabled: freeShipEnabled,
           free_ship_min_order_vnd: freeShipEnabled ? freeShipMin : 0,
           free_ship_max_vnd: freeShipEnabled ? freeShipMax : 0,

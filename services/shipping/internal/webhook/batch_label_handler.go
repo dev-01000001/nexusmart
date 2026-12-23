@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/labelpdf"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
@@ -21,6 +22,7 @@ const (
 
 type batchLabelsRequest struct {
 	TrackingCodes []string `json:"tracking_codes"`
+	Size          string   `json:"size"` // labels printed by the carrier only
 }
 
 // BatchLabelHandler handles POST /labels/batch returning a single multi-page A6 Vietnamese PDF (G5).
@@ -33,9 +35,10 @@ func NewBatchLabelHandler(svc *service.ShippingService) *BatchLabelHandler {
 	return &BatchLabelHandler{svc: svc}
 }
 
-// ServeHTTP handles POST /labels/batch (and gateway-proxied /api/v1/shipping/labels/batch).
+// readRequest returns the requested shipments in the order they were asked for, without duplicates. When the request
+// is invalid or names a shipment the caller may not print, it answers the request and returns nil.
 // Expects auth.HTTPMiddleware(jwtMgr, true) to have validated an end-user JWT; service tokens are rejected.
-func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *BatchLabelHandler) readRequest(w http.ResponseWriter, r *http.Request) (shipments []store.Shipment, size string) {
 	claims, ok := auth.ClaimsFromContext(r.Context())
 	if !ok || claims.Service != "" {
 		writeLabelJSONError(w, http.StatusUnauthorized, "unauthenticated")
@@ -89,14 +92,14 @@ func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		orderedCodes = append(orderedCodes, code)
 	}
 
-	shipments, err := h.svc.GetShipmentsByTrackingCodes(r.Context(), orderedCodes)
+	found, err := h.svc.GetShipmentsByTrackingCodes(r.Context(), orderedCodes)
 	if err != nil {
 		writeLabelJSONError(w, http.StatusInternalServerError, "failed to load shipments")
 		return
 	}
 
-	byCode := make(map[string]store.Shipment, len(shipments))
-	for _, sh := range shipments {
+	byCode := make(map[string]store.Shipment, len(found))
+	for _, sh := range found {
 		if !canStaffRead && sh.ShopID != claims.ShopID {
 			writeLabelJSONError(w, http.StatusForbidden, "forbidden: one or more shipments belong to another shop")
 			return
@@ -104,11 +107,52 @@ func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		byCode[sh.TrackingCode] = sh
 	}
 
+	ordered := make([]store.Shipment, 0, len(orderedCodes))
 	for _, code := range orderedCodes {
-		if _, exists := byCode[code]; !exists {
+		sh, exists := byCode[code]
+		if !exists {
 			writeLabelJSONError(w, http.StatusNotFound, "one or more shipments not found")
 			return
 		}
+		ordered = append(ordered, sh)
+	}
+	return ordered, req.Size
+}
+
+// ServeCarrierLabels handles POST /labels/carrier with a short-lived link to the labels GHN itself prints.
+func (h *BatchLabelHandler) ServeCarrierLabels(w http.ResponseWriter, r *http.Request) {
+	shipments, size := h.readRequest(w, r)
+	if len(shipments) == 0 {
+		return
+	}
+	trackingCodes := make([]string, 0, len(shipments))
+	for _, sh := range shipments {
+		if sh.CarrierCode != carrier.CodeGHN {
+			writeLabelJSONError(w, http.StatusConflict, "only ghn prints its own labels")
+			return
+		}
+		trackingCodes = append(trackingCodes, sh.TrackingCode)
+	}
+	link, err := h.svc.CarrierLabelURL(r.Context(), trackingCodes, size)
+	switch {
+	case err == nil:
+	case carrier.IsNonRetryable(err) && !errors.Is(err, carrier.ErrInvalidCarrierToken):
+		writeLabelJSONError(w, http.StatusConflict, "ghn has no such label for these shipments")
+		return
+	default:
+		writeLabelJSONError(w, http.StatusServiceUnavailable, "ghn labels are unavailable")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(map[string]string{"url": link})
+}
+
+// ServeHTTP handles POST /labels/batch (and gateway-proxied /api/v1/shipping/labels/batch).
+func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	shipments, _ := h.readRequest(w, r)
+	if len(shipments) == 0 {
+		return
 	}
 
 	type locKey struct {
@@ -119,7 +163,7 @@ func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		prov string
 		ward string
 	}
-	locCache := make(map[locKey]locNames, len(orderedCodes)*2)
+	locCache := make(map[locKey]locNames, len(shipments)*2)
 	resolveLoc := func(provCode, wardCode string) (string, string) {
 		k := locKey{prov: strings.TrimSpace(provCode), ward: strings.TrimSpace(wardCode)}
 		if cached, ok := locCache[k]; ok {
@@ -130,9 +174,8 @@ func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return pName, wName
 	}
 
-	labels := make([]labelpdf.LabelData, 0, len(orderedCodes))
-	for _, code := range orderedCodes {
-		sh := byCode[code]
+	labels := make([]labelpdf.LabelData, 0, len(shipments))
+	for _, sh := range shipments {
 		fromProv, fromWard := resolveLoc(sh.FromProvinceCode, sh.FromWardCode)
 		toProv, toWard := resolveLoc(sh.ToProvinceCode, sh.ToWardCode)
 		labels = append(labels, labelpdf.LabelData{

@@ -827,48 +827,57 @@ func TestTronBo_Item5_B26_UpdateShipmentInPlaceAndUnsupportedFallback(t *testing
 		}
 	})
 
-	t.Run("unsupported_falls_back_to_cancel_and_recreate_with_tracking_in_outbox", func(t *testing.T) {
-		h := newTestHarness()
-		buyerCtx := ctxWithUser("buyer-1", "buyer", "")
-		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
-		ord := createTestCODOrder(t, h, "buyer-1", "idem-b26-unsup")
-		if _, err := h.svc.SellerShipOrder(sellerCtx, &orderv1.SellerShipOrderRequest{OrderId: ord.GetId(), ShopId: "shop-1"}); err != nil {
-			t.Fatalf("SellerShipOrder: %v", err)
-		}
-		// Default mockShippingClient.UpdateShipment returns codes.Unimplemented ("UNSUPPORTED").
-		h.shipping.onCreateShipment = func(req *shippingv1.CreateShipmentRequest) (*shippingv1.CreateShipmentResponse, error) {
-			return &shippingv1.CreateShipmentResponse{
-				Shipment: &shippingv1.Shipment{
-					OrderId:      req.GetOrderId(),
-					CarrierCode:  req.GetCarrierCode(),
-					ServiceCode:  req.GetServiceCode(),
-					TrackingCode: "RECREATED-TRK-99",
-					LabelUrl:     "https://labels.sandbox/recreated-99",
-				},
-			}, nil
-		}
-		addrNew := registerBuyerAddr(h, "addr-unsup-1", "buyer-1", "Le Van C", "0988777666", "79", "TP. Ho Chi Minh", "26740", "Da Kao", "11 Hai Ba Trung")
+	for name, updateErr := range map[string]error{
+		"unsupported": nil,                                                // mockShippingClient answers codes.Unimplemented by default
+		"not_found":   status.Error(codes.NotFound, "no active shipment"), // the carrier cancelled the waybill meanwhile
+	} {
+		t.Run(name+"_falls_back_to_cancel_and_recreate_with_tracking_in_outbox", func(t *testing.T) {
+			h := newTestHarness()
+			if updateErr != nil {
+				h.shipping.onUpdateShipment = func(context.Context, *shippingv1.UpdateShipmentRequest) (*shippingv1.UpdateShipmentResponse, error) {
+					return nil, updateErr
+				}
+			}
+			buyerCtx := ctxWithUser("buyer-1", "buyer", "")
+			sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+			ord := createTestCODOrder(t, h, "buyer-1", "idem-b26-unsup")
+			if _, err := h.svc.SellerShipOrder(sellerCtx, &orderv1.SellerShipOrderRequest{OrderId: ord.GetId(), ShopId: "shop-1"}); err != nil {
+				t.Fatalf("SellerShipOrder: %v", err)
+			}
+			h.shipping.onCreateShipment = func(req *shippingv1.CreateShipmentRequest) (*shippingv1.CreateShipmentResponse, error) {
+				return &shippingv1.CreateShipmentResponse{
+					Shipment: &shippingv1.Shipment{
+						OrderId:      req.GetOrderId(),
+						CarrierCode:  req.GetCarrierCode(),
+						ServiceCode:  req.GetServiceCode(),
+						TrackingCode: "RECREATED-TRK-99",
+						LabelUrl:     "https://labels.sandbox/recreated-99",
+					},
+				}, nil
+			}
+			addrNew := registerBuyerAddr(h, "addr-unsup-1", "buyer-1", "Le Van C", "0988777666", "79", "TP. Ho Chi Minh", "26740", "Da Kao", "11 Hai Ba Trung")
 
-		resp, err := h.svc.UpdateOrderAddress(buyerCtx, &orderv1.UpdateOrderAddressRequest{
-			OrderId:        ord.GetId(),
-			AddressId:      addrNew,
-			IdempotencyKey: "idem-unsup-1",
+			resp, err := h.svc.UpdateOrderAddress(buyerCtx, &orderv1.UpdateOrderAddressRequest{
+				OrderId:        ord.GetId(),
+				AddressId:      addrNew,
+				IdempotencyKey: "idem-unsup-1",
+			})
+			if err != nil {
+				t.Fatalf("UpdateOrderAddress fallback: %v", err)
+			}
+			if len(h.shipping.updateShipCalls) != 1 || len(h.shipping.cancelShipCalls) != 1 || len(h.shipping.createShipCalls) != 2 {
+				t.Fatalf("expected UpdateShipment(1)->Cancel(1)->Create(2), got upd=%d cancel=%d create=%d",
+					len(h.shipping.updateShipCalls), len(h.shipping.cancelShipCalls), len(h.shipping.createShipCalls))
+			}
+			if !resp.GetShipmentRecreated() || resp.GetOrder().GetTrackingCode() != "RECREATED-TRK-99" {
+				t.Fatalf("expected recreated tracking RECREATED-TRK-99, got %+v", resp)
+			}
+			outbox := countAddressUpdatedOutbox(t, h.store)
+			if len(outbox) != 1 || outbox[0].TrackingCode != "RECREATED-TRK-99" || !outbox[0].ShipmentRecreated {
+				t.Fatalf("seller outbox must carry new tracking_code after recreate, got %+v", outbox)
+			}
 		})
-		if err != nil {
-			t.Fatalf("UpdateOrderAddress fallback: %v", err)
-		}
-		if len(h.shipping.updateShipCalls) != 1 || len(h.shipping.cancelShipCalls) != 1 || len(h.shipping.createShipCalls) != 2 {
-			t.Fatalf("expected UpdateShipment(1)->Cancel(1)->Create(2), got upd=%d cancel=%d create=%d",
-				len(h.shipping.updateShipCalls), len(h.shipping.cancelShipCalls), len(h.shipping.createShipCalls))
-		}
-		if !resp.GetShipmentRecreated() || resp.GetOrder().GetTrackingCode() != "RECREATED-TRK-99" {
-			t.Fatalf("expected recreated tracking RECREATED-TRK-99, got %+v", resp)
-		}
-		outbox := countAddressUpdatedOutbox(t, h.store)
-		if len(outbox) != 1 || outbox[0].TrackingCode != "RECREATED-TRK-99" || !outbox[0].ShipmentRecreated {
-			t.Fatalf("seller outbox must carry new tracking_code after recreate, got %+v", outbox)
-		}
-	})
+	}
 }
 
 func TestTronBo_Item5_B26_PrepaidSurchargeFlowAndExpiryAndAbortRefund(t *testing.T) {

@@ -1003,6 +1003,7 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		FromAddress:  fromAddr,
 		ToAddress:    toAddr,
 		ItemsSummary: itemsSummary,
+		PickupShift:  strings.TrimSpace(req.GetPickupShift()),
 	})
 	if err != nil {
 		// P3-2: clear pending_shipment_cancel (scoped by attempt token) on errors that guarantee no shipment was created.

@@ -441,6 +441,7 @@ services:
       GHN_BASE_URL: ${GHN_BASE_URL:-https://dev-online-gateway.ghn.vn/shiip/public-api}
       GHN_TOKEN: ${GHN_TOKEN:-sandbox-ghn-token}
       GHN_SHOP_ID: ${GHN_SHOP_ID:-0}
+      GHN_WEBHOOK_TOKEN: ${GHN_WEBHOOK_TOKEN:-}
       GHTK_MODE: ${GHTK_MODE:-mock}
       GHTK_BASE_URL: ${GHTK_BASE_URL:-https://services-staging.ghtklab.com}
       GHTK_TOKEN: ${GHTK_TOKEN:-sandbox-ghtk-token}

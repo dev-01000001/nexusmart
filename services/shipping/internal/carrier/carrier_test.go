@@ -53,7 +53,7 @@ func (s *stubCarrier) CreateShipment(ctx context.Context, req ShipmentRequest) (
 	return &ShipmentResult{CarrierCode: s.code, TrackingCode: "TRK-1", Status: StatusCreated}, nil
 }
 
-func (s *stubCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
+func (s *stubCarrier) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	if s.cancelFn != nil {
 		return s.cancelFn(ctx, trackingCode)
 	}
@@ -411,7 +411,7 @@ func TestGHNSandboxHTTPAdapter(t *testing.T) {
 		t.Fatalf("unexpected sandbox status: %+v err=%v", st, err)
 	}
 
-	if err := adapter.CancelShipment(context.Background(), "GHN-SANDBOX-999"); err != nil {
+	if err := adapter.CancelShipment(context.Background(), "GHN-SANDBOX-999", ""); err != nil {
 		t.Fatalf("unexpected sandbox cancel error: %v", err)
 	}
 }
@@ -593,7 +593,7 @@ func TestReview_GHNSandboxCancelAlreadyCancelledIsIdempotent(t *testing.T) {
 				Token:      "valid-sandbox-token",
 				HTTPClient: srv.Client(),
 			})
-			if err := adapter.CancelShipment(context.Background(), "GHN-ALREADY-CANCELLED"); err != nil {
+			if err := adapter.CancelShipment(context.Background(), "GHN-ALREADY-CANCELLED", ""); err != nil {
 				t.Fatalf("expected nil when GHN reports already cancelled, got %v", err)
 			}
 		})
@@ -603,10 +603,10 @@ func TestReview_GHNSandboxCancelAlreadyCancelledIsIdempotent(t *testing.T) {
 	ghnMock := NewGHNAdapter(GHNConfig{Mode: "mock"})
 	mockExp := NewMockExpressAdapter()
 	for i := 0; i < 2; i++ {
-		if err := ghnMock.CancelShipment(context.Background(), "GHN-MOCK-DUP"); err != nil {
+		if err := ghnMock.CancelShipment(context.Background(), "GHN-MOCK-DUP", ""); err != nil {
 			t.Fatalf("ghn mock cancel #%d failed: %v", i+1, err)
 		}
-		if err := mockExp.CancelShipment(context.Background(), "MOCK-DUP"); err != nil {
+		if err := mockExp.CancelShipment(context.Background(), "MOCK-DUP", ""); err != nil {
 			t.Fatalf("mock_express cancel #%d failed: %v", i+1, err)
 		}
 	}
@@ -1229,7 +1229,7 @@ func TestGHTKAdapterMockMode(t *testing.T) {
 	if err := adapter.RequestRedelivery(context.Background(), fwd1.TrackingCode, "2026-11-28", "call before"); err != nil {
 		t.Fatalf("mock RequestRedelivery failed: %v", err)
 	}
-	if err := adapter.CancelShipment(context.Background(), fwd1.TrackingCode); err != nil {
+	if err := adapter.CancelShipment(context.Background(), fwd1.TrackingCode, ""); err != nil {
 		t.Fatalf("mock CancelShipment failed: %v", err)
 	}
 }
@@ -1401,7 +1401,7 @@ func TestGHTKSandboxHTTPAdapter(t *testing.T) {
 		t.Fatalf("GHTK RFC3339 Z modified must preserve %s, got %s", wantRetUTC.Format(time.RFC3339), stRet.OccurredAt.Format(time.RFC3339))
 	}
 
-	if err := adapter.CancelShipment(context.Background(), "S123456.BO.999888"); err != nil {
+	if err := adapter.CancelShipment(context.Background(), "S123456.BO.999888", ""); err != nil {
 		t.Fatalf("unexpected GHTK cancel error: %v", err)
 	}
 
@@ -1445,7 +1445,9 @@ func TestMapCarrierStatusGHTKCodes(t *testing.T) {
 		{"11", StatusReturned, true},
 		{"21", StatusReturned, true},
 		{"ready_to_pick", StatusPicking, true},
-		{"waiting_to_return", StatusReturning, true},
+		{"waiting_to_return", StatusFailed, true},
+		{"scrap", StatusFailed, true},
+		{RawPickupFailed, StatusPicking, true},
 		{"unknown_xyz", "", false},
 	}
 	for _, tc := range cases {
@@ -1586,7 +1588,7 @@ func TestAggregatorGHNAndGHTKParallelAndCircuitBreakerFallback(t *testing.T) {
 		if err != nil || !st.Changed || st.Status != StatusDelivered {
 			t.Fatalf("unexpected wrapped GetStatus: %+v err=%v", st, err)
 		}
-		if err := resGHTK.CancelShipment(context.Background(), "GHTK-1234567890"); err != nil {
+		if err := resGHTK.CancelShipment(context.Background(), "GHTK-1234567890", ""); err != nil {
 			t.Fatalf("unexpected wrapped CancelShipment err: %v", err)
 		}
 	})
@@ -1787,7 +1789,7 @@ func TestGHTKAdapter_DynamicSandboxModeViaSetTokenAndRace(t *testing.T) {
 			if err != nil || !st.Changed || st.Status != StatusDelivered {
 				t.Fatalf("expected sandbox HTTP GetStatus delivered, got %+v err=%v", st, err)
 			}
-			if err := adapter.CancelShipment(context.Background(), created.TrackingCode); err != nil {
+			if err := adapter.CancelShipment(context.Background(), created.TrackingCode, ""); err != nil {
 				t.Fatalf("expected sandbox HTTP CancelShipment nil, got %v", err)
 			}
 			if err := adapter.RequestRedelivery(context.Background(), created.TrackingCode, "2026-11-28", "note"); !errors.Is(err, ErrRedeliveryUnsupported) || !IsNonRetryable(err) {

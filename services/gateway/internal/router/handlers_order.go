@@ -1019,6 +1019,7 @@ func (h *handler) handleSellerShipOrder(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		CarrierCode string `json:"carrier_code"`
 		ServiceCode string `json:"service_code"`
+		PickupShift string `json:"pickup_shift"`
 	}
 	if err := httpx.DecodeOptionalJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1033,6 +1034,7 @@ func (h *handler) handleSellerShipOrder(w http.ResponseWriter, r *http.Request) 
 		SellerUserId: auth.UserIDFromContext(r.Context()),
 		CarrierCode:  body.CarrierCode,
 		ServiceCode:  body.ServiceCode,
+		PickupShift:  body.PickupShift,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

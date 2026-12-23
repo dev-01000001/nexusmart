@@ -1,8 +1,10 @@
 package webhook
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nexusmart/core/pkg/common/telemetry"
+	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
 )
@@ -23,6 +26,11 @@ import (
 const (
 	maxBodyBytes     = 1 << 20 // 1 MiB
 	maxTimestampSkew = 5 * time.Minute
+
+	// GHNTokenHeader is the custom header GHN's portal is configured to send with its callbacks.
+	GHNTokenHeader = "X-GHN-Webhook-Token"
+	// ghnCallbackTimeout stays below the 5 seconds GHN waits, so that it hears about a failure and retries.
+	ghnCallbackTimeout = 4 * time.Second
 )
 
 // Payload mirrors docs/contracts.md §4.9 for POST /webhooks/shipping/{carrier},
@@ -45,10 +53,16 @@ type Payload struct {
 
 // Handler verifies HMAC-SHA256 signatures and delegates shipping carrier webhooks.
 type Handler struct {
-	secret []byte
-	svc    *service.ShippingService
-	logger *slog.Logger
-	nowFn  func() time.Time
+	secret   []byte
+	ghnToken []byte
+	svc      *service.ShippingService
+	logger   *slog.Logger
+	nowFn    func() time.Time
+}
+
+// SetGHNToken sets the token GHN's own callbacks must carry; without one they are refused.
+func (h *Handler) SetGHNToken(token string) {
+	h.ghnToken = []byte(token)
 }
 
 // NewHandler creates a webhook HTTP handler.
@@ -102,6 +116,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rawBody, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
 	if err != nil {
 		h.writeError(w, r, http.StatusBadRequest, "INVALID_BODY", "failed to read request body")
+		return
+	}
+
+	if token := r.Header.Get(GHNTokenHeader); token != "" && carrierCode == carrier.CodeGHN {
+		h.serveGHNCallback(w, r, token, rawBody)
 		return
 	}
 
@@ -230,6 +249,41 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// serveGHNCallback handles the callback GHN sends on its own. GHN cannot sign it, only add a fixed header, so the
+// callback is not believed: it makes the service read the order from GHN. That also makes a replay harmless.
+func (h *Handler) serveGHNCallback(w http.ResponseWriter, r *http.Request, token string, rawBody []byte) {
+	if len(h.ghnToken) == 0 || subtle.ConstantTimeCompare([]byte(token), h.ghnToken) != 1 {
+		h.logger.WarnContext(r.Context(), "rejected ghn callback with an invalid token")
+		h.writeError(w, r, http.StatusUnauthorized, "INVALID_TOKEN", "invalid webhook token")
+		return
+	}
+	var cb struct {
+		OrderCode string
+		Type      string
+		Status    string
+		Reason    string
+	}
+	if err := json.Unmarshal(rawBody, &cb); err != nil || strings.TrimSpace(cb.OrderCode) == "" {
+		h.writeError(w, r, http.StatusBadRequest, "INVALID_JSON", "malformed webhook payload")
+		return
+	}
+	if cb.Type != "switch_status" {
+		cb.Reason = "" // it would explain an earlier change
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), ghnCallbackTimeout)
+	defer cancel()
+	if err := h.svc.HandleGHNCallback(ctx, strings.TrimSpace(cb.OrderCode), cb.Status, cb.Reason); err != nil {
+		h.logger.ErrorContext(ctx, "process ghn callback failed",
+			slog.String("tracking_code", cb.OrderCode),
+			slog.String("error", err.Error()),
+		)
+		h.writeError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "failed to process webhook")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"ok":true}`))
 }
 
 func parseStatusID(raw json.RawMessage) string {

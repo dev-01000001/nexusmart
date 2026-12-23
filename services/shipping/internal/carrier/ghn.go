@@ -128,16 +128,7 @@ func (g *GHNAdapter) RequestRedelivery(ctx context.Context, trackingCode, _, _ s
 	if g.mode != "sandbox" {
 		return nil
 	}
-	var resp ghnBasicResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/switch-status/storing", ghnCancelPayload{
-		OrderCodes: []string{trackingCode},
-	}, &resp); err != nil {
-		return err
-	}
-	if resp.Code != 200 {
-		return classifyGHNAPIError("redelivery", resp.Code, resp.Message)
-	}
-	return nil
+	return g.switchStatus(ctx, "storing", ghnSwitchPayload{OrderCodes: []string{trackingCode}})
 }
 
 func (g *GHNAdapter) TestConnection(ctx context.Context, token string) error {
@@ -208,18 +199,24 @@ func (g *GHNAdapter) SupportsPickup(ctx context.Context, addr Address) (bool, st
 		return false, "khu vực hải đảo xa chưa nằm trong vùng lấy hàng của GHN"
 	}
 	if g.mode == "sandbox" {
-		if err := g.CheckGHNWard(ctx, addr.WardCode); err != nil {
+		// Saving the shop's settings turns off a carrier that cannot pick up there, so GHN being down must not count.
+		if err := g.CheckGHNWard(ctx, addr.WardCode); errors.Is(err, ErrMissingGHNMapping) {
 			return false, "phường/xã lấy hàng chưa có mã kết nối GHN"
 		}
 	}
 	return true, ""
 }
 
-func (g *GHNAdapter) CancelShipment(ctx context.Context, trackingCode string) error {
+func (g *GHNAdapter) CancelShipment(ctx context.Context, trackingCode, reason string) error {
 	if g.mode != "sandbox" {
 		return nil
 	}
-	return g.sandboxCancelShipment(ctx, trackingCode)
+	code, text := ghnCancelReason(reason)
+	err := g.switchStatus(ctx, "cancel", ghnSwitchPayload{OrderCodes: []string{trackingCode}, ReasonCode: code, Reason: text})
+	if err != nil && IsAlreadyCancelledMessage(err.Error()) {
+		return nil
+	}
+	return err
 }
 
 func (g *GHNAdapter) GetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error) {
@@ -329,6 +326,9 @@ type ghnUpdateCODPayload struct {
 	CODAmount int64  `json:"cod_amount"`
 }
 
+// ghnMaxUpdateCOD is the most GHN accepts when the COD amount of an existing order changes.
+const ghnMaxUpdateCOD = 5_000_000
+
 func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
 	to, err := g.resolveWard(ctx, req.ToAddress.WardCode)
 	if err != nil {
@@ -337,6 +337,9 @@ func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipme
 	from, err := g.resolveWard(ctx, req.FromAddress.WardCode)
 	if err != nil {
 		return nil, err
+	}
+	if req.HasCODAmountVND && req.CODAmountVND > ghnMaxUpdateCOD {
+		return nil, &NonRetryableError{Err: fmt.Errorf("%w: ghn cannot change cod to %d", ErrUpdateUnsupported, req.CODAmountVND)}
 	}
 	orderCode := strings.TrimSpace(req.TrackingCode)
 	if err := g.postUpdate(ctx, "/v2/shipping-order/update", ghnUpdatePayload{
@@ -365,7 +368,7 @@ func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipme
 	// Best-effort fee recalculation after the carrier accepted the in-place update.
 	// If fee lookup fails, FeeVND stays 0 and the service layer falls back cleanly without losing the committed update.
 	var feeVND int64
-	if fee, err := g.sandboxFee(ctx, from, to, req.WeightGrams, req.CODAmountVND); err == nil {
+	if fee, err := g.sandboxFee(ctx, newGHNFeePayload(from, to, req.WeightGrams, req.Size, req.CODAmountVND)); err == nil {
 		feeVND = fee
 	}
 	return &UpdateShipmentResult{FeeVND: feeVND}, nil
@@ -382,17 +385,67 @@ func (g *GHNAdapter) postUpdate(ctx context.Context, path string, payload any) e
 	return nil
 }
 
+// GHNHeavyGrams is the weight from which GHN requires its heavy goods service, priced by weight and size.
+const GHNHeavyGrams = 20_000
+
+// ghnParcel tells GHN what it carries. Fee, create and update must send the same one, or the buyer pays
+// another price than the shipment costs.
+type ghnParcel struct {
+	ServiceTypeID int       `json:"service_type_id"`
+	Weight        int32     `json:"weight"`
+	Items         []ghnItem `json:"items,omitempty"`
+}
+
+type ghnItem struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+	Length   int32  `json:"length"`
+	Width    int32  `json:"width"`
+	Height   int32  `json:"height"`
+	Weight   int32  `json:"weight"`
+}
+
+// newGHNParcel sends the size only for heavy goods, where GHN requires it. GHN would also price light parcels
+// by size, which can raise their fee several times.
+func newGHNParcel(weightGrams int32, size Dimensions, name string) ghnParcel {
+	weight := ghnWeight(weightGrams)
+	if weight < GHNHeavyGrams {
+		return ghnParcel{ServiceTypeID: 2, Weight: weight}
+	}
+	return ghnParcel{ServiceTypeID: 5, Weight: weight, Items: []ghnItem{{
+		Name:     name,
+		Quantity: 1,
+		Length:   size.LengthCM,
+		Width:    size.WidthCM,
+		Height:   size.HeightCM,
+		Weight:   weight,
+	}}}
+}
+
 type ghnFeePayload struct {
-	ServiceTypeID    int    `json:"service_type_id"`
+	ghnParcel
 	FromWardID       int    `json:"from_ward_id_v2"`
 	FromAddress      string `json:"from_address_v2"`
 	IsNewFromAddress bool   `json:"is_new_from_address"`
 	ToWardID         int    `json:"to_ward_id_v2"`
 	ToAddress        string `json:"to_address_v2"`
 	IsNewToAddress   bool   `json:"is_new_to_address"`
-	Weight           int32  `json:"weight"`
 	InsuranceValue   int64  `json:"insurance_value"`
 	CODValue         int64  `json:"cod_value"`
+}
+
+func newGHNFeePayload(from, to ghnWard, weightGrams int32, size Dimensions, codAmountVND int64) ghnFeePayload {
+	return ghnFeePayload{
+		ghnParcel:        newGHNParcel(weightGrams, size, ghnDefaultContent),
+		FromWardID:       from.ID,
+		FromAddress:      from.fullAddress(""),
+		IsNewFromAddress: true,
+		ToWardID:         to.ID,
+		ToAddress:        to.fullAddress(""),
+		IsNewToAddress:   true,
+		InsuranceValue:   ghnInsuranceValue(codAmountVND),
+		CODValue:         codAmountVND,
+	}
 }
 
 type ghnFeeResponse struct {
@@ -415,6 +468,20 @@ func ghnWeight(weightGrams int32) int32 {
 	return weightGrams
 }
 
+const (
+	ghnDefaultContent = "Hàng hóa"
+	// ghnMaxText is the longest text GHN accepts; a longer one fails the whole request.
+	ghnMaxText = 512
+)
+
+func ghnText(s string) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > ghnMaxText {
+		return string(r[:ghnMaxText])
+	}
+	return s
+}
+
 func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([]Quote, error) {
 	from, err := g.resolveWard(ctx, req.FromWardCode)
 	if err != nil {
@@ -424,7 +491,12 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 	if err != nil {
 		return nil, err
 	}
-	fee, err := g.sandboxFee(ctx, from, to, req.WeightGrams, req.CODAmountVND)
+	payload := newGHNFeePayload(from, to, req.WeightGrams, req.Size, req.CODAmountVND)
+	days := make(chan int32, 1)
+	go func() {
+		days <- g.quotedDays(ctx, payload, EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode))
+	}()
+	fee, err := g.sandboxFee(ctx, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -435,26 +507,40 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 			ServiceCode:   "STANDARD",
 			ServiceName:   "GHN Chuẩn",
 			FeeVND:        fee,
-			EstimatedDays: EstimatedDeliveryDays("STANDARD", req.FromProvinceCode, req.ToProvinceCode),
+			EstimatedDays: <-days,
 			IsFallback:    false,
 		},
 	}, nil
 }
 
-func (g *GHNAdapter) sandboxFee(ctx context.Context, from, to ghnWard, weightGrams int32, codAmountVND int64) (int64, error) {
+// quotedDays is how many calendar days from today GHN expects the delivery to take. Checkout does not wait
+// long for it: without a quick answer it shows the fallback.
+func (g *GHNAdapter) quotedDays(ctx context.Context, payload ghnFeePayload, fallback int32) int32 {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var resp struct {
+		Data struct {
+			Leadtime int64 `json:"leadtime"`
+		} `json:"data"`
+	}
+	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/leadtime", payload, &resp); err != nil || resp.Data.Leadtime <= 0 {
+		return fallback
+	}
+	return max(1, daysBetween(time.Now(), time.Unix(resp.Data.Leadtime, 0)))
+}
+
+// daysBetween counts calendar days in Vietnam.
+func daysBetween(from, to time.Time) int32 {
+	day := func(t time.Time) time.Time {
+		y, m, d := t.In(vietnamLocation).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	return int32(day(to).Sub(day(from)) / (24 * time.Hour))
+}
+
+func (g *GHNAdapter) sandboxFee(ctx context.Context, payload ghnFeePayload) (int64, error) {
 	var resp ghnFeeResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/fee", ghnFeePayload{
-		ServiceTypeID:    2, // Standard GHN e-commerce service
-		FromWardID:       from.ID,
-		FromAddress:      from.fullAddress(""),
-		IsNewFromAddress: true,
-		ToWardID:         to.ID,
-		ToAddress:        to.fullAddress(""),
-		IsNewToAddress:   true,
-		Weight:           ghnWeight(weightGrams),
-		InsuranceValue:   ghnInsuranceValue(codAmountVND),
-		CODValue:         codAmountVND,
-	}, &resp); err != nil {
+	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/fee", payload, &resp); err != nil {
 		return 0, err
 	}
 	if resp.Code != 200 {
@@ -467,6 +553,7 @@ func (g *GHNAdapter) sandboxFee(ctx context.Context, from, to ghnWard, weightGra
 }
 
 type ghnCreatePayload struct {
+	ghnParcel
 	ClientOrderCode    string `json:"client_order_code"`
 	FromName           string `json:"from_name,omitempty"`
 	FromPhone          string `json:"from_phone,omitempty"`
@@ -488,12 +575,23 @@ type ghnCreatePayload struct {
 	IsNewToAddress     bool   `json:"is_new_to_address"`
 	CODAmount          int64  `json:"cod_amount"`
 	InsuranceValue     int64  `json:"insurance_value"`
-	Weight             int32  `json:"weight"`
-	ServiceTypeID      int    `json:"service_type_id"`
 	PaymentTypeID      int    `json:"payment_type_id"`
 	RequiredNote       string `json:"required_note"`
 	Note               string `json:"note"`
 	Content            string `json:"content"`
+	PickShift          []int  `json:"pick_shift,omitempty"`
+}
+
+// ghnRequiredNote is GHN's code for what the buyer may do before paying.
+func ghnRequiredNote(inspectionPolicy string) string {
+	switch inspectionPolicy {
+	case InspectionNotAllowed:
+		return "KHONGCHOXEMHANG"
+	case InspectionTryOn:
+		return "CHOTHUHANG"
+	default:
+		return "CHOXEMHANGKHONGTHU"
+	}
 }
 
 // ghnNote repeats both addresses for the shipper, because GHN may keep only the ward (see dropRejectedStreet).
@@ -509,14 +607,14 @@ func (p *ghnCreatePayload) dropRejectedStreet(err error, from, to ghnWard) bool 
 	sender := strings.Contains(msg, "FROM_ADDRESS_CONFLICT") || strings.Contains(msg, "RETURN_ADDRESS_CONFLICT") ||
 		strings.Contains(msg, "SEND_WARD_IS_INVALID")
 	recipient := strings.Contains(msg, "TO_ADDRESS_CONFLICT") || (!sender && strings.Contains(msg, "WARD_IS_INVALID"))
-	before := *p
+	before := [2]string{p.FromAddress, p.ToAddress}
 	if sender {
 		p.FromAddress, p.ReturnAddress = from.fullAddress(""), from.fullAddress("")
 	}
 	if recipient {
 		p.ToAddress = to.fullAddress("")
 	}
-	return *p != before
+	return before != [2]string{p.FromAddress, p.ToAddress}
 }
 
 type ghnCreateResponse struct {
@@ -524,9 +622,21 @@ type ghnCreateResponse struct {
 	CodeMessage string `json:"code_message"`
 	Message     string `json:"message"`
 	Data        struct {
-		OrderCode string `json:"order_code"`
-		TotalFee  int64  `json:"total_fee"`
+		OrderCode            string  `json:"order_code"`
+		TotalFee             int64   `json:"total_fee"`
+		ExpectedDeliveryTime ghnTime `json:"expected_delivery_time"`
 	} `json:"data"`
+}
+
+// ghnTime reads GHN's timestamps and stays zero for anything else: a date is never worth failing a call for,
+// least of all one that already created an order.
+type ghnTime struct{ time.Time }
+
+func (t *ghnTime) UnmarshalJSON(raw []byte) error {
+	if err := t.Time.UnmarshalJSON(raw); err != nil {
+		t.Time = time.Time{}
+	}
+	return nil
 }
 
 func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequest) (*ShipmentResult, error) {
@@ -542,9 +652,26 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 	if clientOrderCode == "" {
 		clientOrderCode = req.OrderID
 	}
+	var pickShift []int
+	if req.PickupShift != "" {
+		shifts, err := g.pickupShifts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, sh := range shifts {
+			if sh.Title == req.PickupShift {
+				pickShift = []int{sh.ID}
+			}
+		}
+	}
+	content := ghnText(req.ItemsSummary)
+	if content == "" {
+		content = ghnDefaultContent
+	}
 	fromName, fromPhone := strings.TrimSpace(req.FromAddress.Name), strings.TrimSpace(req.FromAddress.Phone)
 	fromAddress, toAddress := from.fullAddress(req.FromAddress.StreetAddress), to.fullAddress(req.ToAddress.StreetAddress)
 	payload := ghnCreatePayload{
+		ghnParcel:        newGHNParcel(req.WeightGrams, req.Size, content),
 		ClientOrderCode:  clientOrderCode,
 		FromName:         fromName,
 		FromPhone:        fromPhone,
@@ -567,12 +694,11 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 		IsNewToAddress:     true,
 		CODAmount:          req.CODAmountVND,
 		InsuranceValue:     ghnInsuranceValue(req.CODAmountVND),
-		Weight:             ghnWeight(req.WeightGrams),
-		ServiceTypeID:      2,
 		PaymentTypeID:      1,
-		RequiredNote:       "CHOXEMHANGKHONGTHU",
+		RequiredNote:       ghnRequiredNote(req.InspectionPolicy),
 		Note:               ghnNote(fromAddress, toAddress),
-		Content:            req.ItemsSummary,
+		Content:            content,
+		PickShift:          pickShift,
 	}
 
 	var resp ghnCreateResponse
@@ -606,6 +732,8 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 		LabelURL:     fmt.Sprintf("%s/%s", g.labelBaseURL, resp.Data.OrderCode),
 		FeeVND:       resp.Data.TotalFee,
 		Status:       StatusCreated,
+
+		ExpectedDeliveryAt: resp.Data.ExpectedDeliveryTime.UTC(),
 	}, nil
 }
 
@@ -617,9 +745,10 @@ type ghnDetailByClientCodeResponse struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    struct {
-		OrderCode string `json:"order_code"`
-		Status    string `json:"status"`
-		TotalFee  int64  `json:"total_fee"`
+		OrderCode string  `json:"order_code"`
+		Status    string  `json:"status"`
+		Leadtime  ghnTime `json:"leadtime"`
+		TotalFee  int64   `json:"total_fee"`
 		Fee       struct {
 			MainService int64 `json:"main_service"`
 		} `json:"fee"`
@@ -668,19 +797,9 @@ func (g *GHNAdapter) sandboxGetByClientOrderCode(ctx context.Context, clientOrde
 		LabelURL:     fmt.Sprintf("%s/%s", g.labelBaseURL, resp.Data.OrderCode),
 		FeeVND:       fee,
 		Status:       st,
+
+		ExpectedDeliveryAt: resp.Data.Leadtime.UTC(),
 	}, nil
-}
-
-type ghnCancelPayload struct {
-	OrderCodes []string `json:"order_codes"`
-}
-
-type ghnCancelResponse struct {
-	ghnBasicResponse
-	Data []struct {
-		Result  bool   `json:"result"`
-		Message string `json:"message"`
-	} `json:"data"`
 }
 
 type ghnBasicResponse struct {
@@ -689,29 +808,61 @@ type ghnBasicResponse struct {
 	Message     string `json:"message"`
 }
 
-func (g *GHNAdapter) sandboxCancelShipment(ctx context.Context, trackingCode string) error {
-	var resp ghnCancelResponse
-	if err := g.doJSON(ctx, http.MethodPost, "/v2/switch-status/cancel", ghnCancelPayload{
-		OrderCodes: []string{trackingCode},
-	}, &resp); err != nil {
-		if IsAlreadyCancelledMessage(err.Error()) {
-			return nil
-		}
+type ghnSwitchPayload struct {
+	OrderCodes []string `json:"order_codes"`
+	ReasonCode string   `json:"reason_code,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
+}
+
+type ghnSwitchResponse struct {
+	ghnBasicResponse
+	Data []struct {
+		Result  bool   `json:"result"`
+		Message string `json:"message"`
+	} `json:"data"`
+}
+
+// switchStatus asks GHN to cancel, return or store (deliver again) an order. GHN answers 200 even when it
+// refuses, e.g. because the parcel was already picked up, so the result of the order itself decides.
+func (g *GHNAdapter) switchStatus(ctx context.Context, op string, payload ghnSwitchPayload) error {
+	var resp ghnSwitchResponse
+	if err := g.doJSON(ctx, http.MethodPost, "/v2/switch-status/"+op, payload, &resp); err != nil {
 		return err
 	}
 	if resp.Code != 200 {
-		if IsAlreadyCancelledMessage(resp.Message) || IsAlreadyCancelledMessage(resp.CodeMessage) {
-			return nil
-		}
-		return classifyGHNAPIError("cancel", resp.Code, resp.Message)
+		return classifyGHNAPIError(op, resp.Code, strings.TrimSpace(resp.CodeMessage+" "+resp.Message))
 	}
-	// GHN answers 200 even when it refuses, e.g. because the parcel was already picked up.
 	for _, d := range resp.Data {
-		if !d.Result && !IsAlreadyCancelledMessage(d.Message) {
-			return &NonRetryableError{Err: fmt.Errorf("ghn refused to cancel: %s", SanitizeErrorText(d.Message, MaxErrorBodyBytes))}
+		if !d.Result {
+			return &NonRetryableError{Err: fmt.Errorf("ghn refused %s: %s", op, SanitizeErrorText(d.Message, MaxErrorBodyBytes))}
 		}
 	}
 	return nil
+}
+
+// ghnCancelReasons maps what a cancellation carries, a role code or the text a buyer or seller chose, to GHN's
+// reason codes. Role codes also get words GHN's staff can read.
+var ghnCancelReasons = []struct{ prefix, code, text string }{
+	{"buyer_cancelled", "GHN-CO003", "Người mua hủy đơn"},
+	{"Không còn nhu cầu mua", "GHN-CO003", ""},
+	{"Khách hàng yêu cầu hủy", "GHN-CO003", ""},
+	{"Hết hàng", "GHN-CO002", ""},
+	{"seller_cancelled", "GHN-CANCEL-OTHER", "Cửa hàng hủy đơn"},
+	{"admin_cancelled", "GHN-CANCEL-OTHER", "Quản trị viên hủy đơn"},
+	{"buyer updated shipping address", "GHN-CANCEL-OTHER", "Người mua đổi địa chỉ nhận hàng"},
+}
+
+func ghnCancelReason(reason string) (code, text string) {
+	reason = ghnText(reason)
+	for _, r := range ghnCancelReasons {
+		if strings.HasPrefix(reason, r.prefix) {
+			if r.text != "" {
+				return r.code, r.text
+			}
+			return r.code, reason
+		}
+	}
+	return "GHN-CANCEL-OTHER", reason
 }
 
 type ghnDetailPayload struct {
@@ -722,13 +873,18 @@ type ghnDetailResponse struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    struct {
-		OrderCode   string `json:"order_code"`
-		Status      string `json:"status"`
-		UpdatedDate string `json:"updated_date"`
+		OrderCode        string  `json:"order_code"`
+		Status           string  `json:"status"`
+		UpdatedDate      ghnTime `json:"updated_date"`
+		Leadtime         ghnTime `json:"leadtime"`
+		IsCODCollected   bool    `json:"is_cod_collected"`
+		CODCollectDate   ghnTime `json:"cod_collect_date"`
+		IsCODTransferred bool    `json:"is_cod_transferred"`
+		CODTransferDate  ghnTime `json:"cod_transfer_date"`
 	} `json:"data"`
 }
 
-func (g *GHNAdapter) sandboxGetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error) {
+func (g *GHNAdapter) detail(ctx context.Context, trackingCode string) (*ghnDetailResponse, error) {
 	var resp ghnDetailResponse
 	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/detail", ghnDetailPayload{
 		OrderCode: trackingCode,
@@ -738,21 +894,30 @@ func (g *GHNAdapter) sandboxGetStatus(ctx context.Context, trackingCode string) 
 	if resp.Code != 200 {
 		return nil, classifyGHNAPIError("detail", resp.Code, resp.Message)
 	}
+	return &resp, nil
+}
+
+func (g *GHNAdapter) sandboxGetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error) {
+	resp, err := g.detail(ctx, trackingCode)
+	if err != nil {
+		return nil, err
+	}
 	mapped, ok := MapCarrierStatus(resp.Data.Status)
 	if !ok {
-		return &TrackingStatus{TrackingCode: trackingCode, Changed: false}, nil
+		return &TrackingStatus{TrackingCode: trackingCode, RawStatus: resp.Data.Status, Changed: false}, nil
 	}
-	ts, err := time.Parse(time.RFC3339, resp.Data.UpdatedDate)
-	if err != nil {
+	ts := resp.Data.UpdatedDate.Time
+	if ts.IsZero() {
 		ts = time.Now().UTC()
 	}
 	return &TrackingStatus{
-		TrackingCode: trackingCode,
-		Status:       mapped,
-		RawStatus:    resp.Data.Status,
-		Description:  StatusDescriptionVI(mapped),
-		OccurredAt:   ts,
-		Changed:      true,
+		TrackingCode:       trackingCode,
+		Status:             mapped,
+		RawStatus:          resp.Data.Status,
+		Description:        StatusDescriptionVI(mapped),
+		OccurredAt:         ts,
+		Changed:            true,
+		ExpectedDeliveryAt: resp.Data.Leadtime.UTC(),
 	}, nil
 }
 

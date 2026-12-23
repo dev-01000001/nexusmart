@@ -24,7 +24,7 @@ func IsTerminalReturnFailureRawStatus(raw string) bool {
 	if n == "" {
 		return false
 	}
-	return strings.Contains(n, "lost") || strings.Contains(n, "damage") || strings.Contains(n, "destroy")
+	return strings.Contains(n, "lost") || strings.Contains(n, "damage") || strings.Contains(n, "destroy") || n == "scrap"
 }
 
 func isUnpaidPendingStatus(paymentStatus string) bool {

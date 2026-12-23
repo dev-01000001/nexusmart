@@ -192,6 +192,7 @@ func run() error {
 	svc := service.NewShippingService(pgStore, agg, quoteCache, outboxRelay, log)
 	svc.SetTokenCipher(tokenCipher)
 	svc.SetMaxRedelivery(cfg.MaxRedelivery)
+	svc.SetGHNCallbacks(cfg.GHNWebhookToken != "")
 	svc.SetCreateRetryPolicy(cfg.CreateRetryMax, cfg.CreateRetryBase, cfg.CreateRetryMaxBackoff)
 
 	if err := svc.InitCarrierConfigs(ctx, map[string]string{
@@ -283,6 +284,7 @@ func run() error {
 	}
 	opsHandler := metrics.NewOpsHandler(cfg.ServiceName, readyFn, prometheus.DefaultGatherer)
 	whHandler := webhook.NewHandler(cfg.WebhookSecret, svc, log)
+	whHandler.SetGHNToken(cfg.GHNWebhookToken)
 	labelHandler := webhook.NewLabelHandler(svc)
 	batchLabelHandler := webhook.NewBatchLabelHandler(svc)
 
@@ -337,6 +339,7 @@ func run() error {
 		authed.Get("/api/v1/shipping/labels/{tracking_code}", labelHandler.ServeHTTP)
 		authed.Post("/labels/batch", batchLabelHandler.ServeHTTP)
 		authed.Post("/api/v1/shipping/labels/batch", batchLabelHandler.ServeHTTP)
+		authed.Post("/api/v1/shipping/labels/carrier", batchLabelHandler.ServeCarrierLabels)
 	})
 
 	httpSrv := &http.Server{

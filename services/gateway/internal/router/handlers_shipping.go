@@ -85,6 +85,7 @@ type shopShippingSettingsDTO struct {
 	FreeShipEnabled     bool     `json:"free_ship_enabled"`
 	FreeShipMinOrderVND int64    `json:"free_ship_min_order_vnd"`
 	FreeShipMaxVND      int64    `json:"free_ship_max_vnd"`
+	InspectionPolicy    string   `json:"inspection_policy"`
 	UpdatedAt           string   `json:"updated_at,omitempty"`
 }
 
@@ -229,6 +230,7 @@ func mapShopShippingSettings(s *shippingv1.ShopShippingSettings) *shopShippingSe
 		FreeShipEnabled:     s.GetFreeShipEnabled(),
 		FreeShipMinOrderVND: s.GetFreeShipMinOrderVnd(),
 		FreeShipMaxVND:      s.GetFreeShipMaxVnd(),
+		InspectionPolicy:    s.GetInspectionPolicy(),
 		UpdatedAt:           httpx.FormatTimestamp(s.GetUpdatedAt()),
 	}
 }
@@ -666,6 +668,69 @@ func (h *handler) handleRequestRedelivery(w http.ResponseWriter, r *http.Request
 	})
 }
 
+func (h *handler) handleSellerShipmentOptions(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		CarrierCode     string `json:"carrier_code"`
+		ToWardCode      string `json:"to_ward_code"`
+		ToStreetAddress string `json:"to_street_address"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Shipping.GetShipmentOptions(ctx, &shippingv1.GetShipmentOptionsRequest{
+		CarrierCode:     body.CarrierCode,
+		ToWardCode:      body.ToWardCode,
+		ToStreetAddress: body.ToStreetAddress,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"pickup_shifts":    append([]string{}, resp.GetPickupShifts()...),
+		"delivery_warning": resp.GetDeliveryWarning(),
+	})
+}
+
+func (h *handler) handleSellerRequestShipmentReturn(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Shipping.RequestShipmentReturn(ctx, &shippingv1.RequestShipmentReturnRequest{
+		OrderId: chi.URLParam(r, "id"),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shipment": mapShipment(resp.GetShipment()),
+	})
+}
+
+func (h *handler) handleAdminGetCarrierSettlement(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Shipping.AdminGetCarrierSettlement(ctx, &shippingv1.AdminGetCarrierSettlementRequest{
+		OrderId: chi.URLParam(r, "id"),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"available":          resp.GetAvailable(),
+		"actual_fee_vnd":     resp.GetActualFeeVnd(),
+		"cod_collected_at":   httpx.FormatTimestamp(resp.GetCodCollectedAt()),
+		"cod_transferred_at": httpx.FormatTimestamp(resp.GetCodTransferredAt()),
+	})
+}
+
 func (h *handler) handleSellerGetShippingSettings(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
@@ -692,6 +757,7 @@ func (h *handler) handleSellerUpdateShippingSettings(w http.ResponseWriter, r *h
 		FreeShipEnabled     bool     `json:"free_ship_enabled"`
 		FreeShipMinOrderVND *int64   `json:"free_ship_min_order_vnd"`
 		FreeShipMaxVND      *int64   `json:"free_ship_max_vnd"`
+		InspectionPolicy    string   `json:"inspection_policy"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -736,6 +802,7 @@ func (h *handler) handleSellerUpdateShippingSettings(w http.ResponseWriter, r *h
 		FreeShipEnabled:     body.FreeShipEnabled,
 		FreeShipMinOrderVnd: freeShipMin,
 		FreeShipMaxVnd:      freeShipMax,
+		InspectionPolicy:    body.InspectionPolicy,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

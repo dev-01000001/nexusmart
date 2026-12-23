@@ -37,7 +37,7 @@ func (c *leaseTestLiveCarrier) UpdateShipment(_ context.Context, _ carrier.Updat
 func (c *leaseTestLiveCarrier) SupportsPickup(_ context.Context, _ carrier.Address) (bool, string) {
 	return true, ""
 }
-func (c *leaseTestLiveCarrier) CancelShipment(_ context.Context, _ string) error { return nil }
+func (c *leaseTestLiveCarrier) CancelShipment(_ context.Context, _, _ string) error { return nil }
 func (c *leaseTestLiveCarrier) GetStatus(ctx context.Context, trackingCode string) (*carrier.TrackingStatus, error) {
 	if c.statusFn != nil {
 		return c.statusFn(ctx, trackingCode)

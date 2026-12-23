@@ -12,6 +12,7 @@ interface RouteCtx {
 interface ShipBody {
   carrier_code?: unknown;
   service_code?: unknown;
+  pickup_shift?: unknown;
 }
 
 export const POST = apiRoute<RouteCtx>(
@@ -45,6 +46,8 @@ export const POST = apiRoute<RouteCtx>(
       typeof body.carrier_code === "string" ? body.carrier_code.trim().slice(0, 64) : "";
     const serviceCode =
       typeof body.service_code === "string" ? body.service_code.trim().slice(0, 64) : "";
+    const pickupShift =
+      typeof body.pickup_shift === "string" ? body.pickup_shift.trim().slice(0, 100) : "";
 
     const data = await gw<{
       order: GwSellerOrder;
@@ -57,6 +60,7 @@ export const POST = apiRoute<RouteCtx>(
       body: {
         carrier_code: carrierCode,
         service_code: serviceCode,
+        pickup_shift: pickupShift,
       },
     });
     return Response.json(

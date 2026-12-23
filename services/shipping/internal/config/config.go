@@ -40,6 +40,7 @@ type Config struct {
 	GHNBaseURL            string
 	GHNToken              string
 	GHNShopID             int
+	GHNWebhookToken       string
 	GHTKMode              string
 	GHTKBaseURL           string
 	GHTKToken             string
@@ -96,6 +97,7 @@ func Load() Config {
 		GHNBaseURL:            env.EnvString("GHN_BASE_URL", "https://dev-online-gateway.ghn.vn/shiip/public-api"),
 		GHNToken:              env.EnvString("GHN_TOKEN", "sandbox-ghn-token"),
 		GHNShopID:             env.EnvInt("GHN_SHOP_ID", 0),
+		GHNWebhookToken:       strings.TrimSpace(env.EnvString("GHN_WEBHOOK_TOKEN", "")),
 		GHTKMode:              strings.ToLower(env.EnvString("GHTK_MODE", "mock")),
 		GHTKBaseURL:           env.EnvString("GHTK_BASE_URL", "https://services-staging.ghtklab.com"),
 		GHTKToken:             env.EnvString("GHTK_TOKEN", "sandbox-ghtk-token"),
@@ -137,6 +139,10 @@ func (c Config) Validate() error {
 
 	if err := validateProdWebhookSecret(c.WebhookSecret); err != nil {
 		return err
+	}
+	// Empty is allowed: GHN's callbacks are then refused and the poller alone follows its shipments.
+	if c.GHNWebhookToken != "" && len(c.GHNWebhookToken) < 32 {
+		return errors.New("GHN_WEBHOOK_TOKEN must be at least 32 characters in production")
 	}
 	if err := secretbox.ValidateKeyForEnv(c.ConfigKey, true); err != nil {
 		return fmt.Errorf("SHIPPING_CONFIG_KEY invalid for production: %w", err)

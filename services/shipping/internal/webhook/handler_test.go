@@ -210,6 +210,7 @@ func (s *stubRepo) ApplyWebhookEvent(_ context.Context, params store.WebhookUpda
 func (s *stubRepo) ListActiveShipments(_ context.Context, _ int, _ *time.Time, _ string) ([]store.Shipment, error) {
 	return nil, nil
 }
+func (s *stubRepo) SetExpectedDelivery(_ context.Context, _ string, _ time.Time) error { return nil }
 func (s *stubRepo) ClaimActiveShipmentsForPoll(_ context.Context, _ []string, _ int, _, _ time.Time) ([]store.Shipment, error) {
 	return nil, nil
 }

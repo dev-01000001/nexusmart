@@ -5,6 +5,7 @@ import type {
   GatewayPaymentMethod,
   GatewayReturnRequest,
   GatewayShipment,
+  GatewayShipmentEvent,
   GatewayShop,
 } from "@/lib/gateway-types";
 import {
@@ -652,6 +653,10 @@ function localizeCoreTimelineNote(trimmed: string): string {
   const bracketPrefix = parseShipmentStatusTimelinePrefix(trimmed);
   if (bracketPrefix) {
     return bracketPrefix.rest ? localizeCoreTimelineNote(bracketPrefix.rest) : "";
+  }
+  // The reason a carrier gave; the title above it already says that the delivery failed.
+  if (lower.startsWith("giao thất bại: ")) {
+    return trimmed.slice("giao thất bại: ".length);
   }
 
   // Switched payment method notes emitted by services/order/internal/store/postgres.go
@@ -1582,6 +1587,20 @@ export function canRequestRedelivery(
   const dir = normalizeEnumSuffix(shipment.direction || "FORWARD", "SHIPMENT_DIRECTION_");
   if (dir !== "FORWARD" || st !== "FAILED") return false;
   return (shipment.redelivery_count ?? 0) < MAX_REDELIVERY_ATTEMPTS;
+}
+
+/**
+ * GHN tries again by itself after a failed attempt, and refuses a redelivery request until it has given up
+ * (`waiting_to_return`).
+ */
+export function carrierRetriesDelivery(
+  shipment: Pick<GatewayShipment, "carrier_code"> | null | undefined,
+  events: readonly Pick<GatewayShipmentEvent, "status" | "raw_status">[]
+): boolean {
+  const lastFailure = events.filter((ev) => ev.status.toUpperCase() === "FAILED").at(-1);
+  return (
+    shipment?.carrier_code.toLowerCase() === "ghn" && lastFailure?.raw_status === "delivery_fail"
+  );
 }
 
 const SWITCHED_TO_COD_NOTE_RE = /^switched\s+payment\s+method\s+from\s+[a-z0-9_]+\s+to\s+cod\b/i;

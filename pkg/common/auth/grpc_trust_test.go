@@ -417,6 +417,9 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.shipping.v1.ShippingService/AdminListCarriers",
 		"/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier",
 		"/nexusmart.shipping.v1.ShippingService/AdminTestCarrier",
+		"/nexusmart.shipping.v1.ShippingService/GetShipmentOptions",
+		"/nexusmart.shipping.v1.ShippingService/RequestShipmentReturn",
+		"/nexusmart.shipping.v1.ShippingService/AdminGetCarrierSettlement",
 		// NotificationService
 		"/nexusmart.notification.v1.NotificationService/ListNotifications",
 		"/nexusmart.notification.v1.NotificationService/MarkRead",
